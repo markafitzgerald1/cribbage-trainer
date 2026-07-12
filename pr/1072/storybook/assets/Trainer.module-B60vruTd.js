@@ -1,0 +1,1 @@
+import{n as e}from"./rolldown-runtime-Dxh6kD9_.js";var t,n,r,i,a,o,s,c;function l(){return(l=e((()=>{t=`_app_12dul_3`,n=`_app-header_12dul_13`,r=`_app-title_12dul_20`,i=`_tagline_12dul_26`,a=`_visually-hidden_12dul_31`,o=`_dynamic-ui_12dul_47`,s=`_with-tally_12dul_112`,c=`_with-consent-prompt_12dul_237`})))()}export{l as a,c,o as i,s as l,n,i as o,r,a as s,t};
