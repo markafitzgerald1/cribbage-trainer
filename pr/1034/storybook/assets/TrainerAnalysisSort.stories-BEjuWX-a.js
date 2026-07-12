@@ -1,0 +1,26 @@
+import{n as e}from"./rolldown-runtime-sJBDdmOt.js";import{a as t,c as n}from"./CutResultRow-B8MhDvoe.js";import{d as r,h as i,p as a}from"./recordedAdmission-BjeudG5n.js";import{d as o,l as s,n as c,t as l}from"./Trainer-pBFzpNX3.js";var u;function d(){return(d=e((()=>{a(),u=e=>{let{analysisOrder:t,cards:n,cribRole:a,discards:o,scoreSortKey:s,sortOrder:c}=i(e),l=new URLSearchParams(e);return{initialAnalysisOrder:t,initialCards:n,initialCribRole:a,initialDiscards:o,initialOwnHandId:l.get(`own`),initialScoreSortKey:s,initialSortOrder:c,seed:l.get(r)}}})))()}var f,p,m,h,g,_,v;function y(){return(y=e((()=>{n(),c(),o(),d(),{expect:f,fn:p,within:m}=__STORYBOOK_MODULE_TEST__,h=p(),g={args:{...u(`?hand=AH,2H,3H,4H,5H,6H&role=dealer&discard=AH,2H`),generateRandomNumber:Math.random,loadGoogleAnalytics:()=>null,trackEvent:h},component:l,parameters:{layout:`fullscreen`},title:`Trainer/Analysis sort`},_={beforeEach:()=>{s()},play:async({canvasElement:e,userEvent:n})=>{let r=m(e),i=await r.findByRole(`button`,{name:/^H\+C:/u},{timeout:1e4});await n.click(i),await f(r.getByRole(`columnheader`,{name:t.show})).toHaveAttribute(`aria-sort`,`descending`),await f(h.mock.lastCall).toMatchObject([{analysisSortConsented:!1},`analysis_sorted`,{analysisOrder:`descending`,analysisSort:`show`}])}},v=[`SortByHandAndCrib`],_.parameters={..._.parameters,docs:{..._.parameters?.docs,source:{originalSource:`{
+  beforeEach: () => {
+    clearAnalyticsChoice();
+  },
+  play: async ({
+    canvasElement,
+    userEvent
+  }) => {
+    const canvas = within(canvasElement);
+    const sort = await canvas.findByRole("button", {
+      name: /^H\\+C:/u
+    }, {
+      timeout: 10000
+    });
+    await userEvent.click(sort);
+    await expect(canvas.getByRole("columnheader", {
+      name: SCORE_COLUMN_NAMES.show
+    })).toHaveAttribute("aria-sort", "descending");
+    await expect(trackEvent.mock.lastCall).toMatchObject([{
+      analysisSortConsented: false
+    }, "analysis_sorted", {
+      analysisOrder: "descending",
+      analysisSort: "show"
+    }]);
+  }
+} satisfies StoryObj<typeof meta>`,..._.parameters?.docs?.source}}}})))()}y();export{_ as SortByHandAndCrib,v as __namedExportsOrder,g as default};

@@ -1,0 +1,1 @@
+import{n as e}from"./rolldown-runtime-sJBDdmOt.js";import{t}from"./react-DlPsW1c0.js";import{n,t as r}from"./useScoredDiscard-B7wh2isV.js";function i({choice:e,onScored:t}){let r=(0,a.useCallback)((...n)=>{t(e,...n)},[e,t]);return n({cribRole:e.cribRole,dealtCards:e.cards,onAnalysisRendered:r}),null}var a;function o(){return(o=e((()=>{r(),a=t()})))()}export{o as n,i as t};
