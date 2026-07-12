@@ -1,0 +1,22 @@
+import{n as e}from"./rolldown-runtime-sJBDdmOt.js";import{t,u as n}from"./Card-D0ULrYYh.js";import{n as r,t as i}from"./SortOrder-CEtbOzlr.js";import{t as a}from"./SortOrderName-CZNMd6op.js";import{a as o,d as s,n as c}from"./stories.common-C2opdlRq.js";import{s as l,t as u}from"./expectedCribPoints-CuzFjpg4.js";import{o as d,t as f,u as p}from"./PracticeDrillPanel.test.common-CetS_-1i.js";import{n as m,t as h}from"./InteractiveHand-BaaWdq10.js";function g(e){return{args:{cribRole:u.Dealer,dealtCards:s([t.JACK,t.FIVE,t.JACK,t.ACE,t.FOUR,t.QUEEN]),onCardChange:()=>null,onDeal:()=>null,onEnterCards:()=>null,onSortOrderChange:()=>null,sortOrder:e}}}var _,v,y,b,x,S,C,w,T,E,D,O,k,A,j,M,N,P;function F(){return(F=e((()=>{r(),o(),d(),n(),l(),m(),{expect:_,within:v}=__STORYBOOK_MODULE_TEST__,y={argTypes:c(`sortOrder`,a),component:h,parameters:{layout:`centered`},tags:[`autodocs`],title:`InteractiveHand`},b=g(i.DealOrder),x=g(i.Descending),S=g(i.Ascending),C=e=>({args:{...g(i.DealOrder).args,practiceDrill:e}}),w={...C(f({phase:`choosing`})),play:async({canvasElement:e})=>{let t=v(e);await _(t.getByRole(`region`,{name:`Practice drill`})).toBeVisible();let n=t.queryAllByRole(`button`,{name:/^(?:Deal|Enter cards)$/u});await _(n).toHaveLength(0)}},T=C(f({phase:`revealed`,verdict:p()})),E=e=>({args:{...g(i.DealOrder).args,uncountedReason:e}}),D=E(`linked`),O=E(`seeded`),k=E(`entered`),A=E(`restored`),j=E(`revised`),M=E(`decided`),N=E(`drill`),P=[`JackFiveJackAceFourQueenDealOrder`,`JackFiveJackAceFourQueenDescending`,`JackFiveJackAceFourQueenAscending`,`WithPracticeDrillChoosing`,`WithPracticeDrillVerdict`,`NotCountedLinkedHand`,`NotCountedSeededHand`,`NotCountedEnteredHand`,`NotCountedRestoredHand`,`NotCountedRevisedHand`,`NotCountedDecidedHand`,`NotCountedDrillHand`],b.parameters={...b.parameters,docs:{...b.parameters?.docs,source:{originalSource:`createStory(SortOrder.DealOrder)`,...b.parameters?.docs?.source}}},x.parameters={...x.parameters,docs:{...x.parameters?.docs,source:{originalSource:`createStory(SortOrder.Descending)`,...x.parameters?.docs?.source}}},S.parameters={...S.parameters,docs:{...S.parameters?.docs,source:{originalSource:`createStory(SortOrder.Ascending)`,...S.parameters?.docs?.source}}},w.parameters={...w.parameters,docs:{...w.parameters?.docs,source:{originalSource:`{
+  ...drillStory(basePanelArgs({
+    phase: "choosing"
+  })),
+  play: async ({
+    canvasElement
+  }: {
+    canvasElement: HTMLElement;
+  }) => {
+    const canvas = within(canvasElement);
+    await expect(canvas.getByRole("region", {
+      name: "Practice drill"
+    })).toBeVisible();
+    const handActions = canvas.queryAllByRole("button", {
+      name: /^(?:Deal|Enter cards)$/u
+    });
+    await expect(handActions).toHaveLength(0);
+  }
+}`,...w.parameters?.docs?.source}}},T.parameters={...T.parameters,docs:{...T.parameters?.docs,source:{originalSource:`drillStory(basePanelArgs({
+  phase: "revealed",
+  verdict: sampleVerdict()
+}))`,...T.parameters?.docs?.source}}},D.parameters={...D.parameters,docs:{...D.parameters?.docs,source:{originalSource:`uncountedStory("linked")`,...D.parameters?.docs?.source}}},O.parameters={...O.parameters,docs:{...O.parameters?.docs,source:{originalSource:`uncountedStory("seeded")`,...O.parameters?.docs?.source}}},k.parameters={...k.parameters,docs:{...k.parameters?.docs,source:{originalSource:`uncountedStory("entered")`,...k.parameters?.docs?.source}}},A.parameters={...A.parameters,docs:{...A.parameters?.docs,source:{originalSource:`uncountedStory("restored")`,...A.parameters?.docs?.source}}},j.parameters={...j.parameters,docs:{...j.parameters?.docs,source:{originalSource:`uncountedStory("revised")`,...j.parameters?.docs?.source}}},M.parameters={...M.parameters,docs:{...M.parameters?.docs,source:{originalSource:`uncountedStory("decided")`,...M.parameters?.docs?.source}}},N.parameters={...N.parameters,docs:{...N.parameters?.docs,source:{originalSource:`uncountedStory("drill")`,...N.parameters?.docs?.source}}}})))()}F();export{S as JackFiveJackAceFourQueenAscending,b as JackFiveJackAceFourQueenDealOrder,x as JackFiveJackAceFourQueenDescending,M as NotCountedDecidedHand,N as NotCountedDrillHand,k as NotCountedEnteredHand,D as NotCountedLinkedHand,A as NotCountedRestoredHand,j as NotCountedRevisedHand,O as NotCountedSeededHand,w as WithPracticeDrillChoosing,T as WithPracticeDrillVerdict,P as __namedExportsOrder,y as default};
