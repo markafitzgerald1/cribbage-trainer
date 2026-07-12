@@ -1,0 +1,1 @@
+import{n as e}from"./rolldown-runtime-Dxh6kD9_.js";function t(e,t){return e.add(t),()=>{e.delete(t)}}function n(){return(n=e((()=>{})))()}export{t as n,n as t};

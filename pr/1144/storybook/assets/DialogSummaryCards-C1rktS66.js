@@ -1,0 +1,6 @@
+import{n as e}from"./rolldown-runtime-Dxh6kD9_.js";import{t}from"./jsx-runtime-tLXMZmm6.js";function n({classes:e,metrics:t}){return r.jsx(`div`,{className:e.summaryCards,children:t.map(({accessibleValue:t,label:n,value:i})=>{let a=t??null,o=a!==null;return r.jsxs(`div`,{className:e.summaryCard,children:[r.jsx(`span`,{className:e.summaryLabel,children:n}),o?r.jsx(`span`,{"aria-label":a,className:e.summaryValue,role:`note`,children:i}):r.jsx(`span`,{className:e.summaryValue,children:i})]},n)})})}var r;function i(){return(i=e((()=>{r=t(),n.__docgenInfo={description:``,methods:[],displayName:`DialogSummaryCards`,props:{classes:{required:!0,tsType:{name:`signature`,type:`object`,raw:`{
+  readonly summaryCard: string;
+  readonly summaryCards: string;
+  readonly summaryLabel: string;
+  readonly summaryValue: string;
+}`,signature:{properties:[{key:`summaryCard`,value:{name:`string`,required:!0}},{key:`summaryCards`,value:{name:`string`,required:!0}},{key:`summaryLabel`,value:{name:`string`,required:!0}},{key:`summaryValue`,value:{name:`string`,required:!0}}]}},description:``},metrics:{required:!0,tsType:{name:`unknown`},description:``}}}})))()}export{i as n,n as t};
