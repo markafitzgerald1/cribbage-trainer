@@ -1,18 +1,19 @@
 import * as classes from "./ScoredPossibleKeepDiscard.module.css";
 import * as parentClasses from "./ScoredPossibleKeepDiscards.module.css";
+import { type Card, RANK_NAMES, Suit } from "../game/Card";
 import {
   EXPECTED_POINTS_FRACTION_DIGITS,
   type MistakeClassification,
   formatAccessibleNetLoss,
 } from "../analysis/classifyMistake";
 import { useCallback, useState } from "react";
-import type { Card } from "../game/Card";
 import { CribRole } from "../game/expectedCribPoints";
 import { PossibleHand } from "./PossibleHand";
 import type { ScoredKeepDiscard } from "../analysis/analysis";
 import { ScoredPossibleKeepDiscardExpandedRow } from "./ScoredPossibleKeepDiscardExpandedRow";
 import { SortOrder } from "../ui/SortOrder";
 import { expectedHandAndCribPoints } from "../analysis/compareByExpectedScoreDescending";
+import { sortCards } from "../ui/sortCards";
 
 export type DiscardHighlightTier = "chosen" | "equal-best" | "none";
 
@@ -42,6 +43,13 @@ const ROW_STRIPE_DIVISOR = 2;
  * so signed columns stay aligned (the ASCII hyphen-minus is narrower).
  */
 const MINUS_SIGN = "−";
+
+const SUIT_NAMES = new Map<Suit, string>([
+  [Suit.CLUBS, "clubs"],
+  [Suit.DIAMONDS, "diamonds"],
+  [Suit.HEARTS, "hearts"],
+  [Suit.SPADES, "spades"],
+]);
 
 const toRoundedForDisplay = (points: number): number =>
   Number(points.toFixed(EXPECTED_POINTS_FRACTION_DIGITS));
@@ -102,18 +110,36 @@ export const getRowTitle = (
   return undefined;
 };
 
-const getRowAriaLabel = (
+const getEarlierChoicePrefix = (
   tier: DiscardHighlightTier,
   isEarlierChoice?: boolean,
-): string | undefined => {
+): string => {
   if (!isEarlierChoice) {
-    // eslint-disable-next-line no-undefined
-    return undefined;
+    return "";
   }
   if (tier === "chosen") {
-    return "Chosen discard matching earlier drill mistake";
+    return "Chosen discard matching earlier drill mistake. ";
   }
-  return "Earlier drill discard";
+  return "Earlier drill discard. ";
+};
+
+const formatSpokenCards = (
+  cards: ScoredPossibleKeepDiscardProps["scoredKeepDiscard"]["keep"],
+  sortOrder: SortOrder,
+): string =>
+  sortCards(cards, sortOrder)
+    .map(
+      ({ rank, suit }) => `${RANK_NAMES.at(rank)} of ${SUIT_NAMES.get(suit)}`,
+    )
+    .join(", ");
+
+const formatSpokenPoints = (points: number, signed = false): string => {
+  const rounded = toRoundedForDisplay(points);
+  const magnitude = Math.abs(rounded).toFixed(EXPECTED_POINTS_FRACTION_DIGITS);
+  if (rounded < 0) {
+    return `minus ${magnitude}`;
+  }
+  return signed && rounded > 0 ? `plus ${magnitude}` : magnitude;
 };
 
 const formatDiscardLabel = (discard: readonly Card[]): string => {
@@ -177,13 +203,17 @@ export function ScoredPossibleKeepDiscard({
   const cribExpectedTotal = formatSignedExpectedPoints(
     signedExpectedCribPoints,
   );
-  const handAndCribExpectedTotal = toAlignedFixed(
-    expectedHandAndCribPoints(scoredKeepDiscard),
-  );
+  const handAndCribPoints = expectedHandAndCribPoints(scoredKeepDiscard);
+  const handAndCribExpectedTotal = toAlignedFixed(handAndCribPoints);
   const playExpectedTotal = formatSignedExpectedPoints(
     expectedPlayPoints.delta,
   );
   const netExpectedTotal = toAlignedFixed(expectedNetPoints);
+  const rowAriaLabel =
+    `${getEarlierChoicePrefix(highlightTier, isEarlierChoice)}Keep ${formatSpokenCards(keep, sortOrder)}. Discard ${formatSpokenCards(discard, sortOrder)}. ` +
+    `Hand ${formatSpokenPoints(expectedHandPoints)}, crib ${formatSpokenPoints(signedExpectedCribPoints, true)}, ` +
+    `hand plus crib ${formatSpokenPoints(handAndCribPoints)}, pegging ${formatSpokenPoints(expectedPlayPoints.delta, true)}, ` +
+    `net ${formatSpokenPoints(expectedNetPoints)} points.`;
   const rowStripeClass =
     rowIndex % ROW_STRIPE_DIVISOR === 0
       ? parentClasses.oddRow
@@ -202,9 +232,8 @@ export function ScoredPossibleKeepDiscard({
       ? classes.earlierAndChosen
       : classes.earlierChoice;
   };
-  const earlierClass = getEarlierClass();
   const rowClassName =
-    `${classes.scoredPossibleKeepDiscard} ${rowStripeClass} ${tierClass} ${earlierClass} ${classes.clickable}`.trim();
+    `${classes.scoredPossibleKeepDiscard} ${rowStripeClass} ${tierClass} ${getEarlierClass()} ${classes.clickable}`.trim();
 
   const renderHandDiscardCell = () => (
     <span className={classes.handDiscardCell}>
@@ -257,11 +286,7 @@ export function ScoredPossibleKeepDiscard({
           // eslint-disable-next-line no-undefined
           undefined
         }
-        aria-label={
-          getRowAriaLabel(highlightTier, isEarlierChoice) ??
-          // eslint-disable-next-line no-undefined
-          undefined
-        }
+        aria-label={rowAriaLabel}
         className={rowClassName}
         data-highlight-tier={highlightTier}
         data-is-earlier-choice={

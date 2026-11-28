@@ -355,7 +355,7 @@ describe("calculation component", () => {
         tabIndex: tr?.getAttribute("tabIndex"),
         title: tr?.getAttribute("title"),
       }).toStrictEqual({
-        ariaLabel: expectedAriaLabel,
+        ariaLabel: expect.stringContaining(`${expectedAriaLabel}. Keep `),
         dataIsEarlierChoice: expectedDataEarlier,
         id: expectedId,
         tabIndex: expectedTabIndex,

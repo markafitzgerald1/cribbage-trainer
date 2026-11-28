@@ -11,6 +11,7 @@ import {
 } from "./ScoredPossibleKeepDiscards.test.common";
 import { fireEvent, screen } from "@testing-library/react";
 import type { AnalysisRenderedHandler } from "./ScoredPossibleKeepDiscards";
+import { CribRole } from "../game/expectedCribPoints";
 import { ScoredKeepDiscardSortKey } from "../analysis/compareByExpectedScoreDescending";
 import type { UncertaintySource } from "../game/uncertaintyLoader";
 import { parseHand } from "../game/Card";
@@ -127,6 +128,39 @@ const renderBothSorts = async (verdictCase = NO_DRILL_NO_SIDECARS) => ({
     ScoredKeepDiscardSortKey.ExpectedNetPoints,
     verdictCase,
   ),
+});
+
+describe("analysis row announcements", () => {
+  it.each([
+    {
+      cribRole: CribRole.Dealer,
+      scores:
+        "Hand 6.17, crib plus 5.24, hand plus crib 11.41, pegging plus 0.74, net 12.16 points.",
+    },
+    {
+      cribRole: CribRole.Pone,
+      scores:
+        "Hand 6.17, crib minus 6.08, hand plus crib 0.09, pegging minus 1.81, net minus 1.72 points.",
+    },
+  ])(
+    "names the kept cards and the five figures on an analysis row as $cribRole",
+    async ({ cribRole, scores }) => {
+      const { container } = renderHand(HAND, HAND_AND_CRIB_BEST_DISCARD, {
+        cribRole,
+      });
+      await findCaption(container);
+      const expandButton = screen.getByRole("button", {
+        name: `${EXPAND_PREFIX}${HAND_AND_CRIB_BEST_LABEL}`,
+      });
+      const name =
+        "Keep Five of diamonds, Nine of hearts, Ten of clubs, King of clubs. " +
+        `Discard Ace of diamonds, Ace of spades. ${scores}`;
+
+      expect(screen.getByRole("row", { name })).toBe(
+        expandButton.closest("tr"),
+      );
+    },
+  );
 });
 
 describe("ranking by hand plus crib", () => {
