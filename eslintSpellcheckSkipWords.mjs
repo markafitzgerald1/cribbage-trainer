@@ -71,6 +71,8 @@ export const spellcheckSkipWords = [
   "msedge",
   "nowrap",
   "os",
+  "pagehide",
+  "pageshow",
   "pathname",
   "personalization",
   "popstate",

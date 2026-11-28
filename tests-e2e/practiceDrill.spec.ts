@@ -11,6 +11,7 @@ import {
 import { type Page, expect, test } from "@playwright/test";
 import {
   applyViewportSize,
+  exactTextMatch,
   phoneLandscapeViewport,
   phonePortraitViewport,
   requireBoundingBox,
@@ -23,9 +24,95 @@ const bestChoiceValue = (page: Page) =>
     .last()
     .textContent();
 
+const restoredHandNotice = "Practice ended — showing this hand.";
+const normalPlayActionCount = 2;
+
+const measureBoard = async (
+  page: Page,
+  viewport: typeof phonePortraitViewport,
+) => {
+  await applyViewportSize(page, viewport);
+  return {
+    card: await requireBoundingBox(
+      page.getByRole("checkbox").first().locator(".."),
+    ),
+    hand: await requireBoundingBox(page.getByText("Hand", exactTextMatch)),
+    sort: await requireBoundingBox(page.getByRole("group", { name: "Sort" })),
+  };
+};
+
+const measureBoardAtLargeFont = async (page: Page) => {
+  const originalViewport = page.viewportSize() ?? phoneLandscapeViewport;
+  const largeFont = await page.addStyleTag({ content: LARGE_ROOT_FONT });
+  const portrait = await measureBoard(page, phonePortraitViewport);
+  const landscape = await measureBoard(page, phoneLandscapeViewport);
+  await largeFont.evaluate((style) => {
+    style.parentNode?.removeChild(style);
+  });
+  await applyViewportSize(page, originalViewport);
+  return { landscape, portrait };
+};
+
 test.describe("practice drill", () => {
   test.beforeEach(async ({ page }) => {
     await openSeededTrainer(page);
+  });
+
+  test("keeps the board in place while switching between play and practice", async ({
+    page,
+  }) => {
+    await page.goto("/?role=dealer");
+    const actions = page.getByRole("button", {
+      name: /^(?:Deal|Enter cards)$/u,
+    });
+    const before = await measureBoardAtLargeFont(page);
+    await expect(actions).toHaveCount(normalPlayActionCount);
+
+    await startDrillOnFirstMistake(page);
+
+    await expect(actions).toHaveCount(0);
+    await expect(page.getByRole("checkbox").first()).toBeFocused();
+    expect(await measureBoardAtLargeFont(page)).toEqual(before);
+
+    const exit = page.getByRole("button", { name: "Exit drill" });
+    await exit.press("Enter");
+    await expect(actions).toHaveCount(normalPlayActionCount);
+  });
+
+  test("Back and Forward restore their hands outside the drill", async ({
+    page,
+  }) => {
+    await expect(page).toHaveURL(/[?&]hand=/u);
+    const originalUrl = page.url();
+    await startDrillOnFirstMistake(page);
+    await expect(page).not.toHaveURL(originalUrl);
+    const drillUrl = page.url();
+
+    await page.goBack();
+    await expect(page).toHaveURL(originalUrl);
+    await expect(page.getByText(restoredHandNotice)).toBeVisible();
+
+    await page.goForward();
+    await expect(page).toHaveURL(drillUrl);
+    await expect(
+      page.getByRole("region", { name: "Practice drill" }),
+    ).toHaveCount(0);
+    await expect(page.getByRole("button", { name: /^Deal$/u })).toBeVisible();
+  });
+
+  test("opening a deep link in the same tab explains why practice ended", async ({
+    page,
+  }) => {
+    await expect(page).toHaveURL(/[?&]hand=/u);
+    const originalUrl = page.url();
+    await startDrillOnFirstMistake(page);
+
+    await page.goto(originalUrl);
+
+    await expect(page.getByText(restoredHandNotice)).toBeVisible();
+    await expect(
+      page.getByRole("region", { name: "Practice drill" }),
+    ).toHaveCount(0);
   });
 
   test("withholds the analysis until the discard is checked, then shows a verdict", async ({

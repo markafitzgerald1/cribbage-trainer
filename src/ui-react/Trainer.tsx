@@ -41,6 +41,7 @@ import { useAnalysisSort } from "./useAnalysisSort";
 import { useDealHand } from "./useDealHand";
 import { useDiscardLiveRegion } from "./useDiscardLiveRegion";
 import { usePracticeDrill } from "./usePracticeDrill";
+import { usePracticeNavigation } from "./usePracticeNavigation";
 import { useSortOrder } from "./useSortOrder";
 
 export interface TrainerProps {
@@ -138,9 +139,12 @@ const useAnalyticsConsent = (
 const useEnterCardsDialog = (
   dealState: DealState,
   setDealState: (state: DealState) => void,
-  markHistoryUpdate: () => void,
+  isDrillActive: boolean,
 ) => {
   const [show, setShow] = useState(false);
+  if (show && isDrillActive) {
+    setShow(false);
+  }
   const handleOpen = useCallback(() => {
     setShow(true);
   }, []);
@@ -153,14 +157,13 @@ const useEnterCardsDialog = (
         setShow(false);
         return;
       }
-      markHistoryUpdate();
       setDealState({
         cribRole,
         dealtCards: toDealtCards(cards, null),
       });
       setShow(false);
     },
-    [dealState, markHistoryUpdate, setDealState],
+    [dealState, setDealState],
   );
   return { handleClose, handleOpen, handleSubmit, show };
 };
@@ -263,7 +266,6 @@ export function Trainer({
   });
   const applyManualHand = useCallback(
     (state: DealState, cause: "drill" | "manual" = "manual") => {
-      // Push history when the pre-change state is stable, so Back returns to the prior hand rather than skipping it.
       markHistoryUpdate();
       reportHandReplaced(state.dealtCards, cause, state.cribRole);
       setDealState(state);
@@ -289,8 +291,8 @@ export function Trainer({
     loadHand: applyManualHand,
     onAnalysisRendered: reportAnalysisRendered,
   });
-  // The pure clear, for the history-restore path below — a Back brings its own hand, so it must not deal a new one.
-  const exitDrill = drill.clearDrill;
+  const { endDrillForNavigation, showRestoredHandNotice } =
+    usePracticeNavigation(dealtCards, drill.isActive, drill.clearDrill);
   const { handleStatusChange, isAnalysisVisible, liveRegionStatus } =
     useDiscardLiveRegion(dealtCards, drill.isActive, drill.phase);
 
@@ -364,14 +366,7 @@ export function Trainer({
             },
             urlState.cribRole,
           );
-          /*
-           * A user Back onto the drilled hand's own six cards — same cards
-           * and role — is indistinguishable from an in-drill selection to
-           * the hook, so end the drill here where the history move is
-           * known: the restored hand and its analysis stand on their own,
-           * the reload-style degradation the drill already accepts.
-           */
-          exitDrill();
+          endDrillForNavigation(newDealtCards);
         }
         setDealState((previous) => ({
           cribRole: urlState.cribRole ?? previous.cribRole,
@@ -387,12 +382,17 @@ export function Trainer({
     return () => {
       window.removeEventListener("popstate", handlePopState);
     };
-  }, [exitDrill, reportHistoryNavigation, restoreAnalysisSort, setSortOrder]);
+  }, [
+    endDrillForNavigation,
+    reportHistoryNavigation,
+    restoreAnalysisSort,
+    setSortOrder,
+  ]);
 
   const enterCardsDialog = useEnterCardsDialog(
     dealState,
     applyManualHand,
-    markHistoryUpdate,
+    drill.isActive,
   );
 
   const toggleKept = useCallback(
@@ -454,6 +454,7 @@ export function Trainer({
               : null
           }
           showFreshHandNotice={freshHandNoticeShown}
+          showRestoredHandNotice={showRestoredHandNotice}
           sortOrder={sortOrder}
           uncountedReason={uncountedReason}
         />
@@ -485,9 +486,8 @@ export function Trainer({
           />
         ) : null}
         <DiscardTallyView
-          // While a drill is running its own "Draw another" advances it; the queue's auto "Start drill" would just be a second, stranger route to the same thing.
           onStartAutoDrill={drill.isActive ? null : drill.handleStartAutoDrill}
-          onStartDrill={drill.handleStartDrill}
+          onStartDrill={drill.isActive ? null : drill.handleStartDrill}
           sortOrder={sortOrder}
           summary={tallySummary}
         />
