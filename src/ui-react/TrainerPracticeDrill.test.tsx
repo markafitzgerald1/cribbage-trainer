@@ -260,15 +260,23 @@ describe("trainer practice drill", () => {
   });
 
   it("clears the cached drill when the browser restores its document", async () => {
-    await openDrillFromQueue();
+    const drill = await openDrillFromQueue();
     fireEvent(window, new PageTransitionEvent("pageshow"));
 
     expect(screen.getByLabelText("Practice drill")).toBeVisible();
 
+    fireEvent(window, new PageTransitionEvent("pagehide", { persisted: true }));
     fireEvent(window, new PageTransitionEvent("pageshow", { persisted: true }));
 
     expect(screen.getByText(RESTORED_NOTICE)).toBeVisible();
     expect(screen.getByRole("button", { name: /^Deal$/u })).toBeVisible();
+
+    drill.view.unmount();
+    const linked = renderTrainerWithInitialProps({
+      initialCards: parseHand(MISTAKE_HAND),
+    });
+
+    expect(linked.queryByText(RESTORED_NOTICE)).toBeNull();
   });
 
   it("ends a choosing-phase drill when Back restores the same hand", async () => {

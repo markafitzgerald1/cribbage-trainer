@@ -37,16 +37,22 @@ const measureBoard = async (
       page.getByRole("checkbox").first().locator(".."),
     ),
     hand: await requireBoundingBox(page.getByText("Hand", exactTextMatch)),
+    roleLabel: await requireBoundingBox(
+      page.getByText("Dealer", exactTextMatch).locator(".."),
+    ),
     sort: await requireBoundingBox(page.getByRole("group", { name: "Sort" })),
   };
 };
 
 const measureBoardAtLargeFont = async (page: Page) => {
   const originalViewport = page.viewportSize() ?? phoneLandscapeViewport;
-  const largeFont = await page.addStyleTag({ content: LARGE_ROOT_FONT });
+  // Viewport changes can animate the card margins. Measure the settled layout.
+  const measurementStyles = await page.addStyleTag({
+    content: `${LARGE_ROOT_FONT} :root { --transition-duration: 0s; }`,
+  });
   const portrait = await measureBoard(page, phonePortraitViewport);
   const landscape = await measureBoard(page, phoneLandscapeViewport);
-  await largeFont.evaluate((style) => {
+  await measurementStyles.evaluate((style) => {
     style.parentNode?.removeChild(style);
   });
   await applyViewportSize(page, originalViewport);
@@ -62,8 +68,11 @@ test.describe("practice drill", () => {
     page,
   }) => {
     await page.goto("/?role=dealer");
-    const actions = page.getByRole("button", {
-      name: /^(?:Deal|Enter cards)$/u,
+    const actionName = /^(?:Deal|Enter cards)$/u;
+    const actions = page.getByRole("button", { name: actionName });
+    const visibleActions = page.locator("button").filter({
+      hasText: actionName,
+      visible: true,
     });
     const before = await measureBoardAtLargeFont(page);
     await expect(actions).toHaveCount(normalPlayActionCount);
@@ -71,6 +80,7 @@ test.describe("practice drill", () => {
     await startDrillOnFirstMistake(page);
 
     await expect(actions).toHaveCount(0);
+    await expect(visibleActions).toHaveCount(0);
     await expect(page.getByRole("checkbox").first()).toBeFocused();
     expect(await measureBoardAtLargeFont(page)).toEqual(before);
 
@@ -84,12 +94,17 @@ test.describe("practice drill", () => {
   }) => {
     await expect(page).toHaveURL(/[?&]hand=/u);
     const originalUrl = page.url();
+    const restoredParams = new URL(originalUrl).searchParams;
+    // Starting a drill clears the original hand's ownership marker.
+    restoredParams.delete("own");
     await startDrillOnFirstMistake(page);
     await expect(page).not.toHaveURL(originalUrl);
     const drillUrl = page.url();
 
     await page.goBack();
-    await expect(page).toHaveURL(originalUrl);
+    await expect(page).toHaveURL(
+      (url) => url.searchParams.toString() === restoredParams.toString(),
+    );
     await expect(page.getByText(restoredHandNotice)).toBeVisible();
 
     await page.goForward();
