@@ -56,15 +56,12 @@ const GRANULARITY_OPTIONS: {
   { label: "Month", value: "month" },
 ];
 
-const RANGE_OPTIONS = [
-  { label: "Last 100", value: "100" },
-  { label: "Last 500", value: "500" },
-  { label: "All", value: "all" },
-] as const;
-
 const PER_CENT = 100;
 
 const PERCENT_DECIMAL_PLACES = 1;
+
+const isRollingGranularity = (granularity: DiscardTrendGranularity): boolean =>
+  granularity === "rolling20" || granularity === "rolling50";
 
 const formatSkipRate = (decisions: number, skipped: number): string => {
   const handsFaced = decisions + skipped;
@@ -168,28 +165,6 @@ function renderBreakdownTable(
   );
 }
 
-function renderChartNotes(
-  visible: number,
-  total: number,
-  includesEarlierDecisions: boolean,
-): React.JSX.Element {
-  return (
-    <>
-      {visible < total ? (
-        <p className={classes.methodology}>
-          The chart shows the latest {visible} of {total} decisions.
-        </p>
-      ) : null}
-      {includesEarlierDecisions ? (
-        <p className={classes.methodology}>
-          The chart includes decisions from before the retained skipped-hand
-          history.
-        </p>
-      ) : null}
-    </>
-  );
-}
-
 export function DecisionQualityTrendDialog({
   initialGranularity = "rolling20",
   initialRoleFilter = "all",
@@ -204,6 +179,11 @@ export function DecisionQualityTrendDialog({
   const [roleFilter, setRoleFilter] =
     useState<CribRoleFilter>(initialRoleFilter);
   const [rollingRange, setRollingRange] = useState<RollingTrendRange>("100");
+  const changeRange = useCallback(
+    (event: React.ChangeEvent<HTMLSelectElement>) =>
+      setRollingRange(event.currentTarget.value as RollingTrendRange),
+    [],
+  );
 
   useCloseOnEscape(show, onClose);
 
@@ -244,13 +224,6 @@ export function DecisionQualityTrendDialog({
     [],
   );
 
-  const changeRange = useCallback(
-    (event: React.ChangeEvent<HTMLSelectElement>) => {
-      setRollingRange(event.currentTarget.value as RollingTrendRange);
-    },
-    [],
-  );
-
   if (!show) {
     return null;
   }
@@ -276,7 +249,7 @@ export function DecisionQualityTrendDialog({
   );
   const overallAvgLoss =
     totalDecisions > 0 ? formatNetLoss(totalLoss / totalDecisions) : "—";
-  const isRolling = granularity === "rolling20" || granularity === "rolling50";
+  const isRolling = isRollingGranularity(granularity);
   const chartDecisionCount = (trend.rollingMeans ?? trend.decisionPoints)
     .length;
   const chartTotal =
@@ -318,14 +291,9 @@ export function DecisionQualityTrendDialog({
                 onChange={changeRange}
                 value={rollingRange}
               >
-                {RANGE_OPTIONS.map(({ label, value }) => (
-                  <option
-                    key={value}
-                    value={value}
-                  >
-                    {label}
-                  </option>
-                ))}
+                <option value="100">Last 100</option>
+                <option value="500">Last 500</option>
+                <option value="all">All</option>
               </select>
             </label>
           ) : null}
@@ -394,13 +362,18 @@ export function DecisionQualityTrendDialog({
           totalDecisions={chartTotal}
         />
 
-        {isRolling
-          ? renderChartNotes(
-              chartDecisionCount,
-              chartTotal,
-              trend.chartIncludesEarlierDecisions,
-            )
-          : null}
+        {isRolling && chartDecisionCount < chartTotal ? (
+          <p className={classes.methodology}>
+            The chart shows the latest {chartDecisionCount} of {chartTotal}{" "}
+            decisions.
+          </p>
+        ) : null}
+        {trend.chartIncludesEarlierDecisions ? (
+          <p className={classes.methodology}>
+            The chart includes decisions from before the retained skipped-hand
+            history.
+          </p>
+        ) : null}
 
         {renderBreakdownTable(trend.buckets, showSkippedHands)}
       </section>

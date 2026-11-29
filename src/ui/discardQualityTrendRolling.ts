@@ -194,6 +194,36 @@ export function buildRollingMeanPoints(
   }));
 }
 
+export function buildWideRollingChart(
+  records: readonly DiscardDecisionRecord[],
+  batchSize: number | null,
+  {
+    comparableRecords,
+    isRetained,
+    range,
+  }: {
+    readonly comparableRecords: readonly DiscardDecisionRecord[];
+    readonly isRetained: boolean;
+    readonly range: RollingTrendRange;
+  },
+) {
+  if (batchSize === null || range === "100") {
+    return { chartIncludesEarlierDecisions: false, rollingMeans: null };
+  }
+  const rollingMeans = buildRollingMeanPoints(records, batchSize, {
+    isRetained,
+    range,
+  });
+  const [firstMean] = rollingMeans;
+  const comparable = new Set(comparableRecords);
+  const chartIncludesEarlierDecisions = firstMean
+    ? records
+        .slice(rollingWindowStartIndex(firstMean.ordinal - 1, batchSize))
+        .some((record) => !comparable.has(record))
+    : false;
+  return { chartIncludesEarlierDecisions, rollingMeans };
+}
+
 const NO_MASTERED_HAND_KEYS: ReadonlySet<string> = new Set();
 
 /*

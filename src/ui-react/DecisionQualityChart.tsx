@@ -288,23 +288,41 @@ function useRollingPlotWidth(observe: boolean) {
   useEffect(() => {
     const svg = chartRef.current;
     const Observer = window.ResizeObserver;
-    const observer =
-      observe && svg && Observer
-        ? new Observer((entries) => {
-            for (const {
-              contentRect: { width, height },
-            } of entries) {
-              const scale = Math.min(width / SVG_WIDTH, height / SVG_HEIGHT);
-              setPlotWidth(Math.floor(scale * PLOT_WIDTH));
-            }
-          })
-        : null;
-    if (observer && svg) {
+    let observer: ResizeObserver | null = null;
+    if (observe && svg && Observer) {
+      observer = new Observer((entries) => {
+        for (const {
+          contentRect: { width, height },
+        } of entries) {
+          const scale = Math.min(width / SVG_WIDTH, height / SVG_HEIGHT);
+          setPlotWidth(Math.floor(scale * PLOT_WIDTH));
+        }
+      });
       observer.observe(svg);
     }
     return () => observer?.disconnect();
   }, [observe]);
   return { chartRef, plotWidth };
+}
+
+function getRollingChartPoints(
+  granularity: DiscardTrendGranularity,
+  suppliedDecisionPoints: readonly DiscardDecisionPoint[],
+  rollingMeans: readonly RollingMeanPoint[] | null,
+) {
+  const isRolling = granularity === "rolling20" || granularity === "rolling50";
+  const isLineOnly = isRolling && rollingMeans !== null;
+  const decisionPoints = isLineOnly
+    ? EMPTY_DECISION_POINTS
+    : suppliedDecisionPoints;
+  const rollingPoints = rollingMeans ?? decisionPoints;
+  const hasDecisionPoints = isRolling && rollingPoints.length > 0;
+  return {
+    decisionPoints,
+    hasDecisionPoints,
+    hasRollingLine: hasDecisionPoints && isLineOnly,
+    rollingPoints,
+  };
 }
 
 export function DecisionQualityChart({
@@ -317,14 +335,8 @@ export function DecisionQualityChart({
   totalDecisions,
 }: DecisionQualityChartProps): React.JSX.Element {
   const chartId = useId();
-  const isRolling = granularity === "rolling20" || granularity === "rolling50";
-  const decisionPoints =
-    isRolling && rollingMeans !== null
-      ? EMPTY_DECISION_POINTS
-      : suppliedDecisionPoints;
-  const rollingPoints = rollingMeans ?? decisionPoints;
-  const hasDecisionPoints = isRolling && rollingPoints.length > 0;
-  const hasRollingLine = hasDecisionPoints && rollingMeans !== null;
+  const { decisionPoints, rollingPoints, hasDecisionPoints, hasRollingLine } =
+    getRollingChartPoints(granularity, suppliedDecisionPoints, rollingMeans);
   const {
     selectedPoint,
     handleChartActivate,
@@ -380,22 +392,9 @@ export function DecisionQualityChart({
     totalDecisions,
   });
 
-  const renderPlot = () => {
-    if (hasRollingLine) {
-      return renderRollingMeanLine(
-        plottedPoints,
-        rollingPoints.length,
-        maxLossY,
-      );
-    }
-    if (hasDecisionPoints) {
-      return renderRollingPlot(decisionPoints, maxLossY, {
-        granularity,
-        selectedRecencyAt: selectedPoint?.recencyAt ?? null,
-      });
-    }
-    return renderCalendarPlot(calendarPoints);
-  };
+  const rollingLine = hasRollingLine
+    ? renderRollingMeanLine(plottedPoints, rollingPoints.length, maxLossY)
+    : null;
 
   return (
     <div className={classes.container}>
@@ -415,7 +414,12 @@ export function DecisionQualityChart({
 
         {renderTicks(ticks)}
 
-        {renderPlot()}
+        {hasDecisionPoints && !hasRollingLine
+          ? renderRollingPlot(decisionPoints, maxLossY, {
+              granularity,
+              selectedRecencyAt: selectedPoint?.recencyAt ?? null,
+            })
+          : (rollingLine ?? renderCalendarPlot(calendarPoints))}
 
         {xLabels.map((xLabel) => (
           <text

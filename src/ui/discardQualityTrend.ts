@@ -3,12 +3,11 @@ import {
   type RollingMeanPoint,
   type RollingTrendRange,
   buildContinuousDecisionPoints,
-  buildRollingMeanPoints,
+  buildWideRollingChart,
   countRollingSkips,
   getRollingBatchSize,
   getRollingChunkSizes,
   masteredHandKeysOf,
-  rollingWindowStartIndex,
   sliceIndexedChunks,
   sortByTimestamp,
 } from "./discardQualityTrendRolling";
@@ -24,8 +23,8 @@ import { CribRole } from "../game/expectedCribPoints";
 import { isRecordedWithinNoise } from "./recordedAdmission";
 
 export { MAX_RECENT_DECISIONS } from "./discardQualityTrendRolling";
-export type { DiscardDecisionPoint } from "./discardQualityTrendRolling";
 export type {
+  DiscardDecisionPoint,
   RollingMeanPoint,
   RollingTrendRange,
 } from "./discardQualityTrendRolling";
@@ -403,39 +402,21 @@ const getRetainedSkips = (
     : [];
 };
 
-// A truncated skip log with no retained skips has no shared coverage.
-const getSkipHistoryStart = (tally: StoredTally, roleFilter: CribRoleFilter) =>
-  roleFilter === "all" && tally.lifetime.skippedHands > tally.skipped.length
-    ? (tally.skipped[0]?.at ?? Number.POSITIVE_INFINITY)
-    : null;
-
-interface WideRollingChartOptions {
-  readonly batchSize: number | null;
-  readonly isRetained: boolean;
-  readonly range: RollingTrendRange;
-  readonly skipHistoryStart: number | null;
-}
-
-const buildWideRollingChart = (
-  records: readonly DiscardDecisionRecord[],
-  { batchSize, isRetained, range, skipHistoryStart }: WideRollingChartOptions,
-) => {
-  if (batchSize === null || range === "100") {
-    return { chartIncludesEarlierDecisions: false, rollingMeans: null };
+const getRetainedAuthenticRecords = (
+  tally: StoredTally,
+  authenticRecords: readonly DiscardDecisionRecord[],
+  roleFilter: CribRoleFilter,
+): readonly DiscardDecisionRecord[] => {
+  if (
+    roleFilter !== "all" ||
+    tally.lifetime.skippedHands <= tally.skipped.length
+  ) {
+    return authenticRecords;
   }
-  const rollingMeans = buildRollingMeanPoints(records, batchSize, {
-    isRetained,
-    range,
-  });
-  const firstMean = rollingMeans[0] ?? null;
-  // Recording order can differ from wall-clock order after a clock change.
-  const chartIncludesEarlierDecisions =
-    firstMean !== null &&
-    skipHistoryStart !== null &&
-    records.findLastIndex((record) => record.at < skipHistoryStart) >=
-      rollingWindowStartIndex(firstMean.ordinal - 1, batchSize);
-
-  return { chartIncludesEarlierDecisions, rollingMeans };
+  const [oldestSkip] = tally.skipped;
+  return oldestSkip
+    ? authenticRecords.filter((record) => record.at >= oldestSkip.at)
+    : [];
 };
 
 export const computeDiscardQualityTrend = (
@@ -454,13 +435,15 @@ export const computeDiscardQualityTrend = (
   const hasTruncatedDecisionHistory =
     tally.lifetime.decisions >
     tally.records.filter((record) => !record.isPractice).length;
-  const skipHistoryStart = getSkipHistoryStart(tally, roleFilter);
   const hasTruncatedHistory =
-    hasTruncatedDecisionHistory || skipHistoryStart !== null;
-  const authenticRecords =
-    skipHistoryStart === null
-      ? allAuthenticRecords
-      : allAuthenticRecords.filter((record) => record.at >= skipHistoryStart);
+    hasTruncatedDecisionHistory ||
+    (roleFilter === "all" &&
+      tally.lifetime.skippedHands > tally.skipped.length);
+  const authenticRecords = getRetainedAuthenticRecords(
+    tally,
+    allAuthenticRecords,
+    roleFilter,
+  );
   const retainedSkips = getRetainedSkips(tally, hasTruncatedDecisionHistory);
 
   const buckets =
@@ -496,11 +479,10 @@ export const computeDiscardQualityTrend = (
 
   return {
     buckets,
-    ...buildWideRollingChart(allAuthenticRecords, {
-      batchSize,
+    ...buildWideRollingChart(allAuthenticRecords, batchSize, {
+      comparableRecords: authenticRecords,
       isRetained: hasTruncatedDecisionHistory,
       range: rollingRange,
-      skipHistoryStart,
     }),
     decisionPoints,
     earliestTimestamp: firstRecord ? firstRecord.at : null,
