@@ -3,6 +3,8 @@ import {
   applyViewportSize,
   constantHandQuery,
   phonePortraitViewport,
+  requireBoundingBox,
+  rightEdge,
 } from "./layoutMeasurements";
 import { DISCARD_TALLY_KEY_PREFIX } from "../src/ui/discardTallyKeyPrefix";
 import { LARGE_ROOT_FONT } from "./practiceDrillSetup";
@@ -200,8 +202,8 @@ test.describe("decision quality over time trend dialog", () => {
     await expect(chart.locator("circle, [data-decision-recency]")).toHaveCount(
       0,
     );
-    await expect(chart.getByText(/^(?:R)?#1$/u)).toBeVisible();
-    await expect(chart.getByText(/^(?:R)?#10000$/u)).toBeVisible();
+    await expect(chart.getByText("#1", { exact: true })).toBeVisible();
+    await expect(chart.getByText("#10000", { exact: true })).toBeVisible();
     await expect
       .poll(() =>
         chart.evaluate((svg) => {
@@ -264,7 +266,7 @@ test.describe("decision quality over time trend dialog", () => {
    * open, so a future spacing change could push a chip off screen with the
    * gate still green.
    */
-  test("keeps the trend filter chips reachable at a large device font", async ({
+  test("keeps the trend filters reachable at a large device font", async ({
     page,
   }) => {
     await applyViewportSize(page, phonePortraitViewport);
@@ -280,6 +282,13 @@ test.describe("decision quality over time trend dialog", () => {
       CRIB_ROLE_CHIP_COUNT,
     );
     const range = page.getByRole("combobox", { name: "Range" });
+    const modalBody = page
+      .getByRole("region", { name: "Decision quality over time" })
+      .locator("..");
+    const rangeBounds = await requireBoundingBox(range);
+    const bodyBounds = await requireBoundingBox(modalBody);
+    expect(rangeBounds.x).toBeGreaterThanOrEqual(bodyBounds.x);
+    expect(rightEdge(rangeBounds)).toBeLessThanOrEqual(rightEdge(bodyBounds));
     await range.scrollIntoViewIfNeeded();
     await expect(range).toBeInViewport({ ratio: 1 });
   });

@@ -309,7 +309,7 @@ function useRollingPlotWidth(observe: boolean) {
 
 export function DecisionQualityChart({
   buckets,
-  decisionPoints = EMPTY_DECISION_POINTS,
+  decisionPoints: suppliedDecisionPoints = EMPTY_DECISION_POINTS,
   granularity,
   onPracticeDecision = null,
   rollingMeans = null,
@@ -317,6 +317,14 @@ export function DecisionQualityChart({
   totalDecisions,
 }: DecisionQualityChartProps): React.JSX.Element {
   const chartId = useId();
+  const isRolling = granularity === "rolling20" || granularity === "rolling50";
+  const decisionPoints =
+    isRolling && rollingMeans !== null
+      ? EMPTY_DECISION_POINTS
+      : suppliedDecisionPoints;
+  const rollingPoints = rollingMeans ?? decisionPoints;
+  const hasDecisionPoints = isRolling && rollingPoints.length > 0;
+  const hasRollingLine = hasDecisionPoints && rollingMeans !== null;
   const {
     selectedPoint,
     handleChartActivate,
@@ -324,11 +332,7 @@ export function DecisionQualityChart({
     handlePracticeSelected,
   } = useDecisionSelection(chartId, decisionPoints, onPracticeDecision);
 
-  const isRolling = granularity === "rolling20" || granularity === "rolling50";
-  const rollingPoints = rollingMeans ?? decisionPoints;
-  const hasDecisionPoints = isRolling && rollingPoints.length > 0;
-  const lineOnly = hasDecisionPoints && rollingMeans !== null;
-  const { chartRef, plotWidth } = useRollingPlotWidth(lineOnly);
+  const { chartRef, plotWidth } = useRollingPlotWidth(hasRollingLine);
   const scoredBuckets = buckets.filter(
     (bucket) => bucket.meanExpectedPointsLoss !== null,
   );
@@ -350,10 +354,11 @@ export function DecisionQualityChart({
         // eslint-disable-next-line @typescript-eslint/no-non-null-assertion
         (bucket) => bucket.meanExpectedPointsLoss!,
       );
-  const highestLoss = Math.max(...allLosses, MIN_MAX_LOSS);
-  const { maxLossY, ticks } = createAdaptiveChartTicks(highestLoss);
+  const { maxLossY, ticks } = createAdaptiveChartTicks(
+    Math.max(...allLosses, MIN_MAX_LOSS),
+  );
   const calendarPoints = createChartPoints(buckets, granularity, maxLossY);
-  const plottedPoints = lineOnly
+  const plottedPoints = hasRollingLine
     ? thinRollingMeans(rollingPoints, plotWidth)
     : rollingPoints;
   const xLabels = hasDecisionPoints
@@ -376,7 +381,7 @@ export function DecisionQualityChart({
   });
 
   const renderPlot = () => {
-    if (lineOnly) {
+    if (hasRollingLine) {
       return renderRollingMeanLine(
         plottedPoints,
         rollingPoints.length,

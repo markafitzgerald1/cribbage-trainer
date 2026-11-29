@@ -6,6 +6,7 @@ import { type StoredTally, discardTallyKey } from "../ui/discardTally";
 import { describe, expect, it, jest } from "@jest/globals";
 import { fireEvent, render, within } from "@testing-library/react";
 import {
+  sequentialDecisions,
   storedTallyOf,
   testDecisionOf,
   withTruncatedSkipHistory,
@@ -397,6 +398,9 @@ const changeRange = (view: Rendered, value: string) =>
     target: { value },
   });
 
+const preSkipHistoryNote =
+  "The chart includes decisions from before the retained skipped-hand history.";
+
 describe("quality trend range", () => {
   it("shows older recorded decisions in All even if skipped history starts later", () => {
     const at = 1_700_000_000_000;
@@ -412,11 +416,28 @@ describe("quality trend range", () => {
     expect(getTrendChart(view)).toHaveAccessibleDescription(
       /^Trend chart with 1 decisions/u,
     );
-    expect(
-      view.getByText(
-        "The chart includes decisions from before the retained skipped-hand history.",
-      ),
-    ).toBeVisible();
+    expect(view.getByText(preSkipHistoryNote)).toBeVisible();
+  });
+
+  it("shows the skip-history note only when the chart or its averages use earlier decisions", () => {
+    const startAt = 1_700_000_000_000;
+    const records = sequentialDecisions(600, "range", { interval: 1, startAt });
+    const tally = withTruncatedSkipHistory(
+      storedTallyOf(records, [{ at: startAt + 52 }]),
+    );
+    const view = renderDialog({ tally });
+
+    changeRange(view, "500");
+
+    expect(getTrendChart(view)).toHaveAccessibleDescription(
+      /most recent 500 of 600/u,
+    );
+    expect(view.queryByText(preSkipHistoryNote)).toBeNull();
+
+    // The first plotted mean starts at decision #52 for Rolling 50.
+    clickRadio(view, "Rolling 50");
+
+    expect(view.getByText(preSkipHistoryNote)).toBeVisible();
   });
 
   it("has no chart for a wider range with only skipped hands", () => {

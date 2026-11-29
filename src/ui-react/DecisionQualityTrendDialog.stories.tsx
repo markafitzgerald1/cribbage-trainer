@@ -14,6 +14,7 @@ import dialogFixtures from "./DecisionQualityTrendDialog.test.common";
 const sampleTally = dialogFixtures.dialogTally(30);
 const cappedTally = dialogFixtures.cappedDialogTally();
 const practiceReadyTally = dialogFixtures.practiceReadyDialogTally();
+const longTally = dialogFixtures.dialogTally(620);
 
 const meta = {
   args: {
@@ -59,6 +60,34 @@ export const AtRecordCap: Story = {
       canvasElement,
       /retain up to 10,000 entries/iu,
     );
+  },
+};
+
+export const LongerRollingRanges: Story = {
+  args: {
+    tally: {
+      ...longTally,
+      lifetime: { ...longTally.lifetime, skippedHands: 2 },
+    },
+  },
+  play: async ({ canvas, userEvent }) => {
+    const range = canvas.getByRole("combobox", { name: "Range" });
+    const chart = canvas.getByRole("group", { name: /trend chart/u });
+    const skipNotice = /before the retained skipped-hand history/u;
+
+    await userEvent.selectOptions(range, "500");
+
+    await expect(chart).toHaveAccessibleDescription(/most recent 500 of 620/u);
+    await expect(within(chart).queryByRole("button")).not.toBeInTheDocument();
+    await expect(canvas.queryByText(skipNotice)).not.toBeInTheDocument();
+
+    await userEvent.selectOptions(range, "all");
+
+    await expect(chart).toHaveAccessibleDescription(
+      /620 decisions \(20-decision/u,
+    );
+    await expect(chart.querySelector("path")).toBeInTheDocument();
+    await expect(canvas.getByText(skipNotice)).toBeVisible();
   },
 };
 

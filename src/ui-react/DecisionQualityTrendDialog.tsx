@@ -171,7 +171,7 @@ function renderBreakdownTable(
 function renderChartNotes(
   visible: number,
   total: number,
-  summaryTotal: number,
+  includesEarlierDecisions: boolean,
 ): React.JSX.Element {
   return (
     <>
@@ -180,7 +180,7 @@ function renderChartNotes(
           The chart shows the latest {visible} of {total} decisions.
         </p>
       ) : null}
-      {total > summaryTotal ? (
+      {includesEarlierDecisions ? (
         <p className={classes.methodology}>
           The chart includes decisions from before the retained skipped-hand
           history.
@@ -395,7 +395,11 @@ export function DecisionQualityTrendDialog({
         />
 
         {isRolling
-          ? renderChartNotes(chartDecisionCount, chartTotal, totalDecisions)
+          ? renderChartNotes(
+              chartDecisionCount,
+              chartTotal,
+              trend.chartIncludesEarlierDecisions,
+            )
           : null}
 
         {renderBreakdownTable(trend.buckets, showSkippedHands)}

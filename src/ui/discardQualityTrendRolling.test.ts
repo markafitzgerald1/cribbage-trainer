@@ -8,8 +8,12 @@ import { describe, expect, it } from "@jest/globals";
 import {
   runTrend,
   sequentialDecisions,
+  storedTallyOf,
+  withTruncatedDecisionHistory,
+  withTruncatedSkipHistory,
 } from "./discardQualityTrend.test.common";
 import { MAX_RECORDS } from "./discardTally";
+import { computeDiscardQualityTrend } from "./discardQualityTrend";
 import { createTestPracticeRecord } from "./mistakeQueue.test.common";
 
 const masteredKeys = (...handKeys: string[]): ReadonlySet<string> =>
@@ -140,6 +144,22 @@ describe("buildContinuousDecisionPoints within-noise marking (#774)", () => {
 });
 
 describe("rolling chart range", () => {
+  it.each([
+    { isRetained: false, truncate: withTruncatedSkipHistory },
+    { isRetained: true, truncate: withTruncatedDecisionHistory },
+  ])(
+    "marks line ordinals as retained only when decision history is truncated ($isRetained)",
+    ({ isRetained, truncate }) => {
+      const tally = truncate(storedTallyOf(sequentialDecisions(1, "range")));
+      const trend = computeDiscardQualityTrend(tally, {
+        granularity: "rolling20",
+        rollingRange: "all",
+      });
+
+      expect(trend.rollingMeans?.[0]).toMatchObject({ isRetained, ordinal: 1 });
+    },
+  );
+
   it("keeps the full cap and uses earlier decisions to warm up Last 500", () => {
     const records = sequentialDecisions(MAX_RECORDS, "full").map(
       (record, index) => ({

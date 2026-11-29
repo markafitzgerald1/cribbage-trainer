@@ -40,6 +40,7 @@ describe("line-only rolling chart", () => {
     const view = render(
       <DecisionQualityChart
         buckets={[makeBucket("only", 0.5)]}
+        decisionPoints={[makeDecisionPoint(1, 10, 0.5)]}
         granularity="rolling20"
         rollingMeans={[makeDecisionPoint(1, 0.5, 0.5)]}
       />,

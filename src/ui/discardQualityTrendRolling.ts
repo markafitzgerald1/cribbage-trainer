@@ -156,12 +156,15 @@ export type RollingMeanPoint = Pick<
   "isRetained" | "ordinal" | "rollingMeanLoss" | "timestamp"
 >;
 
+export const rollingWindowStartIndex = (index: number, batchSize: number) =>
+  Math.max(0, index - batchSize + 1);
+
 function rollingMeanAt(
   records: readonly DiscardDecisionRecord[],
   index: number,
   batchSize: number,
 ): number {
-  const start = Math.max(0, index - batchSize + 1);
+  const start = rollingWindowStartIndex(index, batchSize);
   let totalLoss = 0;
   for (let cursor = start; cursor <= index; cursor += 1) {
     totalLoss += (records.at(cursor) as DiscardDecisionRecord)
