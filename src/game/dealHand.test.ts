@@ -1,4 +1,4 @@
-import { describe, expect, it } from "@jest/globals";
+import { describe, expect, it, jest } from "@jest/globals";
 import { parseHand, serializeHand } from "./Card";
 import { CARDS_PER_DEALT_HAND } from "./facts";
 import { dealHand } from "./dealHand";
@@ -56,5 +56,14 @@ describe("dealHand", () => {
 
     expect(serializeHand(dealHand(() => 0, deck))).toBe("AD,2H,3S,4C,5D,6H");
     expect(serializeHand(deck)).toBe(cards);
+  });
+
+  it("rejects a short deck before drawing any cards", () => {
+    const random = jest.fn(() => 0);
+
+    expect(() => dealHand(random, parseHand("AC,2C,3C,4C,5C"))).toThrow(
+      "At least six cards",
+    );
+    expect(random).not.toHaveBeenCalled();
   });
 });

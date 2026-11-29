@@ -8,6 +8,7 @@ import {
 import { DEALER, GO, PONE, RESET } from "./pegging";
 import { Rank, parseCard, parseHand, serializeHand } from "./Card";
 import { describe, expect, it, jest } from "@jest/globals";
+import { dealHand } from "./dealHand";
 import { parsePolicyShard } from "./pegPolicyShard";
 
 const deal = {
@@ -17,6 +18,13 @@ const deal = {
   playerSeat: DEALER,
 } as const;
 const discards = parseHand("2H,3H");
+const dealerBotDeal = {
+  botDiscard: parseHand("3D,4D"),
+  botKeep: parseHand("AH,AS,2H,2S"),
+  playerCards: parseHand("AC,AD,2C,2D,3C,4C"),
+  playerSeat: PONE,
+} as const;
+const dealerBotDiscards = parseHand("3C,4C");
 const botKey = "5_5_9_Q";
 const HEADER = [67, 80, 83, 49];
 const EMPTY_SHARD = parsePolicyShard(Uint8Array.from([...HEADER, 0, 0, 0, 0]));
@@ -64,6 +72,22 @@ const asPlaying = (state: Awaited<ReturnType<typeof advanceBotHand>>) => {
 };
 
 describe("one hand against the bot", () => {
+  it("keeps a changed starter out of the next independent deal", () => {
+    using random = jest.spyOn(Math, "random").mockReturnValue(0);
+    const { starter } = startBotHand(deal, discards);
+    const original = { ...starter };
+
+    try {
+      Object.assign(starter, parseCard("2C"));
+
+      expect(serializeHand(dealHand(() => 0))).toBe("AC,2C,3C,4C,5C,6C");
+    } finally {
+      Object.assign(starter, original);
+    }
+
+    expect(random).toHaveBeenCalledTimes(1);
+  });
+
   it.each([
     {
       crib: { flushes: 5, total: 12 },
@@ -176,6 +200,65 @@ describe("one hand against the bot", () => {
       expect(state.pegging.history).toStrictEqual([Rank.KING]);
     },
   );
+
+  it("uses dealer policy rows and counts the hand after the bot's last card", async () => {
+    using cryptoRandom = jest
+      .spyOn(crypto, "getRandomValues")
+      .mockReturnValue(Uint16Array.of(0));
+    const row = jest.fn(() => ({
+      counts: [1000, 0],
+      ranks: [Rank.ACE, Rank.TWO],
+      supported: true,
+    }));
+    const lookup = jest.fn<BotShardLookup>(() => ({
+      lookup: row,
+      rowCount: 2,
+    }));
+    const step = (state: PlayingBotHand, card: string) =>
+      advanceBotHand(asPlaying(play(state, card)), lookup);
+
+    const start = startBotHand(dealerBotDeal, dealerBotDiscards);
+    const first = asPlaying(await step(start, "AC"));
+    const second = asPlaying(await step(first, "AD"));
+    const third = asPlaying(await step(second, "2C"));
+    const result = await step(third, "2D");
+
+    expect(result).toMatchObject({
+      kind: "complete",
+      pegging: { finished: true, lastPlayer: DEALER, points: [12, 29] },
+    });
+    expect(lookup.mock.calls).toStrictEqual([
+      [DEALER, "A_A_2_2"],
+      [DEALER, "A_A_2_2"],
+    ]);
+    expect(row.mock.calls).toStrictEqual([[0x1], [0x111]]);
+    expect(cryptoRandom).toHaveBeenCalledTimes(2);
+  });
+
+  it.each([
+    {
+      lookup: jest
+        .fn<BotShardLookup>()
+        .mockRejectedValue(new Error("Shard read failed")),
+      message: "Shard read failed",
+    },
+    {
+      lookup: () => ({
+        lookup: () => ({
+          counts: [500, 500],
+          ranks: [Rank.ACE, Rank.THREE],
+          supported: true,
+        }),
+        rowCount: 1,
+      }),
+      message: "The stored menu or the draw does not fit this decision",
+    },
+  ])("rejects a bot step with: $message", async ({ lookup, message }) => {
+    const start = startBotHand(dealerBotDeal, dealerBotDiscards);
+    const state = asPlaying(play(start, "AC"));
+
+    await expect(advanceBotHand(state, lookup)).rejects.toThrow(message);
+  });
 
   it.each([
     { cards: [parseCard("2H")], name: "one card" },

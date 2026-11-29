@@ -98,7 +98,7 @@ export const startBotHand = (
     ),
     playerSeat: deal.playerSeat,
     plays: [],
-    starter,
+    starter: { ...starter },
   };
 };
 
