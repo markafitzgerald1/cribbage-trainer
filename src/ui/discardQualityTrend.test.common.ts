@@ -27,6 +27,7 @@ export const EMPTY_TREND: DiscardQualityTrend = {
   earliestTimestamp: null,
   isAtRecordCap: false,
   latestTimestamp: null,
+  rollingMeans: null,
   totalAuthenticDecisions: 0,
   totalSkippedHands: 0,
 };

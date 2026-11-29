@@ -1,6 +1,9 @@
 import {
   type DiscardDecisionPoint,
+  type RollingMeanPoint,
+  type RollingTrendRange,
   buildContinuousDecisionPoints,
+  buildRollingMeanPoints,
   countRollingSkips,
   getRollingBatchSize,
   getRollingChunkSizes,
@@ -21,6 +24,10 @@ import { isRecordedWithinNoise } from "./recordedAdmission";
 
 export { MAX_RECENT_DECISIONS } from "./discardQualityTrendRolling";
 export type { DiscardDecisionPoint } from "./discardQualityTrendRolling";
+export type {
+  RollingMeanPoint,
+  RollingTrendRange,
+} from "./discardQualityTrendRolling";
 export type TrendGranularity =
   "rolling20" | "rolling50" | "day" | "week" | "month";
 export type DiscardTrendGranularity = TrendGranularity;
@@ -43,12 +50,14 @@ export interface DiscardQualityTrend {
   readonly earliestTimestamp: number | null;
   readonly isAtRecordCap: boolean;
   readonly latestTimestamp: number | null;
+  readonly rollingMeans: readonly RollingMeanPoint[] | null;
   readonly totalAuthenticDecisions: number;
   readonly totalSkippedHands: number;
 }
 export interface DiscardQualityTrendOptions {
   readonly granularity: TrendGranularity;
   readonly roleFilter?: CribRoleFilter;
+  readonly rollingRange?: RollingTrendRange;
   readonly now?: number;
 }
 
@@ -413,7 +422,12 @@ export const computeDiscardQualityTrend = (
   tally: StoredTally,
   options: DiscardQualityTrendOptions,
 ): DiscardQualityTrend => {
-  const { granularity, roleFilter = "all", now = Date.now() } = options;
+  const {
+    granularity,
+    roleFilter = "all",
+    rollingRange = "100",
+    now = Date.now(),
+  } = options;
   const allAuthenticRecords = tally.records.filter(
     (record) => !record.isPractice && matchesRole(record, roleFilter),
   );
@@ -452,13 +466,19 @@ export const computeDiscardQualityTrend = (
     granularity === "rolling20" || granularity === "rolling50"
       ? getRollingBatchSize(granularity)
       : null;
-  const masteredHandKeys = masteredHandKeysOf(tally.practice);
   const decisionPoints =
-    batchSize === null
+    batchSize === null || rollingRange !== "100"
       ? []
       : buildContinuousDecisionPoints(authenticRecords, batchSize, {
           isRetained: hasTruncatedHistory,
-          masteredHandKeys,
+          masteredHandKeys: masteredHandKeysOf(tally.practice),
+        });
+  const rollingMeans =
+    batchSize === null || rollingRange === "100"
+      ? null
+      : buildRollingMeanPoints(allAuthenticRecords, batchSize, {
+          isRetained: hasTruncatedDecisionHistory,
+          range: rollingRange,
         });
 
   const [firstRecord] = authenticRecords;
@@ -473,6 +493,7 @@ export const computeDiscardQualityTrend = (
       tally.records.length >= MAX_RECORDS ||
       (roleFilter === "all" && tally.skipped.length >= MAX_RECORDS),
     latestTimestamp: lastRecord ? lastRecord.at : null,
+    rollingMeans,
     totalAuthenticDecisions: authenticRecords.length,
     totalSkippedHands: roleFilter === "all" ? retainedSkips.length : 0,
   };

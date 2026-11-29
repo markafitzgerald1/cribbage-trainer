@@ -11,6 +11,8 @@ export const ROLLING_TWENTY = 20;
 export const ROLLING_FIFTY = 50;
 export const MAX_RECENT_DECISIONS = 100;
 
+export type RollingTrendRange = "100" | "500" | "all";
+
 export const getRollingBatchSize = (
   granularity: "rolling20" | "rolling50",
 ): number => (granularity === "rolling20" ? ROLLING_TWENTY : ROLLING_FIFTY);
@@ -149,6 +151,46 @@ export interface DiscardDecisionPoint {
   readonly timestamp: number;
 }
 
+export type RollingMeanPoint = Pick<
+  DiscardDecisionPoint,
+  "isRetained" | "ordinal" | "rollingMeanLoss" | "timestamp"
+>;
+
+function rollingMeanAt(
+  records: readonly DiscardDecisionRecord[],
+  index: number,
+  batchSize: number,
+): number {
+  const start = Math.max(0, index - batchSize + 1);
+  let totalLoss = 0;
+  for (let cursor = start; cursor <= index; cursor += 1) {
+    totalLoss += (records.at(cursor) as DiscardDecisionRecord)
+      .expectedPointsLoss;
+  }
+  return totalLoss / (index - start + 1);
+}
+
+export function buildRollingMeanPoints(
+  records: readonly DiscardDecisionRecord[],
+  batchSize: number,
+  {
+    isRetained,
+    range,
+  }: {
+    readonly isRetained: boolean;
+    readonly range: Exclude<RollingTrendRange, "100">;
+  },
+): readonly RollingMeanPoint[] {
+  const start =
+    range === "all" ? 0 : Math.max(0, records.length - Number(range));
+  return records.slice(start).map((record, index) => ({
+    isRetained,
+    ordinal: start + index + 1,
+    rollingMeanLoss: rollingMeanAt(records, start + index, batchSize),
+    timestamp: record.at,
+  }));
+}
+
 const NO_MASTERED_HAND_KEYS: ReadonlySet<string> = new Set();
 
 /*
@@ -188,13 +230,6 @@ export function buildContinuousDecisionPoints(
 
   return recentRecords.map((record, index) => {
     const globalIndex = startIndex + index;
-    const windowStart = Math.max(0, globalIndex - batchSize + 1);
-    const window = records.slice(windowStart, globalIndex + 1);
-    const totalLoss = window.reduce(
-      (sum, item) => sum + item.expectedPointsLoss,
-      0,
-    );
-    const rollingMeanLoss = totalLoss / window.length;
 
     return {
       discardKey: record.discardKey,
@@ -209,7 +244,7 @@ export function buildContinuousDecisionPoints(
       isWithinNoise: isRecordedWithinNoise(record),
       ordinal: globalIndex + 1,
       recencyAt: record.recencyAt ?? record.at,
-      rollingMeanLoss,
+      rollingMeanLoss: rollingMeanAt(records, globalIndex, batchSize),
       tableIdentity: record.tableIdentity ?? null,
       timestamp: record.at,
     };

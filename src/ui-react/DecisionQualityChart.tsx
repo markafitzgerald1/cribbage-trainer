@@ -4,11 +4,13 @@ import type {
   DiscardDecisionPoint,
   DiscardPeriodBucket,
   DiscardTrendGranularity,
+  RollingMeanPoint,
 } from "../ui/discardQualityTrend";
 import {
   MARGIN_TOP,
   MIN_MAX_LOSS,
   PLOT_HEIGHT,
+  PLOT_WIDTH,
   SVG_HEIGHT,
   SVG_WIDTH,
   X_LABEL_OFFSET_Y,
@@ -17,11 +19,13 @@ import {
   createRollingXAxisLabels,
   createXAxisLabels,
   getLatestLoss,
+  thinRollingMeans,
 } from "./decisionQualityChartLayout";
-import React, { useCallback, useEffect, useId, useState } from "react";
+import React, { useCallback, useEffect, useId, useRef, useState } from "react";
 import {
   buildChartDescription,
   renderCalendarPlot,
+  renderRollingMeanLine,
   renderRollingPlot,
   renderTicks,
 } from "./decisionQualityChartMarkers";
@@ -49,6 +53,7 @@ export interface DecisionQualityChartProps {
   readonly granularity: DiscardTrendGranularity;
   // Starts a drill on the tapped mistake's hand; null hides the detail panel's practice button.
   readonly onPracticeDecision?: PracticeDecisionHandler;
+  readonly rollingMeans?: readonly RollingMeanPoint[] | null;
   // The card order the rest of the app is using, so the detail panel's cards match the board.
   readonly sortOrder?: SortOrder;
   readonly totalDecisions?: number | null;
@@ -277,11 +282,37 @@ function useDecisionSelection(
   };
 }
 
+function useRollingPlotWidth(observe: boolean) {
+  const chartRef = useRef<SVGSVGElement>(null);
+  const [plotWidth, setPlotWidth] = useState(PLOT_WIDTH);
+  useEffect(() => {
+    const svg = chartRef.current;
+    const Observer = window.ResizeObserver;
+    const observer =
+      observe && svg && Observer
+        ? new Observer((entries) => {
+            for (const {
+              contentRect: { width, height },
+            } of entries) {
+              const scale = Math.min(width / SVG_WIDTH, height / SVG_HEIGHT);
+              setPlotWidth(Math.floor(scale * PLOT_WIDTH));
+            }
+          })
+        : null;
+    if (observer && svg) {
+      observer.observe(svg);
+    }
+    return () => observer?.disconnect();
+  }, [observe]);
+  return { chartRef, plotWidth };
+}
+
 export function DecisionQualityChart({
   buckets,
   decisionPoints = EMPTY_DECISION_POINTS,
   granularity,
   onPracticeDecision = null,
+  rollingMeans = null,
   sortOrder = SortOrder.DealOrder,
   totalDecisions,
 }: DecisionQualityChartProps): React.JSX.Element {
@@ -294,15 +325,15 @@ export function DecisionQualityChart({
   } = useDecisionSelection(chartId, decisionPoints, onPracticeDecision);
 
   const isRolling = granularity === "rolling20" || granularity === "rolling50";
-  const hasDecisionPoints = isRolling && decisionPoints.length > 0;
+  const rollingPoints = rollingMeans ?? decisionPoints;
+  const hasDecisionPoints = isRolling && rollingPoints.length > 0;
+  const lineOnly = hasDecisionPoints && rollingMeans !== null;
+  const { chartRef, plotWidth } = useRollingPlotWidth(lineOnly);
   const scoredBuckets = buckets.filter(
     (bucket) => bucket.meanExpectedPointsLoss !== null,
   );
 
-  if (
-    buckets.length === 0 ||
-    (!hasDecisionPoints && scoredBuckets.length === 0)
-  ) {
+  if (!hasDecisionPoints && scoredBuckets.length === 0) {
     return (
       <div className={classes.empty}>
         No discard decisions recorded yet for this view.
@@ -311,9 +342,10 @@ export function DecisionQualityChart({
   }
 
   const allLosses = hasDecisionPoints
-    ? decisionPoints.map((point) =>
-        Math.max(point.expectedPointsLoss, point.rollingMeanLoss),
-      )
+    ? [
+        ...rollingPoints.map((point) => point.rollingMeanLoss),
+        ...decisionPoints.map((point) => point.expectedPointsLoss),
+      ]
     : scoredBuckets.map(
         // eslint-disable-next-line @typescript-eslint/no-non-null-assertion
         (bucket) => bucket.meanExpectedPointsLoss!,
@@ -321,24 +353,44 @@ export function DecisionQualityChart({
   const highestLoss = Math.max(...allLosses, MIN_MAX_LOSS);
   const { maxLossY, ticks } = createAdaptiveChartTicks(highestLoss);
   const calendarPoints = createChartPoints(buckets, granularity, maxLossY);
+  const plottedPoints = lineOnly
+    ? thinRollingMeans(rollingPoints, plotWidth)
+    : rollingPoints;
   const xLabels = hasDecisionPoints
-    ? createRollingXAxisLabels(decisionPoints)
+    ? createRollingXAxisLabels(plottedPoints, rollingPoints.length)
     : createXAxisLabels(buckets, granularity);
 
   const latestLoss = hasDecisionPoints
     ? // eslint-disable-next-line @typescript-eslint/no-non-null-assertion
-      decisionPoints[decisionPoints.length - 1]!.rollingMeanLoss
+      rollingPoints[rollingPoints.length - 1]!.rollingMeanLoss
     : getLatestLoss(calendarPoints);
 
   const chartDesc = buildChartDescription({
     buckets,
-    decisionPoints,
+    decisionPoints: rollingPoints,
     granularity,
     hasDecisionPoints,
     latestLoss,
     scoredBuckets,
     totalDecisions,
   });
+
+  const renderPlot = () => {
+    if (lineOnly) {
+      return renderRollingMeanLine(
+        plottedPoints,
+        rollingPoints.length,
+        maxLossY,
+      );
+    }
+    if (hasDecisionPoints) {
+      return renderRollingPlot(decisionPoints, maxLossY, {
+        granularity,
+        selectedRecencyAt: selectedPoint?.recencyAt ?? null,
+      });
+    }
+    return renderCalendarPlot(calendarPoints);
+  };
 
   return (
     <div className={classes.container}>
@@ -349,6 +401,7 @@ export function DecisionQualityChart({
         id={chartId}
         onClick={handleChartActivate}
         onKeyDown={handleChartActivate}
+        ref={chartRef}
         // Not role="img": a screen reader then ignores everything inside, including the marker buttons that take focus.
         role="group"
         viewBox={`0 0 ${SVG_WIDTH} ${SVG_HEIGHT}`}
@@ -357,12 +410,7 @@ export function DecisionQualityChart({
 
         {renderTicks(ticks)}
 
-        {hasDecisionPoints
-          ? renderRollingPlot(decisionPoints, maxLossY, {
-              granularity,
-              selectedRecencyAt: selectedPoint?.recencyAt ?? null,
-            })
-          : renderCalendarPlot(calendarPoints)}
+        {renderPlot()}
 
         {xLabels.map((xLabel) => (
           <text
@@ -390,6 +438,7 @@ export function DecisionQualityChart({
 DecisionQualityChart.defaultProps = {
   decisionPoints: EMPTY_DECISION_POINTS,
   onPracticeDecision: null,
+  rollingMeans: null,
   sortOrder: SortOrder.DealOrder,
   totalDecisions: null,
 };
