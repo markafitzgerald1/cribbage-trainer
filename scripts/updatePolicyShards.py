@@ -1,7 +1,7 @@
 """Verify and install the published pegging policy shard ZIP."""
 
 import hashlib
-from http.client import HTTPException
+from http.client import HTTPConnection, HTTPException
 from io import BytesIO
 import json
 from os import environ
@@ -12,7 +12,7 @@ from shutil import rmtree
 from sys import argv
 from tempfile import TemporaryDirectory, mkdtemp
 from urllib.parse import urlsplit
-from urllib.request import HTTPRedirectHandler, build_opener
+from urllib.request import HTTPRedirectHandler, Request, build_opener
 from zipfile import ZipFile
 
 TAG = "pegging-policy-shards"
@@ -34,6 +34,17 @@ INDEX_NAME = "shards.json"
 def require_https(url):
     if not isinstance(url, str) or (parts := urlsplit(url)).scheme != "https" or not parts.hostname:
         raise ValueError("Policy downloads require HTTPS")
+    request = Request(url)
+    if request.type != "https" or not request.host:
+        raise ValueError("Policy downloads require a valid HTTPS URL")
+    try:
+        connection = HTTPConnection(request.host)
+        connection.putrequest("GET", request.selector, skip_host=True)  # Buffers without connecting.
+        connection.putheader("Host", request.host)
+    except (HTTPException, UnicodeError) as error:
+        raise ValueError(f"Invalid HTTPS policy URL: {error}") from error
+    if not 0 <= connection.port <= 65535:
+        raise ValueError("Invalid HTTPS policy URL port")
 
 
 class HTTPSRedirectHandler(HTTPRedirectHandler):
@@ -81,13 +92,6 @@ def verified_files(read, names, index_digest):
     return files
 
 
-def download_shards(pin):
-    zip_bytes = download(pin["url"])
-    check_digest(zip_bytes, pin["zip_sha256"], "Policy ZIP")
-    with ZipFile(BytesIO(zip_bytes)) as archive:
-        return verified_files(archive.read, archive.namelist(), pin["index_sha256"])
-
-
 def install(files, output, staging_root):
     output.parent.mkdir(parents=True, exist_ok=True)
     temporary = Path(mkdtemp(dir=staging_root, prefix=STAGING_PREFIX))
@@ -116,9 +120,7 @@ def install(files, output, staging_root):
 
 def release_pin():
     release = json.loads(download(RELEASE_URL))
-    index_pins = re.findall(
-        rf"^shards\.json SHA-256: ({DIGEST})\r?$", release["body"], re.MULTILINE
-    )
+    index_pins = re.findall(rf"^shards\.json SHA-256: ({DIGEST})\r?$", release["body"], re.MULTILINE)
     if release["draft"] or release["prerelease"] or len(index_pins) != 1:
         raise ValueError("Expected the published policy ZIP and one index checksum")
 
@@ -167,7 +169,10 @@ def install_pin(pin, output, reuse=False):
             return len(files) - 1
         except (OSError, ValueError):
             pass
-    files = download_shards(pin)
+    zip_bytes = download(pin["url"])
+    check_digest(zip_bytes, pin["zip_sha256"], "Policy ZIP")
+    with ZipFile(BytesIO(zip_bytes)) as archive:
+        files = verified_files(archive.read, archive.namelist(), index_digest)
     install(files, target, output.parent.parent)
     print(f"Installed {len(files) - 1} verified policy shards in {target}")
     return len(files) - 1

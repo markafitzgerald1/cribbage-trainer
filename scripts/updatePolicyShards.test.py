@@ -332,6 +332,14 @@ class PolicyUpdaterTest(unittest.TestCase):
         for field, value, message in (
             ("url", "http://example.com/policy.zip", "HTTPS"),
             ("url", "https:///policy.zip", "HTTPS"),
+            ("url", "https://example.com:abc/x.zip", "HTTPS"),
+            ("url", "https://example.com:65536/x.zip", "HTTPS"),
+            ("url", "https://example.com/bad path.zip", "HTTPS"),
+            ("url", "https://example.com/é.zip", "HTTPS"),
+            ("url", "https://\u96ea.example/x.zip", "HTTPS"),
+            ("url", "https://bad%20host.example/x.zip", "HTTPS"),
+            ("url", "\x00https://example.com/x.zip", "HTTPS"),
+            ("url", "https:/\t/example.com/x.zip", "HTTPS"),
             ("url", None, "HTTPS"),
             ("index_sha256", None, "index_sha256"),
             ("index_sha256", "invalid", "index_sha256"),
@@ -344,7 +352,7 @@ class PolicyUpdaterTest(unittest.TestCase):
                     del invalid[field]
                 self.pin.write_text(json.dumps(invalid), encoding="utf-8")
                 with patch.dict(environ, {"GITHUB_ENV": str(env_file)}), patch(
-                    "updatePolicyShards.download"
+                    "updatePolicyShards.download", side_effect=AssertionError("Unexpected download")
                 ) as fetch:
                     for preview in (False, True):
                         with self.assertRaisesRegex(ValueError, message):
