@@ -25,6 +25,43 @@ const mockShardFetch = () =>
   jest.spyOn(globalThis, "fetch").mockImplementation(fetchShardResponse);
 
 describe("policy shard loader", () => {
+  it("parses a body already decoded by fetch when the server uses Content-Encoding", async () => {
+    expect.hasAssertions();
+
+    using requests = mockShardFetch().mockResolvedValueOnce(
+      new Response(Uint8Array.from(OPENING_ROW), {
+        headers: { "Content-Encoding": "gzip" },
+      }),
+    );
+    const lookup = createPolicyShardLoader()(PONE_KEEP, DEALER_KEEP);
+
+    expect((await lookup(PONE, PONE_KEEP))?.lookup(0)?.counts).toStrictEqual([
+      1000, 0,
+    ]);
+    expect(requests).toHaveBeenCalledTimes(1);
+  });
+
+  it("uses the build-time shard URL for a preview sharing production files", async () => {
+    expect.hasAssertions();
+
+    using requests = mockShardFetch();
+    const environment = jest.replaceProperty(process, "env", {
+      ...process.env,
+      VITE_POLICY_SHARDS_URL:
+        "/cribbage-trainer/pegging-policy-shards/version/",
+    });
+    try {
+      const lookup = createPolicyShardLoader()(PONE_KEEP, DEALER_KEEP);
+      await lookup(PONE, PONE_KEEP);
+    } finally {
+      environment.restore();
+    }
+
+    expect(requests.mock.lastCall?.[0]).toBe(
+      "/cribbage-trainer/pegging-policy-shards/version/pone/A_2_3_4.bin.gz",
+    );
+  });
+
   it("fetches only requested seat and keep pairs and shares their cached results", async () => {
     expect.hasAssertions();
 
@@ -73,7 +110,10 @@ describe("policy shard loader", () => {
       () => Promise.resolve(new Response(compressedBody(), { status: 404 })),
     ],
     ["missing body", () => Promise.resolve(new Response(null))],
-    ["invalid gzip", () => Promise.resolve(new Response("invalid gzip"))],
+    [
+      "invalid gzip",
+      () => Promise.resolve(new Response(Uint8Array.of(0x1f, 0x8b, 0))),
+    ],
     [
       "invalid payload",
       () => Promise.resolve(new Response(compressedBody(Uint8Array.of(0)))),

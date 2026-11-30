@@ -114,13 +114,18 @@ on build success via [GitHub Action Workflow](https://github.com/markafitzgerald
 - Serve the dev app server over HTTPS, reachable from other devices on your
   network: `npm run start:https` (see below)
 
-### Refresh pegging policy shards
+### Install pegging policy shards
 
-With Python 3 installed, run `npm run table:update:policy` after the simulator
-publishes the [rolling policy release](https://github.com/markafitzgerald1/simulate-cribbage-games/releases/tag/pegging-policy-shards).
-It verifies the ZIP, index and shard checksums before replacing the policy
-files in `src/public/pegging-policy-shards`. Run `npm run test:policy-shards`
-to exercise the updater with synthetic data.
+With Python 3 installed, run `npm run policy:install` before starting the dev
+server or building a local preview. It reads `src/policy-shards.json`, verifies
+the pinned archive and its shards, and skips the download when the local copy
+passes verification. `npm run clean` keeps the downloaded shards.
+`npm run policy:clean` removes them and any leftover staging directories.
+
+`npm run table:update:policy` installs the current ZIP from the simulator's
+[rolling policy release](https://github.com/markafitzgerald1/simulate-cribbage-games/releases/tag/pegging-policy-shards)
+and updates the pin for review. `npm run test:policy-shards` tests the installer
+and updater with synthetic data.
 
 ### Reach the dev server from a phone
 

@@ -559,13 +559,16 @@
   after a dropped connection. `tests-e2e/openingPlays.spec.ts` times the
   request against the toggle's click, so keep the file off every eager path.
 
-## Pegging policy shards (not yet vendored)
+## Pegging policy shards
 
 - The bot seat and post-hand review of #910 read the CFR pegging policy as
   one shard per seat and original four-card keep, whose contract is
-  `simulate-cribbage-games` `docs/policy-shards.md`. Until a shard set is
-  published there, nothing may vendor one here (the vendored-table rule
-  above), so `src/game/pegPolicyShard.ts` is tested on synthetic bytes only.
+  `simulate-cribbage-games` `docs/policy-shards.md`. The tracked pin identifies
+  the published ZIP and index. The installer stages outside Vite's public
+  directory and exposes a complete verified version in one rename. Vite dev
+  and local preview can set `Content-Encoding: gzip` for the same bytes that
+  a static host serves as a file, so the loader checks the fetched bytes for
+  gzip magic before decompressing.
 - **A shard is indexed by the solver's own event history, so
   `src/game/pegging.ts` must replay its rules exactly** — not merely score
   cribbage correctly. A seat with no cards left still says go, once per

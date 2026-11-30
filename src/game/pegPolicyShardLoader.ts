@@ -3,6 +3,8 @@ import { type PolicyShard, parsePolicyShard } from "./pegPolicyShard";
 import type { BotShardLookup } from "./botHand";
 
 const HAND_KEY = /^[A2-9TJQK](?:_[A2-9TJQK]){3}$/u;
+const GZIP_FIRST_BYTE = 0x1f;
+const GZIP_SECOND_BYTE = 0x8b;
 
 const fetchShard = async (
   url: string,
@@ -16,12 +18,20 @@ const fetchShard = async (
   if (!response.ok || response.body === null) {
     return null;
   }
-  const stream = response.body.pipeThrough(new DecompressionStream("gzip"), {
-    signal,
-  });
+  const stream = response.body.pipeThrough(new TransformStream(), { signal });
   const payload = await new Response(stream).arrayBuffer();
+  const bytes = new Uint8Array(payload);
+  // Fetch may already have decoded a server's Content-Encoding.
+  if (bytes[0] !== GZIP_FIRST_BYTE || bytes[1] !== GZIP_SECOND_BYTE) {
+    signal.throwIfAborted();
+    return parsePolicyShard(bytes);
+  }
+  const decoded = new Blob([payload])
+    .stream()
+    .pipeThrough(new DecompressionStream("gzip"), { signal });
+  const decompressed = await new Response(decoded).arrayBuffer();
   signal.throwIfAborted();
-  return parsePolicyShard(new Uint8Array(payload));
+  return parsePolicyShard(new Uint8Array(decompressed));
 };
 
 interface ShardRequest {
@@ -34,7 +44,8 @@ interface ShardRequest {
  * invalidates the old lookup and drops both parsed shards.
  */
 export const createPolicyShardLoader = (
-  baseUrl = `${import.meta.env.BASE_URL}pegging-policy-shards/`,
+  baseUrl = import.meta.env.VITE_POLICY_SHARDS_URL ??
+    `${import.meta.env.BASE_URL}pegging-policy-shards/`,
 ): ((poneKey: string, dealerKey: string) => BotShardLookup) => {
   let stopPrevious: (() => void) | null = null;
 

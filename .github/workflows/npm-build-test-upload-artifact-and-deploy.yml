@@ -374,33 +374,15 @@ jobs:
       - name: Test the policy shard updater with the runner's Python 3
         run: npm run test:policy-shards
 
-      - name: Cache build outputs (dist directory)
-        id: cache-dist
-        uses: actions/cache@v5
-        with:
-          path: dist
-          key: ${{ runner.os }}-dist-${{ hashFiles(
-            'package-lock.json',
-            '.nvmrc',
-            'src/**/*',
-            'styles.d.ts',
-            '.storybook/main.ts',
-            '.storybook/preview.ts',
-            'vite.config.mjs',
-            'tsconfig.json',
-            'babel.config.json'
-            ) }}
-          restore-keys: |
-            ${{ runner.os }}-dist-
+      - name: Install pinned pegging policy shards
+        run: npm run policy:install
 
       - name: Build web application bundles
-        if: steps.cache-dist.outputs.cache-hit != 'true'
         run: npm run build
         env:
           VITE_GOOGLE_ANALYTICS_MEASUREMENT_ID: ${{ vars.VITE_GOOGLE_ANALYTICS_MEASUREMENT_ID }}
 
       - name: Build static Storybook site
-        if: steps.cache-dist.outputs.cache-hit != 'true'
         run: npm run storybook:build
 
       # Merged PRs get no close-event cleanup (it would race this very
@@ -506,6 +488,9 @@ jobs:
 
       - name: Install dependencies
         run: npm clean-install
+
+      - name: Reuse production shards or install pinned shards for this preview
+        run: npm run policy:install -- --preview
 
       - name: Build web application bundle for this preview
         run: npm run build

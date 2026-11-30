@@ -1,3 +1,4 @@
+import { existsSync, readFileSync } from "node:fs";
 import basicSsl from "@vitejs/plugin-basic-ssl";
 import { fileURLToPath } from "node:url";
 import path from "node:path";
@@ -17,12 +18,17 @@ const dirname = path.dirname(fileURLToPath(import.meta.url));
  * from a phone.
  */
 const devHttps = process.env.DEV_HTTPS === "1";
+const base = process.env.PAGES_BASE_PATH ?? "/cribbage-trainer";
+const policyPin = path.join(dirname, "src/policy-shards.json");
+const policyVersion = existsSync(policyPin)
+  ? `${JSON.parse(readFileSync(policyPin, "utf8")).index_sha256}/`
+  : "";
 
 // More info at: https://storybook.js.org/docs/writing-tests/integrations/vitest-addon
 export default {
   // Overridden for PR preview deploys, which publish under
   // /cribbage-trainer/pr/<number>/ (see .github/workflows).
-  base: process.env.PAGES_BASE_PATH ?? "/cribbage-trainer",
+  base,
   build: {
     emptyOutDir: true,
     outDir: "../dist",
@@ -31,6 +37,12 @@ export default {
     modules: {
       localsConvention: "camelCase",
     },
+  },
+  define: {
+    "import.meta.env.VITE_POLICY_SHARDS_URL": JSON.stringify(
+      process.env.VITE_POLICY_SHARDS_URL ??
+        `${base.replace(/\/$/u, "")}/pegging-policy-shards/${policyVersion}`,
+    ),
   },
   plugins: [tableIdentityPlugin(), ...(devHttps ? [basicSsl()] : [])],
   root: "./src",

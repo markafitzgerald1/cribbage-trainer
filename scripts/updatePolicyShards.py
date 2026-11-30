@@ -3,23 +3,29 @@
 import hashlib
 from io import BytesIO
 import json
+from os import environ
 from os.path import lexists
 from pathlib import Path
 import re
 from shutil import rmtree
-from tempfile import mkdtemp
+from sys import argv
+from tempfile import TemporaryDirectory, mkdtemp
 from urllib.parse import urlsplit
 from urllib.request import HTTPRedirectHandler, build_opener
 from zipfile import ZipFile
 
 TAG = "pegging-policy-shards"
-ASSET = f"{TAG}.zip"
 RELEASE_URL = (
     "https://api.github.com/repos/markafitzgerald1/simulate-cribbage-games"
     f"/releases/tags/{TAG}"
 )
-OUTPUT = Path(__file__).resolve().parents[1] / "src" / "public" / TAG
+SOURCE = Path(__file__).resolve().parents[1] / "src"
+OUTPUT = SOURCE / "public" / TAG
+PIN = SOURCE / "policy-shards.json"
+PRODUCTION_URL = "https://markafitzgerald1.github.io/cribbage-trainer"
+STAGING_PREFIX = f".{TAG}-"
 DIGEST = r"[0-9a-f]{64}"
+ASSET_NAME = rf"{TAG}-({DIGEST})(?:-[1-9][0-9]*)?\.zip"
 SHARD_PATH = r"(pone|dealer)/[A2-9TJQK](?:_[A2-9TJQK]){3}\.bin\.gz"
 INDEX_NAME = "shards.json"
 
@@ -46,38 +52,44 @@ def check_digest(data, digest, name):
         raise ValueError(f"{name} SHA-256 mismatch")
 
 
-def verified_files(zip_bytes, index_digest):
+def verified_files(read, names, index_digest):
+    index_bytes = read(INDEX_NAME)
+    check_digest(index_bytes, index_digest, INDEX_NAME)
+    index = json.loads(index_bytes)
+    if (
+        index["schema"] != "pegging-policy-shards.v1"
+        or index["probability_denominator"] != 1000
+        or not isinstance(index["shards"], list)
+        or not index["shards"]
+    ):
+        raise ValueError("Expected a nonempty pegging-policy-shards.v1 index")
+
+    files = {INDEX_NAME: index_bytes}
+    for shard in index["shards"]:
+        name = shard["file"]
+        if not re.fullmatch(SHARD_PATH, name) or name in files:
+            raise ValueError(f"Invalid or duplicate shard path: {name}")
+        data = read(name)
+        check_digest(data, shard["sha256"], name)
+        if len(data) != shard["bytes"]:
+            raise ValueError(f"{name} byte count mismatch")
+        files[name] = data
+
+    if sorted(names) != sorted(files):
+        raise ValueError("Policy files do not match the shard index")
+    return files
+
+
+def download_shards(pin):
+    zip_bytes = download(pin["url"])
+    check_digest(zip_bytes, pin["zip_sha256"], "Policy ZIP")
     with ZipFile(BytesIO(zip_bytes)) as archive:
-        index_bytes = archive.read(INDEX_NAME)
-        check_digest(index_bytes, index_digest, INDEX_NAME)
-        index = json.loads(index_bytes)
-        if (
-            index["schema"] != "pegging-policy-shards.v1"
-            or index["probability_denominator"] != 1000
-            or not isinstance(index["shards"], list)
-            or not index["shards"]
-        ):
-            raise ValueError("Expected a nonempty pegging-policy-shards.v1 index")
-
-        files = {INDEX_NAME: index_bytes}
-        for shard in index["shards"]:
-            name = shard["file"]
-            if not re.fullmatch(SHARD_PATH, name) or name in files:
-                raise ValueError(f"Invalid or duplicate shard path: {name}")
-            data = archive.read(name)
-            check_digest(data, shard["sha256"], name)
-            if len(data) != shard["bytes"]:
-                raise ValueError(f"{name} byte count mismatch")
-            files[name] = data
-
-        if sorted(archive.namelist()) != sorted(files):
-            raise ValueError("ZIP members do not match the shard index")
-        return files
+        return verified_files(archive.read, archive.namelist(), pin["index_sha256"])
 
 
-def install(files, output):
+def install(files, output, staging_root):
     output.parent.mkdir(parents=True, exist_ok=True)
-    temporary = Path(mkdtemp(dir=output.parent, prefix=f".{output.name}-"))
+    temporary = Path(mkdtemp(dir=staging_root, prefix=STAGING_PREFIX))
     staging = temporary / "incoming"
     previous = temporary / "previous"
     installed = False
@@ -101,32 +113,104 @@ def install(files, output):
             rmtree(temporary)
 
 
-def update(output=OUTPUT):
+def release_pin():
     release = json.loads(download(RELEASE_URL))
-    assets = release["assets"]
     index_pins = re.findall(
-        rf"^- shards\.json SHA-256: `({DIGEST})`\r?$", release["body"], re.MULTILINE
+        rf"^shards\.json SHA-256: ({DIGEST})\r?$", release["body"], re.MULTILINE
     )
     if (
         release["draft"]
         or release["prerelease"]
-        or len(assets) != 1
-        or assets[0]["name"] != ASSET
         or len(index_pins) != 1
     ):
         raise ValueError("Expected the published policy ZIP and one index checksum")
 
-    asset = assets[0]
-    asset_digest = re.fullmatch(rf"sha256:({DIGEST})", asset["digest"])
-    if asset_digest is None:
-        raise ValueError("Expected GitHub's policy ZIP SHA-256")
-    zip_bytes = download(asset["browser_download_url"])
-    check_digest(zip_bytes, asset_digest[1], ASSET)
-    files = verified_files(zip_bytes, index_pins[0])
-    install(files, output)
+    current = re.fullmatch(
+        rf"Current ZIP: \[({ASSET_NAME})\]\(([^\s()]+)\)",
+        release["body"].partition("\n")[0].rstrip("\r"),
+    )
+    if current is None:
+        raise ValueError("Expected Current ZIP on the first release notes line")
+    name, digest, url = current.groups()
+    assets = [
+        asset for asset in release["assets"]
+        if asset["name"] == name and asset["browser_download_url"] == url
+        and asset["state"] == "uploaded"
+    ]
+    if len(assets) != 1:
+        raise ValueError("Current ZIP must match exactly one uploaded asset")
+    if assets[0]["digest"] != f"sha256:{digest}":
+        raise ValueError("GitHub's policy ZIP SHA-256 must match its filename")
+    return {"url": url, "zip_sha256": digest, "index_sha256": index_pins[0]}
+
+
+def validate_pin(pin):
+    require_https(pin["url"])
+    for digest in (pin["index_sha256"], pin["zip_sha256"]):
+        if not re.fullmatch(DIGEST, digest):
+            raise ValueError("Invalid policy pin SHA-256")
+
+
+def install_pin(pin, output, reuse=False):
+    index_digest = pin["index_sha256"]
+    target = output / index_digest
+    if reuse:
+        try:
+            names = (
+                path.relative_to(target).as_posix()
+                for path in target.rglob("*") if not path.is_dir()
+            )
+            files = verified_files(
+                lambda name: (target / name).read_bytes(), names, index_digest
+            )
+            print(f"Verified {len(files) - 1} installed policy shards in {target}")
+            return len(files) - 1
+        except (OSError, ValueError):
+            pass
+    files = download_shards(pin)
+    install(files, target, output.parent.parent)
+    print(f"Installed {len(files) - 1} verified policy shards in {target}")
     return len(files) - 1
 
 
+def update(output=OUTPUT, pin_path=PIN):
+    pin = release_pin()
+    count = install_pin(pin, output)
+    with TemporaryDirectory(dir=pin_path.parent, prefix=STAGING_PREFIX) as directory:
+        staged_pin = Path(directory) / pin_path.name
+        staged_pin.write_text(json.dumps(pin, indent=2) + "\n", encoding="utf-8")
+        staged_pin.replace(pin_path)
+    return count
+
+
+def shared_preview_url(index_digest):
+    url = f"{PRODUCTION_URL}/{TAG}/{index_digest}/"
+    try:
+        check_digest(download(url + INDEX_NAME), index_digest, INDEX_NAME)
+    except (OSError, ValueError):
+        return None
+    return urlsplit(url).path
+
+
+def install_pinned(output=OUTPUT, pin_path=PIN, preview=False):
+    try:
+        pin = json.loads(pin_path.read_text(encoding="utf-8"))
+    except FileNotFoundError:
+        print("No pegging policy pin; skipping shard install")
+        return
+    validate_pin(pin)
+    if preview and (url := shared_preview_url(pin["index_sha256"])):
+        with Path(environ["GITHUB_ENV"]).open("a", encoding="utf-8") as destination:
+            destination.write(f"VITE_POLICY_SHARDS_URL={url}\n")
+        print(f"Reusing production policy shards at {url}")
+        return
+    install_pin(pin, output, reuse=True)
+
+
 if __name__ == "__main__":
-    count = update()
-    print(f"Installed {count} verified policy shards in {OUTPUT}")
+    if len(argv) == 1:
+        update()
+    elif argv[1:] in (["--pinned"], ["--pinned", "--preview"]):
+        install_pinned(preview="--preview" in argv)
+    else:
+        raise SystemExit("Usage: updatePolicyShards.py [--pinned [--preview]]")

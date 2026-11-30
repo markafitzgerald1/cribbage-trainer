@@ -33,5 +33,10 @@
     ".storybook/**/*.ts",
     "src/styles.d.ts"
   ],
-  "exclude": ["dist"]
+  "exclude": [
+    "dist",
+    "src/public/pegging-policy-shards",
+    "src/public/.pegging-policy-shards-*/**",
+    "src/.pegging-policy-shards-*/**"
+  ]
 }

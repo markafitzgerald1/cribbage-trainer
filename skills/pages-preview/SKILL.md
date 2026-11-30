@@ -102,9 +102,14 @@ and deploy-rerun rules that any PR can trip live in "CI workflow notes" in
   Preview jobs target the separate, unprotected `github-pages-preview`
   environment instead, which Actions auto-creates on first use.
 - `vite.config.mjs`'s `base` reads `PAGES_BASE_PATH` (falling back to
-  `/cribbage-trainer`); preview builds set it to `/cribbage-trainer/pr/<n>`
-  and deliberately skip the `dist/`-caching step used on main, since that
-  cache key hashes only source files, not the base path.
+  `/cribbage-trainer`); preview builds set it to `/cribbage-trainer/pr/<n>`.
+  Production installs the pinned pegging shards before building a fresh
+  `dist/`. Preview builds hash the deployed `shards.json` at the versioned
+  production URL. A match lets them use that same-origin path with no extra
+  shard files in the shared tree. Otherwise the preview installs its pinned
+  copy, adding about 33 MB to the site. An older preview that reused
+  production's shards can lose access when production changes versions.
+  Rebuilding the preview installs its own copy.
 - **A preview's `localStorage` is keyed by that preview's base path, so a
   console snippet in a testing plan has to pin itself to the preview being
   reviewed.** `discardTallyKey` is `DISCARD_TALLY_KEY_PREFIX` — the literal
