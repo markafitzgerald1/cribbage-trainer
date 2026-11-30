@@ -71,6 +71,16 @@ const asPlaying = (state: Awaited<ReturnType<typeof advanceBotHand>>) => {
   return state;
 };
 
+// A one-row dealer shard, and the decision it answers.
+const singleRowShard = (counts: number[], ranks: Rank[]) => () => ({
+  lookup: () => ({ counts, ranks, supported: true }),
+  rowCount: 1,
+});
+const drawZero = () =>
+  jest.spyOn(crypto, "getRandomValues").mockReturnValue(Uint16Array.of(0));
+const dealerBotToPlay = () =>
+  asPlaying(play(startBotHand(dealerBotDeal, dealerBotDiscards), "AC"));
+
 describe("one hand against the bot", () => {
   it("keeps a changed starter out of the next independent deal", () => {
     using random = jest.spyOn(Math, "random").mockReturnValue(0);
@@ -202,9 +212,7 @@ describe("one hand against the bot", () => {
   );
 
   it("uses dealer policy rows and counts the hand after the bot's last card", async () => {
-    using cryptoRandom = jest
-      .spyOn(crypto, "getRandomValues")
-      .mockReturnValue(Uint16Array.of(0));
+    using cryptoRandom = drawZero();
     const row = jest.fn(() => ({
       counts: [1000, 0],
       ranks: [Rank.ACE, Rank.TWO],
@@ -235,6 +243,21 @@ describe("one hand against the bot", () => {
     expect(cryptoRandom).toHaveBeenCalledTimes(2);
   });
 
+  it("plays the rank the dealer's policy row samples", async () => {
+    using cryptoRandom = drawZero();
+    const next = asPlaying(
+      await advanceBotHand(
+        dealerBotToPlay(),
+        singleRowShard([0, 1000], [Rank.ACE, Rank.TWO]),
+      ),
+    );
+
+    expect(serializeHand(next.plays.slice(-1).map(({ card }) => card))).toBe(
+      "2H",
+    );
+    expect(cryptoRandom).toHaveBeenCalledTimes(1);
+  });
+
   it.each([
     {
       lookup: jest
@@ -243,21 +266,13 @@ describe("one hand against the bot", () => {
       message: "Shard read failed",
     },
     {
-      lookup: () => ({
-        lookup: () => ({
-          counts: [500, 500],
-          ranks: [Rank.ACE, Rank.THREE],
-          supported: true,
-        }),
-        rowCount: 1,
-      }),
+      lookup: singleRowShard([500, 500], [Rank.ACE, Rank.THREE]),
       message: "The stored menu or the draw does not fit this decision",
     },
   ])("rejects a bot step with: $message", async ({ lookup, message }) => {
-    const start = startBotHand(dealerBotDeal, dealerBotDiscards);
-    const state = asPlaying(play(start, "AC"));
-
-    await expect(advanceBotHand(state, lookup)).rejects.toThrow(message);
+    await expect(advanceBotHand(dealerBotToPlay(), lookup)).rejects.toThrow(
+      message,
+    );
   });
 
   it.each([
