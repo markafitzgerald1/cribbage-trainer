@@ -29,6 +29,7 @@ interface PlayBotHandProps {
 type Screen =
   | { readonly kind: "ready" }
   | { readonly kind: "dealing"; readonly playerSeat: Seat }
+  | { readonly kind: "deal-error" }
   | { readonly kind: "discard"; readonly deal: BotHandDeal }
   | {
       readonly kind: "pegging";
@@ -36,8 +37,7 @@ type Screen =
       readonly busy: boolean;
     }
   | { readonly kind: "complete"; readonly hand: BotHandResult }
-  | { readonly kind: "retry-policy"; readonly hand: PlayingBotHand }
-  | { readonly kind: "error"; readonly message: string };
+  | { readonly kind: "retry-policy"; readonly hand: PlayingBotHand };
 
 const suitNames: Record<Suit, string> = {
   [Suit.CLUBS]: "clubs",
@@ -183,10 +183,10 @@ function renderPegging(
   );
 }
 
-function renderPolicyRetry(handleRetry: () => void) {
+function renderRetry(message: string, handleRetry: () => void) {
   return (
     <>
-      <p role="alert">Bot pegging policy is unavailable.</p>
+      <p role="alert">{message}</p>
       <button
         onClick={handleRetry}
         type="button"
@@ -250,13 +250,11 @@ export function PlayBotHand({
 
     setScreen({ kind: "dealing", playerSeat });
     loadDeal().catch(() => {
-      setScreen({ kind: "error", message: "Could not deal the hand." });
+      setScreen({ kind: "deal-error" });
     });
   }, [deal, playerSeat]);
 
-  const advance = async (
-    hand: PlayingBotHand | BotHandResult,
-  ): Promise<void> => {
+  const continuePegging = (hand: PlayingBotHand | BotHandResult) => {
     if (hand.kind === "complete") {
       setScreen({ hand, kind: "complete" });
       return;
@@ -269,21 +267,16 @@ export function PlayBotHand({
       return;
     }
     setScreen({ busy: true, hand, kind: "pegging" });
-    const next = await advanceBotHand(hand, lookupShard);
-    if (next.kind === "missing-policy") {
+    const retryTurn = () => {
       setScreen({ hand, kind: "retry-policy" });
-      return;
-    }
-    await advance(next);
-  };
-
-  const continuePegging = (hand: PlayingBotHand | BotHandResult) => {
-    advance(hand).catch(() => {
-      setScreen({
-        kind: "error",
-        message: "Could not use the bot pegging policy.",
-      });
-    });
+    };
+    advanceBotHand(hand, lookupShard).then((next) => {
+      if (next.kind === "missing-policy") {
+        retryTurn();
+        return;
+      }
+      continuePegging(next);
+    }, retryTurn);
   };
 
   const onToggle = (card: Card) => {
@@ -313,7 +306,8 @@ export function PlayBotHand({
         </button>
       )}
       {screen.kind === "dealing" && <p role="status">Dealing…</p>}
-      {screen.kind === "error" && <p role="alert">{screen.message}</p>}
+      {screen.kind === "deal-error" &&
+        renderRetry("Could not deal the hand.", handleDeal)}
       {screen.kind === "discard" &&
         renderDiscards(screen.deal.playerCards, discards, {
           handleCut: () => continuePegging(startBotHand(screen.deal, discards)),
@@ -331,7 +325,9 @@ export function PlayBotHand({
         </>
       )}
       {screen.kind === "retry-policy" &&
-        renderPolicyRetry(() => continuePegging(screen.hand))}
+        renderRetry("Bot pegging policy is unavailable.", () =>
+          continuePegging(screen.hand),
+        )}
       {screen.kind === "pegging" &&
         renderPegging(screen.hand, screen.busy, (card) =>
           continuePegging(playBotHandCard(screen.hand, card)),

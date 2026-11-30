@@ -41,15 +41,31 @@ export const WholeHand: Story = {
       ),
   ],
   play: async ({ canvasElement }) => {
+    await expect(
+      within(canvasElement).getByRole("button", { name: "Deal" }),
+    ).toHaveStyle({
+      backgroundColor: "rgb(15, 85, 39)",
+      borderColor: "rgb(114, 213, 114)",
+    });
+
     const canvas = await chooseDiscards(canvasElement);
     const selected = canvas.getByRole("button", {
       name: "Discard 2 of hearts",
       pressed: true,
     });
-    const selectedStyle = getComputedStyle(selected);
+    const unselected = canvas.getByRole("button", {
+      name: "Discard K of clubs",
+      pressed: false,
+    });
 
-    await expect(selectedStyle.backgroundColor).toBe("rgb(222, 248, 226)");
-    await expect(selectedStyle.color).toBe("rgb(16, 56, 27)");
+    await expect(selected).toHaveStyle({
+      backgroundColor: "rgb(222, 248, 226)",
+      borderStyle: "double",
+      color: "rgb(16, 56, 27)",
+    });
+    await expect(unselected).toHaveStyle({
+      backgroundColor: "rgb(15, 85, 39)",
+    });
 
     await discardAndCut(canvas);
     const pegAt = async (count: number, card: string) => {
@@ -66,6 +82,9 @@ export const WholeHand: Story = {
     await pegAt(0, "J of hearts");
     const result = await canvas.findByRole("region", { name: "Hand complete" });
 
+    await expect(
+      canvas.getByRole("list", { name: "Pegging history" }),
+    ).toHaveStyle({ listStylePosition: "inside" });
     await expect(result).toHaveTextContent(/You \(dealer\).*Pegging 3\./u);
     await expect(result).toHaveTextContent(/Dealer crib: 2♥ 3♥ 4♥ 8♥/u);
   },

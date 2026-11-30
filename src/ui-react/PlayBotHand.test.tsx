@@ -21,6 +21,12 @@ jest.mock("../game/botHandDeal");
 const button = (name: string): HTMLButtonElement =>
   screen.getByRole("button", { name });
 const click = (name: string) => fireEvent.click(button(name));
+const listItemText = (list: HTMLElement) =>
+  within(list)
+    .getAllByRole("listitem")
+    .map((item) => item.textContent);
+const historyText = () =>
+  listItemText(screen.getByRole("list", { name: "Pegging history" }));
 const cut = () => {
   click("Discard 2 of hearts");
   click("Discard 3 of hearts");
@@ -52,6 +58,60 @@ const mount = (
 const openDeal = async () => {
   click("Deal");
   await screen.findByRole("group", { name: "Your deal" });
+};
+
+const mountPoneHandWithRejectedLookup = () => {
+  const deal: BotHandDeal = {
+    ...botHandDeal,
+    botKeep: parseHand("8C,9C,QC,KC"),
+    playerCards: parseHand("2C,3C,4C,10C,2H,3H"),
+    playerSeat: PONE,
+  };
+  const throughReset = [
+    Rank.TEN,
+    Rank.KING,
+    Rank.FOUR,
+    GO,
+    Rank.THREE,
+    GO,
+    Rank.TWO,
+    GO,
+    GO,
+    RESET,
+  ] as const;
+  const policyRows = new Map([
+    [
+      historyKey([Rank.TEN]),
+      {
+        counts: [0, 0, 0, POLICY_DENOMINATOR],
+        ranks: [Rank.EIGHT, Rank.NINE, Rank.QUEEN, Rank.KING],
+        supported: true,
+      },
+    ],
+    [
+      historyKey(throughReset),
+      {
+        counts: [0, 0, POLICY_DENOMINATOR],
+        ranks: [Rank.EIGHT, Rank.NINE, Rank.QUEEN],
+        supported: true,
+      },
+    ],
+    [
+      historyKey([...throughReset, Rank.QUEEN, GO]),
+      {
+        counts: [0, POLICY_DENOMINATOR],
+        ranks: [Rank.EIGHT, Rank.NINE],
+        supported: true,
+      },
+    ],
+  ]);
+  const shard = policyShardFromRows(policyRows);
+  const lookup = jest
+    .fn<BotShardLookup>()
+    .mockReturnValue(shard)
+    .mockReturnValueOnce(shard)
+    .mockRejectedValueOnce(new Error("shard failure"));
+  mount(lookup, PONE, () => Promise.resolve(deal));
 };
 
 describe("play a hand against the bot", () => {
@@ -133,12 +193,8 @@ describe("play a hand against the bot", () => {
     const result = await screen.findByRole("region", { name: "Hand complete" });
 
     expect({
-      history: within(screen.getByRole("list", { name: "Pegging history" }))
-        .getAllByRole("listitem")
-        .map((item) => item.textContent),
-      scores: within(result)
-        .getAllByRole("listitem")
-        .map((item) => item.textContent),
+      history: historyText(),
+      scores: listItemText(result),
       shardCalls: lookup.mock.calls,
     }).toStrictEqual({
       history: [
@@ -169,57 +225,10 @@ describe("play a hand against the bot", () => {
     });
   });
 
-  it("renders a full pone hand with 15 pegging events", async () => {
-    const deal: BotHandDeal = {
-      ...botHandDeal,
-      botKeep: parseHand("8C,9C,QC,KC"),
-      playerCards: parseHand("2C,3C,4C,10C,2H,3H"),
-      playerSeat: PONE,
-    };
-    const throughReset = [
-      Rank.TEN,
-      Rank.KING,
-      Rank.FOUR,
-      GO,
-      Rank.THREE,
-      GO,
-      Rank.TWO,
-      GO,
-      GO,
-      RESET,
-    ] as const;
-    const policyRows = new Map([
-      [
-        historyKey([Rank.TEN]),
-        {
-          counts: [0, 0, 0, POLICY_DENOMINATOR],
-          ranks: [Rank.EIGHT, Rank.NINE, Rank.QUEEN, Rank.KING],
-          supported: true,
-        },
-      ],
-      [
-        historyKey(throughReset),
-        {
-          counts: [0, 0, POLICY_DENOMINATOR],
-          ranks: [Rank.EIGHT, Rank.NINE, Rank.QUEEN],
-          supported: true,
-        },
-      ],
-      [
-        historyKey([...throughReset, Rank.QUEEN, GO]),
-        {
-          counts: [0, POLICY_DENOMINATOR],
-          ranks: [Rank.EIGHT, Rank.NINE],
-          supported: true,
-        },
-      ],
-    ]);
-    const shard = policyShardFromRows(policyRows);
-    mount(
-      () => shard,
-      PONE,
-      () => Promise.resolve(deal),
-    );
+  it("resumes a pone hand after a rejected lookup following a pegging reset", async () => {
+    // The fifth remaining card in this deal is the jack of clubs.
+    using random = jest.spyOn(Math, "random").mockReturnValue(4.5 / 40);
+    mountPoneHandWithRejectedLookup();
 
     await openDeal();
     cut();
@@ -231,14 +240,16 @@ describe("play a hand against the bot", () => {
     await screen.findByText(/^Your play\. Count 27\./u);
     click("Play 2 of clubs");
 
-    const result = await screen.findByRole("region", { name: "Hand complete" });
-    const history = within(
-      screen.getByRole("list", { name: "Pegging history" }),
-    );
+    await screen.findByRole("alert");
 
-    expect(
-      history.getAllByRole("listitem").map((item) => item.textContent),
-    ).toStrictEqual([
+    expect(historyText().at(-1)).toBe("Reset");
+    expect(screen.getByText("Starter: J♣. Heels: 2.")).toBeTruthy();
+
+    click("Try again");
+
+    const result = await screen.findByRole("region", { name: "Hand complete" });
+
+    expect(historyText()).toStrictEqual([
       "You played 10♣",
       "Bot played K♣",
       "You played 4♣",
@@ -255,12 +266,13 @@ describe("play a hand against the bot", () => {
       "Go",
       "Bot played 8♣",
     ]);
-    expect(
-      within(result)
-        .getAllByRole("listitem")
-        .slice(0, 2)
-        .map((item) => item.textContent?.split(":")[0]),
-    ).toStrictEqual(["You (pone)", "Bot (dealer)"]);
+    expect(listItemText(result)).toStrictEqual([
+      "You (pone): 2♣ 3♣ 4♣ 10♣ for 12. Pegging 4. Total 16.",
+      "Bot (dealer): 8♣ 9♣ Q♣ K♣ for 8. Pegging 1. Total 18.",
+      "Dealer crib: 2♥ 3♥ 4♥ 8♥ for 7.",
+      "Dealer heels: 2.",
+    ]);
+    expect(random).toHaveBeenCalledTimes(1);
   });
 
   it("keeps the active deal and pegging seat when the requested seat changes", async () => {
@@ -309,7 +321,13 @@ describe("play a hand against the bot", () => {
 
     click("Play K of clubs");
 
-    expect(button("Play Q of hearts").disabled).toBe(true);
+    expect({
+      disabled: button("Play Q of hearts").disabled,
+      status: screen.getByRole("status").textContent,
+    }).toStrictEqual({
+      disabled: true,
+      status: "Resolving pegging. Count 10. Pegging: you 0, bot 0.",
+    });
     expect(lookup).toHaveBeenCalledWith(DEALER, "5_5_9_Q");
 
     delivery.resolve!(emptyBotShard);
@@ -321,17 +339,24 @@ describe("play a hand against the bot", () => {
     ).toBeNull();
   });
 
-  it("shows a dealing failure", async () => {
-    const fail = jest
+  it("retries a failed deal", async () => {
+    const deal = jest
       .fn<typeof dealBotHand>()
-      .mockRejectedValue(new Error("table failure"));
-    mount(() => botShard, DEALER, fail);
+      .mockRejectedValueOnce(new Error("table failure"))
+      .mockResolvedValueOnce(botHandDeal);
+    mount(() => botShard, DEALER, deal);
 
     click("Deal");
 
     expect((await screen.findByRole("alert")).textContent).toBe(
       "Could not deal the hand.",
     );
+
+    click("Try again");
+
+    await screen.findByRole("group", { name: "Your deal" });
+
+    expect(deal.mock.calls).toStrictEqual([[DEALER], [DEALER]]);
   });
 
   it("resumes an interrupted bot turn in the same hand", async () => {
@@ -352,28 +377,15 @@ describe("play a hand against the bot", () => {
     click("Try again");
 
     await screen.findByText("Your play. Count 25. Pegging: you 0, bot 0.");
-    const history = screen.getByRole("list", { name: "Pegging history" });
 
-    expect(
-      Array.from(history.children, (item) => item.textContent),
-    ).toStrictEqual(["Bot played Q♣", "You played K♥", "Bot played 5♣"]);
+    expect(historyText()).toStrictEqual([
+      "Bot played Q♣",
+      "You played K♥",
+      "Bot played 5♣",
+    ]);
     expect(lookup).toHaveBeenNthCalledWith(3, PONE, "5_5_9_Q");
     expect(deal).toHaveBeenCalledTimes(1);
     expect(random).toHaveBeenCalledTimes(1);
     expect(button("Play 6 of hearts")).toMatchObject({ disabled: false });
-  });
-
-  it("shows a shard lookup rejection", async () => {
-    const fail = jest
-      .fn<BotShardLookup>()
-      .mockRejectedValue(new Error("shard failure"));
-    mount(fail);
-
-    await openDeal();
-    cut();
-
-    expect((await screen.findByRole("alert")).textContent).toBe(
-      "Could not use the bot pegging policy.",
-    );
   });
 });
