@@ -1,6 +1,7 @@
 """Verify and install the published pegging policy shard ZIP."""
 
 import hashlib
+from http.client import HTTPException
 from io import BytesIO
 import json
 from os import environ
@@ -31,7 +32,7 @@ INDEX_NAME = "shards.json"
 
 
 def require_https(url):
-    if urlsplit(url).scheme != "https":
+    if not isinstance(url, str) or (parts := urlsplit(url)).scheme != "https" or not parts.hostname:
         raise ValueError("Policy downloads require HTTPS")
 
 
@@ -118,11 +119,7 @@ def release_pin():
     index_pins = re.findall(
         rf"^shards\.json SHA-256: ({DIGEST})\r?$", release["body"], re.MULTILINE
     )
-    if (
-        release["draft"]
-        or release["prerelease"]
-        or len(index_pins) != 1
-    ):
+    if release["draft"] or release["prerelease"] or len(index_pins) != 1:
         raise ValueError("Expected the published policy ZIP and one index checksum")
 
     current = re.fullmatch(
@@ -145,10 +142,13 @@ def release_pin():
 
 
 def validate_pin(pin):
-    require_https(pin["url"])
-    for digest in (pin["index_sha256"], pin["zip_sha256"]):
-        if not re.fullmatch(DIGEST, digest):
-            raise ValueError("Invalid policy pin SHA-256")
+    if not isinstance(pin, dict):
+        raise ValueError("Expected a policy pin object")
+    require_https(pin.get("url"))
+    for field in ("index_sha256", "zip_sha256"):
+        digest = pin.get(field)
+        if not isinstance(digest, str) or not re.fullmatch(DIGEST, digest):
+            raise ValueError(f"Invalid policy pin SHA-256: {field}")
 
 
 def install_pin(pin, output, reuse=False):
@@ -175,11 +175,18 @@ def install_pin(pin, output, reuse=False):
 
 def update(output=OUTPUT, pin_path=PIN):
     pin = release_pin()
+    validate_pin(pin)
+    previous_versions = list(output.glob("*"))
     count = install_pin(pin, output)
     with TemporaryDirectory(dir=pin_path.parent, prefix=STAGING_PREFIX) as directory:
         staged_pin = Path(directory) / pin_path.name
         staged_pin.write_text(json.dumps(pin, indent=2) + "\n", encoding="utf-8")
         staged_pin.replace(pin_path)
+    for previous in previous_versions:
+        if previous.name == pin["index_sha256"] or not re.fullmatch(DIGEST, previous.name):
+            continue
+        if not previous.is_symlink() and previous.is_dir():
+            rmtree(previous)
     return count
 
 
@@ -187,7 +194,7 @@ def shared_preview_url(index_digest):
     url = f"{PRODUCTION_URL}/{TAG}/{index_digest}/"
     try:
         check_digest(download(url + INDEX_NAME), index_digest, INDEX_NAME)
-    except (OSError, ValueError):
+    except (HTTPException, OSError, ValueError):
         return None
     return urlsplit(url).path
 

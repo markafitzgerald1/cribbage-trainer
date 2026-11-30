@@ -31,7 +31,8 @@
     "**/*.ts",
     "**/*.tsx",
     ".storybook/**/*.ts",
-    "src/styles.d.ts"
+    "src/styles.d.ts",
+    "src/policy-shards.json"
   ],
   "exclude": [
     "dist",

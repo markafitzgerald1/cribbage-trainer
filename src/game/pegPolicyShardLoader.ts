@@ -1,6 +1,7 @@
 import { PONE, type Seat } from "./pegging";
 import { type PolicyShard, parsePolicyShard } from "./pegPolicyShard";
 import type { BotShardLookup } from "./botHand";
+import { index_sha256 as indexDigest } from "../policy-shards.json";
 
 const HAND_KEY = /^[A2-9TJQK](?:_[A2-9TJQK]){3}$/u;
 const GZIP_FIRST_BYTE = 0x1f;
@@ -45,7 +46,7 @@ interface ShardRequest {
  */
 export const createPolicyShardLoader = (
   baseUrl = import.meta.env.VITE_POLICY_SHARDS_URL ??
-    `${import.meta.env.BASE_URL}pegging-policy-shards/`,
+    `${import.meta.env.BASE_URL.replace(/\/$/u, "")}/pegging-policy-shards/${indexDigest}/`,
 ): ((poneKey: string, dealerKey: string) => BotShardLookup) => {
   let stopPrevious: (() => void) | null = null;
 
@@ -73,8 +74,7 @@ export const createPolicyShardLoader = (
       const request = requests.get(seat) ?? { pending: null, retry: false };
       requests.set(seat, request);
       const role = seat === PONE ? "pone" : "dealer";
-      // Cache reload bypasses a 404 cached by Pages.
-      // A failed module import would persist for the page lifetime.
+      // One reload per seat per hand bypasses a cached failure from Pages.
       request.pending ??= fetchShard(
         `${baseUrl}${role}/${handKey}.bin.gz`,
         signal,
@@ -85,7 +85,7 @@ export const createPolicyShardLoader = (
           if (signal.aborted) {
             return null;
           }
-          if (shard === null) {
+          if (shard === null && !request.retry) {
             request.pending = null;
             request.retry = true;
           }

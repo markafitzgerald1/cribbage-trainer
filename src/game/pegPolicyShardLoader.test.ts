@@ -5,6 +5,7 @@ import { DEALER, PONE } from "./pegging";
 import { describe, expect, it, jest } from "@jest/globals";
 import { createPolicyShardLoader } from "./pegPolicyShardLoader";
 import { gzipSync } from "node:zlib";
+import { index_sha256 as indexDigest } from "../policy-shards.json";
 /* jscpd:ignore-end */
 
 const PONE_KEEP = "A_2_3_4";
@@ -86,9 +87,12 @@ describe("policy shard loader", () => {
       1,
     ]);
     expect(lookup(DEALER, DEALER_KEEP)).toBe(second);
+
+    const pinnedPath = `/pegging-policy-shards/${indexDigest}`;
+
     expect(requests.mock.calls.map(([url]) => url)).toStrictEqual([
-      "/pegging-policy-shards/pone/A_2_3_4.bin.gz",
-      "/pegging-policy-shards/dealer/5_6_7_8.bin.gz",
+      `${pinnedPath}/pone/A_2_3_4.bin.gz`,
+      `${pinnedPath}/dealer/5_6_7_8.bin.gz`,
     ]);
   });
 
@@ -147,6 +151,36 @@ describe("policy shard loader", () => {
     },
   );
 
+  it("stops reloading persistently rejected bytes until the next hand", async () => {
+    expect.hasAssertions();
+
+    const invalidResponse = () =>
+      Promise.resolve(new Response(Uint8Array.of(0)));
+    using requests = mockShardFetch()
+      .mockImplementationOnce(invalidResponse)
+      .mockImplementationOnce(invalidResponse);
+    const forHand = createPolicyShardLoader();
+    const lookup = forHand(PONE_KEEP, DEALER_KEEP);
+
+    const attempts = [
+      await lookup(PONE, PONE_KEEP),
+      await lookup(PONE, PONE_KEEP),
+      await lookup(PONE, PONE_KEEP),
+    ];
+
+    expect(attempts).toStrictEqual([null, null, null]);
+    expect(requests).toHaveBeenCalledTimes(2);
+
+    const next = forHand(PONE_KEEP, NEXT_KEEP);
+
+    await expect(Promise.resolve(next(PONE, PONE_KEEP))).resolves.toMatchObject(
+      {
+        rowCount: 1,
+      },
+    );
+    expect(requests.mock.lastCall?.[1]?.cache).toBe("default");
+  });
+
   it("invalidates the previous hand and ignores its late response", async () => {
     expect.hasAssertions();
 
@@ -183,60 +217,111 @@ describe("policy shard loader", () => {
     ]).toStrictEqual([3, "/preview/pone/A_2_3_4.bin.gz"]);
   });
 
-  it("cancels a response body that stalls during a hand switch", async () => {
-    expect.hasAssertions();
-
-    let notifyRead: (() => void) | null = null;
-    const reading = new Promise<void>((resolve) => {
-      notifyRead = resolve;
-    });
-    const cancel = jest.fn<() => void>();
-    const body = new ReadableStream<Uint8Array>(
-      { cancel, pull: () => notifyRead?.() },
-      { highWaterMark: 0 },
-    );
-    using requests = mockShardFetch().mockResolvedValueOnce(new Response(body));
-    const forHand = createPolicyShardLoader();
-    const lookup = forHand(PONE_KEEP, DEALER_KEEP);
-    const pending = Promise.resolve(lookup(PONE, PONE_KEEP));
-
-    await reading;
-    forHand(NEXT_KEEP, DEALER_KEEP);
-
-    expect(requests).toHaveBeenCalledTimes(1);
-    await expect(pending).resolves.toBeNull();
-    expect(cancel).toHaveBeenCalledTimes(1);
-  });
-
-  it.each([
-    ["before parsing", (switchHands: () => void) => switchHands(), 0],
+  const stalledReads: ReadonlyArray<
     [
-      "before publishing",
-      (switchHands: () => void) => Promise.resolve().then(switchHands),
-      1,
+      string,
+      (
+        body: ReadableStream<Uint8Array<ArrayBuffer>>,
+        requests: ReturnType<typeof mockShardFetch>,
+        blobStream: jest.SpiedFunction<Blob["stream"]>,
+      ) => void,
+    ]
+  > = [
+    [
+      "response",
+      (body, requests) => requests.mockResolvedValueOnce(new Response(body)),
     ],
-  ] as const)(
-    "drops a fully read shard if the hand switches %s",
-    async (_window, scheduleSwitch, parseCalls) => {
+    [
+      "decompression",
+      (body, _requests, blobStream) => blobStream.mockReturnValue(body),
+    ],
+  ];
+
+  it.each(stalledReads)(
+    "cancels stalled %s during a hand switch",
+    async (_stage, stall) => {
       expect.hasAssertions();
 
-      const read: { finish?: (payload: ArrayBuffer) => void } = {};
-      const payload = new Promise<ArrayBuffer>((resolve) => {
-        read.finish = resolve;
+      let notifyRead: (() => void) | null = null;
+      const reading = new Promise<void>((resolve) => {
+        notifyRead = resolve;
       });
-      using reading = jest
-        .spyOn(Response.prototype, "arrayBuffer")
-        .mockReturnValueOnce(payload);
+      const cancel = jest.fn<() => void>();
+      const body = new ReadableStream<Uint8Array<ArrayBuffer>>(
+        { cancel, pull: () => notifyRead?.() },
+        { highWaterMark: 0 },
+      );
+      using requests = mockShardFetch();
+      using blobStream = jest.spyOn(Blob.prototype, "stream");
+      stall(body, requests, blobStream);
+      const forHand = createPolicyShardLoader();
+      const lookup = forHand(PONE_KEEP, DEALER_KEEP);
+      const pending = Promise.resolve(lookup(PONE, PONE_KEEP));
+
+      await reading;
+      forHand(NEXT_KEEP, DEALER_KEEP);
+
+      expect(requests).toHaveBeenCalledTimes(1);
+      await expect(pending).resolves.toBeNull();
+      expect(cancel).toHaveBeenCalledTimes(1);
+    },
+  );
+
+  const switchImmediately = (switchHands: () => void) => switchHands();
+
+  it.each([
+    [
+      "decoded",
+      "before parsing",
+      { parseCalls: 0, precedingReads: [], scheduleSwitch: switchImmediately },
+    ],
+    [
+      "decoded",
+      "before publishing",
+      {
+        parseCalls: 1,
+        precedingReads: [],
+        scheduleSwitch: (switchHands: () => void) =>
+          Promise.resolve().then(switchHands),
+      },
+    ],
+    [
+      "gzip",
+      "before parsing",
+      {
+        parseCalls: 0,
+        precedingReads: [compressedBody().buffer],
+        scheduleSwitch: switchImmediately,
+      },
+    ],
+  ] as const)(
+    "drops a fully read %s shard if the hand switches %s",
+    async (
+      _encoding,
+      _timing,
+      { precedingReads, scheduleSwitch, parseCalls },
+    ) => {
+      expect.hasAssertions();
+
+      using reading = jest.spyOn(Response.prototype, "arrayBuffer");
+      for (const bytes of precedingReads) {
+        reading.mockResolvedValueOnce(bytes);
+      }
+      const started = new Promise<(bytes: ArrayBuffer) => void>((notify) => {
+        reading.mockImplementationOnce(() => {
+          const payload = new Promise<ArrayBuffer>((resolve) => {
+            notify(resolve);
+          });
+          return payload;
+        });
+      });
       using requests = mockShardFetch();
       using parse = jest.spyOn(policyShard, "parsePolicyShard");
       const forHand = createPolicyShardLoader();
       const pending = forHand(PONE_KEEP, DEALER_KEEP)(PONE, PONE_KEEP);
-      await Promise.resolve();
 
-      expect(reading).toHaveBeenCalledTimes(1);
-
-      read.finish?.(Uint8Array.from(OPENING_ROW).buffer);
-      // A deferred switch lets the parser resume before the hand changes.
+      const finishRead = await started;
+      finishRead(Uint8Array.from(OPENING_ROW).buffer);
       await scheduleSwitch(() => {
         forHand(NEXT_KEEP, DEALER_KEEP);
       });

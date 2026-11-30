@@ -45,7 +45,7 @@
     "table:update:play": "node scripts/updateExpectedPlayPointsTable.mjs",
     "test:lint-audit": "node --test scripts/lintAudit.test.mjs",
     "test:pages-content-merge": "node --test scripts/pagesContentMerge.test.mjs",
-    "test:policy-shards": "python3 -B scripts/updatePolicyShards.test.py",
+    "test:policy-shards": "python3 -B scripts/updatePolicyShards.test.py && node --test scripts/policyShardUrls.test.mjs",
     "test:pr-size-gate": "node --test scripts/prSizeGate.test.mjs",
     "test:pwa-manifest": "node --test scripts/pwaManifest.test.mjs",
     "test:skill-paths": "node --test scripts/skillPaths.test.mjs",

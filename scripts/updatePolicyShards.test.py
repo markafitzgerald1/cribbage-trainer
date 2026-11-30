@@ -2,6 +2,7 @@
 
 from gzip import compress
 from hashlib import sha256
+from http.client import BadStatusLine, IncompleteRead
 from io import BytesIO
 import json
 from os import environ
@@ -14,8 +15,8 @@ from urllib.request import Request
 from zipfile import ZipFile
 
 from updatePolicyShards import (
-    HTTPSRedirectHandler, PRODUCTION_URL, RELEASE_URL, STAGING_PREFIX, TAG,
-    download, install_pinned, update,
+    HTTPSRedirectHandler, PIN, PRODUCTION_URL, RELEASE_URL, STAGING_PREFIX, TAG,
+    download, install_pinned, update, validate_pin,
 )
 
 PONE = "pone/A_2_3_4.bin.gz"
@@ -117,6 +118,29 @@ class PolicyUpdaterTest(unittest.TestCase):
             "zip_sha256": digest(archive),
             "index_sha256": digest(index),
         })
+
+    def test_refresh_removes_old_digest_only_after_replacing_the_pin(self):
+        old_pin = self.write_pin(*fixture())
+        unrelated = self.output / "unrelated"
+        unrelated.mkdir()
+        index, archive = fixture(shards={PONE: compress(b"new pone")})
+        current = release(archive, index)
+        replace = Path.replace
+
+        def refuse_pin_replacement(source, destination):
+            if destination == self.pin:
+                raise OSError("Cannot replace pin")
+            return replace(source, destination)
+
+        with patch.object(Path, "replace", refuse_pin_replacement):
+            with self.assertRaisesRegex(OSError, "Cannot replace pin"):
+                self.run_update(current, archive)
+        self.assertEqual(json.loads(self.pin.read_text(encoding="utf-8")), old_pin)
+        self.assertTrue(self.previous.is_file())
+
+        self.assertEqual(self.run_update(current, archive), 1)
+        self.assertEqual(set(self.output.iterdir()), {unrelated, self.output / digest(index)})
+        self.assertEqual(json.loads(self.pin.read_text(encoding="utf-8"))["index_sha256"], digest(index))
 
     def test_rejects_wrong_zip_digest(self):
         index, archive = fixture()
@@ -299,6 +323,36 @@ class PolicyUpdaterTest(unittest.TestCase):
             log.assert_called_with("No pegging policy pin; skipping shard install")
         self.assertEqual(list(self.target.iterdir()), [self.previous])
 
+    def test_tracked_pin_is_valid(self):
+        validate_pin(json.loads(PIN.read_text(encoding="utf-8")))
+
+    def test_rejects_invalid_pin_before_network_or_environment_write(self):
+        pin = self.write_pin(*fixture())
+        env_file = self.root / "github-env"
+        for field, value, message in (
+            ("url", "http://example.com/policy.zip", "HTTPS"),
+            ("url", "https:///policy.zip", "HTTPS"),
+            ("url", None, "HTTPS"),
+            ("index_sha256", None, "index_sha256"),
+            ("index_sha256", "invalid", "index_sha256"),
+            ("zip_sha256", "A" * 64, "zip_sha256"),
+            ("zip_sha256", 0, "zip_sha256"),
+        ):
+            with self.subTest(field=field, value=value):
+                invalid = {**pin, field: value}
+                if value is None:
+                    del invalid[field]
+                self.pin.write_text(json.dumps(invalid), encoding="utf-8")
+                with patch.dict(environ, {"GITHUB_ENV": str(env_file)}), patch(
+                    "updatePolicyShards.download"
+                ) as fetch:
+                    for preview in (False, True):
+                        with self.assertRaisesRegex(ValueError, message):
+                            install_pinned(self.output, self.pin, preview=preview)
+                    fetch.assert_not_called()
+                self.assertFalse(env_file.exists())
+                self.assertEqual(list(self.output.iterdir()), [self.target])
+
     def test_pinned_install_verifies_local_shards_before_skipping_network(self):
         index, archive = fixture()
         pin = self.write_pin(index, archive)
@@ -337,7 +391,7 @@ class PolicyUpdaterTest(unittest.TestCase):
                 f"VITE_POLICY_SHARDS_URL={relative_url}\n",
             )
             env_file.unlink()
-            for response in (missing, index + b" "):
+            for response in (missing, index + b" ", IncompleteRead(index[:1]), BadStatusLine("")):
                 with self.subTest(response=response):
                     (self.target / DEALER).unlink(missing_ok=True)
                     with patch("updatePolicyShards.download", side_effect=[response, archive]) as fetch:
