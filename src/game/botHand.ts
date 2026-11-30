@@ -155,7 +155,7 @@ export const playBotHandCard = (
 const cryptoDraw = (): number => {
   const sample = new Uint16Array(1);
   // Reject the short tail so all policy buckets have equal probability.
-  for (;;) {
+  while (true) {
     const draw = crypto.getRandomValues(sample).at(0) as number;
     if (draw < DRAW_LIMIT) {
       return draw % POLICY_DENOMINATOR;
