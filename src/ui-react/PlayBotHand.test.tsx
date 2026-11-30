@@ -315,9 +315,7 @@ describe("play a hand against the bot", () => {
     delivery.resolve!(emptyBotShard);
     const alert = await screen.findByRole("alert");
 
-    expect(alert.textContent).toBe(
-      "Pegging stopped because the bot policy row is missing.",
-    );
+    expect(alert.textContent).toBe("Bot pegging policy is unavailable.");
     expect(
       screen.queryByRole("group", { name: "Your remaining cards" }),
     ).toBeNull();
@@ -334,6 +332,35 @@ describe("play a hand against the bot", () => {
     expect((await screen.findByRole("alert")).textContent).toBe(
       "Could not deal the hand.",
     );
+  });
+
+  it("resumes an interrupted bot turn in the same hand", async () => {
+    using random = cutAtQueen();
+    const deal = jest.fn(() => Promise.resolve(botHandDeal));
+    const lookup = jest
+      .fn<BotShardLookup>()
+      .mockResolvedValueOnce(botShard)
+      .mockResolvedValueOnce(null)
+      .mockResolvedValueOnce(botShard);
+    mount(lookup, DEALER, deal);
+
+    await openDeal();
+    cut();
+    await screen.findByText(/^Your play\. Count 10\./u);
+    click("Play K of hearts");
+    await screen.findByRole("alert");
+    click("Try again");
+
+    await screen.findByText("Your play. Count 25. Pegging: you 0, bot 0.");
+    const history = screen.getByRole("list", { name: "Pegging history" });
+
+    expect(
+      Array.from(history.children, (item) => item.textContent),
+    ).toStrictEqual(["Bot played Q♣", "You played K♥", "Bot played 5♣"]);
+    expect(lookup).toHaveBeenNthCalledWith(3, PONE, "5_5_9_Q");
+    expect(deal).toHaveBeenCalledTimes(1);
+    expect(random).toHaveBeenCalledTimes(1);
+    expect(button("Play 6 of hearts")).toMatchObject({ disabled: false });
   });
 
   it("shows a shard lookup rejection", async () => {

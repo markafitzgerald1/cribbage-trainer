@@ -1,9 +1,5 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import {
-  botHandDeal,
-  botShard,
-  emptyBotShard,
-} from "../game/botHand.test.common";
+import { botHandDeal, botShard } from "../game/botHand.test.common";
 import { expect, fn, userEvent, within } from "storybook/test";
 import { PlayBotHand } from "./PlayBotHand";
 import { createElement } from "react";
@@ -75,15 +71,22 @@ export const WholeHand: Story = {
   },
 };
 
-export const MissingPolicy: Story = {
-  args: { lookupShard: fn(() => emptyBotShard) },
-  play: async ({ canvasElement }) => {
+export const RetryPolicy: Story = {
+  args: { lookupShard: fn(() => botShard) },
+  play: async ({ args, canvasElement }) => {
+    args.lookupShard.mockReturnValueOnce(null);
     const canvas = await chooseDiscards(canvasElement);
     await discardAndCut(canvas);
 
     await expect(await canvas.findByRole("alert")).toHaveTextContent(
-      /policy row is missing/u,
+      /pegging policy is unavailable/u,
     );
     await expect(canvas.queryByRole("button", { name: /^Play /u })).toBeNull();
+
+    await userEvent.click(canvas.getByRole("button", { name: "Try again" }));
+
+    await expect(
+      await canvas.findByText(/^Your play\. Count 10\./u),
+    ).toBeVisible();
   },
 };

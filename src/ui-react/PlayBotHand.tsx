@@ -36,6 +36,7 @@ type Screen =
       readonly busy: boolean;
     }
   | { readonly kind: "complete"; readonly hand: BotHandResult }
+  | { readonly kind: "retry-policy"; readonly hand: PlayingBotHand }
   | { readonly kind: "error"; readonly message: string };
 
 const suitNames: Record<Suit, string> = {
@@ -60,6 +61,7 @@ function screenSeat(screen: Screen, requestedSeat: Seat): Seat {
     case "discard":
       return screen.deal.playerSeat;
     case "pegging":
+    case "retry-policy":
     case "complete":
       return screen.hand.playerSeat;
     default:
@@ -181,6 +183,20 @@ function renderPegging(
   );
 }
 
+function renderPolicyRetry(handleRetry: () => void) {
+  return (
+    <>
+      <p role="alert">Bot pegging policy is unavailable.</p>
+      <button
+        onClick={handleRetry}
+        type="button"
+      >
+        Try again
+      </button>
+    </>
+  );
+}
+
 function renderDiscards(
   cards: readonly Card[],
   discards: readonly Card[],
@@ -255,10 +271,7 @@ export function PlayBotHand({
     setScreen({ busy: true, hand, kind: "pegging" });
     const next = await advanceBotHand(hand, lookupShard);
     if (next.kind === "missing-policy") {
-      setScreen({
-        kind: "error",
-        message: "Pegging stopped because the bot policy row is missing.",
-      });
+      setScreen({ hand, kind: "retry-policy" });
       return;
     }
     await advance(next);
@@ -306,7 +319,9 @@ export function PlayBotHand({
           handleCut: () => continuePegging(startBotHand(screen.deal, discards)),
           onToggle,
         })}
-      {(screen.kind === "pegging" || screen.kind === "complete") && (
+      {(screen.kind === "pegging" ||
+        screen.kind === "retry-policy" ||
+        screen.kind === "complete") && (
         <>
           <p>
             Starter: {cardFace(screen.hand.starter)}. Heels: {screen.hand.heels}
@@ -315,6 +330,8 @@ export function PlayBotHand({
           {renderHistory(screen.hand)}
         </>
       )}
+      {screen.kind === "retry-policy" &&
+        renderPolicyRetry(() => continuePegging(screen.hand))}
       {screen.kind === "pegging" &&
         renderPegging(screen.hand, screen.busy, (card) =>
           continuePegging(playBotHandCard(screen.hand, card)),
