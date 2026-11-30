@@ -6,6 +6,9 @@ export const dealHand = (
   generateRandomNumber: () => number,
   availableCards: readonly Card[] = DECK,
 ): DealtCard[] => {
+  if (availableCards.length < CARDS_PER_DEALT_HAND) {
+    throw new Error("At least six cards are required to deal a hand");
+  }
   const deck = [...availableCards];
   const dealtCards: DealtCard[] = [];
 
