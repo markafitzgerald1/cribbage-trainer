@@ -339,11 +339,12 @@ describe("play a hand against the bot", () => {
     ).toBeNull();
   });
 
-  it("retries a failed deal", async () => {
+  it("reloads the page after a failed deal", async () => {
+    // A reload request triggers jsdom's unimplemented navigation error.
+    using navigation = jest.spyOn(console, "error").mockReturnValue();
     const deal = jest
       .fn<typeof dealBotHand>()
-      .mockRejectedValueOnce(new Error("table failure"))
-      .mockResolvedValueOnce(botHandDeal);
+      .mockRejectedValue(new Error("table failure"));
     mount(() => botShard, DEALER, deal);
 
     click("Deal");
@@ -352,11 +353,16 @@ describe("play a hand against the bot", () => {
       "Could not deal the hand.",
     );
 
-    click("Try again");
+    fireEvent.click(
+      screen.getByRole("button", { name: /Try again|Reload page/u }),
+    );
 
-    await screen.findByRole("group", { name: "Your deal" });
-
-    expect(deal.mock.calls).toStrictEqual([[DEALER], [DEALER]]);
+    expect(deal.mock.calls).toStrictEqual([[DEALER]]);
+    expect(navigation).toHaveBeenCalledWith(
+      expect.objectContaining({
+        message: expect.stringMatching(/Not implemented: navigation/u),
+      }),
+    );
   });
 
   it("resumes an interrupted bot turn in the same hand", async () => {

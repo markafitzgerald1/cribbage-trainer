@@ -183,15 +183,15 @@ function renderPegging(
   );
 }
 
-function renderRetry(message: string, handleRetry: () => void) {
+function renderRetry(message: string, label: string, onClick: () => void) {
   return (
     <>
       <p role="alert">{message}</p>
       <button
-        onClick={handleRetry}
+        onClick={onClick}
         type="button"
       >
-        Try again
+        {label}
       </button>
     </>
   );
@@ -244,10 +244,8 @@ export function PlayBotHand({
   const [discards, setDiscards] = useState<readonly Card[]>([]);
 
   const handleDeal = useCallback(() => {
-    const loadDeal = async () => {
+    const loadDeal = async () =>
       setScreen({ deal: await deal(playerSeat), kind: "discard" });
-    };
-
     setScreen({ kind: "dealing", playerSeat });
     loadDeal().catch(() => {
       setScreen({ kind: "deal-error" });
@@ -307,7 +305,9 @@ export function PlayBotHand({
       )}
       {screen.kind === "dealing" && <p role="status">Dealing…</p>}
       {screen.kind === "deal-error" &&
-        renderRetry("Could not deal the hand.", handleDeal)}
+        renderRetry("Could not deal the hand.", "Reload page", () =>
+          window.location.reload(),
+        )}
       {screen.kind === "discard" &&
         renderDiscards(screen.deal.playerCards, discards, {
           handleCut: () => continuePegging(startBotHand(screen.deal, discards)),
@@ -325,7 +325,7 @@ export function PlayBotHand({
         </>
       )}
       {screen.kind === "retry-policy" &&
-        renderRetry("Bot pegging policy is unavailable.", () =>
+        renderRetry("Bot pegging policy is unavailable.", "Try again", () =>
           continuePegging(screen.hand),
         )}
       {screen.kind === "pegging" &&
