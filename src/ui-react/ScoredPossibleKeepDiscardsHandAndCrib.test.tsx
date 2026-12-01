@@ -10,7 +10,12 @@ import {
   renderHand,
   scoredElement,
 } from "./ScoredPossibleKeepDiscards.test.common";
-import { fireEvent, screen, within } from "@testing-library/react";
+import {
+  fireEvent,
+  isInaccessible,
+  screen,
+  within,
+} from "@testing-library/react";
 import type { AnalysisRenderedHandler } from "./ScoredPossibleKeepDiscards";
 import { CribRole } from "../game/expectedCribPoints";
 import { ScoredKeepDiscardSortKey } from "../analysis/compareByExpectedScoreDescending";
@@ -60,8 +65,8 @@ const rowDescription = (row: HTMLTableRowElement): string | null => {
 const rowVerdict = (row: HTMLTableRowElement): string =>
   JSON.stringify([
     row.cells[0]
-      ?.getAttribute("aria-label")
-      ?.replace(/^Option \d+ of \d+\. /u, ""),
+      ?.querySelector("[id]")
+      ?.textContent?.replace(/^Option \d+ of \d+\. /u, ""),
     row.getAttribute("data-highlight-tier"),
     row.getAttribute("data-is-earlier-choice"),
     row.getAttribute("title"),
@@ -151,14 +156,12 @@ describe("expanded analysis announcements", () => {
   it("exposes hand values, zero, and the inapplicable nobs entry", async () => {
     await openAnalysisBreakdown();
 
-    expect(
-      screen.getByRole("group", { name: "Hand, runs zero." }),
-    ).toBeVisible();
-    expect(
-      screen.getByRole("group", {
-        name: "Hand, nobs not applicable before starter.",
-      }),
-    ).toBeVisible();
+    const runs = screen.getByText("Hand, runs zero.");
+    const nobs = screen.getByText("Hand, nobs not applicable before starter.");
+
+    expect(isInaccessible(runs)).toBe(false);
+    expect(isInaccessible(nobs)).toBe(false);
+    expect(runs.closest('[role="group"]')).toBeNull();
   });
 
   it("names categories in the cut and crib toggles and their revealed rows", async () => {
@@ -177,13 +180,11 @@ describe("expanded analysis announcements", () => {
     fireEvent.click(crib);
 
     expect(
-      screen.getAllByRole("group", { name: /^Cut .*?, runs (?:zero|\d+)\.$/u })
-        .length,
+      screen.getAllByText(/^Cut .*?, runs (?:zero|\d+)\.$/u).length,
     ).toBeGreaterThan(0);
     expect(
-      screen.getAllByRole("group", {
-        name: /^Crib starter .*?, pairs (?:zero|\d+\.\d{2})\.$/u,
-      }).length,
+      screen.getAllByText(/^Crib starter .*?, pairs (?:zero|\d+\.\d{2})\.$/u)
+        .length,
     ).toBeGreaterThan(0);
   });
 
@@ -198,15 +199,15 @@ describe("expanded analysis announcements", () => {
     fireEvent.click(peg);
 
     expect(
-      screen.getByRole("group", {
-        name: /^Peg avg, Pone, last card \d+\.\d{2}\.$/u,
-      }),
-    ).toBeVisible();
+      isInaccessible(
+        screen.getByText(/^Peg avg, Pone, last card \d+\.\d{2}\.$/u),
+      ),
+    ).toBe(false);
     expect(
-      screen.getByRole("group", {
-        name: /^Peg avg, Dealer, last card \d+\.\d{2}\.$/u,
-      }),
-    ).toBeVisible();
+      isInaccessible(
+        screen.getByText(/^Peg avg, Dealer, last card \d+\.\d{2}\.$/u),
+      ),
+    ).toBe(false);
   });
 });
 

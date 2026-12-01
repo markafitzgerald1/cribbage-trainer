@@ -431,7 +431,7 @@ export const UncertaintyUnavailable: Story = {
   play: async (context) => {
     const canvas = await expandedWithFigures(context, 0);
 
-    await expect(await canvas.findByText(/Crib avg/u)).toBeVisible();
+    await expect(await canvas.findByText("Crib avg")).toBeVisible();
   },
 };
 

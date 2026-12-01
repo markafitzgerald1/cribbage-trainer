@@ -392,15 +392,13 @@ test("semantic e2e suited analysis flow", async ({ page }) => {
       .locator('div[class*="breakdown-header"]')
       .filter({ hasText: "Points" }),
   );
-  await expect(page.getByText("+Cut avg")).toBeVisible();
-
-  await page.getByText("+Cut avg").click();
+  await page.getByRole("button", { name: /^\+Cut avg/u }).click();
 
   await expect(
     page.locator('div[class*="cut-result-row"]').first(),
   ).toBeVisible();
 
-  await page.getByText("Crib avg").click();
+  await page.getByRole("button", { name: /^Crib avg/u }).click();
 
   await expect(page.getByText("7♠")).toBeVisible();
   await expect(page.getByText("7 (♣♦♥)")).toBeVisible();

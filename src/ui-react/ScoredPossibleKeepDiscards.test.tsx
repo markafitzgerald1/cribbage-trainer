@@ -352,7 +352,9 @@ describe("scored possible keep discards component", () => {
       // Ensure no description spans exist inside table cells (preventing double announcement)
       const cellIds = screen
         .getAllByRole("cell")
-        .flatMap((cell) => Array.from(cell.querySelectorAll("[id]")));
+        .flatMap((cell) =>
+          Array.from(cell.querySelectorAll("[id$=-description]")),
+        );
 
       expect(cellIds).toHaveLength(0);
 
@@ -432,7 +434,7 @@ describe("scored possible keep discards component", () => {
           await renderDrillAndFindEarlierChoiceRow(drillPreviousDiscard);
 
         expect(match).not.toBeNull();
-        expect(match?.firstElementChild?.getAttribute("aria-label")).toContain(
+        expect(match?.firstElementChild?.textContent).toContain(
           `${expectedAriaLabel}. Keep `,
         );
         expect(match?.className).toContain(expectedClassName);

@@ -4,6 +4,7 @@ import { formatBreakdownValueName, formatSpokenRanks } from "./analysisSpeech";
 import { CardLabel } from "./CardLabel";
 import { type GroupedCut } from "./groupCutsByResults";
 import { SortOrder } from "../ui/SortOrder";
+import { spokenValue } from "./ScoredPossibleKeepDiscardExpandedRow.module.css";
 
 interface CutResultRowProps {
   readonly cuts: readonly GroupedCut[];
@@ -62,18 +63,6 @@ export function CutResultRow({
   nobsPoints,
   totalPoints,
 }: CutResultRowProps) {
-  const renderPoints = (points: number) =>
-    points === 0 ? (
-      <span
-        aria-hidden="true"
-        className={classes.muted}
-      >
-        —
-      </span>
-    ) : (
-      <span aria-hidden="true">{points}</span>
-    );
-
   const mergedCuts = mergeCutsByRank(cuts);
 
   const sortedCuts = mergedCuts.sort((first, second) =>
@@ -129,27 +118,27 @@ export function CutResultRow({
         { label: "runs", value: runsPoints },
         { label: "flushes", value: flushesPoints },
         { label: "nobs", value: nobsPoints },
+        { label: "total", value: totalPoints },
       ].map((cat) => (
         <div
-          aria-label={formatBreakdownValueName(rowName, cat, 0)}
-          className={`${classes.pointsColumn} points-column`}
+          className={
+            cat.label === "total"
+              ? `${classes.totalColumn} total-column`
+              : `${classes.pointsColumn} points-column`
+          }
           key={cat.label}
-          role="group"
         >
-          {renderPoints(cat.value)}
+          <span
+            aria-hidden="true"
+            className={cat.value === 0 ? classes.muted : ""}
+          >
+            {cat.value === 0 ? "—" : cat.value}
+          </span>
+          <span className={spokenValue}>
+            {formatBreakdownValueName(rowName, cat, 0)}
+          </span>
         </div>
       ))}
-      <div
-        aria-label={formatBreakdownValueName(
-          rowName,
-          { label: "total", value: totalPoints },
-          0,
-        )}
-        className={`${classes.totalColumn} total-column`}
-        role="group"
-      >
-        {renderPoints(totalPoints)}
-      </div>
     </div>
   );
 }

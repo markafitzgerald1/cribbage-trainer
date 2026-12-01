@@ -115,6 +115,8 @@ button.expand-indicator {
 }
 
 .expand-indicator {
+  position: relative;
+  z-index: 1;
   display: inline-block;
   flex: 0 0 auto;
   opacity: 0.7;

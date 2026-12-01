@@ -1,5 +1,5 @@
 import * as classes from "./ScoredPossibleKeepDiscardExpandedRow.module.css";
-import { type Card, Rank } from "../game/Card";
+import { type Card, Rank, type Suit } from "../game/Card";
 import { type Category, createCribCategories } from "./expandedRowCategories";
 import {
   CribRole,
@@ -45,6 +45,12 @@ interface SummaryLabelOptions {
 
 const starterRankToRank = (starterRank: StarterRank): Rank =>
   STARTER_RANKS.indexOf(starterRank) as Rank;
+
+const cribStarterName = (
+  starterRank: StarterRank,
+  suits: readonly Suit[] = [],
+) =>
+  `Crib starter ${formatSpokenRanks([starterRankToRank(starterRank)], suits)}`;
 
 const renderExpandIndicator = (isExpanded: boolean) => (
   <span
@@ -120,25 +126,22 @@ const renderNumericValue = (
   value: number | undefined,
   decimalPlaces: number,
 ) => {
-  const formatted = value?.toFixed(decimalPlaces);
-  const showDash =
-    typeof formatted === "undefined" ||
-    formatted === ZERO_AVERAGE ||
-    formatted === "0";
-  return (
-    <span
-      aria-hidden="true"
-      className={showDash ? classes.muted : ""}
-    >
-      {showDash ? "—" : formatted}
-    </span>
-  );
+  if (typeof value === "undefined") {
+    return <span className={classes.muted}>—</span>;
+  }
+
+  const formatted = value.toFixed(decimalPlaces);
+
+  if (formatted === ZERO_AVERAGE || formatted === "0") {
+    return <span className={classes.muted}>—</span>;
+  }
+
+  return formatted;
 };
 
 const renderCategoryValue = (cat: Category, decimalPlaces: number) =>
   cat.notApplicable ? (
     <span
-      aria-hidden="true"
       className={classes.notApplicable}
       title="Not applicable before starter"
     >
@@ -154,15 +157,18 @@ const renderBreakdownValue = (
   rowName: string,
 ) => (
   <div
-    aria-label={formatBreakdownValueName(rowName, cat, decimalPlaces)}
     className={
       cat.label === "Total" ? classes.summaryTotal : classes.summaryValue
     }
     key={cat.label}
-    role="group"
   >
-    {renderCategoryValue(cat, decimalPlaces)}
-    {renderUncertaintyFigure(cat.uncertainty, decimalPlaces)}
+    <div aria-hidden="true">
+      {renderCategoryValue(cat, decimalPlaces)}
+      {renderUncertaintyFigure(cat.uncertainty, decimalPlaces)}
+    </div>
+    <span className={classes.spokenValue}>
+      {formatBreakdownValueName(rowName, cat, decimalPlaces)}
+    </span>
   </div>
 );
 
@@ -328,40 +334,56 @@ export function ScoredPossibleKeepDiscardExpandedRow({
       </div>
     );
   };
-  const renderCribStarterRow = (
-    starter:
-      SignedExpectedCribStarterPoints | ExpectedCribStarterSuitRelationPoints,
-  ) => {
-    const { starterRank } = starter;
-    const rank = starterRankToRank(starterRank);
-    const suits = "suits" in starter ? starter.suits : [];
-    return renderBreakdownRow({
+  const renderCribStarterRow = ({
+    expectedCribPoints: starterCribPoints,
+    pointBreakdown,
+    starterRank,
+  }: SignedExpectedCribStarterPoints) =>
+    renderBreakdownRow({
       className: classes.starterDetailRow,
       decimalPlaces: DECIMAL_PLACES,
-      key:
-        "relation" in starter
-          ? `${starterRank}:${starter.relation}`
-          : starterRank,
+      key: starterRank,
+      label: <CardLabel rank={starterRankToRank(starterRank)} />,
+      rowCategories: createCribCategories({
+        cribRole,
+        expectedCribPoints: starterCribPoints,
+        pointBreakdown,
+        uncertainty: null,
+      }),
+      rowName: cribStarterName(starterRank),
+    });
+  const renderCribStarterRelationRow = ({
+    expectedCribPoints: relationCribPoints,
+    pointBreakdown,
+    relation,
+    starterRank,
+    suits,
+  }: ExpectedCribStarterSuitRelationPoints) =>
+    renderBreakdownRow({
+      className: classes.starterDetailRow,
+      decimalPlaces: DECIMAL_PLACES,
+      key: `${starterRank}:${relation}`,
       label: (
         <CardLabel
-          rank={rank}
+          rank={starterRankToRank(starterRank)}
           suits={suits}
         />
       ),
       rowCategories: createCribCategories({
         cribRole,
-        expectedCribPoints: starter.expectedCribPoints,
-        pointBreakdown: starter.pointBreakdown,
+        expectedCribPoints: relationCribPoints,
+        pointBreakdown,
         uncertainty: null,
       }),
-      rowName: `Crib starter ${formatSpokenRanks([rank], suits)}`,
+      rowName: cribStarterName(starterRank, suits),
     });
-  };
   const renderCribStarterRows = (
     starterPoints: SignedExpectedCribStarterPoints,
   ) =>
     starterPoints.starterSuitRelationPoints.length > 0
-      ? starterPoints.starterSuitRelationPoints.map(renderCribStarterRow)
+      ? starterPoints.starterSuitRelationPoints.map(
+          renderCribStarterRelationRow,
+        )
       : renderCribStarterRow(starterPoints);
 
   const renderHeader = () => (
@@ -435,7 +457,10 @@ export function ScoredPossibleKeepDiscardExpandedRow({
   };
 
   return (
-    <tr className={classes.expandedRow}>
+    <tr
+      className={classes.expandedRow}
+      role="presentation"
+    >
       <td colSpan={6}>
         <div className={classes.breakdownContainer}>
           {renderHeader()}

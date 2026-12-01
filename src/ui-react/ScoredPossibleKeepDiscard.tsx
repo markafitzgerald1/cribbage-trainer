@@ -6,7 +6,7 @@ import {
   formatAccessibleNetLoss,
 } from "../analysis/classifyMistake";
 import { SCORE_COLUMN_NAMES, formatSpokenRanks } from "./analysisSpeech";
-import { useCallback, useState } from "react";
+import { useCallback, useId, useState } from "react";
 import type { Card } from "../game/Card";
 import { CribRole } from "../game/expectedCribPoints";
 import { PossibleHand } from "./PossibleHand";
@@ -15,6 +15,7 @@ import { ScoredPossibleKeepDiscardExpandedRow } from "./ScoredPossibleKeepDiscar
 import { SortOrder } from "../ui/SortOrder";
 import { expectedHandAndCribPoints } from "../analysis/compareByExpectedScoreDescending";
 import { sortCards } from "../ui/sortCards";
+import { spokenValue } from "./ScoredPossibleKeepDiscardExpandedRow.module.css";
 
 export type DiscardHighlightTier = "chosen" | "equal-best" | "none";
 
@@ -179,6 +180,7 @@ export function ScoredPossibleKeepDiscard({
     signedExpectedCribPoints,
   } = scoredKeepDiscard;
   const discardLabel = formatDiscardLabel(discard);
+  const summaryId = useId();
   const [isExpanded, setIsExpanded] = useState(false);
 
   const handleRowClick = useCallback(() => {
@@ -198,9 +200,8 @@ export function ScoredPossibleKeepDiscard({
     highlightTier,
     isEarlierChoice,
   );
-  const optionPosition = rowIndex + 1;
   const rowSummary =
-    `Option ${optionPosition} of ${optionCount}. ${earlierChoiceCue ?? ""}Keep ${formatSpokenCards(keep, sortOrder)}. Discard ${formatSpokenCards(discard, sortOrder)}. ` +
+    `Option ${rowIndex + 1} of ${optionCount}. ${earlierChoiceCue ?? ""}Keep ${formatSpokenCards(keep, sortOrder)}. Discard ${formatSpokenCards(discard, sortOrder)}. ` +
     `Hand ${formatSpokenPoints(expectedHandPoints)}, crib ${formatSpokenPoints(signedExpectedCribPoints, true)}, ` +
     `hand plus crib ${formatSpokenPoints(handAndCribPoints)}, pegging ${formatSpokenPoints(expectedPlayPoints.delta, true)}, ` +
     `net ${formatSpokenPoints(expectedNetPoints)} points.`;
@@ -223,8 +224,9 @@ export function ScoredPossibleKeepDiscard({
       ? classes.earlierAndChosen
       : classes.earlierChoice;
   };
+  const earlierClass = getEarlierClass();
   const rowClassName =
-    `${classes.scoredPossibleKeepDiscard} ${rowStripeClass} ${tierClass} ${getEarlierClass()} ${classes.clickable}`.trim();
+    `${classes.scoredPossibleKeepDiscard} ${rowStripeClass} ${tierClass} ${earlierClass} ${classes.clickable}`.trim();
 
   const renderHandDiscardCell = () => (
     <span className={classes.handDiscardCell}>
@@ -263,25 +265,37 @@ export function ScoredPossibleKeepDiscard({
 
   const renderScoreCell = (column: string, points: number, signed = false) => (
     <td
-      aria-label={`${column} ${formatSpokenPoints(points, signed)}`}
       className={
         column === SCORE_COLUMN_NAMES.net
           ? classes.netScoreCell
           : classes.scoreCell
       }
     >
-      <span aria-hidden="true">
-        {signed ? formatSignedExpectedPoints(points) : toAlignedFixed(points)}
-      </span>
+      <div>
+        <span aria-hidden="true">
+          {signed ? formatSignedExpectedPoints(points) : toAlignedFixed(points)}
+        </span>
+        <span className={spokenValue}>
+          {`${column} ${formatSpokenPoints(points, signed)}`}
+        </span>
+      </div>
     </td>
   );
 
   const renderHandCell = () => (
     <td
       aria-describedby={describedBy}
-      aria-label={rowSummary}
+      aria-labelledby={summaryId}
     >
-      {renderHandDiscardCell()}
+      <div>
+        {renderHandDiscardCell()}
+        <span
+          className={spokenValue}
+          id={summaryId}
+        >
+          {rowSummary}
+        </span>
+      </div>
     </td>
   );
 
