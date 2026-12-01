@@ -83,3 +83,23 @@ for (const { role, sentence } of openingExamples) {
     expect(tree).not.toMatch(/^\s*- (?:cell|group|list|listitem|table)\b/mu);
   });
 }
+
+test("keyboard focus on an option's arrow outlines its row", async ({
+  page,
+}) => {
+  await renderThenSelectTwoDiscards(
+    page,
+    "?hand=KH,QS,10D,9C,6S,5H&role=pone&seed=e2e",
+  );
+  const firstRow = page.getByRole("table").locator("tbody tr").first();
+  const arrow = firstRow.getByRole("button", { name: /^Expand analysis/u });
+
+  await expect(firstRow).toHaveCSS("outline-style", "none");
+  // Tabbing away and back makes it keyboard focus in every engine.
+  await arrow.focus();
+  await page.keyboard.press("Shift+Tab");
+  await page.keyboard.press("Tab");
+  await expect(arrow).toBeFocused();
+
+  await expect(firstRow).toHaveCSS("outline-style", "solid");
+});

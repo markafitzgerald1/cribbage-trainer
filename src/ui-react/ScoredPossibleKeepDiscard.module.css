@@ -90,6 +90,7 @@
   outline-offset: -2px;
 }
 
+tr:has(.expand-indicator:focus-visible),
 .earlier-choice:focus-visible,
 .earlier-and-chosen:focus-visible {
   outline: var(--focus-ring);
