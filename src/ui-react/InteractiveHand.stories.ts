@@ -9,6 +9,7 @@ import {
 } from "./stories.common";
 /* jscpd:ignore-end */
 import { basePanelArgs, sampleVerdict } from "./PracticeDrillPanel.test.common";
+import { expect, within } from "storybook/test";
 import { CARDS } from "../game/Card";
 import { CribRole } from "../game/expectedCribPoints";
 import { InteractiveHand } from "./InteractiveHand";
@@ -62,9 +63,22 @@ const drillStory = (drill: ReturnType<typeof basePanelArgs>): Story => ({
   args: { ...createStory(SortOrder.DealOrder).args, practiceDrill: drill },
 });
 
-export const WithPracticeDrillChoosing = drillStory(
-  basePanelArgs({ phase: "choosing" }),
-);
+export const WithPracticeDrillChoosing = {
+  ...drillStory(basePanelArgs({ phase: "choosing" })),
+  play: async ({ canvasElement }: { canvasElement: HTMLElement }) => {
+    const canvas = within(canvasElement);
+
+    await expect(
+      canvas.getByRole("region", { name: "Practice drill" }),
+    ).toBeVisible();
+
+    const handActions = canvas.queryAllByRole("button", {
+      name: /^(?:Deal|Enter cards)$/u,
+    });
+
+    await expect(handActions).toHaveLength(0);
+  },
+};
 
 export const WithPracticeDrillVerdict = drillStory(
   basePanelArgs({ phase: "revealed", verdict: sampleVerdict() }),

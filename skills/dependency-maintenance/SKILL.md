@@ -152,6 +152,11 @@ to clear `better-npm-audit` advisories without breaking the quality gates.
   `npm audit` still reports the advisory against any locked copy. The
   deepmerge advisory 1243505 was withdrawn on 2026-11-16, which is why
   better-npm-audit then reported its waiver as matching nothing.
+- Before renewing a waiver, check whether a package between the flagged one
+  and the root has a newer release that no longer needs the old line, even
+  when its own parent's range excludes that release. The glob waiver ended
+  that way: `test-exclude` 8 moved to the glob line that has the fix while
+  `babel-plugin-istanbul` still asks for 7, so an override removed it.
 - A `.nsprc` waiver can outlive the gap it covered without anything
   noticing, which is the other reason not to pin exactly. The
   brace-expansion 1.x/2.x waiver was written when 1.1.16 and 2.1.2 were

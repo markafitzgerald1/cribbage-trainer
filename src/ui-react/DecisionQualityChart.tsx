@@ -4,11 +4,13 @@ import type {
   DiscardDecisionPoint,
   DiscardPeriodBucket,
   DiscardTrendGranularity,
+  RollingMeanPoint,
 } from "../ui/discardQualityTrend";
 import {
   MARGIN_TOP,
   MIN_MAX_LOSS,
   PLOT_HEIGHT,
+  PLOT_WIDTH,
   SVG_HEIGHT,
   SVG_WIDTH,
   X_LABEL_OFFSET_Y,
@@ -17,11 +19,13 @@ import {
   createRollingXAxisLabels,
   createXAxisLabels,
   getLatestLoss,
+  thinRollingMeans,
 } from "./decisionQualityChartLayout";
-import React, { useCallback, useEffect, useId, useState } from "react";
+import React, { useCallback, useEffect, useId, useRef, useState } from "react";
 import {
   buildChartDescription,
   renderCalendarPlot,
+  renderRollingMeanLine,
   renderRollingPlot,
   renderTicks,
 } from "./decisionQualityChartMarkers";
@@ -49,6 +53,7 @@ export interface DecisionQualityChartProps {
   readonly granularity: DiscardTrendGranularity;
   // Starts a drill on the tapped mistake's hand; null hides the detail panel's practice button.
   readonly onPracticeDecision?: PracticeDecisionHandler;
+  readonly rollingMeans?: readonly RollingMeanPoint[] | null;
   // The card order the rest of the app is using, so the detail panel's cards match the board.
   readonly sortOrder?: SortOrder;
   readonly totalDecisions?: number | null;
@@ -95,7 +100,7 @@ function renderDetailCards({
 }
 
 interface DecisionDetailHandlers {
-  readonly onClose: () => void;
+  readonly onClose: React.MouseEventHandler<HTMLButtonElement>;
   readonly onPractice: (() => void) | null;
   readonly sortOrder: SortOrder;
 }
@@ -136,11 +141,12 @@ function renderDecisionDetail(
           {`Recorded cost: ${formatNetLoss(point.expectedPointsLoss)} points`}
         </span>
         <button
+          aria-label="Close decision details"
           className={classes.detailClose}
           onClick={onClose}
           type="button"
         >
-          Dismiss
+          X
         </button>
       </div>
       <RecordedTableProvenance identity={point.tableIdentity} />
@@ -189,7 +195,7 @@ function useDecisionSelection(
   readonly handleChartActivate: (
     event: React.MouseEvent | React.KeyboardEvent,
   ) => void;
-  readonly handleCloseDetail: () => void;
+  readonly handleCloseDetail: React.MouseEventHandler<HTMLButtonElement>;
   readonly handlePracticeSelected: (() => void) | null;
   readonly selectedPoint: DiscardDecisionPoint | null;
 } {
@@ -197,14 +203,20 @@ function useDecisionSelection(
     null,
   );
 
-  const handleCloseDetail = useCallback(() => {
-    document
-      .querySelector<SVGElement>(
-        `[id="${chartId}"] [role="button"][data-decision-recency="${selectedRecencyAt}"]`,
-      )
-      ?.focus();
-    setSelectedRecencyAt(null);
-  }, [chartId, selectedRecencyAt]);
+  const handleCloseDetail = useCallback(
+    (event: React.MouseEvent<HTMLButtonElement>) => {
+      // Keyboard and accessibility activation dispatch a click without a pointer click count.
+      if (event.detail === 0) {
+        document
+          .querySelector<SVGElement>(
+            `[id="${chartId}"] [role="button"][data-decision-recency="${selectedRecencyAt}"]`,
+          )
+          ?.focus();
+      }
+      setSelectedRecencyAt(null);
+    },
+    [chartId, selectedRecencyAt],
+  );
 
   const handleChartActivate = useCallback(
     (event: React.MouseEvent | React.KeyboardEvent) => {
@@ -270,15 +282,61 @@ function useDecisionSelection(
   };
 }
 
+function useRollingPlotWidth(observe: boolean) {
+  const chartRef = useRef<SVGSVGElement>(null);
+  const [plotWidth, setPlotWidth] = useState(PLOT_WIDTH);
+  useEffect(() => {
+    const svg = chartRef.current;
+    const Observer = window.ResizeObserver;
+    let observer: ResizeObserver | null = null;
+    if (observe && svg && Observer) {
+      observer = new Observer((entries) => {
+        for (const {
+          contentRect: { width, height },
+        } of entries) {
+          const scale = Math.min(width / SVG_WIDTH, height / SVG_HEIGHT);
+          setPlotWidth(Math.floor(scale * PLOT_WIDTH));
+        }
+      });
+      observer.observe(svg);
+    }
+    return () => observer?.disconnect();
+  }, [observe]);
+  return { chartRef, plotWidth };
+}
+
+function getRollingChartPoints(
+  granularity: DiscardTrendGranularity,
+  suppliedDecisionPoints: readonly DiscardDecisionPoint[],
+  rollingMeans: readonly RollingMeanPoint[] | null,
+) {
+  const isRolling = granularity === "rolling20" || granularity === "rolling50";
+  const isLineOnly = isRolling && rollingMeans !== null;
+  const decisionPoints = isLineOnly
+    ? EMPTY_DECISION_POINTS
+    : suppliedDecisionPoints;
+  const rollingPoints = rollingMeans ?? decisionPoints;
+  const hasDecisionPoints = isRolling && rollingPoints.length > 0;
+  return {
+    decisionPoints,
+    hasDecisionPoints,
+    hasRollingLine: hasDecisionPoints && isLineOnly,
+    rollingPoints,
+  };
+}
+
 export function DecisionQualityChart({
   buckets,
-  decisionPoints = EMPTY_DECISION_POINTS,
+  decisionPoints: suppliedDecisionPoints = EMPTY_DECISION_POINTS,
   granularity,
   onPracticeDecision = null,
+  rollingMeans = null,
   sortOrder = SortOrder.DealOrder,
   totalDecisions,
 }: DecisionQualityChartProps): React.JSX.Element {
   const chartId = useId();
+  const { decisionPoints, rollingPoints, hasDecisionPoints, hasRollingLine } =
+    getRollingChartPoints(granularity, suppliedDecisionPoints, rollingMeans);
   const {
     selectedPoint,
     handleChartActivate,
@@ -286,16 +344,12 @@ export function DecisionQualityChart({
     handlePracticeSelected,
   } = useDecisionSelection(chartId, decisionPoints, onPracticeDecision);
 
-  const isRolling = granularity === "rolling20" || granularity === "rolling50";
-  const hasDecisionPoints = isRolling && decisionPoints.length > 0;
+  const { chartRef, plotWidth } = useRollingPlotWidth(hasRollingLine);
   const scoredBuckets = buckets.filter(
     (bucket) => bucket.meanExpectedPointsLoss !== null,
   );
 
-  if (
-    buckets.length === 0 ||
-    (!hasDecisionPoints && scoredBuckets.length === 0)
-  ) {
+  if (!hasDecisionPoints && scoredBuckets.length === 0) {
     return (
       <div className={classes.empty}>
         No discard decisions recorded yet for this view.
@@ -304,34 +358,43 @@ export function DecisionQualityChart({
   }
 
   const allLosses = hasDecisionPoints
-    ? decisionPoints.map((point) =>
-        Math.max(point.expectedPointsLoss, point.rollingMeanLoss),
-      )
+    ? [
+        ...rollingPoints.map((point) => point.rollingMeanLoss),
+        ...decisionPoints.map((point) => point.expectedPointsLoss),
+      ]
     : scoredBuckets.map(
         // eslint-disable-next-line @typescript-eslint/no-non-null-assertion
         (bucket) => bucket.meanExpectedPointsLoss!,
       );
-  const highestLoss = Math.max(...allLosses, MIN_MAX_LOSS);
-  const { maxLossY, ticks } = createAdaptiveChartTicks(highestLoss);
+  const { maxLossY, ticks } = createAdaptiveChartTicks(
+    Math.max(...allLosses, MIN_MAX_LOSS),
+  );
   const calendarPoints = createChartPoints(buckets, granularity, maxLossY);
+  const plottedPoints = hasRollingLine
+    ? thinRollingMeans(rollingPoints, plotWidth)
+    : rollingPoints;
   const xLabels = hasDecisionPoints
-    ? createRollingXAxisLabels(decisionPoints)
+    ? createRollingXAxisLabels(plottedPoints, rollingPoints.length)
     : createXAxisLabels(buckets, granularity);
 
   const latestLoss = hasDecisionPoints
     ? // eslint-disable-next-line @typescript-eslint/no-non-null-assertion
-      decisionPoints[decisionPoints.length - 1]!.rollingMeanLoss
+      rollingPoints[rollingPoints.length - 1]!.rollingMeanLoss
     : getLatestLoss(calendarPoints);
 
   const chartDesc = buildChartDescription({
     buckets,
-    decisionPoints,
+    decisionPoints: rollingPoints,
     granularity,
     hasDecisionPoints,
     latestLoss,
     scoredBuckets,
     totalDecisions,
   });
+
+  const rollingLine = hasRollingLine
+    ? renderRollingMeanLine(plottedPoints, rollingPoints.length, maxLossY)
+    : null;
 
   return (
     <div className={classes.container}>
@@ -342,6 +405,7 @@ export function DecisionQualityChart({
         id={chartId}
         onClick={handleChartActivate}
         onKeyDown={handleChartActivate}
+        ref={chartRef}
         // Not role="img": a screen reader then ignores everything inside, including the marker buttons that take focus.
         role="group"
         viewBox={`0 0 ${SVG_WIDTH} ${SVG_HEIGHT}`}
@@ -350,12 +414,12 @@ export function DecisionQualityChart({
 
         {renderTicks(ticks)}
 
-        {hasDecisionPoints
+        {hasDecisionPoints && !hasRollingLine
           ? renderRollingPlot(decisionPoints, maxLossY, {
               granularity,
               selectedRecencyAt: selectedPoint?.recencyAt ?? null,
             })
-          : renderCalendarPlot(calendarPoints)}
+          : (rollingLine ?? renderCalendarPlot(calendarPoints))}
 
         {xLabels.map((xLabel) => (
           <text
@@ -383,6 +447,7 @@ export function DecisionQualityChart({
 DecisionQualityChart.defaultProps = {
   decisionPoints: EMPTY_DECISION_POINTS,
   onPracticeDecision: null,
+  rollingMeans: null,
   sortOrder: SortOrder.DealOrder,
   totalDecisions: null,
 };
