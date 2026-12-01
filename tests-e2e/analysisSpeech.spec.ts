@@ -10,10 +10,13 @@ const expectSpeechOverValue = async (text: Locator) => {
     const speech = element.getBoundingClientRect();
     const value = element.parentElement?.getBoundingClientRect();
     const borderTolerance = 2;
-    const hit = document.elementFromPoint(
-      speech.x + speech.width * half,
-      speech.y + speech.height * half,
-    );
+    // The sticky header may overlap a scrolled row, so it is left out.
+    const hit = document
+      .elementsFromPoint(
+        speech.x + speech.width * half,
+        speech.y + speech.height * half,
+      )
+      .find((candidate) => !candidate.closest("thead"));
     return (
       typeof value !== "undefined" &&
       speech.width >= value.width - borderTolerance &&
