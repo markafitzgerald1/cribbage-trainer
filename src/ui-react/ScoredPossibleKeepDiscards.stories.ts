@@ -504,7 +504,7 @@ export const InDrillReviewWithEarlierChoiceHighlighted: Story = {
     const tableScope = within(canvasElement);
     await waitForLoadingToDisappear(tableScope);
     const row = await tableScope.findByRole("row", {
-      name: /^Earlier drill discard\. Keep /u,
+      name: "Earlier drill discard.",
     });
 
     await expect(row).toHaveAttribute("data-is-earlier-choice", "true");
