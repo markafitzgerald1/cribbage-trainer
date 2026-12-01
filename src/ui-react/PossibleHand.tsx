@@ -10,7 +10,10 @@ interface PossibleHandProps {
 
 export function PossibleHand({ dealtCards, sortOrder }: PossibleHandProps) {
   return (
-    <span className={classes.keepDiscard}>
+    <span
+      aria-hidden="true"
+      className={classes.keepDiscard}
+    >
       {sortCards(dealtCards, sortOrder).map((dealtCard) => (
         <PossibleHandCard
           key={dealtCard.dealOrder}

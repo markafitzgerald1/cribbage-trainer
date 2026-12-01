@@ -166,6 +166,7 @@ function renderComponentWithScenario(
     cribRole: CribRole.Dealer,
     highlightTier,
     ...(isEarlierChoice ? { isEarlierChoice } : {}),
+    optionCount: 15,
     rowIndex,
     scoredKeepDiscard,
     sortOrder: scenario.sortOrder,
@@ -188,6 +189,9 @@ const highlightedPresent = (highlightTier: DiscardHighlightTier) => {
   return rowClass.includes("highlighted");
 };
 
+const displayedCellText = (cell?: HTMLElement) =>
+  cell?.firstElementChild?.firstElementChild?.textContent;
+
 const firstRenderedRow = () => screen.getAllByRole("row")[0] as HTMLElement;
 
 const hasBreakdownHeader = () => screen.queryAllByText(/^15s$/u).length > 0;
@@ -205,7 +209,7 @@ describe("calculation component", () => {
       renderComponentWithScenario(scenario);
 
       const cells = screen.getAllByRole("cell");
-      const texts = cells.map((cell) => String(cell.textContent));
+      const texts = cells.map(displayedCellText);
 
       expect(cells).toHaveLength(EXPECTED_CELL_COUNT);
       expect(cells.every(Boolean)).toBe(true);
@@ -299,11 +303,7 @@ describe("calculation component", () => {
         title: expectedTitle,
       });
 
-      expect(
-        screen
-          .getAllByRole("cell")
-          .some((cell) => cell.querySelector("[id]") !== null),
-      ).toBe(false);
+      expect(tr?.querySelector("[id$=-description]")).toBeNull();
     },
   );
 
@@ -355,7 +355,7 @@ describe("calculation component", () => {
         tabIndex: tr?.getAttribute("tabIndex"),
         title: tr?.getAttribute("title"),
       }).toStrictEqual({
-        ariaLabel: expectedAriaLabel,
+        ariaLabel: `${expectedAriaLabel}.`,
         dataIsEarlierChoice: expectedDataEarlier,
         id: expectedId,
         tabIndex: expectedTabIndex,
@@ -389,7 +389,7 @@ describe("calculation component", () => {
 
       const cells = screen.getAllByRole("cell");
 
-      expect(String(cells[PLAY_POINTS_CELL_INDEX]?.textContent)).toBe("0.00");
+      expect(displayedCellText(cells[PLAY_POINTS_CELL_INDEX])).toBe("0.00");
     },
   );
 
@@ -408,7 +408,7 @@ describe("calculation component", () => {
 
       const cells = screen.getAllByRole("cell");
 
-      expect(String(cells[HAND_AND_CRIB_POINTS_CELL_INDEX]?.textContent)).toBe(
+      expect(displayedCellText(cells[HAND_AND_CRIB_POINTS_CELL_INDEX])).toBe(
         expectedText,
       );
     },
@@ -460,7 +460,7 @@ describe("calculation component", () => {
     fireEvent.click(screen.getByRole("button", { name: /\+Cut avg/u }));
 
     expect(hasBreakdownHeader()).toBe(true);
-    expect(screen.getAllByText(/\+Cut avg/u)).toHaveLength(1);
+    expect(screen.getAllByText("+Cut avg")).toHaveLength(1);
   });
 
   it.each([

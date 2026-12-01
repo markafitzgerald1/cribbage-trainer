@@ -1,3 +1,4 @@
+import "@testing-library/jest-dom/jest-globals";
 import {
   deferredUncertainty,
   uniformUncertainty,
@@ -9,8 +10,14 @@ import {
   renderHand,
   scoredElement,
 } from "./ScoredPossibleKeepDiscards.test.common";
-import { fireEvent, screen } from "@testing-library/react";
+import {
+  fireEvent,
+  isInaccessible,
+  screen,
+  within,
+} from "@testing-library/react";
 import type { AnalysisRenderedHandler } from "./ScoredPossibleKeepDiscards";
+import { CribRole } from "../game/expectedCribPoints";
 import { ScoredKeepDiscardSortKey } from "../analysis/compareByExpectedScoreDescending";
 import type { UncertaintySource } from "../game/uncertaintyLoader";
 import { parseHand } from "../game/Card";
@@ -26,6 +33,11 @@ const HAND_AND_CRIB_BEST_DISCARD = "AD,AS";
 const HAND_AND_CRIB_BEST_LABEL = "A♦ A♠";
 const NET_BEST_LABEL = "K♣ 10♣";
 const EXPAND_PREFIX = "Expand analysis for discard ";
+// The arrow's name starts with the whole option, so match its ending.
+const EXPAND_BEST = new RegExp(
+  `${EXPAND_PREFIX}${HAND_AND_CRIB_BEST_LABEL}$`,
+  "u",
+);
 
 const rowDiscardLabels = (container: HTMLElement): string[] =>
   Array.from(
@@ -57,7 +69,9 @@ const rowDescription = (row: HTMLTableRowElement): string | null => {
 // Everything a row says about the verdict, leaving out only its stripe, which follows its displayed position.
 const rowVerdict = (row: HTMLTableRowElement): string =>
   JSON.stringify([
-    row.getAttribute("aria-label"),
+    row.cells[0]
+      ?.querySelector("[id]")
+      ?.textContent?.replace(/^Option \d+ of \d+\. /u, ""),
     row.getAttribute("data-highlight-tier"),
     row.getAttribute("data-is-earlier-choice"),
     row.getAttribute("title"),
@@ -100,7 +114,7 @@ const renderVerdict = async (
     ),
   };
   const chosenExpandButton = screen.getByRole("button", {
-    name: `${EXPAND_PREFIX}${HAND_AND_CRIB_BEST_LABEL}`,
+    name: EXPAND_BEST,
   });
   fireEvent.click(chosenExpandButton);
   const expandedChosenRow =
@@ -127,6 +141,135 @@ const renderBothSorts = async (verdictCase = NO_DRILL_NO_SIDECARS) => ({
     ScoredKeepDiscardSortKey.ExpectedNetPoints,
     verdictCase,
   ),
+});
+
+const renderSelectedAnalysis = async () => {
+  const { container } = renderHand(HAND, HAND_AND_CRIB_BEST_DISCARD);
+  await findCaption(container);
+};
+
+const openAnalysisBreakdown = async () => {
+  await renderSelectedAnalysis();
+  fireEvent.click(
+    screen.getByRole("button", {
+      name: EXPAND_BEST,
+    }),
+  );
+};
+
+describe("expanded analysis announcements", () => {
+  it("exposes hand values, zero, and the inapplicable nobs entry", async () => {
+    await openAnalysisBreakdown();
+
+    const runs = screen.getByText("Hand, runs zero.");
+    const nobs = screen.getByText("Hand, nobs not applicable before starter.");
+
+    expect(isInaccessible(runs)).toBe(false);
+    expect(isInaccessible(nobs)).toBe(false);
+    expect(runs.closest('[role="group"]')).toBeNull();
+  });
+
+  it("names categories in the cut and crib toggles and their revealed rows", async () => {
+    await openAnalysisBreakdown();
+    const cut = screen.getByRole("button", { name: /^\+Cut avg/u });
+    const crib = screen.getByRole("button", { name: /^Crib avg/u });
+
+    expect(cut).toHaveAccessibleName(
+      /^\+Cut avg, fifteens .*\+Cut avg, total 2\.17\.$/u,
+    );
+    expect(crib).toHaveAccessibleName(
+      /^Crib avg, fifteens .*Crib avg, total 5\.24\.$/u,
+    );
+
+    fireEvent.click(cut);
+    fireEvent.click(crib);
+
+    expect(
+      screen.getAllByText(/^Cut .*?, runs (?:zero|\d+)\.$/u).length,
+    ).toBeGreaterThan(0);
+    expect(
+      screen.getAllByText(/^Crib starter .*?, pairs (?:zero|\d+\.\d{2})\.$/u)
+        .length,
+    ).toBeGreaterThan(0);
+  });
+
+  it("names each pegging seat and category in the toggle and its revealed rows", async () => {
+    await openAnalysisBreakdown();
+    const peg = screen.getByRole("button", { name: /^Peg avg, You - Opp/u });
+
+    expect(peg).toHaveAccessibleName(
+      /^Peg avg, You - Opp, fifteens .*Peg avg, You - Opp, total 0\.74\.$/u,
+    );
+
+    fireEvent.click(peg);
+
+    expect(
+      isInaccessible(
+        screen.getByText(/^Peg avg, Pone, last card \d+\.\d{2}\.$/u),
+      ),
+    ).toBe(false);
+    expect(
+      isInaccessible(
+        screen.getByText(/^Peg avg, Dealer, last card \d+\.\d{2}\.$/u),
+      ),
+    ).toBe(false);
+  });
+});
+
+describe("analysis row announcements", () => {
+  it("exposes a column name, a sort action, and the score's own context", async () => {
+    await renderSelectedAnalysis();
+    const header = screen.getByRole("columnheader", {
+      name: "Expected hand points",
+    });
+
+    expect(header).toHaveAccessibleDescription("");
+    expect(
+      within(header).getByRole("button", {
+        name: "Hand: Sort by expected hand points",
+      }),
+    ).toBeVisible();
+    expect(
+      screen.getAllByRole("cell", { name: "Expected hand points 6.17" })[0],
+    ).toBeVisible();
+  });
+
+  it.each([
+    {
+      cribRole: CribRole.Dealer,
+      scores:
+        "Hand 6.17, crib plus 5.24, hand plus crib 11.41, pegging plus 0.74, net 12.16 points.",
+    },
+    {
+      cribRole: CribRole.Pone,
+      scores:
+        "Hand 6.17, crib minus 6.08, hand plus crib 0.09, pegging minus 1.81, net minus 1.72 points.",
+    },
+  ])(
+    "names the kept cards and the five figures on an analysis row as $cribRole",
+    async ({ cribRole, scores }) => {
+      const { container } = renderHand(HAND, HAND_AND_CRIB_BEST_DISCARD, {
+        cribRole,
+      });
+      await findCaption(container);
+      const expandButton = screen.getByRole("button", {
+        name: EXPAND_BEST,
+      });
+      const name =
+        "Keep Five of diamonds, Nine of hearts, Ten of clubs, King of clubs. " +
+        `Discard Ace of diamonds, Ace of spades. ${scores}`;
+
+      const row = expandButton.closest("tr")!;
+      const [cards] = within(row).getAllByRole("cell");
+      const description = String(rowDescription(row));
+
+      expect(cards).toHaveAccessibleName(
+        `Option ${row.sectionRowIndex + 1} of 15. ${name}`,
+      );
+      expect(cards).toHaveAccessibleDescription(description);
+      expect(row).toHaveAccessibleName("Discard option");
+    },
+  );
 });
 
 describe("ranking by hand plus crib", () => {

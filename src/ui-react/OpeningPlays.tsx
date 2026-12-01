@@ -17,9 +17,15 @@ export interface OpeningPlaysProps {
   readonly source?: PegLinesSource;
 }
 
-const renderItem = ({ cells, key, sentence }: OpeningPlayItem) => (
-  <li key={key}>
-    <span className={classes.visuallyHidden}>{sentence}</span>
+const renderItem = (
+  { cells, key, speech }: OpeningPlayItem,
+  isPone: boolean,
+) => (
+  <li
+    key={key}
+    role="presentation"
+  >
+    {isPone ? null : <span className={classes.spokenValue}>{speech}</span>}
     {cells.map(([column, text]) => (
       <span
         aria-hidden="true"
@@ -31,9 +37,12 @@ const renderItem = ({ cells, key, sentence }: OpeningPlayItem) => (
   </li>
 );
 
+const PONE_HEADING = "You lead";
+const openingList = new Intl.ListFormat("en");
+
 const renderHeading = (isPone: boolean) =>
   isPone ? (
-    <span aria-hidden="true">You lead</span>
+    <span aria-hidden="true">{PONE_HEADING}</span>
   ) : (
     <div aria-hidden="true">
       <span>They lead</span>
@@ -45,7 +54,14 @@ const renderItems = (items: readonly OpeningPlayItem[], isPone: boolean) => (
   <>
     <div className={isPone ? classes.openingPone : classes.openingDealer}>
       {renderHeading(isPone)}
-      <ul>{items.map(renderItem)}</ul>
+      <ul role="presentation">
+        {items.map((item) => renderItem(item, isPone))}
+      </ul>
+      {isPone ? (
+        <span className={classes.spokenValue}>
+          {`${PONE_HEADING} ${openingList.format(items.map(({ speech }) => speech))}.`}
+        </span>
+      ) : null}
     </div>
     <div className={classes.playAssumption}>{OPENING_PLAYS_FOOTER}</div>
   </>

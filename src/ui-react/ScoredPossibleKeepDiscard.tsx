@@ -5,7 +5,8 @@ import {
   type MistakeClassification,
   formatAccessibleNetLoss,
 } from "../analysis/classifyMistake";
-import { useCallback, useState } from "react";
+import { SCORE_COLUMN_NAMES, formatSpokenRanks } from "./analysisSpeech";
+import { useCallback, useId, useState } from "react";
 import type { Card } from "../game/Card";
 import { CribRole } from "../game/expectedCribPoints";
 import { PossibleHand } from "./PossibleHand";
@@ -13,6 +14,8 @@ import type { ScoredKeepDiscard } from "../analysis/analysis";
 import { ScoredPossibleKeepDiscardExpandedRow } from "./ScoredPossibleKeepDiscardExpandedRow";
 import { SortOrder } from "../ui/SortOrder";
 import { expectedHandAndCribPoints } from "../analysis/compareByExpectedScoreDescending";
+import { sortCards } from "../ui/sortCards";
+import { spokenValue } from "./ScoredPossibleKeepDiscardExpandedRow.module.css";
 
 export type DiscardHighlightTier = "chosen" | "equal-best" | "none";
 
@@ -28,6 +31,7 @@ export interface ScoredPossibleKeepDiscardProps {
   readonly isWithinNoise?: boolean | null;
   /** Forwarded to the expanded breakdown; null while unavailable. */
   readonly playUncertainty?: number | null;
+  readonly optionCount: number;
   readonly rowIndex: number;
   readonly scoredKeepDiscard: ScoredKeepDiscard<
     Card & { readonly dealOrder: number }
@@ -102,18 +106,34 @@ export const getRowTitle = (
   return undefined;
 };
 
-const getRowAriaLabel = (
+const getEarlierChoicePrefix = (
   tier: DiscardHighlightTier,
   isEarlierChoice?: boolean,
-): string | undefined => {
+): string | null => {
   if (!isEarlierChoice) {
-    // eslint-disable-next-line no-undefined
-    return undefined;
+    return null;
   }
   if (tier === "chosen") {
-    return "Chosen discard matching earlier drill mistake";
+    return "Chosen discard matching earlier drill mistake. ";
   }
-  return "Earlier drill discard";
+  return "Earlier drill discard. ";
+};
+
+const formatSpokenCards = (
+  cards: ScoredPossibleKeepDiscardProps["scoredKeepDiscard"]["keep"],
+  sortOrder: SortOrder,
+): string =>
+  sortCards(cards, sortOrder)
+    .map(({ rank, suit }) => formatSpokenRanks([rank], [suit]))
+    .join(", ");
+
+const formatSpokenPoints = (points: number, signed = false): string => {
+  const rounded = toRoundedForDisplay(points);
+  const magnitude = Math.abs(rounded).toFixed(EXPECTED_POINTS_FRACTION_DIGITS);
+  if (rounded < 0) {
+    return `minus ${magnitude}`;
+  }
+  return signed && rounded > 0 ? `plus ${magnitude}` : magnitude;
 };
 
 const formatDiscardLabel = (discard: readonly Card[]): string => {
@@ -147,6 +167,7 @@ export function ScoredPossibleKeepDiscard({
   isEarlierChoice,
   isWithinNoise,
   playUncertainty,
+  optionCount,
   sortOrder,
   rowIndex,
 }: ScoredPossibleKeepDiscardProps) {
@@ -159,6 +180,7 @@ export function ScoredPossibleKeepDiscard({
     signedExpectedCribPoints,
   } = scoredKeepDiscard;
   const discardLabel = formatDiscardLabel(discard);
+  const summaryId = useId();
   const [isExpanded, setIsExpanded] = useState(false);
 
   const handleRowClick = useCallback(() => {
@@ -173,17 +195,17 @@ export function ScoredPossibleKeepDiscard({
     [handleRowClick],
   );
 
-  const handExpectedTotal = toAlignedFixed(expectedHandPoints);
-  const cribExpectedTotal = formatSignedExpectedPoints(
-    signedExpectedCribPoints,
+  const handAndCribPoints = expectedHandAndCribPoints(scoredKeepDiscard);
+  const earlierChoiceCue = getEarlierChoicePrefix(
+    highlightTier,
+    isEarlierChoice,
   );
-  const handAndCribExpectedTotal = toAlignedFixed(
-    expectedHandAndCribPoints(scoredKeepDiscard),
-  );
-  const playExpectedTotal = formatSignedExpectedPoints(
-    expectedPlayPoints.delta,
-  );
-  const netExpectedTotal = toAlignedFixed(expectedNetPoints);
+  const rowSummary =
+    `Option ${rowIndex + 1} of ${optionCount}. ${earlierChoiceCue ?? ""}Keep ${formatSpokenCards(keep, sortOrder)}. Discard ${formatSpokenCards(discard, sortOrder)}. ` +
+    `Hand ${formatSpokenPoints(expectedHandPoints)}, crib ${formatSpokenPoints(signedExpectedCribPoints, true)}, ` +
+    `hand plus crib ${formatSpokenPoints(handAndCribPoints)}, pegging ${formatSpokenPoints(expectedPlayPoints.delta, true)}, ` +
+    `net ${formatSpokenPoints(expectedNetPoints)} points.`;
+  const describedBy = descriptionId?.trim();
   const rowStripeClass =
     rowIndex % ROW_STRIPE_DIVISOR === 0
       ? parentClasses.oddRow
@@ -212,7 +234,10 @@ export function ScoredPossibleKeepDiscard({
         dealtCards={keep}
         sortOrder={sortOrder}
       />
-      <span className={classes.discardGroup}>
+      <span
+        aria-hidden="true"
+        className={classes.discardGroup}
+      >
         (
         <PossibleHand
           dealtCards={discard}
@@ -227,9 +252,12 @@ export function ScoredPossibleKeepDiscard({
             ? `Collapse analysis for discard ${discardLabel}`
             : `Expand analysis for discard ${discardLabel}`
         }
+        // Screen readers land on this arrow, so it speaks the whole option first.
+        aria-labelledby={`${summaryId} ${summaryId}-arrow`}
         className={`${classes.expandIndicator} ${
           isExpanded ? classes.expandIndicatorExpanded : ""
         }`}
+        id={`${summaryId}-arrow`}
         onClick={handleExpandButtonClick}
         type="button"
       >
@@ -238,30 +266,47 @@ export function ScoredPossibleKeepDiscard({
     </span>
   );
 
-  const rowContent = (
-    <>
-      <td>{renderHandDiscardCell()}</td>
-      <td className={classes.scoreCell}>{handExpectedTotal}</td>
-      <td className={classes.scoreCell}>{cribExpectedTotal}</td>
-      <td className={classes.scoreCell}>{handAndCribExpectedTotal}</td>
-      <td className={classes.scoreCell}>{playExpectedTotal}</td>
-      <td className={classes.netScoreCell}>{netExpectedTotal}</td>
-    </>
+  const renderScoreCell = (column: string, points: number, signed = false) => (
+    <td
+      className={
+        column === SCORE_COLUMN_NAMES.net
+          ? classes.netScoreCell
+          : classes.scoreCell
+      }
+    >
+      <div>
+        <span aria-hidden="true">
+          {signed ? formatSignedExpectedPoints(points) : toAlignedFixed(points)}
+        </span>
+        <span className={spokenValue}>
+          {`${column} ${formatSpokenPoints(points, signed)}`}
+        </span>
+      </div>
+    </td>
+  );
+
+  const renderHandCell = () => (
+    <td
+      aria-describedby={describedBy}
+      aria-labelledby={summaryId}
+    >
+      <div>
+        {renderHandDiscardCell()}
+        <span
+          className={spokenValue}
+          id={summaryId}
+        >
+          {rowSummary}
+        </span>
+      </div>
+    </td>
   );
 
   return (
     <>
       <tr
-        aria-describedby={
-          descriptionId ??
-          // eslint-disable-next-line no-undefined
-          undefined
-        }
-        aria-label={
-          getRowAriaLabel(highlightTier, isEarlierChoice) ??
-          // eslint-disable-next-line no-undefined
-          undefined
-        }
+        aria-describedby={describedBy}
+        aria-label={earlierChoiceCue?.trim() ?? "Discard option"}
         className={rowClassName}
         data-highlight-tier={highlightTier}
         data-is-earlier-choice={
@@ -285,7 +330,20 @@ export function ScoredPossibleKeepDiscard({
         }
         title={rowTitle}
       >
-        {rowContent}
+        {renderHandCell()}
+        {renderScoreCell(SCORE_COLUMN_NAMES.hand, expectedHandPoints)}
+        {renderScoreCell(
+          SCORE_COLUMN_NAMES.crib,
+          signedExpectedCribPoints,
+          true,
+        )}
+        {renderScoreCell(SCORE_COLUMN_NAMES.show, handAndCribPoints)}
+        {renderScoreCell(
+          SCORE_COLUMN_NAMES.play,
+          expectedPlayPoints.delta,
+          true,
+        )}
+        {renderScoreCell(SCORE_COLUMN_NAMES.net, expectedNetPoints)}
       </tr>
       {isExpanded ? (
         <ScoredPossibleKeepDiscardExpandedRow
