@@ -9,18 +9,20 @@ import {
   calculateMaxLossY,
   createAdaptiveChartTicks,
   createChartTicks,
+  createRollingXAxisLabels,
   filterSpacedLabels,
   getLabelBounds,
   getLatestLoss,
   getLossPointColor,
   getXLabelAnchor,
   selectTickStep,
+  thinRollingMeans,
 } from "./DecisionQualityChart";
 import type {
   DiscardPeriodBucket,
   DiscardTrendGranularity,
 } from "../ui/discardQualityTrend";
-import { describe, expect, it } from "@jest/globals";
+import { describe, expect, it, jest } from "@jest/globals";
 import {
   makeBucket,
   makeDecisionPoint,
@@ -28,6 +30,78 @@ import {
   renderChart,
 } from "./DecisionQualityChart.test.common";
 import { render } from "@testing-library/react";
+
+describe("line-only rolling chart", () => {
+  it("has no ordinal labels when there are no rolling points", () => {
+    expect(createRollingXAxisLabels([])).toStrictEqual([]);
+  });
+
+  it("shows a single rolling mean as a line without an individual marker", () => {
+    const view = render(
+      <DecisionQualityChart
+        buckets={[makeBucket("only", 0.5)]}
+        decisionPoints={[makeDecisionPoint(1, 10, 0.5)]}
+        granularity="rolling20"
+        rollingMeans={[makeDecisionPoint(1, 0.5, 0.5)]}
+      />,
+    );
+
+    expect(view.container.querySelector("path")).toHaveAttribute(
+      "d",
+      "M 270.0,87.5 L 270.0,87.5",
+    );
+    expect(view.container.querySelector("circle")).toBeNull();
+  });
+
+  it("keeps peaks, troughs and both endpoints in decision order as it thins", () => {
+    const points = [1, 3, 0, 2, 2, 0, 4, 1].map((loss, index) =>
+      makeDecisionPoint(index + 1, loss, loss),
+    );
+
+    expect(
+      thinRollingMeans(points, 6).map((point) => point.ordinal),
+    ).toStrictEqual([1, 2, 3, 6, 7, 8]);
+  });
+
+  it("measures the chart and disconnects the observer on unmount", () => {
+    const points = Array.from({ length: 500 }, (_, index) =>
+      makeDecisionPoint(index + 1, index % 2, index % 2),
+    );
+    const disconnect = jest.fn();
+    function testObserver(report: ResizeObserverCallback) {
+      return {
+        disconnect,
+        observe: () => {
+          Reflect.apply(report, null, [
+            [{ contentRect: { height: 55, width: 120 } }],
+          ]);
+        },
+      };
+    }
+    Object.defineProperty(window, "ResizeObserver", {
+      configurable: true,
+      value: testObserver,
+    });
+    try {
+      const view = render(
+        <DecisionQualityChart
+          buckets={[makeBucket("wide", 0.5)]}
+          granularity="rolling20"
+          rollingMeans={points}
+        />,
+      );
+      const path = view.container.querySelector("path")?.getAttribute("d");
+
+      expect(path?.match(/[ML]/gu)?.length).toBeLessThanOrEqual(103);
+
+      view.unmount();
+    } finally {
+      Reflect.deleteProperty(window, "ResizeObserver");
+    }
+
+    expect(disconnect).toHaveBeenCalledTimes(1);
+  });
+});
 
 const countRenderedXLabels = (
   buckets: readonly DiscardPeriodBucket[],

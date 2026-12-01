@@ -11,6 +11,7 @@
   background: color-mix(in srgb, #0b2f10 90%, black);
   border: 1px solid color-mix(in srgb, green 40%, white);
   border-radius: 8px;
+  box-sizing: border-box;
   display: block;
   height: auto;
   max-height: 240px;

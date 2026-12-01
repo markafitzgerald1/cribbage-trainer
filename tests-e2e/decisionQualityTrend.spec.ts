@@ -3,6 +3,8 @@ import {
   applyViewportSize,
   constantHandQuery,
   phonePortraitViewport,
+  requireBoundingBox,
+  rightEdge,
 } from "./layoutMeasurements";
 import { DISCARD_TALLY_KEY_PREFIX } from "../src/ui/discardTallyKeyPrefix";
 import { LARGE_ROOT_FONT } from "./practiceDrillSetup";
@@ -26,13 +28,17 @@ const LOSS_TIER_STEP = 0.25;
 const MODULO_TIERS = 4;
 const SEED_DECISIONS = 25;
 const LONG_HISTORY_DECISIONS = 120;
+const CAPPED_HISTORY_DECISIONS = 10_000;
 
 const selectTrendRadio = async (page: Page, name: string, label = name) => {
   const dialog = page
     .getByRole("heading", { name: "Decision quality over time" })
     .locator("..");
 
-  await dialog.getByText(label, { exact: true }).click();
+  await dialog
+    .getByText(label, { exact: true })
+    .and(dialog.locator("label"))
+    .click();
   await expect(dialog.getByRole("radio", { exact: true, name })).toBeChecked();
 };
 
@@ -177,6 +183,44 @@ test.describe("decision quality over time trend dialog", () => {
     await expect(marker).toHaveCSS("outline-style", "solid");
   });
 
+  test("fits the entire capped trend in a phone-width line without markers", async ({
+    page,
+  }) => {
+    await page.evaluate(storeTrendTally, {
+      keyPrefix: DISCARD_TALLY_KEY_PREFIX,
+      tally: trendTallyOf(CAPPED_HISTORY_DECISIONS),
+    });
+    await applyViewportSize(page, phonePortraitViewport);
+    await page.getByRole("button", { name: "Quality trend" }).click();
+    await page.getByRole("combobox", { name: "Range" }).selectOption("all");
+
+    const chart = page.getByRole("group", { name: /trend chart/u });
+    await expect(chart).toHaveAccessibleDescription(
+      /^Trend chart with 10000 decisions/u,
+    );
+    await expect(chart).toBeInViewport({ ratio: 1 });
+    await expect(chart.locator("circle, [data-decision-recency]")).toHaveCount(
+      0,
+    );
+    await expect(chart.getByText("#1", { exact: true })).toBeVisible();
+    await expect(chart.getByText("#10000", { exact: true })).toBeVisible();
+    await expect
+      .poll(() =>
+        chart.evaluate((svg) => {
+          const data = svg.querySelector("path")?.getAttribute("d");
+          const { left, right, width } = svg.getBoundingClientRect();
+          const vertices = data?.match(/[ML]/gu)?.length ?? 0;
+          return (
+            left >= 0 &&
+            right <= window.innerWidth &&
+            vertices > 1 &&
+            vertices <= width
+          );
+        }),
+      )
+      .toBe(true);
+  });
+
   test("switches between period views and updates view", async ({ page }) => {
     await page.getByRole("button", { name: "Quality trend" }).click();
 
@@ -222,7 +266,7 @@ test.describe("decision quality over time trend dialog", () => {
    * open, so a future spacing change could push a chip off screen with the
    * gate still green.
    */
-  test("keeps the trend filter chips reachable at a large device font", async ({
+  test("keeps the trend filters reachable at a large device font", async ({
     page,
   }) => {
     await applyViewportSize(page, phonePortraitViewport);
@@ -237,6 +281,16 @@ test.describe("decision quality over time trend dialog", () => {
       page.getByRole("group", { name: "Crib role" }),
       CRIB_ROLE_CHIP_COUNT,
     );
+    const range = page.getByRole("combobox", { name: "Range" });
+    const modalBody = page
+      .getByRole("region", { name: "Decision quality over time" })
+      .locator("..");
+    const rangeBounds = await requireBoundingBox(range);
+    const bodyBounds = await requireBoundingBox(modalBody);
+    expect(rangeBounds.x).toBeGreaterThanOrEqual(bodyBounds.x);
+    expect(rightEdge(rangeBounds)).toBeLessThanOrEqual(rightEdge(bodyBounds));
+    await range.scrollIntoViewIfNeeded();
+    await expect(range).toBeInViewport({ ratio: 1 });
   });
 
   test("closes dialog with close button and with Escape key", async ({

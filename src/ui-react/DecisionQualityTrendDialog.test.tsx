@@ -6,8 +6,10 @@ import { type StoredTally, discardTallyKey } from "../ui/discardTally";
 import { describe, expect, it, jest } from "@jest/globals";
 import { fireEvent, render, within } from "@testing-library/react";
 import {
+  sequentialDecisions,
   storedTallyOf,
   testDecisionOf,
+  withTruncatedSkipHistory,
 } from "../ui/discardQualityTrend.test.common";
 import { DecisionQualityTrendDialog } from "./DecisionQualityTrendDialog";
 import type { DiscardTrendGranularity } from "../ui/discardQualityTrend";
@@ -388,6 +390,121 @@ describe("decision quality trend dialog", () => {
 
     expect(onStartDrill).toHaveBeenCalledWith(
       expect.objectContaining({ handKey: "5H,6H,7H,8H,9H,10H|Dealer" }),
+    );
+  });
+});
+
+const chartName = { name: /trend chart/u };
+const getTrendChart = (view: Rendered) => view.getByRole("group", chartName);
+const openLongTrend = () =>
+  renderDialog({ tally: dialogFixtures.dialogTally(620) });
+
+const changeRange = (view: Rendered, value: string) =>
+  fireEvent.change(view.getByRole("combobox", { name: "Range" }), {
+    target: { value },
+  });
+
+const preSkipHistoryNote =
+  "The chart includes decisions from before the retained skipped-hand history.";
+
+describe("quality trend range", () => {
+  it("shows older recorded decisions in All even if skipped history starts later", () => {
+    const at = 1_700_000_000_000;
+    const tally = withTruncatedSkipHistory(
+      storedTallyOf([testDecisionOf({ at })], [{ at: at + 1 }]),
+    );
+    const view = renderDialog({ tally });
+
+    expect(view.queryByRole("group", chartName)).toBeNull();
+
+    changeRange(view, "all");
+
+    expect(getTrendChart(view)).toHaveAccessibleDescription(
+      /^Trend chart with 1 decisions/u,
+    );
+    expect(view.getByText(preSkipHistoryNote)).toBeVisible();
+  });
+
+  it("shows the skip-history note only when the chart or its averages use earlier decisions", () => {
+    const startAt = 1_700_000_000_000;
+    const records = sequentialDecisions(600, "range", { interval: 1, startAt });
+    const tally = withTruncatedSkipHistory(
+      storedTallyOf(records, [{ at: startAt + 52 }]),
+    );
+    const view = renderDialog({ tally });
+
+    changeRange(view, "500");
+
+    expect(getTrendChart(view)).toHaveAccessibleDescription(
+      /most recent 500 of 600/u,
+    );
+    expect(view.queryByText(preSkipHistoryNote)).toBeNull();
+
+    // The first plotted mean starts at decision #52 for Rolling 50.
+    clickRadio(view, "Rolling 50");
+
+    expect(view.getByText(preSkipHistoryNote)).toBeVisible();
+  });
+
+  it("has no chart for a wider range with only skipped hands", () => {
+    const view = renderDialog({
+      tally: storedTallyOf([], [{ at: 1_700_000_000_000 }]),
+    });
+
+    changeRange(view, "500");
+
+    expect(view.queryByRole("group", chartName)).toBeNull();
+  });
+
+  it("defaults to Last 100 and closes marker details on a wider range", () => {
+    const view = openLongTrend();
+    const chart = getTrendChart(view);
+    const detail = () =>
+      view.queryByRole("region", { name: /decision #.* detail/iu });
+    const markers = within(chart).getAllByRole("button");
+
+    expect(view.getByRole("combobox", { name: "Range" })).toHaveValue("100");
+
+    fireEvent.click(markers[0] as Element);
+
+    expect(detail()).toBeVisible();
+
+    changeRange(view, "500");
+
+    expect(detail()).toBeNull();
+
+    changeRange(view, "100");
+
+    expect(within(chart).getAllByRole("button")).toHaveLength(markers.length);
+    expect(detail()).toBeNull();
+  });
+
+  it.each([
+    { description: /most recent 500 of 620/u, range: "500" },
+    { description: /620 decisions \(20-decision/u, range: "all" },
+  ])("draws a line without markers for $range", ({ range, description }) => {
+    const view = openLongTrend();
+    const chart = getTrendChart(view);
+    changeRange(view, range);
+
+    expect(chart).toHaveAccessibleDescription(description);
+    expect(chart.querySelector("path")).toBeInTheDocument();
+    expect(chart.querySelector("circle, [data-decision-recency]")).toBeNull();
+  });
+
+  it("remembers the rolling range while showing calendar granularity", () => {
+    const view = openLongTrend();
+    const range = view.getByRole("combobox", { name: "Range" });
+
+    changeRange(view, "all");
+    clickRadio(view, "Week");
+
+    expect(range).not.toBeInTheDocument();
+
+    clickRadio(view, "Rolling 50");
+
+    expect(getTrendChart(view)).toHaveAccessibleDescription(
+      /620 decisions \(50-decision/u,
     );
   });
 });
