@@ -27,6 +27,7 @@ import mistakeFixtures, {
   STRAY_HAND_KEY,
 } from "./MistakeQueueDialog.test.common";
 import { CribRole } from "../game/expectedCribPoints";
+import { SCORE_COLUMN_NAMES } from "./analysisSpeech";
 import { ScoredKeepDiscardSortKey } from "../analysis/compareByExpectedScoreDescending";
 import { Trainer } from "./Trainer";
 import { clearStoredSortOrder } from "../ui/sortOrderPreference";
@@ -219,8 +220,7 @@ export const DealNewHandReplacesCards = {
 };
 
 const expectAnalysisColumnHeaders = (canvasElement: HTMLElement) =>
-  expectColumnHeaders(canvasElement, ["Hand", "Crib", "Play", "Net"]);
-
+  expectColumnHeaders(canvasElement, Object.values(SCORE_COLUMN_NAMES));
 const clickFirstTwoCheckboxes = async (canvasElement: HTMLElement) => {
   const checkboxes = within(canvasElement).getAllByRole("checkbox");
   await fireEvent.click(checkboxes[0]!);
@@ -304,7 +304,7 @@ export const DeepLinkedAnalysisState = {
     await expectAnalysisColumnHeaders(canvasElement);
 
     const handHeader = within(canvasElement).getByRole("columnheader", {
-      name: /Hand/u,
+      name: "Expected hand points",
     });
 
     await expect(handHeader).toHaveAttribute("aria-sort", "descending");
@@ -321,7 +321,7 @@ export const SortAnalysisByPlayPoints = {
     await fireEvent.click(playHeaderButton);
 
     const playHeader = within(context.canvasElement).getByRole("columnheader", {
-      name: /Play/u,
+      name: "Expected pegging-point difference",
     });
 
     await expect(playHeader).toHaveAttribute("aria-sort", "descending");

@@ -166,6 +166,7 @@ function renderComponentWithScenario(
     cribRole: CribRole.Dealer,
     highlightTier,
     ...(isEarlierChoice ? { isEarlierChoice } : {}),
+    optionCount: 15,
     rowIndex,
     scoredKeepDiscard,
     sortOrder: scenario.sortOrder,
@@ -355,7 +356,7 @@ describe("calculation component", () => {
         tabIndex: tr?.getAttribute("tabIndex"),
         title: tr?.getAttribute("title"),
       }).toStrictEqual({
-        ariaLabel: expect.stringContaining(`${expectedAriaLabel}. Keep `),
+        ariaLabel: `${expectedAriaLabel}.`,
         dataIsEarlierChoice: expectedDataEarlier,
         id: expectedId,
         tabIndex: expectedTabIndex,

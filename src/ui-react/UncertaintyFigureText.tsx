@@ -2,7 +2,7 @@ import * as classes from "./ScoredPossibleKeepDiscardExpandedRow.module.css";
 import { type UncertaintyFigure, UncertaintyKind } from "./uncertaintyFigure";
 
 /*
- * U+00B1. Spelled out for screen readers beside it, because the glyph is
+ * U+00B1. Spelled out in the accessible name, because the glyph is
  * announced inconsistently or not at all.
  */
 const PLUS_MINUS_SIGN = "±";
@@ -40,11 +40,12 @@ const copyFor = (kind: UncertaintyKind): FigureCopy =>
     ? CRIB_BOUND_COPY
     : PLAY_STANDARD_ERROR_COPY;
 
-/*
- * The tooltip rides on the `aria-hidden` half so it is visual only: a `title`
- * on the spoken half would announce the qualification twice, once as the
- * hidden text and once as that element's own name.
- */
+export const uncertaintySpeech = (
+  figure: UncertaintyFigure,
+  decimalPlaces: number,
+): string =>
+  `plus or minus ${figure.magnitude.toFixed(decimalPlaces)}${copyFor(figure.kind).spokenSuffix}`;
+
 export const renderUncertaintyFigure = (
   figure: UncertaintyFigure | null | undefined,
   decimalPlaces: number,
@@ -62,9 +63,6 @@ export const renderUncertaintyFigure = (
         title={copy.title}
       >
         {`${PLUS_MINUS_SIGN}${formatted}`}
-      </span>
-      <span className={classes.visuallyHidden}>
-        {`plus or minus ${formatted}${copy.spokenSuffix}`}
       </span>
     </span>
   );

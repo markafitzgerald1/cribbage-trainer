@@ -1,5 +1,6 @@
 import * as classes from "./CutResultRow.module.css";
 import { type Rank, type Suit } from "../game/Card";
+import { formatBreakdownValueName, formatSpokenRanks } from "./analysisSpeech";
 import { CardLabel } from "./CardLabel";
 import { type GroupedCut } from "./groupCutsByResults";
 import { SortOrder } from "../ui/SortOrder";
@@ -62,7 +63,16 @@ export function CutResultRow({
   totalPoints,
 }: CutResultRowProps) {
   const renderPoints = (points: number) =>
-    points === 0 ? <span className={classes.muted}>—</span> : points;
+    points === 0 ? (
+      <span
+        aria-hidden="true"
+        className={classes.muted}
+      >
+        —
+      </span>
+    ) : (
+      <span aria-hidden="true">{points}</span>
+    );
 
   const mergedCuts = mergeCutsByRank(cuts);
 
@@ -103,26 +113,41 @@ export function CutResultRow({
     </span>
   );
 
+  const cutNames = visualGroups
+    .map(({ ranks, suits }) => formatSpokenRanks(ranks, suits))
+    .join("; ");
+  const rowName = `Cut ${cutNames}`;
+
   return (
     <div className={classes.cutResultRow}>
       <div className={`${classes.cutsColumn} cut-cards-column`}>
         {visualGroups.map((group) => renderGroup(group))}
       </div>
       {[
-        { label: "fifteens", points: fifteensPoints },
-        { label: "pairs", points: pairsPoints },
-        { label: "runs", points: runsPoints },
-        { label: "flushes", points: flushesPoints },
-        { label: "nobs", points: nobsPoints },
+        { label: "fifteens", value: fifteensPoints },
+        { label: "pairs", value: pairsPoints },
+        { label: "runs", value: runsPoints },
+        { label: "flushes", value: flushesPoints },
+        { label: "nobs", value: nobsPoints },
       ].map((cat) => (
         <div
+          aria-label={formatBreakdownValueName(rowName, cat, 0)}
           className={`${classes.pointsColumn} points-column`}
           key={cat.label}
+          role="group"
         >
-          {renderPoints(cat.points)}
+          {renderPoints(cat.value)}
         </div>
       ))}
-      <div className={`${classes.totalColumn} total-column`}>
+      <div
+        aria-label={formatBreakdownValueName(
+          rowName,
+          { label: "total", value: totalPoints },
+          0,
+        )}
+        className={`${classes.totalColumn} total-column`}
+        role="group"
+      >
         {renderPoints(totalPoints)}
       </div>
     </div>

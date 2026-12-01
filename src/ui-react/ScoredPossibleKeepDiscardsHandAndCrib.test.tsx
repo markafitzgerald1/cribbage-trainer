@@ -1,3 +1,4 @@
+import "@testing-library/jest-dom/jest-globals";
 import {
   deferredUncertainty,
   uniformUncertainty,
@@ -9,7 +10,7 @@ import {
   renderHand,
   scoredElement,
 } from "./ScoredPossibleKeepDiscards.test.common";
-import { fireEvent, screen } from "@testing-library/react";
+import { fireEvent, screen, within } from "@testing-library/react";
 import type { AnalysisRenderedHandler } from "./ScoredPossibleKeepDiscards";
 import { CribRole } from "../game/expectedCribPoints";
 import { ScoredKeepDiscardSortKey } from "../analysis/compareByExpectedScoreDescending";
@@ -58,7 +59,9 @@ const rowDescription = (row: HTMLTableRowElement): string | null => {
 // Everything a row says about the verdict, leaving out only its stripe, which follows its displayed position.
 const rowVerdict = (row: HTMLTableRowElement): string =>
   JSON.stringify([
-    row.getAttribute("aria-label"),
+    row.cells[0]
+      ?.getAttribute("aria-label")
+      ?.replace(/^Option \d+ of \d+\. /u, ""),
     row.getAttribute("data-highlight-tier"),
     row.getAttribute("data-is-earlier-choice"),
     row.getAttribute("title"),
@@ -130,7 +133,101 @@ const renderBothSorts = async (verdictCase = NO_DRILL_NO_SIDECARS) => ({
   ),
 });
 
+const renderSelectedAnalysis = async () => {
+  const { container } = renderHand(HAND, HAND_AND_CRIB_BEST_DISCARD);
+  await findCaption(container);
+};
+
+const openAnalysisBreakdown = async () => {
+  await renderSelectedAnalysis();
+  fireEvent.click(
+    screen.getByRole("button", {
+      name: `${EXPAND_PREFIX}${HAND_AND_CRIB_BEST_LABEL}`,
+    }),
+  );
+};
+
+describe("expanded analysis announcements", () => {
+  it("exposes hand values, zero, and the inapplicable nobs entry", async () => {
+    await openAnalysisBreakdown();
+
+    expect(
+      screen.getByRole("group", { name: "Hand, runs zero." }),
+    ).toBeVisible();
+    expect(
+      screen.getByRole("group", {
+        name: "Hand, nobs not applicable before starter.",
+      }),
+    ).toBeVisible();
+  });
+
+  it("names categories in the cut and crib toggles and their revealed rows", async () => {
+    await openAnalysisBreakdown();
+    const cut = screen.getByRole("button", { name: /^\+Cut avg/u });
+    const crib = screen.getByRole("button", { name: /^Crib avg/u });
+
+    expect(cut).toHaveAccessibleName(
+      /^\+Cut avg, fifteens .*\+Cut avg, total 2\.17\.$/u,
+    );
+    expect(crib).toHaveAccessibleName(
+      /^Crib avg, fifteens .*Crib avg, total 5\.24\.$/u,
+    );
+
+    fireEvent.click(cut);
+    fireEvent.click(crib);
+
+    expect(
+      screen.getAllByRole("group", { name: /^Cut .*?, runs (?:zero|\d+)\.$/u })
+        .length,
+    ).toBeGreaterThan(0);
+    expect(
+      screen.getAllByRole("group", {
+        name: /^Crib starter .*?, pairs (?:zero|\d+\.\d{2})\.$/u,
+      }).length,
+    ).toBeGreaterThan(0);
+  });
+
+  it("names each pegging seat and category in the toggle and its revealed rows", async () => {
+    await openAnalysisBreakdown();
+    const peg = screen.getByRole("button", { name: /^Peg avg, You - Opp/u });
+
+    expect(peg).toHaveAccessibleName(
+      /^Peg avg, You - Opp, fifteens .*Peg avg, You - Opp, total 0\.74\.$/u,
+    );
+
+    fireEvent.click(peg);
+
+    expect(
+      screen.getByRole("group", {
+        name: /^Peg avg, Pone, last card \d+\.\d{2}\.$/u,
+      }),
+    ).toBeVisible();
+    expect(
+      screen.getByRole("group", {
+        name: /^Peg avg, Dealer, last card \d+\.\d{2}\.$/u,
+      }),
+    ).toBeVisible();
+  });
+});
+
 describe("analysis row announcements", () => {
+  it("exposes a column name, a sort action, and the score's own context", async () => {
+    await renderSelectedAnalysis();
+    const header = screen.getByRole("columnheader", {
+      name: "Expected hand points",
+    });
+
+    expect(header).toHaveAccessibleDescription("");
+    expect(
+      within(header).getByRole("button", {
+        name: "Hand: Sort by expected hand points",
+      }),
+    ).toBeVisible();
+    expect(
+      screen.getAllByRole("cell", { name: "Expected hand points 6.17" })[0],
+    ).toBeVisible();
+  });
+
   it.each([
     {
       cribRole: CribRole.Dealer,
@@ -156,9 +253,15 @@ describe("analysis row announcements", () => {
         "Keep Five of diamonds, Nine of hearts, Ten of clubs, King of clubs. " +
         `Discard Ace of diamonds, Ace of spades. ${scores}`;
 
-      expect(screen.getByRole("row", { name })).toBe(
-        expandButton.closest("tr"),
+      const row = expandButton.closest("tr")!;
+      const [cards] = within(row).getAllByRole("cell");
+      const description = String(rowDescription(row));
+
+      expect(cards).toHaveAccessibleName(
+        `Option ${row.sectionRowIndex + 1} of 15. ${name}`,
       );
+      expect(cards).toHaveAccessibleDescription(description);
+      expect(row).toHaveAccessibleName("Discard option");
     },
   );
 });

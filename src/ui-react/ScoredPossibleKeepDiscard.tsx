@@ -1,12 +1,13 @@
 import * as classes from "./ScoredPossibleKeepDiscard.module.css";
 import * as parentClasses from "./ScoredPossibleKeepDiscards.module.css";
-import { type Card, RANK_NAMES, Suit } from "../game/Card";
 import {
   EXPECTED_POINTS_FRACTION_DIGITS,
   type MistakeClassification,
   formatAccessibleNetLoss,
 } from "../analysis/classifyMistake";
+import { SCORE_COLUMN_NAMES, formatSpokenRanks } from "./analysisSpeech";
 import { useCallback, useState } from "react";
+import type { Card } from "../game/Card";
 import { CribRole } from "../game/expectedCribPoints";
 import { PossibleHand } from "./PossibleHand";
 import type { ScoredKeepDiscard } from "../analysis/analysis";
@@ -29,6 +30,7 @@ export interface ScoredPossibleKeepDiscardProps {
   readonly isWithinNoise?: boolean | null;
   /** Forwarded to the expanded breakdown; null while unavailable. */
   readonly playUncertainty?: number | null;
+  readonly optionCount: number;
   readonly rowIndex: number;
   readonly scoredKeepDiscard: ScoredKeepDiscard<
     Card & { readonly dealOrder: number }
@@ -43,13 +45,6 @@ const ROW_STRIPE_DIVISOR = 2;
  * so signed columns stay aligned (the ASCII hyphen-minus is narrower).
  */
 const MINUS_SIGN = "−";
-
-const SUIT_NAMES = new Map<Suit, string>([
-  [Suit.CLUBS, "clubs"],
-  [Suit.DIAMONDS, "diamonds"],
-  [Suit.HEARTS, "hearts"],
-  [Suit.SPADES, "spades"],
-]);
 
 const toRoundedForDisplay = (points: number): number =>
   Number(points.toFixed(EXPECTED_POINTS_FRACTION_DIGITS));
@@ -113,9 +108,9 @@ export const getRowTitle = (
 const getEarlierChoicePrefix = (
   tier: DiscardHighlightTier,
   isEarlierChoice?: boolean,
-): string => {
+): string | null => {
   if (!isEarlierChoice) {
-    return "";
+    return null;
   }
   if (tier === "chosen") {
     return "Chosen discard matching earlier drill mistake. ";
@@ -128,9 +123,7 @@ const formatSpokenCards = (
   sortOrder: SortOrder,
 ): string =>
   sortCards(cards, sortOrder)
-    .map(
-      ({ rank, suit }) => `${RANK_NAMES.at(rank)} of ${SUIT_NAMES.get(suit)}`,
-    )
+    .map(({ rank, suit }) => formatSpokenRanks([rank], [suit]))
     .join(", ");
 
 const formatSpokenPoints = (points: number, signed = false): string => {
@@ -173,6 +166,7 @@ export function ScoredPossibleKeepDiscard({
   isEarlierChoice,
   isWithinNoise,
   playUncertainty,
+  optionCount,
   sortOrder,
   rowIndex,
 }: ScoredPossibleKeepDiscardProps) {
@@ -199,21 +193,18 @@ export function ScoredPossibleKeepDiscard({
     [handleRowClick],
   );
 
-  const handExpectedTotal = toAlignedFixed(expectedHandPoints);
-  const cribExpectedTotal = formatSignedExpectedPoints(
-    signedExpectedCribPoints,
-  );
   const handAndCribPoints = expectedHandAndCribPoints(scoredKeepDiscard);
-  const handAndCribExpectedTotal = toAlignedFixed(handAndCribPoints);
-  const playExpectedTotal = formatSignedExpectedPoints(
-    expectedPlayPoints.delta,
+  const earlierChoiceCue = getEarlierChoicePrefix(
+    highlightTier,
+    isEarlierChoice,
   );
-  const netExpectedTotal = toAlignedFixed(expectedNetPoints);
-  const rowAriaLabel =
-    `${getEarlierChoicePrefix(highlightTier, isEarlierChoice)}Keep ${formatSpokenCards(keep, sortOrder)}. Discard ${formatSpokenCards(discard, sortOrder)}. ` +
+  const optionPosition = rowIndex + 1;
+  const rowSummary =
+    `Option ${optionPosition} of ${optionCount}. ${earlierChoiceCue ?? ""}Keep ${formatSpokenCards(keep, sortOrder)}. Discard ${formatSpokenCards(discard, sortOrder)}. ` +
     `Hand ${formatSpokenPoints(expectedHandPoints)}, crib ${formatSpokenPoints(signedExpectedCribPoints, true)}, ` +
     `hand plus crib ${formatSpokenPoints(handAndCribPoints)}, pegging ${formatSpokenPoints(expectedPlayPoints.delta, true)}, ` +
     `net ${formatSpokenPoints(expectedNetPoints)} points.`;
+  const describedBy = descriptionId?.trim();
   const rowStripeClass =
     rowIndex % ROW_STRIPE_DIVISOR === 0
       ? parentClasses.oddRow
@@ -241,7 +232,10 @@ export function ScoredPossibleKeepDiscard({
         dealtCards={keep}
         sortOrder={sortOrder}
       />
-      <span className={classes.discardGroup}>
+      <span
+        aria-hidden="true"
+        className={classes.discardGroup}
+      >
         (
         <PossibleHand
           dealtCards={discard}
@@ -267,26 +261,35 @@ export function ScoredPossibleKeepDiscard({
     </span>
   );
 
-  const rowContent = (
-    <>
-      <td>{renderHandDiscardCell()}</td>
-      <td className={classes.scoreCell}>{handExpectedTotal}</td>
-      <td className={classes.scoreCell}>{cribExpectedTotal}</td>
-      <td className={classes.scoreCell}>{handAndCribExpectedTotal}</td>
-      <td className={classes.scoreCell}>{playExpectedTotal}</td>
-      <td className={classes.netScoreCell}>{netExpectedTotal}</td>
-    </>
+  const renderScoreCell = (column: string, points: number, signed = false) => (
+    <td
+      aria-label={`${column} ${formatSpokenPoints(points, signed)}`}
+      className={
+        column === SCORE_COLUMN_NAMES.net
+          ? classes.netScoreCell
+          : classes.scoreCell
+      }
+    >
+      <span aria-hidden="true">
+        {signed ? formatSignedExpectedPoints(points) : toAlignedFixed(points)}
+      </span>
+    </td>
+  );
+
+  const renderHandCell = () => (
+    <td
+      aria-describedby={describedBy}
+      aria-label={rowSummary}
+    >
+      {renderHandDiscardCell()}
+    </td>
   );
 
   return (
     <>
       <tr
-        aria-describedby={
-          descriptionId ??
-          // eslint-disable-next-line no-undefined
-          undefined
-        }
-        aria-label={rowAriaLabel}
+        aria-describedby={describedBy}
+        aria-label={earlierChoiceCue?.trim() ?? "Discard option"}
         className={rowClassName}
         data-highlight-tier={highlightTier}
         data-is-earlier-choice={
@@ -310,7 +313,20 @@ export function ScoredPossibleKeepDiscard({
         }
         title={rowTitle}
       >
-        {rowContent}
+        {renderHandCell()}
+        {renderScoreCell(SCORE_COLUMN_NAMES.hand, expectedHandPoints)}
+        {renderScoreCell(
+          SCORE_COLUMN_NAMES.crib,
+          signedExpectedCribPoints,
+          true,
+        )}
+        {renderScoreCell(SCORE_COLUMN_NAMES.show, handAndCribPoints)}
+        {renderScoreCell(
+          SCORE_COLUMN_NAMES.play,
+          expectedPlayPoints.delta,
+          true,
+        )}
+        {renderScoreCell(SCORE_COLUMN_NAMES.net, expectedNetPoints)}
       </tr>
       {isExpanded ? (
         <ScoredPossibleKeepDiscardExpandedRow

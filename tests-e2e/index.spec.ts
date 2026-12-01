@@ -276,11 +276,10 @@ test("pre-cut hand points show after select of two discards", async ({
 }) => {
   await renderThenSelectTwoDiscards(page, constantHandQuery);
 
-  await expect(page.getByRole("button", { name: "Hand" })).toBeVisible();
-  await expect(page.getByRole("button", { name: "Crib" })).toBeVisible();
-  await expect(page.getByRole("button", { name: "H+C" })).toBeVisible();
-  await expect(page.getByRole("button", { name: "Play" })).toBeVisible();
-  await expect(page.getByRole("button", { name: "Net" })).toBeVisible();
+  const scoreColumnCount = 5;
+  await expect(page.getByRole("button", { name: /: Sort by /u })).toHaveCount(
+    scoreColumnCount,
+  );
 });
 
 const ascendingSuitedDiscardRowText = "9♣10♦Q♠K♥(5♠6♠)";
@@ -301,7 +300,7 @@ test("deep link hydrates hand, role, discards, sort order, and analysis sort", a
   ).toBeVisible();
   await expect(page.getByRole("radio", { name: "Ascending" })).toBeChecked();
   await expect(
-    page.getByRole("columnheader", { name: /Hand/u }),
+    page.getByRole("columnheader", { name: "Expected hand points" }),
   ).toHaveAttribute("aria-sort", "descending");
 });
 
@@ -312,7 +311,7 @@ test("deep link ranks by hand plus crib", async ({ page }) => {
   await waitForAnalysis(page);
 
   await expect(
-    page.getByRole("columnheader", { name: /H\+C/u }),
+    page.getByRole("columnheader", { name: "Expected hand plus crib points" }),
   ).toHaveAttribute("aria-sort", "descending");
 });
 

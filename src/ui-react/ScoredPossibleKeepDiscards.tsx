@@ -19,6 +19,7 @@ import type { DealtCard } from "../game/DealtCard";
 import { type ExpectedPlayPointsTable } from "../game/expectedPlayPoints";
 import { NoiseVerdictBadge } from "./NoiseVerdictBadge";
 import type { RenderedAnalysis } from "./useDiscardTelemetry";
+import { SCORE_COLUMN_NAMES } from "./analysisSpeech";
 import { ScoredPossibleKeepDiscard } from "./ScoredPossibleKeepDiscard";
 import { SortOrder } from "../ui/SortOrder";
 import type { TableIdentity } from "../game/tableIdentity";
@@ -91,26 +92,31 @@ const getScoringHeaders = () =>
     {
       key: ScoredKeepDiscardSortKey.ExpectedHandPoints,
       label: "Hand",
+      name: SCORE_COLUMN_NAMES.hand,
       title: "Sort by expected hand points",
     },
     {
       key: ScoredKeepDiscardSortKey.ExpectedCribPoints,
       label: "Crib",
+      name: SCORE_COLUMN_NAMES.crib,
       title: "Sort by signed expected crib points",
     },
     {
       key: ScoredKeepDiscardSortKey.ExpectedHandAndCribPoints,
       label: "H+C",
+      name: SCORE_COLUMN_NAMES.show,
       title: "Sort by expected show points, pegging left out",
     },
     {
       key: ScoredKeepDiscardSortKey.ExpectedPlayPoints,
       label: "Play",
+      name: SCORE_COLUMN_NAMES.play,
       title: "Sort by expected pegging-point difference",
     },
     {
       key: ScoredKeepDiscardSortKey.ExpectedNetPoints,
       label: "Net",
+      name: SCORE_COLUMN_NAMES.net,
       title: "Sort by net expected points",
     },
   ] as const;
@@ -281,14 +287,15 @@ export function ScoredPossibleKeepDiscards({
     header: ReturnType<typeof getScoringHeaders>[number],
   ) => (
     <th
+      aria-label={header.name}
       aria-sort={scoreSortKey === header.key ? analysisOrder : "none"}
       key={header.key}
-      title={header.title}
     >
       <button
         aria-label={`${header.label}: ${header.title}`}
         className={classes.headerButton}
         onClick={handleScoreSortClick}
+        title={header.title}
         type="button"
         value={header.key}
       >
@@ -387,6 +394,7 @@ export function ScoredPossibleKeepDiscards({
             key={[...scoredKeepDiscard.keep, ...scoredKeepDiscard.discard]
               .map((dealtCard) => dealtCard.dealOrder)
               .join("")}
+            optionCount={scoredKeepDiscardsWithTiers.length}
             playUncertainty={playStandardError}
             rowIndex={rowIndex}
             scoredKeepDiscard={scoredKeepDiscard}

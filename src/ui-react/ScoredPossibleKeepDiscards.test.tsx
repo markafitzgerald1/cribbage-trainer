@@ -432,7 +432,7 @@ describe("scored possible keep discards component", () => {
           await renderDrillAndFindEarlierChoiceRow(drillPreviousDiscard);
 
         expect(match).not.toBeNull();
-        expect(match?.getAttribute("aria-label")).toContain(
+        expect(match?.firstElementChild?.getAttribute("aria-label")).toContain(
           `${expectedAriaLabel}. Keep `,
         );
         expect(match?.className).toContain(expectedClassName);

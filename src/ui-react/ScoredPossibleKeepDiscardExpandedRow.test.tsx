@@ -348,8 +348,8 @@ describe("scoredPossibleKeepDiscardExpandedRow", () => {
     const cardLabels = allElements.filter((element) =>
       element.classList.contains("mock-cardLabel"),
     );
-    const nonCardLabels = allElements.filter(
-      (element) => !element.classList.contains("mock-cardLabel"),
+    const nonCardLabels = allElements.filter((element) =>
+      element.matches(".points-column, .total-column"),
     );
 
     const matchingCardLabels = cardLabels.filter((element) =>

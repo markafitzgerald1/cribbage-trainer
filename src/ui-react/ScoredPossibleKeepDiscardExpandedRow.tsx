@@ -17,6 +17,7 @@ import type {
   ScoredKeepDiscard,
   SignedExpectedCribStarterPoints,
 } from "../analysis/analysis";
+import { formatBreakdownValueName, formatSpokenRanks } from "./analysisSpeech";
 import { CardLabel } from "./CardLabel";
 import { CutResultRow } from "./CutResultRow";
 import { OpeningPlays } from "./OpeningPlays";
@@ -31,9 +32,10 @@ interface RenderBreakdownRowOptions {
   readonly className?: string;
   readonly decimalPlaces: number;
   readonly key?: string;
-  readonly label: ReactNode;
+  readonly label?: ReactNode;
   readonly onClick?: () => void;
   readonly rowCategories: readonly Category[];
+  readonly rowName: string;
 }
 
 interface SummaryLabelOptions {
@@ -55,7 +57,10 @@ const renderExpandIndicator = (isExpanded: boolean) => (
 );
 
 const renderSummaryLabel = ({ content, isExpanded }: SummaryLabelOptions) => (
-  <div className={classes.summaryLabel}>
+  <div
+    aria-hidden="true"
+    className={classes.summaryLabel}
+  >
     <span className={classes.summaryLabelContent}>
       {content}
       {renderExpandIndicator(isExpanded)}
@@ -115,22 +120,25 @@ const renderNumericValue = (
   value: number | undefined,
   decimalPlaces: number,
 ) => {
-  if (typeof value === "undefined") {
-    return <span className={classes.muted}>—</span>;
-  }
-
-  const formatted = value.toFixed(decimalPlaces);
-
-  if (formatted === ZERO_AVERAGE || formatted === "0") {
-    return <span className={classes.muted}>—</span>;
-  }
-
-  return formatted;
+  const formatted = value?.toFixed(decimalPlaces);
+  const showDash =
+    typeof formatted === "undefined" ||
+    formatted === ZERO_AVERAGE ||
+    formatted === "0";
+  return (
+    <span
+      aria-hidden="true"
+      className={showDash ? classes.muted : ""}
+    >
+      {showDash ? "—" : formatted}
+    </span>
+  );
 };
 
 const renderCategoryValue = (cat: Category, decimalPlaces: number) =>
   cat.notApplicable ? (
     <span
+      aria-hidden="true"
       className={classes.notApplicable}
       title="Not applicable before starter"
     >
@@ -140,12 +148,18 @@ const renderCategoryValue = (cat: Category, decimalPlaces: number) =>
     renderNumericValue(cat.value, decimalPlaces)
   );
 
-const renderBreakdownValue = (cat: Category, decimalPlaces: number) => (
+const renderBreakdownValue = (
+  cat: Category,
+  decimalPlaces: number,
+  rowName: string,
+) => (
   <div
+    aria-label={formatBreakdownValueName(rowName, cat, decimalPlaces)}
     className={
       cat.label === "Total" ? classes.summaryTotal : classes.summaryValue
     }
     key={cat.label}
+    role="group"
   >
     {renderCategoryValue(cat, decimalPlaces)}
     {renderUncertaintyFigure(cat.uncertainty, decimalPlaces)}
@@ -269,25 +283,21 @@ export function ScoredPossibleKeepDiscardExpandedRow({
     }
     return <div className={classes.summaryLabel}>{label}</div>;
   };
-  const renderBreakdownRowContent = (
-    label: ReactNode,
-    rowCategories: readonly Category[],
-    decimalPlaces: number,
-  ) => (
+  const renderBreakdownRowContent = ({
+    decimalPlaces,
+    label,
+    rowCategories,
+    rowName,
+  }: RenderBreakdownRowOptions) => (
     <>
-      {renderLabel(label)}
-      {rowCategories.map((cat) => renderBreakdownValue(cat, decimalPlaces))}
+      {renderLabel(label ?? rowName)}
+      {rowCategories.map((cat) =>
+        renderBreakdownValue(cat, decimalPlaces, rowName),
+      )}
     </>
   );
-  const renderBreakdownRow = ({
-    ariaExpanded,
-    className = "",
-    decimalPlaces,
-    key,
-    label,
-    onClick,
-    rowCategories,
-  }: RenderBreakdownRowOptions) => {
+  const renderBreakdownRow = (options: RenderBreakdownRowOptions) => {
+    const { ariaExpanded, className = "", key, onClick } = options;
     const classNames = [
       classes.breakdownSummary,
       onClick && classes.breakdownSummaryButton,
@@ -304,7 +314,7 @@ export function ScoredPossibleKeepDiscardExpandedRow({
           onClick={onClick}
           type="button"
         >
-          {renderBreakdownRowContent(label, rowCategories, decimalPlaces)}
+          {renderBreakdownRowContent(options)}
         </button>
       );
     }
@@ -314,58 +324,44 @@ export function ScoredPossibleKeepDiscardExpandedRow({
         className={classNames}
         key={key}
       >
-        {renderBreakdownRowContent(label, rowCategories, decimalPlaces)}
+        {renderBreakdownRowContent(options)}
       </div>
     );
   };
-  const renderCribStarterRow = ({
-    expectedCribPoints: starterCribPoints,
-    pointBreakdown,
-    starterRank,
-  }: SignedExpectedCribStarterPoints) =>
-    renderBreakdownRow({
+  const renderCribStarterRow = (
+    starter:
+      SignedExpectedCribStarterPoints | ExpectedCribStarterSuitRelationPoints,
+  ) => {
+    const { starterRank } = starter;
+    const rank = starterRankToRank(starterRank);
+    const suits = "suits" in starter ? starter.suits : [];
+    return renderBreakdownRow({
       className: classes.starterDetailRow,
       decimalPlaces: DECIMAL_PLACES,
-      key: starterRank,
-      label: <CardLabel rank={starterRankToRank(starterRank)} />,
-      rowCategories: createCribCategories({
-        cribRole,
-        expectedCribPoints: starterCribPoints,
-        pointBreakdown,
-        uncertainty: null,
-      }),
-    });
-  const renderCribStarterRelationRow = ({
-    expectedCribPoints: relationCribPoints,
-    pointBreakdown,
-    relation,
-    starterRank,
-    suits,
-  }: ExpectedCribStarterSuitRelationPoints) =>
-    renderBreakdownRow({
-      className: classes.starterDetailRow,
-      decimalPlaces: DECIMAL_PLACES,
-      key: `${starterRank}:${relation}`,
+      key:
+        "relation" in starter
+          ? `${starterRank}:${starter.relation}`
+          : starterRank,
       label: (
         <CardLabel
-          rank={starterRankToRank(starterRank)}
+          rank={rank}
           suits={suits}
         />
       ),
       rowCategories: createCribCategories({
         cribRole,
-        expectedCribPoints: relationCribPoints,
-        pointBreakdown,
+        expectedCribPoints: starter.expectedCribPoints,
+        pointBreakdown: starter.pointBreakdown,
         uncertainty: null,
       }),
+      rowName: `Crib starter ${formatSpokenRanks([rank], suits)}`,
     });
+  };
   const renderCribStarterRows = (
     starterPoints: SignedExpectedCribStarterPoints,
   ) =>
     starterPoints.starterSuitRelationPoints.length > 0
-      ? starterPoints.starterSuitRelationPoints.map(
-          renderCribStarterRelationRow,
-        )
+      ? starterPoints.starterSuitRelationPoints.map(renderCribStarterRow)
       : renderCribStarterRow(starterPoints);
 
   const renderHeader = () => (
@@ -417,6 +413,7 @@ export function ScoredPossibleKeepDiscardExpandedRow({
           label: youOppPlayRow.label,
           onClick: handlePlayExpandedRowClick,
           rowCategories: youOppPlayRow.categories,
+          rowName: `Peg avg, ${youOppPlayRow.label}`,
         })}
         {arePlayDetailsExpanded ? (
           <>
@@ -427,6 +424,7 @@ export function ScoredPossibleKeepDiscardExpandedRow({
                 key: label,
                 label,
                 rowCategories: categories,
+                rowName: `Peg avg, ${label}`,
               }),
             )}
             <div className={classes.playAssumption}>{PLAY_ASSUMPTION}</div>
@@ -443,15 +441,15 @@ export function ScoredPossibleKeepDiscardExpandedRow({
           {renderHeader()}
           {renderBreakdownRow({
             decimalPlaces: 0,
-            label: "Hand",
             rowCategories: handCategories,
+            rowName: "Hand",
           })}
           {renderBreakdownRow({
             ariaExpanded: areCutDetailsExpanded,
             decimalPlaces: DECIMAL_PLACES,
-            label: "+Cut avg",
             onClick: handleExpandedRowClick,
             rowCategories: starterCategories,
+            rowName: "+Cut avg",
           })}
           {areCutDetailsExpanded ? (
             <div className={classes.cutResultsList}>
@@ -461,7 +459,6 @@ export function ScoredPossibleKeepDiscardExpandedRow({
           {renderBreakdownRow({
             ariaExpanded: areCribDetailsExpanded,
             decimalPlaces: DECIMAL_PLACES,
-            label: "Crib avg",
             onClick: handleCribExpandedRowClick,
             rowCategories: createCribCategories({
               cribRole,
@@ -469,6 +466,7 @@ export function ScoredPossibleKeepDiscardExpandedRow({
               pointBreakdown: expectedCribPointBreakdown,
               uncertainty: cribUncertainty,
             }),
+            rowName: "Crib avg",
           })}
           {areCribDetailsExpanded ? (
             <div className={classes.cribStarterList}>

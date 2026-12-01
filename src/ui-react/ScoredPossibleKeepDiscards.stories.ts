@@ -115,7 +115,7 @@ export const SortedByHandPoints: Story = {
     const canvas = within(canvasElement);
     await waitForLoadingToDisappear(canvas);
     const handHeader = await canvas.findByRole("columnheader", {
-      name: /Hand/u,
+      name: "Expected hand points",
     });
 
     await expect(handHeader).toHaveAttribute("aria-sort", "descending");

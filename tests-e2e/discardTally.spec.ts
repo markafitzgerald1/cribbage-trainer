@@ -66,7 +66,7 @@ test("counts one decision per hand however the screen is rebuilt", async ({
    * accessible name joins its label and unit, and "Crib" reaches only this
    * one of the four headers.
    */
-  await page.getByRole("button", { name: "Crib" }).click();
+  await page.getByRole("button", { name: /^Crib: Sort by /u }).click();
   await waitForAnalysis(page);
   await expect(decisionsCounted(page, ONE_DECISION)).toBeVisible();
 

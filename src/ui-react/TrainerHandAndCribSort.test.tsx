@@ -12,7 +12,9 @@ import { readTallyForDisplay } from "../ui/discardTally";
 // Testing Library's one-second default is not governed by jest's testTimeout, and scoring a hand can overrun it on a loaded machine.
 const waitUnderLoad = { timeout: 8000 };
 const handAndCribSortState = () =>
-  screen.getByRole("columnheader", { name: /H\+C/u }).getAttribute("aria-sort");
+  screen
+    .getByRole("columnheader", { name: "Expected hand plus crib points" })
+    .getAttribute("aria-sort");
 
 const untilRankedByHandAndCrib = () =>
   waitFor(() => {

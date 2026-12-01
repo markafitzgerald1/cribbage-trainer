@@ -1,4 +1,5 @@
 /* jscpd:ignore-start */
+import "@testing-library/jest-dom/jest-globals";
 import {
   CribRole,
   type ExpectedCribPointsTable,
@@ -153,9 +154,13 @@ describe.each(SIDECARS)(
         await expandWithFigure(renderWith, standardError, displayed);
 
         expect(
-          screen.getAllByText(`plus or minus ${displayed}${spokenSuffix}`)
-            .length,
-        ).toBeGreaterThan(0);
+          screen.getByRole("button", { name: totalRowName }),
+        ).toHaveAccessibleName(
+          new RegExp(
+            `plus or minus ${displayed.replace(".", "[.]")}${spokenSuffix}`,
+            "u",
+          ),
+        );
       },
     );
 
