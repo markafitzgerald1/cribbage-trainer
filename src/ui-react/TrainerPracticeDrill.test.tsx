@@ -345,8 +345,8 @@ describe("trainer practice drill", () => {
 
     expect(earlierRow.getAttribute("data-is-earlier-choice")).toBe("true");
     expect(earlierRow.getAttribute("data-highlight-tier")).toBe("chosen");
-    expect(earlierRow.getAttribute("aria-label")).toBe(
-      "Chosen discard matching earlier drill mistake",
+    expect(earlierRow.getAttribute("aria-label")).toMatch(
+      /^Chosen discard matching earlier drill mistake\.$/u,
     );
     expect(earlierRow.className).toContain("highlighted");
     expect(earlierRow.className).toContain("earlierAndChosen");

@@ -109,10 +109,9 @@ describe("trainer URL state synchronization", () => {
     resetUrl();
     renderHydratedTrainer();
 
-    await expect(findScoreHeader(/Hand/u)).resolves.toHaveAttribute(
-      "aria-sort",
-      "descending",
-    );
+    await expect(
+      findScoreHeader(/^Expected hand points$/u),
+    ).resolves.toHaveAttribute("aria-sort", "descending");
 
     expect(getSearchParam("analysis-sort")).toBe("hand");
   });

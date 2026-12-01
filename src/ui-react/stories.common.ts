@@ -145,14 +145,14 @@ export const playToggle = async (
     }
   }
 
-  await expect(await canvas.findByText(/\+Cut avg/u)).toBeVisible();
+  await expect(await canvas.findByText("+Cut avg")).toBeVisible();
 
   if (toggleStarterDetails) {
-    await clickBreakdownLabel(canvas, /\+Cut avg/u, "Points");
+    await clickBreakdownLabel(canvas, "+Cut avg", "Points");
   }
 
   if (toggleCribDetails) {
-    await clickBreakdownLabel(canvas, /Crib avg/u, "Points");
+    await clickBreakdownLabel(canvas, "Crib avg", "Points");
   }
 };
 

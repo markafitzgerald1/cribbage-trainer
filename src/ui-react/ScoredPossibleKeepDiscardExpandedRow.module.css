@@ -179,6 +179,8 @@
  * contrast against the row (5.7:1 on #0f5132) stays measurable.
  */
 .uncertainty {
+  position: relative;
+  z-index: 1;
   display: block;
   font-size: 0.8em;
   font-variant-numeric: tabular-nums;
@@ -186,12 +188,16 @@
   color: rgb(255 255 255 / 72%);
 }
 
-.visually-hidden {
-  block-size: 1px;
-  clip-path: inset(50%);
-  inline-size: 1px;
+:has(> .spoken-value) {
+  position: relative;
+}
+
+.spoken-value {
+  inset: 0;
+  opacity: 0;
   overflow: hidden;
   position: absolute;
+  text-align: left;
   white-space: nowrap;
 }
 

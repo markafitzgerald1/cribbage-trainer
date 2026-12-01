@@ -21,7 +21,7 @@ import type { PegLines } from "../game/pegLines";
 import { parseCard } from "../game/Card";
 
 const ACES = ["AC", "AD", "AH", "AS"].map(parseCard);
-const PONE_THREE = "You lead 3 in 58% of hands";
+const PONE_SENTENCE = "You lead 3 in 58% of hands and 2 in 42% of hands.";
 
 describe("openingPlays", () => {
   it("starts collapsed and loads nothing until opened", async () => {
@@ -45,16 +45,17 @@ describe("openingPlays", () => {
     renderOpeningPlays(resolvingSource(FIXTURE_LINES));
 
     expect(screen.getByText("Loading")).toBeInTheDocument();
-    await expect(screen.findByText(PONE_THREE)).resolves.toBeInTheDocument();
+    await expect(screen.findByText(PONE_SENTENCE)).resolves.toBeInTheDocument();
   });
 
-  it("reads each pone lead as a sentence above the footer", async () => {
+  it("reads all pone leads as one sentence above the footer", async () => {
     expect.hasAssertions();
 
     renderOpeningPlays(resolvingSource(FIXTURE_LINES));
 
     await expect(findFooter()).resolves.toBeInTheDocument();
-    expect(screen.getByText("You lead 2 in 42% of hands")).toBeInTheDocument();
+    expect(screen.getByText(PONE_SENTENCE)).toBeInTheDocument();
+    expect(screen.queryByRole("list")).not.toBeInTheDocument();
     expect(screen.getByText("3 58%")).toHaveAttribute("aria-hidden", "true");
     expect(screen.queryByText(/another rank/u)).not.toBeInTheDocument();
   });
@@ -68,7 +69,7 @@ describe("openingPlays", () => {
     );
 
     await expect(
-      screen.findByText("You lead another rank in 3% of hands"),
+      screen.findByText(/^You lead .* and another rank in 3% of hands\.$/u),
     ).resolves.toBeInTheDocument();
     expect(screen.getByText("other 3%")).toBeInTheDocument();
   });
@@ -94,7 +95,7 @@ describe("openingPlays", () => {
       screen.getByText("They lead another rank in 8% of hands"),
     ).toBeInTheDocument();
     expect(screen.queryByText(/They lead 9 /u)).not.toBeInTheDocument();
-    expect(screen.queryByText(/You lead/u)).not.toBeInTheDocument();
+    expect(screen.queryByRole("listitem")).not.toBeInTheDocument();
   });
 
   it.each([
@@ -152,7 +153,7 @@ describe("openingPlays", () => {
       shared.notify(FIXTURE_LINES);
     });
 
-    expect(screen.getByText(PONE_THREE)).toBeInTheDocument();
+    expect(screen.getByText(PONE_SENTENCE)).toBeInTheDocument();
   });
 
   it("loads once across closing and reopening", async () => {
@@ -165,16 +166,16 @@ describe("openingPlays", () => {
 
     fireEvent.click(toggle);
 
-    expect(screen.queryByText(PONE_THREE)).not.toBeInTheDocument();
+    expect(screen.queryByText(PONE_SENTENCE)).not.toBeInTheDocument();
 
     fireEvent.click(toggle);
 
     expect(load).toHaveBeenCalledTimes(1);
-    expect(screen.getByText(PONE_THREE)).toBeVisible();
+    expect(screen.getByText(PONE_SENTENCE)).toBeVisible();
   });
 
   it.each([
-    { cribRole: CribRole.Pone, sentence: PONE_THREE },
+    { cribRole: CribRole.Pone, sentence: PONE_SENTENCE },
     {
       cribRole: CribRole.Dealer,
       sentence: "They lead 3 in 13% of hands, and you reply 3 every time",
@@ -228,7 +229,7 @@ describe("openingPlays", () => {
 
     retry.deliver(FIXTURE_LINES);
 
-    await expect(screen.findByText(PONE_THREE)).resolves.toBeInTheDocument();
+    await expect(screen.findByText(PONE_SENTENCE)).resolves.toBeInTheDocument();
     expect(load).toHaveBeenCalledTimes(2);
   });
 });

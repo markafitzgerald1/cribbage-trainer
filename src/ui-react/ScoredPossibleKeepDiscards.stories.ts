@@ -115,7 +115,7 @@ export const SortedByHandPoints: Story = {
     const canvas = within(canvasElement);
     await waitForLoadingToDisappear(canvas);
     const handHeader = await canvas.findByRole("columnheader", {
-      name: /Hand/u,
+      name: "Expected hand points",
     });
 
     await expect(handHeader).toHaveAttribute("aria-sort", "descending");
@@ -431,7 +431,7 @@ export const UncertaintyUnavailable: Story = {
   play: async (context) => {
     const canvas = await expandedWithFigures(context, 0);
 
-    await expect(await canvas.findByText(/Crib avg/u)).toBeVisible();
+    await expect(await canvas.findByText("Crib avg")).toBeVisible();
   },
 };
 
@@ -504,7 +504,7 @@ export const InDrillReviewWithEarlierChoiceHighlighted: Story = {
     const tableScope = within(canvasElement);
     await waitForLoadingToDisappear(tableScope);
     const row = await tableScope.findByRole("row", {
-      name: "Earlier drill discard",
+      name: "Earlier drill discard.",
     });
 
     await expect(row).toHaveAttribute("data-is-earlier-choice", "true");

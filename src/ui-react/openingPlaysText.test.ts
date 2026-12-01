@@ -15,7 +15,7 @@ const itemsOf = (lines: PegLines, isPone: boolean) =>
   openingPlayItems(lines, isPone, FIXTURE_HAND_KEY) as OpeningPlayItem[];
 
 const sentences = (lines: PegLines, isPone: boolean) =>
-  itemsOf(lines, isPone).map(({ sentence }) => sentence);
+  itemsOf(lines, isPone).map(({ speech }) => speech);
 
 const dealerReplying = (responseCount: number): PegLines => ({
   ...FIXTURE_LINES,
@@ -38,12 +38,12 @@ describe("formatShare", () => {
 });
 
 describe("openingPlayItems", () => {
-  it("reads each pone lead as a sentence, most played first", () => {
+  it("formats each pone lead for the spoken sentence, most played first", () => {
     expect.hasAssertions();
 
     expect(sentences(FIXTURE_LINES, true)).toStrictEqual([
-      "You lead 3 in 58% of hands",
-      "You lead 2 in 42% of hands",
+      "3 in 58% of hands",
+      "2 in 42% of hands",
     ]);
   });
 
@@ -56,8 +56,8 @@ describe("openingPlayItems", () => {
     };
 
     expect(sentences(lines, true)).toStrictEqual([
-      "You lead 10 in more than 99% of hands",
-      "You lead another rank in less than 1% of hands",
+      "10 in more than 99% of hands",
+      "another rank in less than 1% of hands",
     ]);
     expect(itemsOf(lines, true).map(({ cells }) => cells)).toStrictEqual([
       [["lead", "10 >99%"]],

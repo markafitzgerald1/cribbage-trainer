@@ -139,13 +139,13 @@ const testBreakdownExpandedScreenshot = (
 const testDoubleExpandedScreenshot = () =>
   testBreakdownExpandedScreenshot(
     "starter details show after double expansion still visually the same",
-    "+Cut avg",
+    /^\+Cut avg/u,
   );
 
 const testCribExpandedScreenshot = () =>
   testBreakdownExpandedScreenshot(
     "crib starter details show after crib avg expansion still visually the same",
-    "Crib avg",
+    /^Crib avg/u,
   );
 
 // The pegging breakdown starts closed (#805), so only this view shows it open.

@@ -44,7 +44,10 @@ export default meta;
 export const Pone: StoryObj<typeof meta> = {
   args: { cribRole: CribRole.Pone },
   play: async ({ canvasElement }) => {
-    await openAndExpect(canvasElement, "You lead 3 in 58% of hands");
+    await openAndExpect(
+      canvasElement,
+      "You lead 3 in 58% of hands and 2 in 42% of hands.",
+    );
 
     await expect(
       within(canvasElement).getByText(OPENING_PLAYS_FOOTER),

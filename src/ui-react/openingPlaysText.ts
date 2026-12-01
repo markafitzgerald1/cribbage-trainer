@@ -11,11 +11,11 @@ const PERCENT = 100;
 
 type Cell = readonly [column: string, text: string];
 
-// One row of the display: the sentence a screen reader hears, and the cells shown in its place.
+// One opening with its visible cells and spoken text.
 export interface OpeningPlayItem {
   readonly cells: readonly Cell[];
   readonly key: string;
-  readonly sentence: string;
+  readonly speech: string;
 }
 
 /*
@@ -41,12 +41,12 @@ const rankText = (rank: number): string => CARD_LABELS.at(rank) as string;
 const poneItem = ({ row, share }: ShownOpening<PegLeadRow>) => ({
   cells: [["lead", `${rankText(row.lead)} ${formatShare(share)}`]] as const,
   key: rankText(row.lead),
-  sentence: `You lead ${rankText(row.lead)} ${spoken(share)} of hands`,
+  speech: `${rankText(row.lead)} ${spoken(share)} of hands`,
 });
 
 const dealerItem = ({ row, share }: ShownOpening<PegDealerRow>) => {
   const reply = replyShare(row);
-  // The visible "always" rounds up from 99.5% (Mark's call); the spoken sentence keeps "every time" for literal truth.
+  // The visible "always" rounds up from 99.5% (Mark's call); the spoken speech keeps "every time" for literal truth.
   const isAlways = reply >= ALWAYS_SHARE;
   const isEveryTime = row.responseCount === row.count;
   return {
@@ -57,7 +57,7 @@ const dealerItem = ({ row, share }: ShownOpening<PegDealerRow>) => {
       ["replyShare", isAlways ? "always" : formatShare(reply)],
     ] as const,
     key: rankText(row.lead),
-    sentence: `They lead ${rankText(row.lead)} ${spoken(share)} of hands, and you reply ${rankText(row.response)} ${isEveryTime ? "every time" : `${spoken(reply)} of those`}`,
+    speech: `They lead ${rankText(row.lead)} ${spoken(share)} of hands, and you reply ${rankText(row.response)} ${isEveryTime ? "every time" : `${spoken(reply)} of those`}`,
   };
 };
 
@@ -69,7 +69,7 @@ const otherItem = (isPone: boolean, share: number): OpeningPlayItem => ({
         ["share", formatShare(share)],
       ],
   key: "other",
-  sentence: `${isPone ? "You" : "They"} lead another rank ${spoken(share)} of hands`,
+  speech: `${isPone ? "" : "They lead "}another rank ${spoken(share)} of hands`,
 });
 
 function itemsOf<Row extends PegLeadRow>(
