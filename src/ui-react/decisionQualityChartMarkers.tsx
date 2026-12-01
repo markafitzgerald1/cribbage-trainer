@@ -19,6 +19,7 @@ import type {
   DiscardDecisionPoint,
   DiscardPeriodBucket,
   DiscardTrendGranularity,
+  RollingMeanPoint,
 } from "../ui/discardQualityTrend";
 import React from "react";
 import { formatAccessibleNetLoss } from "../analysis/classifyMistake";
@@ -287,9 +288,30 @@ export function renderCalendarPlot(
   );
 }
 
+export function renderRollingMeanLine(
+  points: readonly RollingMeanPoint[],
+  total: number,
+  maxLossY: number,
+): React.JSX.Element {
+  const first = points[0] as RollingMeanPoint;
+  const coordinates = points.map((point) => ({
+    xPosition: calculateIndexedX(point.ordinal - first.ordinal, total),
+    yPosition: calculateY(point.rollingMeanLoss, maxLossY),
+  }));
+  // A single mean draws as a zero-length stroke with the line's round cap.
+  return (
+    <path
+      className={classes.trendLine}
+      d={formatPathData(
+        total === 1 ? [...coordinates, ...coordinates] : coordinates,
+      )}
+    />
+  );
+}
+
 interface ChartDescriptionInput {
   readonly buckets: readonly DiscardPeriodBucket[];
-  readonly decisionPoints: readonly DiscardDecisionPoint[];
+  readonly decisionPoints: readonly RollingMeanPoint[];
   readonly granularity: DiscardTrendGranularity;
   readonly hasDecisionPoints: boolean;
   readonly latestLoss: number;
