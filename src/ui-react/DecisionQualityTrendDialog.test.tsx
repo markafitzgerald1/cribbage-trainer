@@ -58,6 +58,8 @@ const renderDialog = ({
         />,
       );
 
+const horizonNotice = /^The chart shows the latest /u;
+
 const clickRadio = (
   rendered: ReturnType<typeof renderDialog>,
   name: RegExp | string,
@@ -317,29 +319,33 @@ describe("decision quality trend dialog", () => {
     expect(getByText("0.15")).not.toHaveClass(classes.lossPillOptimal);
   });
 
-  it("shows the chart's shorter horizon only when rolling points are capped", () => {
-    const view = renderDialog({ tally: dialogFixtures.dialogTally(120) });
-    const scope = /^The (?:rolling )?chart (?:displays|shows) the /u;
-    const notice = view.getByText(scope);
+  it.each(["Rolling 20", "Rolling 50"])(
+    "shows 'latest N of M' on %s when it plots fewer than recorded",
+    (granularity) => {
+      const view = renderDialog({ tally: dialogFixtures.dialogTally(120) });
 
-    expect(notice).toBeVisible();
-    expect(notice).toHaveTextContent(
-      "The chart shows the latest 100 of 120 decisions.",
-    );
+      clickRadio(view, granularity);
+      const notice = view.getByText(horizonNotice);
 
-    clickRadio(view, "Rolling 50");
+      expect(notice).toBeVisible();
+      expect(notice).toHaveTextContent(
+        "The chart shows the latest 100 of 120 decisions.",
+      );
+    },
+  );
 
-    expect(view.getByText(scope)).toBeVisible();
+  it.each(["Dealer", "Day"])(
+    "drops 'latest N of M' after choosing %s, which leaves none out",
+    (choice) => {
+      const view = renderDialog({ tally: dialogFixtures.dialogTally(120) });
 
-    clickRadio(view, "Dealer");
+      expect(view.getByText(horizonNotice)).toBeVisible();
 
-    expect(view.queryByText(scope)).toBeNull();
+      clickRadio(view, choice);
 
-    clickRadio(view, "All roles");
-    clickRadio(view, "Day");
-
-    expect(view.queryByText(scope)).toBeNull();
-  });
+      expect(view.queryByText(horizonNotice)).toBeNull();
+    },
+  );
 
   it("starts a drill on the hand behind a tapped chart mistake", () => {
     expect(practiceFromMarker(1)).toHaveBeenCalledWith(

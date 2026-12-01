@@ -9,6 +9,7 @@ import {
   lastEventParams,
   renderTrainerWithInitialProps,
   setAnalysisTables,
+  startTelemetryCapture,
 } from "./Trainer.test.common";
 import {
   clearDiscardTally,
@@ -24,6 +25,7 @@ import userEvent from "@testing-library/user-event";
 /* jscpd:ignore-end */
 
 const MISTAKE_HAND = "5H,6H,7H,8H,9H,10H";
+const RESTORED_NOTICE = "Practice ended — showing this hand.";
 
 /*
  * Testing Library's own async timeout is one second and jest's `testTimeout`
@@ -69,6 +71,10 @@ const clickDrillButton = (
 
 const openDrillFromQueue = async (
   trackEvent: TrainerProps["trackEvent"] = jest.fn(),
+  options: {
+    readonly focusedAction?: RegExp;
+    readonly openCardEntry?: boolean;
+  } = {},
 ) => {
   seedMistakeHand();
   const user = userEvent.setup();
@@ -90,8 +96,16 @@ const openDrillFromQueue = async (
    * `skills/testing-e2e/SKILL.md` states for Playwright.
    */
   await findAnalysisTable(view);
+  if (options.openCardEntry) {
+    await clickDrillButton(view, user, "Enter cards");
+  }
   await clickDrillButton(view, user, "Mistake queue");
-  await clickDrillButton(view, user, "Practice this");
+  if (options.focusedAction) {
+    view.getByRole("button", { name: options.focusedAction }).focus();
+    fireEvent.click(view.getByRole("button", { name: "Practice this" }));
+  } else {
+    await clickDrillButton(view, user, "Practice this");
+  }
 
   return { user, view };
 };
@@ -198,32 +212,109 @@ describe("trainer practice drill", () => {
     ).toBeInTheDocument();
   });
 
+  it.each([/^Deal$/u, /^Enter cards$/u])(
+    "withdraws %s and puts its focus on the first card until exit",
+    async (focusedAction) => {
+      const { view } = await openDrillFromQueue(jest.fn(), {
+        focusedAction,
+      });
+
+      expect(view.queryByRole("button", { name: focusedAction })).toBeNull();
+      expect(view.getAllByRole("checkbox").at(0)).toHaveFocus();
+
+      fireEvent.click(view.getByRole("button", { name: "Exit drill" }));
+
+      expect(view.getByRole("button", { name: focusedAction })).toBeEnabled();
+    },
+  );
+
+  it("closes an open card entry dialog when a drill starts", async () => {
+    const { user, view } = await openDrillFromQueue(jest.fn(), {
+      openCardEntry: true,
+    });
+
+    expect(view.queryByRole("heading", { name: "Enter cards" })).toBeNull();
+
+    await clickDrillButton(view, user, "Mistake queue");
+
+    expect(
+      view.queryAllByRole("button", { name: "Practice this" }),
+    ).toHaveLength(0);
+  });
+
+  it("shows the exit notice once on the next document in the same tab", async () => {
+    const { view } = await openDrillFromQueue();
+    fireEvent(window, new PageTransitionEvent("pagehide"));
+    view.unmount();
+
+    const props = { initialCards: parseHand(MISTAKE_HAND) };
+    const linked = renderTrainerWithInitialProps(props);
+
+    expect(linked.getByText(RESTORED_NOTICE)).toBeVisible();
+
+    linked.unmount();
+
+    renderTrainerWithInitialProps(props);
+
+    expect(screen.queryByText(/^Practice ended/u)).toBeNull();
+  });
+
+  it("clears the cached drill when the browser restores its document", async () => {
+    const drill = await openDrillFromQueue();
+    fireEvent(window, new PageTransitionEvent("pageshow"));
+
+    expect(screen.getByLabelText("Practice drill")).toBeVisible();
+
+    fireEvent(window, new PageTransitionEvent("pagehide", { persisted: true }));
+    fireEvent(window, new PageTransitionEvent("pageshow", { persisted: true }));
+
+    expect(screen.getByText(RESTORED_NOTICE)).toBeVisible();
+    expect(screen.getByRole("button", { name: /^Deal$/u })).toBeVisible();
+
+    drill.view.unmount();
+    const linked = renderTrainerWithInitialProps({
+      initialCards: parseHand(MISTAKE_HAND),
+    });
+
+    expect(linked.queryByText(RESTORED_NOTICE)).toBeNull();
+  });
+
   it("ends a choosing-phase drill when Back restores the same hand", async () => {
     await openDrillFromQueue();
 
     // Back onto the drill board's own entry: the same displayed cards and role, so only the history move can end the drill.
     fireEvent.popState(window);
 
+    expect(screen.getByText(RESTORED_NOTICE)).toBeVisible();
     expect(screen.queryByLabelText("Practice drill")).toBeNull();
   });
 
   it("names the practice queue as why the drilled hand is not counted, and keeps telemetry on manual", async () => {
-    const trackEvent = jest.fn<TrainerProps["trackEvent"]>();
+    const trackEvent = startTelemetryCapture(true);
     const { user, view } = await openDrillFromQueue(trackEvent);
+    trackEvent.mockClear();
 
-    await commitDrillChoice(view, user);
+    await chooseDrillDiscard(view, user);
+
+    expect(lastEventParams(trackEvent, "analysis_shown")?.source).toBe(
+      "interactive",
+    );
+    expect(lastEventParams(trackEvent, "discard_scored")).toBeUndefined();
+
+    await clickDrillButton(view, user, "Check discard");
     await findAnalysisTable(view);
 
     expect(screen.queryByText(/Not counted/u)).toBeNull();
+
+    expect(lastEventParams(trackEvent, "discard_scored")?.handStartSource).toBe(
+      "manual",
+    );
 
     // The drill's own board and history entry, so only exiting the drill can end it.
     fireEvent.popState(window);
 
     expect(screen.getByText(/Not counted/u).textContent).toBe(
       "Not counted: this hand is from your practice queue.",
-    );
-    expect(lastEventParams(trackEvent, "discard_scored")?.handStartSource).toBe(
-      "manual",
     );
   });
 

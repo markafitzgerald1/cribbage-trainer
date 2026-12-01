@@ -53,6 +53,11 @@
   gap: 0.4rem;
 }
 
+/* The disabled sizing copies follow the same font and wrapping as the controls. */
+.deal-actions[aria-hidden="true"] {
+  visibility: hidden;
+}
+
 .role-label {
   align-items: center;
   color: var(--text-color);
