@@ -50,8 +50,11 @@ for (const { role, sentence } of openingExamples) {
     const table = page.getByRole("table");
     const firstRow = table.locator("tbody tr").first();
     const handScore = firstRow.getByText(/^Expected hand points \d/u);
-    const arrow = firstRow.getByRole("button", { name: /^Expand analysis/u });
+    const arrow = firstRow.getByRole("button", { name: /Expand analysis/u });
 
+    await expect(arrow).toHaveAccessibleName(
+      /^Option 1 of \d+\. Keep .+ net .+ points\. Expand analysis for discard /u,
+    );
     // The whole option is under a finger on its cards; the arrow stays its own target.
     await expectSpeechOverValue(firstRow.getByText(/^Option 1 of \d+\./u));
     expect(
@@ -92,7 +95,7 @@ test("keyboard focus on an option's arrow outlines its row", async ({
     "?hand=KH,QS,10D,9C,6S,5H&role=pone&seed=e2e",
   );
   const firstRow = page.getByRole("table").locator("tbody tr").first();
-  const arrow = firstRow.getByRole("button", { name: /^Expand analysis/u });
+  const arrow = firstRow.getByRole("button", { name: /Expand analysis/u });
 
   await expect(firstRow).toHaveCSS("outline-style", "none");
   // Tabbing away and back makes it keyboard focus in every engine.

@@ -33,6 +33,11 @@ const HAND_AND_CRIB_BEST_DISCARD = "AD,AS";
 const HAND_AND_CRIB_BEST_LABEL = "A♦ A♠";
 const NET_BEST_LABEL = "K♣ 10♣";
 const EXPAND_PREFIX = "Expand analysis for discard ";
+// The arrow's name starts with the whole option, so match its ending.
+const EXPAND_BEST = new RegExp(
+  `${EXPAND_PREFIX}${HAND_AND_CRIB_BEST_LABEL}$`,
+  "u",
+);
 
 const rowDiscardLabels = (container: HTMLElement): string[] =>
   Array.from(
@@ -109,7 +114,7 @@ const renderVerdict = async (
     ),
   };
   const chosenExpandButton = screen.getByRole("button", {
-    name: `${EXPAND_PREFIX}${HAND_AND_CRIB_BEST_LABEL}`,
+    name: EXPAND_BEST,
   });
   fireEvent.click(chosenExpandButton);
   const expandedChosenRow =
@@ -147,7 +152,7 @@ const openAnalysisBreakdown = async () => {
   await renderSelectedAnalysis();
   fireEvent.click(
     screen.getByRole("button", {
-      name: `${EXPAND_PREFIX}${HAND_AND_CRIB_BEST_LABEL}`,
+      name: EXPAND_BEST,
     }),
   );
 };
@@ -248,7 +253,7 @@ describe("analysis row announcements", () => {
       });
       await findCaption(container);
       const expandButton = screen.getByRole("button", {
-        name: `${EXPAND_PREFIX}${HAND_AND_CRIB_BEST_LABEL}`,
+        name: EXPAND_BEST,
       });
       const name =
         "Keep Five of diamonds, Nine of hearts, Ten of clubs, King of clubs. " +

@@ -114,7 +114,7 @@ const SIDECARS: readonly SidecarCase[] = [
 
 const expandFirstDiscard = async () => {
   const toggles = await screen.findAllByRole("button", {
-    name: /^Expand analysis for discard/u,
+    name: /Expand analysis for discard/u,
   });
 
   fireEvent.click(toggles[0] as HTMLElement);

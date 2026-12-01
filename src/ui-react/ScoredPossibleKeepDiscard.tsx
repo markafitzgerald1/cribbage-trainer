@@ -252,9 +252,12 @@ export function ScoredPossibleKeepDiscard({
             ? `Collapse analysis for discard ${discardLabel}`
             : `Expand analysis for discard ${discardLabel}`
         }
+        // Screen readers land on this arrow, so it speaks the whole option first.
+        aria-labelledby={`${summaryId} ${summaryId}-arrow`}
         className={`${classes.expandIndicator} ${
           isExpanded ? classes.expandIndicatorExpanded : ""
         }`}
+        id={`${summaryId}-arrow`}
         onClick={handleExpandButtonClick}
         type="button"
       >
