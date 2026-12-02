@@ -30,10 +30,14 @@ const startReporting = (
   return renderHook(
     ({ dealtCards, sortOrder }: BoardProps) =>
       useAnalysisReporting({
-        consented: false,
+        choice: {
+          consented: false,
+          decisionQualityConsented: false,
+          discardSortOrderConsented: false,
+          needsPolicyUpdateChoice: false,
+        },
         cribRole: CribRole.Dealer,
         dealtCards,
-        decisionQualityConsented: false,
         isSeededSession,
         sortOrder,
         trackEvent,
@@ -59,7 +63,11 @@ const navigateHistory = (
   act(() => {
     reporting.result.current.reportHistoryNavigation(
       board.dealtCards,
-      { completionSortOrder, handScope: { generatedFromSeed: false, handId } },
+      {
+        completionSortOrder,
+        discardSortOrderConsented: false,
+        handScope: { generatedFromSeed: false, handId },
+      },
       CribRole.Dealer,
     );
     reporting.rerender(board);

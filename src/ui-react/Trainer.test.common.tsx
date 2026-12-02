@@ -1,7 +1,9 @@
+import * as cribLoader from "../game/expectedCribPointsTableLoader";
 import {
   type ByRoleMatcher,
   type ByRoleOptions,
   type RenderResult,
+  fireEvent,
   render,
   screen,
   waitFor,
@@ -24,7 +26,6 @@ import type { TrainerEventName } from "../ui/trackEvent";
 import { clearDiscardTally } from "../ui/discardTally";
 import expectedCribPointsTableData from "../game/expectedCribPointsTable.json";
 import expectedPlayPointsTableData from "../game/expectedPlayPointsTable.json";
-import { setTableSync as setCribTableSync } from "../game/expectedCribPointsTableLoader";
 import { setCribUncertaintySync } from "../game/cribUncertaintyLoader";
 import { setTableSync as setPlayTableSync } from "../game/expectedPlayPointsTableLoader";
 import { setPlayUncertaintySync } from "../game/playUncertaintyLoader";
@@ -42,7 +43,7 @@ export const PONE_RANDOM_VALUE = 0.5;
  * loads from updating state after each test body has finished.
  */
 export const setAnalysisTables = () => {
-  setCribTableSync(
+  cribLoader.setTableSync(
     expectedCribPointsTableData as unknown as ExpectedCribPointsTable,
   );
   setPlayTableSync(
@@ -51,6 +52,32 @@ export const setAnalysisTables = () => {
   setCribUncertaintySync(validCribDocument());
   setPlayUncertaintySync(validPlayDocument());
 };
+
+export async function withHeldCribTable<Result>(
+  interact: () => Promise<void> | void,
+  readResult: () => Promise<Result>,
+) {
+  const held: { release?: () => void } = {};
+  const heldCribTable = new Promise<ExpectedCribPointsTable>((resolve) => {
+    held.release = () => {
+      resolve(
+        expectedCribPointsTableData as unknown as ExpectedCribPointsTable,
+      );
+    };
+  });
+  const spy = jest
+    .spyOn(cribLoader, "loadTable")
+    .mockReturnValue(heldCribTable);
+  try {
+    cribLoader.setTableSync(null);
+    await interact();
+    held.release?.();
+    return await readResult();
+  } finally {
+    spy.mockRestore();
+    setAnalysisTables();
+  }
+}
 
 export const renderTrainerWithGenerator = (
   generateRandomNumber: () => number,
@@ -168,6 +195,10 @@ export const expectPoneRoleVisible = () => {
 
 export const clickDeal = (user: UserEvent) =>
   user.click(screen.getByRole("button", { name: "Deal" }));
+
+export const clickTrainerButton = (name: string | RegExp) => {
+  fireEvent.click(screen.getByRole("button", { name }));
+};
 
 export const getHandText = (container: HTMLElement) =>
   container.querySelector("ul")!.textContent;

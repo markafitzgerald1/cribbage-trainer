@@ -84,7 +84,7 @@ export const parseSortParam = (value: string | null): SortOrder | null => {
   }
 };
 
-export const sortUrlValue = (sortOrder: SortOrder): string => {
+export const sortUrlValue = (sortOrder: SortOrder) => {
   switch (sortOrder) {
     case SortOrder.DealOrder:
       return "deal-order";

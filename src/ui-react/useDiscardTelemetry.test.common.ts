@@ -9,6 +9,7 @@ import type {
   TrainerEventParams,
 } from "../ui/trackEvent";
 import { expect, jest } from "@jest/globals";
+import type { AnalyticsChoice } from "../ui/analyticsConsent";
 import { CribRole } from "../game/expectedCribPoints";
 import type { DealtCard } from "../game/DealtCard";
 import type { DiscardQuality } from "../analysis/discardQuality";
@@ -49,9 +50,13 @@ const setupTelemetry = ({
       readonly currentDecisionQuality: boolean;
     }) =>
       useDiscardTelemetry({
-        consented: currentConsent,
+        choice: {
+          consented: currentConsent,
+          decisionQualityConsented: currentDecisionQuality,
+          discardSortOrderConsented: false,
+          needsPolicyUpdateChoice: false,
+        },
         dealtCards,
-        decisionQualityConsented: currentDecisionQuality,
         isSeededSession,
         trackEvent,
         wasDeepLinked,
@@ -87,7 +92,7 @@ export const expectTelemetryScene = (
 };
 
 type TrackEventCall<Name extends TrainerEventName> = readonly [
-  boolean | null,
+  AnalyticsChoice,
   Name,
   TrainerEventParams<Name>,
 ];
@@ -134,10 +139,13 @@ export const renderAnalysisOnScreen = (
   scene: Scene,
   quality: DiscardQuality | null = RENDERED_QUALITY,
 ) => {
-  scene.telemetry.reportAnalysisRendered({
-    cribRole: CribRole.Dealer,
-    quality,
-  });
+  scene.telemetry.reportAnalysisRendered(
+    {
+      cribRole: CribRole.Dealer,
+      quality,
+    },
+    null,
+  );
 };
 
 export const scoredParams = (
@@ -178,6 +186,7 @@ export const navigateHistory = (
   scene.telemetry.reportHistoryNavigation(
     handWithDiscards(hand, discards),
     entry,
+    false,
   );
 };
 

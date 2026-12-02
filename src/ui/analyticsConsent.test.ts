@@ -1,5 +1,6 @@
 import {
   DECISION_QUALITY_MEASUREMENT,
+  DISCARD_SORT_ORDER_MEASUREMENT,
   acceptedMeasurementsKey,
   analyticsConsentKey,
   answeredPolicyVersionKey,
@@ -15,6 +16,7 @@ import { describe, expect, it } from "@jest/globals";
 const UNANSWERED = {
   consented: null,
   decisionQualityConsented: false,
+  discardSortOrderConsented: false,
   needsPolicyUpdateChoice: false,
 };
 
@@ -22,7 +24,12 @@ const choiceOf = (
   consented: boolean,
   decisionQualityConsented: boolean,
   needsPolicyUpdateChoice = false,
-) => ({ consented, decisionQualityConsented, needsPolicyUpdateChoice });
+) => ({
+  consented,
+  decisionQualityConsented,
+  discardSortOrderConsented: false,
+  needsPolicyUpdateChoice,
+});
 
 // A browser that answered the policy in force before decision-quality collection existed.
 const startWithEarlierChoice = (consent: boolean) => {
@@ -41,6 +48,9 @@ describe("analytics choice storage", () => {
     clearAnalyticsChoice();
 
     expect(storeAnalyticsChoice(true)).toStrictEqual(choiceOf(true, true));
+    expect(localStorage.getItem(acceptedMeasurementsKey)).toBe(
+      DECISION_QUALITY_MEASUREMENT,
+    );
     expect(localStorage.getItem(answeredPolicyVersionKey)).not.toBeNull();
   });
 
@@ -68,14 +78,19 @@ describe("analytics choice storage", () => {
 
   // Either answer settles the addition alone: the analytics consent given under the earlier policy keeps its own value.
   it.each([
-    { accepted: true, name: "grants the measurement this policy added" },
-    { accepted: false, name: "grants nothing" },
-  ])("answering the update $name", ({ accepted }) => {
+    {
+      accepted: true,
+      name: "grants the measurement this policy added",
+      storedGrant: DECISION_QUALITY_MEASUREMENT,
+    },
+    { accepted: false, name: "grants nothing", storedGrant: "" },
+  ])("answering the update $name", ({ accepted, storedGrant }) => {
     startWithEarlierChoice(true);
 
     expect(storePolicyUpdateChoice(accepted)).toStrictEqual(
       choiceOf(true, accepted),
     );
+    expect(localStorage.getItem(acceptedMeasurementsKey)).toBe(storedGrant);
     expect(localStorage.getItem(analyticsConsentKey)).toBe("true");
   });
 
@@ -133,6 +148,17 @@ describe("analytics choice storage", () => {
         .decisionQualityConsented,
     ).toBe(true);
     expect(localStorage.getItem(declinedMeasurementsKey)).toBe("");
+  });
+
+  it("cannot grant an undisclosed measurement from analytics settings", () => {
+    clearAnalyticsChoice();
+    storeAnalyticsChoice(true);
+
+    storeMeasurementAccepted(DISCARD_SORT_ORDER_MEASUREMENT);
+
+    expect(localStorage.getItem(acceptedMeasurementsKey)).toBe(
+      DECISION_QUALITY_MEASUREMENT,
+    );
   });
 
   it("withholds a granted measurement once analytics itself is withdrawn", () => {

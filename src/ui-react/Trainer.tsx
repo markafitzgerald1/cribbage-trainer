@@ -63,12 +63,13 @@ interface DealState {
   readonly dealtCards: DealtCard[];
 }
 
-// Invariant: previousUrl is the URL of the entry directly beneath this one.
-// The hand scope rides on the entry because its cards cannot identify the hand: a seeded deal and a later hand-entry of the same six cards are different hands that share a key.
 interface HistoryEntryState {
-  // The tally's sort-order capture when the entry was last written, as the sort URL parameter spells it (see useDiscardTally's `capture`); unknown on read, since earlier builds wrote none.
+  // Older entries may lack a validated sort capture and its consent stamp.
   readonly completionSortOrder?: unknown;
+  readonly discardSortOrderConsented?: unknown;
+  // Identical cards can belong to distinct hands.
   readonly handScope?: HistoryHandScope;
+  // The URL of the entry directly beneath this one.
   readonly previousUrl?: string;
 }
 
@@ -245,6 +246,7 @@ export function Trainer({
   );
   const {
     completionSortOrder,
+    currentDiscardSortOrderConsent,
     currentHandScope,
     reportAnalysisRendered,
     reportCardToggled,
@@ -253,10 +255,10 @@ export function Trainer({
     tallySummary,
     uncountedReason,
   } = useAnalysisReporting({
-    consented: choice.consented,
+    choice,
     cribRole,
     dealtCards,
-    decisionQualityConsented: choice.decisionQualityConsented,
+    initiallyRestoredCompletion: getRestoredCompletionSortOrder() !== null,
     isResumedOwnHand,
     isSeededSession,
     resetResumedOwnHand: setIsResumedOwnHand,
@@ -305,16 +307,14 @@ export function Trainer({
       scoreSortKey,
       sortOrder,
     });
-    const handScope = currentHandScope();
-    const completionSortOrderTag =
-      toCompletionSortOrderTag(completionSortOrder);
+    const historyState = {
+      completionSortOrder: toCompletionSortOrderTag(completionSortOrder),
+      discardSortOrderConsented: currentDiscardSortOrderConsent(),
+      handScope: currentHandScope(),
+    };
     if (historyFlags.current.shouldPush) {
       window.history.pushState(
-        {
-          completionSortOrder: completionSortOrderTag,
-          handScope,
-          previousUrl: window.location.search,
-        },
+        { ...historyState, previousUrl: window.location.search },
         "",
         url,
       );
@@ -326,11 +326,7 @@ export function Trainer({
     } else {
       // Keep previousUrl so later settles can still detect convergence.
       window.history.replaceState(
-        {
-          ...getHistoryEntryState(),
-          completionSortOrder: completionSortOrderTag,
-          handScope,
-        },
+        { ...getHistoryEntryState(), ...historyState },
         "",
         url,
       );
@@ -340,6 +336,7 @@ export function Trainer({
     analysisOrder,
     completionSortOrder,
     cribRole,
+    currentDiscardSortOrderConsent,
     currentHandScope,
     dealtCards,
     scoreSortKey,
@@ -358,11 +355,16 @@ export function Trainer({
         const newDealtCards = toDealtCards(cards, discards);
         // Returning to the covered stable URL is cleanup, not user navigation.
         if (!isInternalMerge) {
+          const restoredOrder = getRestoredCompletionSortOrder();
+          const entry = getHistoryEntryState();
           reportHistoryNavigation(
             newDealtCards,
             {
-              completionSortOrder: getRestoredCompletionSortOrder(),
-              handScope: getHistoryEntryState()?.handScope ?? null,
+              completionSortOrder: restoredOrder,
+              discardSortOrderConsented:
+                restoredOrder !== null &&
+                entry?.discardSortOrderConsented === true,
+              handScope: entry?.handScope ?? null,
             },
             urlState.cribRole,
           );

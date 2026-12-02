@@ -1,6 +1,8 @@
+import type { AnalyticsChoice } from "./analyticsConsent";
 import type { CribRole } from "../game/expectedCribPoints";
 import type { DiscardQuality } from "../analysis/discardQuality";
 import { gtag } from "./gtag";
+import type { sortUrlValue } from "./urlAnalysisState";
 
 export type AnalysisSource = "deeplink" | "history" | "interactive";
 
@@ -35,6 +37,7 @@ interface TrainerEventParamsByName {
     readonly isFirstAnalysis: boolean;
     // Explicit, so an export stays interpretable once these parameters change.
     readonly schemaVersion: number;
+    readonly sortOrder?: ReturnType<typeof sortUrlValue>;
     readonly source: AnalysisSource;
   };
   readonly hand_started: {
@@ -75,7 +78,7 @@ export type TrainerEvent = {
 }[TrainerEventName];
 
 export type TrackEvent = (
-  consented: boolean | null,
+  choice: AnalyticsChoice,
   ...event: TrainerEvent
 ) => void;
 
@@ -115,11 +118,24 @@ const eventParamKeys = [
       "isFirstAnalysis",
       "isOptimal",
       "schemaVersion",
+      "sortOrder",
       "source",
     ],
   ],
   ["hand_started", ["dealNonce", "generatedFromSeed", "source"]],
 ] as const satisfies readonly EventParamKeyEntry[];
+
+type GatedParamEntry = {
+  [Name in TrainerEventName]: readonly [
+    Name,
+    keyof TrainerEventParamsByName[Name],
+    (choice: AnalyticsChoice) => boolean,
+  ];
+}[TrainerEventName];
+
+const gatedParams = [
+  ["discard_scored", "sortOrder", (choice) => choice.discardSortOrderConsented],
+] as const satisfies readonly GatedParamEntry[];
 
 // An unlisted event would send nothing at all, so its absence fails the build here instead, exported only because a local type nothing reads is itself an error.
 type AssertNever<Name extends never> = Name;
@@ -142,19 +158,24 @@ export const toGoogleAnalyticsKey = (key: string) =>
   key.replace(/[A-Z]/gu, (upper) => `_${upper.toLowerCase()}`);
 
 // This gate prevents events before Google Analytics loads or after withdrawal.
-export const trackEvent: TrackEvent = (consented, ...event) => {
-  if (consented !== true) {
+export const trackEvent: TrackEvent = (choice, ...event) => {
+  if (choice.consented !== true) {
     return;
   }
   // Taken apart here rather than named as parameters, which widens the pair back into independent types.
   const [eventName, params] = event;
   const allowedKeys = allowedParamKeys(eventName);
+  const withheldKeys = gatedParams
+    .filter(([name, , permitted]) => name === eventName && !permitted(choice))
+    .map(([, key]): string => key);
   gtag(
     "event",
     eventName,
     Object.fromEntries(
       Object.entries(params)
-        .filter(([key]) => allowedKeys.includes(key))
+        .filter(
+          ([key]) => allowedKeys.includes(key) && !withheldKeys.includes(key),
+        )
         .map(([key, value]) => [toGoogleAnalyticsKey(key), value]),
     ),
   );

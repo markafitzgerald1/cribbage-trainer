@@ -42,9 +42,10 @@ export type ReportHandReplaced = (
   cribRole: CribRole,
 ) => void;
 
-// What a restored history entry recorded, each half null when it recorded none; telemetry reads only the scope.
+// The order and consent come from the same completed entry.
 export interface RestoredHistoryEntry {
   readonly completionSortOrder: SortOrder | null;
+  readonly discardSortOrderConsented: boolean;
   readonly handScope: HistoryHandScope | null;
 }
 
@@ -125,12 +126,11 @@ export const useAnalysisReporting = (
   } = tally;
 
   const reportAnalysisRendered: ReportAnalysisRendered = useCallback(
-    (...args) => {
-      const [analysis] = args;
-      reportAnalysisToTelemetry(analysis);
-      addAnalysisToTally(...args);
+    (analysis, displayedAs) => {
+      reportAnalysisToTelemetry(analysis, completionSortOrder);
+      addAnalysisToTally(analysis, displayedAs);
     },
-    [addAnalysisToTally, reportAnalysisToTelemetry],
+    [addAnalysisToTally, completionSortOrder, reportAnalysisToTelemetry],
   );
 
   // Both reports hand the tally telemetry's scope as it stands after telemetry has handled the transition, since that fresh scope is what Trainer stamps onto the history entry.
@@ -156,7 +156,11 @@ export const useAnalysisReporting = (
 
   const reportHistoryNavigation: ReportHistoryNavigation = useCallback(
     (cards, entry, role) => {
-      reportHistoryNavigationToTelemetry(cards, entry.handScope);
+      reportHistoryNavigationToTelemetry(
+        cards,
+        entry.handScope,
+        entry.discardSortOrderConsented,
+      );
       const { handId } = currentHandScope();
       reportHandRestored(cards, {
         completionSortOrder: entry.completionSortOrder,
