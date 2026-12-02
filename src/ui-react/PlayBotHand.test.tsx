@@ -156,7 +156,7 @@ describe("play a hand against the bot", () => {
     expect(random).not.toHaveBeenCalled();
   });
 
-  it("plays the stored policy, respects physical cards and counts the hand", async () => {
+  it("plays the stored policy, plays by physical card rather than rank and counts the hand", async () => {
     using random = cutAtQueen();
     const lookup = jest.fn<BotShardLookup>().mockResolvedValue(botShard);
     mount(lookup);
