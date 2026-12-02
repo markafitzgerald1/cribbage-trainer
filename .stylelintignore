@@ -5,3 +5,6 @@
 /blob-report/
 /test-results/
 .claude/
+/src/public/pegging-policy-shards/
+/src/public/.pegging-policy-shards-*/
+/src/.pegging-policy-shards-*/
