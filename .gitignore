@@ -11,3 +11,6 @@
 /codex.feedback.*.txt
 /.claude/*
 !/.claude/skills
+/src/public/pegging-policy-shards/
+/src/public/.pegging-policy-shards-*/
+/src/.pegging-policy-shards-*/

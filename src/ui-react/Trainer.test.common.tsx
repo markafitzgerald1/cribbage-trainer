@@ -131,7 +131,7 @@ export const renderTrainerShowingDealerRole = (): RenderResult =>
     createSequenceGenerator(createRoleRandomValues([DEALER_RANDOM_VALUE])),
   );
 
-export const calculationsHeaderName = "Hand";
+export const calculationsHeaderName = "Expected hand points";
 
 // A fresh page with the tables loaded and an empty tally, so a spec reads only the decisions it makes.
 export const startTrainerWithEmptyTally = (props: InitialTrainerProps) => {

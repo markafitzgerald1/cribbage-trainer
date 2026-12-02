@@ -1,8 +1,10 @@
 import * as classes from "./CutResultRow.module.css";
 import { type Rank, type Suit } from "../game/Card";
+import { formatBreakdownValueName, formatSpokenRanks } from "./analysisSpeech";
 import { CardLabel } from "./CardLabel";
 import { type GroupedCut } from "./groupCutsByResults";
 import { SortOrder } from "../ui/SortOrder";
+import { spokenValue } from "./ScoredPossibleKeepDiscardExpandedRow.module.css";
 
 interface CutResultRowProps {
   readonly cuts: readonly GroupedCut[];
@@ -61,9 +63,6 @@ export function CutResultRow({
   nobsPoints,
   totalPoints,
 }: CutResultRowProps) {
-  const renderPoints = (points: number) =>
-    points === 0 ? <span className={classes.muted}>—</span> : points;
-
   const mergedCuts = mergeCutsByRank(cuts);
 
   const sortedCuts = mergedCuts.sort((first, second) =>
@@ -103,28 +102,43 @@ export function CutResultRow({
     </span>
   );
 
+  const cutNames = visualGroups
+    .map(({ ranks, suits }) => formatSpokenRanks(ranks, suits))
+    .join("; ");
+  const rowName = `Cut ${cutNames}`;
+
   return (
     <div className={classes.cutResultRow}>
       <div className={`${classes.cutsColumn} cut-cards-column`}>
         {visualGroups.map((group) => renderGroup(group))}
       </div>
       {[
-        { label: "fifteens", points: fifteensPoints },
-        { label: "pairs", points: pairsPoints },
-        { label: "runs", points: runsPoints },
-        { label: "flushes", points: flushesPoints },
-        { label: "nobs", points: nobsPoints },
+        { label: "fifteens", value: fifteensPoints },
+        { label: "pairs", value: pairsPoints },
+        { label: "runs", value: runsPoints },
+        { label: "flushes", value: flushesPoints },
+        { label: "nobs", value: nobsPoints },
+        { label: "total", value: totalPoints },
       ].map((cat) => (
         <div
-          className={`${classes.pointsColumn} points-column`}
+          className={
+            cat.label === "total"
+              ? `${classes.totalColumn} total-column`
+              : `${classes.pointsColumn} points-column`
+          }
           key={cat.label}
         >
-          {renderPoints(cat.points)}
+          <span
+            aria-hidden="true"
+            className={cat.value === 0 ? classes.muted : ""}
+          >
+            {cat.value === 0 ? "—" : cat.value}
+          </span>
+          <span className={spokenValue}>
+            {formatBreakdownValueName(rowName, cat, 0)}
+          </span>
         </div>
       ))}
-      <div className={`${classes.totalColumn} total-column`}>
-        {renderPoints(totalPoints)}
-      </div>
     </div>
   );
 }

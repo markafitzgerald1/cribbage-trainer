@@ -39,9 +39,13 @@
     "deps:update:minor": "npx npm-check-updates --target minor -u && npm install",
     "table:update": "node scripts/updateExpectedPointsTables.mjs",
     "table:update:crib": "node scripts/updateExpectedCribPointsTable.mjs",
+    "table:update:policy": "python3 scripts/updatePolicyShards.py",
+    "policy:install": "python3 scripts/updatePolicyShards.py --pinned",
+    "policy:clean": "rimraf --glob src/public/pegging-policy-shards 'src/.pegging-policy-shards-*' 'src/public/.pegging-policy-shards-*'",
     "table:update:play": "node scripts/updateExpectedPlayPointsTable.mjs",
     "test:lint-audit": "node --test scripts/lintAudit.test.mjs",
     "test:pages-content-merge": "node --test scripts/pagesContentMerge.test.mjs",
+    "test:policy-shards": "python3 -B scripts/updatePolicyShards.test.py && node --test scripts/policyShardUrls.test.mjs",
     "test:pr-size-gate": "node --test scripts/prSizeGate.test.mjs",
     "test:pwa-manifest": "node --test scripts/pwaManifest.test.mjs",
     "test:skill-paths": "node --test scripts/skillPaths.test.mjs",
@@ -146,12 +150,13 @@
     "fast-uri": "^3.1.8",
     "follow-redirects": "^1.16.2",
     "form-data": "^4.0.6",
+    "glob@>=13": "^14.0.7",
     "joi": "^18.3.1",
     "js-yaml": "^4.3.2",
     "katex": "^0.18.2",
     "linkify-it": "5.0.2",
     "markdown-it": "^14.3.1",
-    "minimatch@>=7": "^11.0.1",
+    "minimatch@>=7": "^11.0.5",
     "nanoid": "^3.3.18",
     "postcss": "^8.5.26",
     "qs": "^6.16.0",
@@ -160,6 +165,7 @@
     "smol-toml": "^1.9.0",
     "source-map-js": "^1.2.2",
     "storybook": "$storybook",
-    "ws": "^8.21.0"
+    "test-exclude": "^8.0.0",
+    "ws": "^8.23.0"
   }
 }

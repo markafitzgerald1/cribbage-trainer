@@ -7,6 +7,7 @@ import {
   PracticeDrillPanel,
   type PracticeDrillPanelProps,
 } from "./PracticeDrillPanel";
+import { useLayoutEffect, useRef } from "react";
 import { DealButton } from "./DealButton";
 import type { DealtCard } from "../game/DealtCard";
 import { Hand } from "./Hand";
@@ -69,7 +70,38 @@ interface InteractiveHandProps {
   readonly uncountedReason?: UncountedReason | null;
   // Briefly true after "Exit drill" so the board can say it dealt a fresh hand.
   readonly showFreshHandNotice?: boolean;
+  readonly showRestoredHandNotice?: boolean;
 }
+
+const renderDealActions = (
+  onEnterCards: (() => void) | null,
+  onDeal: (() => void) | null,
+) => (
+  <div
+    aria-hidden={onDeal === null}
+    className={classes.dealActions}
+    key={onDeal === null ? "sizing" : "actions"}
+  >
+    {onEnterCards === null ? (
+      <button
+        className={classes.enterCards}
+        disabled
+        type="button"
+      >
+        Enter cards
+      </button>
+    ) : (
+      <button
+        className={classes.enterCards}
+        onClick={onEnterCards}
+        type="button"
+      >
+        Enter cards
+      </button>
+    )}
+    <DealButton onDeal={onDeal} />
+  </div>
+);
 
 export function InteractiveHand({
   cribRole,
@@ -82,6 +114,7 @@ export function InteractiveHand({
   onEnterCards,
   practiceDrill,
   showFreshHandNotice,
+  showRestoredHandNotice,
   uncountedReason = null,
 }: InteractiveHandProps) {
   const roleName = cribRole === CribRole.Dealer ? "Dealer" : "Pone";
@@ -89,9 +122,21 @@ export function InteractiveHand({
     cribRole === CribRole.Dealer ? "your crib" : "opponent crib";
   // Once a drill choice is checked, the analysis is scored against it; disabling the card inputs keeps a late toggle from scoring an uncommitted selection and stops the frozen state reading as editable.
   const cardsLocked = practiceDrill?.phase === "revealed";
+  const isDrillActive = Boolean(practiceDrill);
+  const board = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    if (isDrillActive) {
+      board.current
+        ?.querySelector<HTMLInputElement>("input[type='checkbox']")
+        ?.focus({ preventScroll: true });
+    }
+  }, [isDrillActive]);
 
   return (
-    <div className={classes.interactiveHand}>
+    <div
+      className={classes.interactiveHand}
+      ref={board}
+    >
       <div className={classes.controls}>
         <SortOrderInput
           onChange={onSortOrderChange}
@@ -101,16 +146,9 @@ export function InteractiveHand({
           <span className={classes.roleName}>{roleName}</span>
           <span className={classes.roleContext}>{roleContext}</span>
         </div>
-        <div className={classes.dealActions}>
-          <button
-            className={classes.enterCards}
-            onClick={onEnterCards}
-            type="button"
-          >
-            Enter cards
-          </button>
-          <DealButton onDeal={onDeal} />
-        </div>
+        {isDrillActive
+          ? renderDealActions(null, null)
+          : renderDealActions(onEnterCards, onDeal)}
       </div>
       <Hand
         dealtCards={dealtCards}
@@ -130,12 +168,14 @@ export function InteractiveHand({
         ) : null}
       </div>
       {practiceDrill ? renderDrillPanel(practiceDrill, sortOrder) : null}
-      {showFreshHandNotice && !practiceDrill ? (
+      {(showFreshHandNotice || showRestoredHandNotice) && !practiceDrill ? (
         <p
           className={classes.freshHandNotice}
           role="status"
         >
-          Practice ended — fresh hand dealt.
+          {showFreshHandNotice
+            ? "Practice ended — fresh hand dealt."
+            : "Practice ended — showing this hand."}
         </p>
       ) : null}
     </div>
@@ -146,5 +186,6 @@ InteractiveHand.defaultProps = {
   handId: null,
   practiceDrill: null,
   showFreshHandNotice: false,
+  showRestoredHandNotice: false,
   uncountedReason: null,
 };

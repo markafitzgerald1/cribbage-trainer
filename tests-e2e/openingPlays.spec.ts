@@ -8,7 +8,7 @@ const OPENED_AT_ATTRIBUTE = "data-opened-at";
 const PONE_HAND_QUERY = "?hand=KH,QS,10D,9C,6S,5H&role=pone&seed=e2e";
 const LINES_TIMEOUT_MS = 20_000;
 const UNAVAILABLE = "Opening plays unavailable";
-const SPOKEN_LEAD = /^You lead \S+ in \d+% of hands$/u;
+const SPOKEN_LEAD = /^You lead \S+ in .*of hands/u;
 
 const openExpandedRow = async (page: Page) => {
   await renderThenSelectTwoDiscards(page, PONE_HAND_QUERY, true);

@@ -162,6 +162,7 @@ const createStory = ({
     args: {
       cribRole: CribRole.Dealer,
       highlightTier,
+      optionCount: 1,
       rowIndex: 0,
       scoredKeepDiscard: {
         ...toCutBreakdown(cutAdded),

@@ -5,12 +5,13 @@ import {
   type DiscardDecisionPoint,
   type DiscardPeriodBucket,
   type DiscardTrendGranularity,
-  MAX_RECENT_DECISIONS,
+  type RollingTrendRange,
   computeDiscardQualityTrend,
 } from "../ui/discardQualityTrend";
 import { DIALOG_ROLE_OPTIONS, DialogFilterGroup } from "./DialogFilterGroup";
 import {
   DecisionQualityChart,
+  LAST_INDEX,
   type PracticeDecisionHandler,
 } from "./DecisionQualityChart";
 import {
@@ -59,6 +60,9 @@ const PER_CENT = 100;
 
 const PERCENT_DECIMAL_PLACES = 1;
 
+const isRollingGranularity = (granularity: DiscardTrendGranularity): boolean =>
+  granularity === "rolling20" || granularity === "rolling50";
+
 const formatSkipRate = (decisions: number, skipped: number): string => {
   const handsFaced = decisions + skipped;
   return handsFaced === 0
@@ -66,8 +70,12 @@ const formatSkipRate = (decisions: number, skipped: number): string => {
     : `${((skipped / handsFaced) * PER_CENT).toFixed(PERCENT_DECIMAL_PLACES)}%`;
 };
 
-const formatSkippedHands = (decisions: number, skipped: number): string =>
-  `${skipped} (${formatSkipRate(decisions, skipped)})`;
+const formatSkippedHands = (
+  decisions: number,
+  skipped: number,
+  showSkippedHands: boolean,
+): string =>
+  showSkippedHands ? `${skipped} (${formatSkipRate(decisions, skipped)})` : "—";
 
 const getLossPillClass = (loss: number | null): string => {
   if (loss === null) {
@@ -85,7 +93,10 @@ const bestChoiceShare = (optimal: number, judged: number): string =>
     ? `${((optimal / judged) * PER_CENT).toFixed(PERCENT_DECIMAL_PLACES)}%`
     : "—";
 
-function renderBucketRow(bucket: DiscardPeriodBucket): React.JSX.Element {
+function renderBucketRow(
+  bucket: DiscardPeriodBucket,
+  showSkippedHands: boolean,
+): React.JSX.Element {
   const avgLoss =
     bucket.meanExpectedPointsLoss === null
       ? "—"
@@ -113,13 +124,20 @@ function renderBucketRow(bucket: DiscardPeriodBucket): React.JSX.Element {
         </span>
       </td>
       <td>{optimalPct}</td>
-      <td>{formatSkippedHands(bucket.decisions, bucket.skippedHands)}</td>
+      <td>
+        {formatSkippedHands(
+          bucket.decisions,
+          bucket.skippedHands,
+          showSkippedHands,
+        )}
+      </td>
     </tr>
   );
 }
 
 function renderBreakdownTable(
   buckets: readonly DiscardPeriodBucket[],
+  showSkippedHands: boolean,
 ): React.JSX.Element {
   return (
     <div className={classes.tableWrapper}>
@@ -136,7 +154,12 @@ function renderBreakdownTable(
             <th>Skipped (rate)</th>
           </tr>
         </thead>
-        <tbody>{buckets.map(renderBucketRow)}</tbody>
+        <tbody>
+          {buckets
+            .slice()
+            .reverse()
+            .map((bucket) => renderBucketRow(bucket, showSkippedHands))}
+        </tbody>
       </table>
     </div>
   );
@@ -155,6 +178,12 @@ export function DecisionQualityTrendDialog({
     useState<DiscardTrendGranularity>(initialGranularity);
   const [roleFilter, setRoleFilter] =
     useState<CribRoleFilter>(initialRoleFilter);
+  const [rollingRange, setRollingRange] = useState<RollingTrendRange>("100");
+  const changeRange = useCallback(
+    (event: React.ChangeEvent<HTMLSelectElement>) =>
+      setRollingRange(event.currentTarget.value as RollingTrendRange),
+    [],
+  );
 
   useCloseOnEscape(show, onClose);
 
@@ -199,10 +228,10 @@ export function DecisionQualityTrendDialog({
     return null;
   }
 
-  const sourceTally = tally ?? readTallyForDisplay();
-  const trend = computeDiscardQualityTrend(sourceTally, {
+  const trend = computeDiscardQualityTrend(tally ?? readTallyForDisplay(), {
     granularity,
     roleFilter,
+    rollingRange,
   });
 
   const totalDecisions = trend.totalAuthenticDecisions;
@@ -220,9 +249,12 @@ export function DecisionQualityTrendDialog({
   );
   const overallAvgLoss =
     totalDecisions > 0 ? formatNetLoss(totalLoss / totalDecisions) : "—";
-  const overallOptimalRate = bestChoiceShare(shares.optimal, shares.judged);
-
-  const isRolling = granularity === "rolling20" || granularity === "rolling50";
+  const isRolling = isRollingGranularity(granularity);
+  const chartDecisionCount = (trend.rollingMeans ?? trend.decisionPoints)
+    .length;
+  const chartTotal =
+    trend.rollingMeans?.at(LAST_INDEX)?.ordinal ?? totalDecisions;
+  const showSkippedHands = roleFilter === "all";
 
   return (
     <Modal
@@ -251,6 +283,20 @@ export function DecisionQualityTrendDialog({
             onChange={changeRoleFilter}
             options={DIALOG_ROLE_OPTIONS}
           />
+          {isRolling ? (
+            <label className={classes.rangeFilter}>
+              <span>Range</span>
+              <select
+                className={classes.option}
+                onChange={changeRange}
+                value={rollingRange}
+              >
+                <option value="100">Last 100</option>
+                <option value="500">Last 500</option>
+                <option value="all">All</option>
+              </select>
+            </label>
+          ) : null}
         </div>
 
         {trend.isAtRecordCap ? (
@@ -264,22 +310,18 @@ export function DecisionQualityTrendDialog({
           </div>
         ) : null}
 
-        <p className={classes.methodology}>
-          {TREND_HISTORY_HELP} Rolling batches smooth small-sample swings; use
-          each calendar period&apos;s decision count to judge its signal.
-        </p>
-
-        {isRolling && totalDecisions > MAX_RECENT_DECISIONS ? (
-          <p className={classes.methodology}>
-            The rolling chart displays the most recent {MAX_RECENT_DECISIONS}{" "}
-            decisions with their trailing moving average.
+        <details className={classes.methodology}>
+          <summary>About these figures</summary>
+          <p>
+            {TREND_HISTORY_HELP} Rolling batches smooth small-sample swings; use
+            each calendar period&apos;s decision count to judge its signal. The
+            rolling chart line shows the trailing average.
           </p>
-        ) : null}
+        </details>
 
-        {roleFilter === "all" ? null : (
+        {showSkippedHands ? null : (
           <p className={classes.methodology}>
-            Skipped hands are not assigned a crib role, so they are excluded
-            from this filtered view.
+            Skipped hands have no crib role and are excluded from this view.
           </p>
         )}
 
@@ -295,12 +337,16 @@ export function DecisionQualityTrendDialog({
               label: "Avg recorded loss",
               value: overallAvgLoss,
             },
-            { label: "Best choice", value: overallOptimalRate },
+            {
+              label: "Best choice",
+              value: bestChoiceShare(shares.optimal, shares.judged),
+            },
             {
               label: "Skipped",
               value: formatSkippedHands(
                 totalDecisions,
                 trend.totalSkippedHands,
+                showSkippedHands,
               ),
             },
           ]}
@@ -311,11 +357,25 @@ export function DecisionQualityTrendDialog({
           decisionPoints={trend.decisionPoints}
           granularity={granularity}
           onPracticeDecision={startDrillOnDecision}
+          rollingMeans={trend.rollingMeans}
           sortOrder={sortOrder}
-          totalDecisions={totalDecisions}
+          totalDecisions={chartTotal}
         />
 
-        {renderBreakdownTable(trend.buckets)}
+        {isRolling && chartDecisionCount < chartTotal ? (
+          <p className={classes.methodology}>
+            The chart shows the latest {chartDecisionCount} of {chartTotal}{" "}
+            decisions.
+          </p>
+        ) : null}
+        {trend.chartIncludesEarlierDecisions ? (
+          <p className={classes.methodology}>
+            The chart includes decisions from before the retained skipped-hand
+            history.
+          </p>
+        ) : null}
+
+        {renderBreakdownTable(trend.buckets, showSkippedHands)}
       </section>
     </Modal>
   );

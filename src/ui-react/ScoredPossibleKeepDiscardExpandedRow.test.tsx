@@ -344,22 +344,15 @@ describe("scoredPossibleKeepDiscardExpandedRow", () => {
 
     expect(screen.getAllByText("10")).toHaveLength(3);
 
-    const allElements = Array.from(cutResults.querySelectorAll("*"));
-    const cardLabels = allElements.filter((element) =>
-      element.classList.contains("mock-cardLabel"),
-    );
-    const nonCardLabels = allElements.filter(
-      (element) => !element.classList.contains("mock-cardLabel"),
+    const labels = cutResults.querySelectorAll(
+      ".mock-cardLabel, .points-column > [aria-hidden], .total-column > [aria-hidden]",
     );
 
-    const matchingCardLabels = cardLabels.filter((element) =>
-      element.textContent?.split(/\s+/u).includes("2"),
-    );
-    const matchingNonCardLabels = nonCardLabels.filter(
-      (element) => element.textContent === "2",
-    );
-
-    expect([...matchingCardLabels, ...matchingNonCardLabels]).toHaveLength(5);
+    expect(
+      Array.from(labels).filter(({ textContent }) =>
+        textContent?.split(/\s+/u).includes("2"),
+      ),
+    ).toHaveLength(5);
   });
 
   it("should cover remaining branches in groupCutsByResults", () => {
@@ -447,8 +440,11 @@ describe("scoredPossibleKeepDiscardExpandedRow", () => {
       expectedCribPoints: 4.75,
     });
 
-    expect(document.body.textContent).toStrictEqual(
-      expect.stringContaining("0.251.252.000.750.504.75"),
+    const cribSummary = screen.getByRole("button", { name: /^Crib avg/u });
+    const values = within(cribSummary).getAllByText(/^\d+\.\d{2}$/u);
+
+    expect(values.map((value) => value.textContent).join(" ")).toBe(
+      "0.25 1.25 2.00 0.75 0.50 4.75",
     );
   });
 

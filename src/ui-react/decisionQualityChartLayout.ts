@@ -1,7 +1,7 @@
 import type {
-  DiscardDecisionPoint,
   DiscardPeriodBucket,
   DiscardTrendGranularity,
+  RollingMeanPoint,
 } from "../ui/discardQualityTrend";
 
 export const SVG_WIDTH = 520;
@@ -36,6 +36,9 @@ export const CHAR_WIDTH = 5.6;
 export const LABEL_SAFETY_MARGIN = 8;
 export const ENDPOINT_ANCHOR_THRESHOLD = 20;
 export const HALF_DIVISOR = 2;
+const POINTS_PER_SPAN = 2;
+const ENDPOINT_COUNT = 2;
+const MIN_SAMPLE_POINTS = ENDPOINT_COUNT + POINTS_PER_SPAN;
 export const TICK_OFFSET_X = 6;
 export const TICK_OFFSET_Y = 3.5;
 export const X_LABEL_OFFSET_Y = 22;
@@ -351,10 +354,11 @@ export const createXAxisLabels = (
 };
 
 export const createRollingXAxisLabels = (
-  decisionPoints: readonly DiscardDecisionPoint[],
+  decisionPoints: readonly RollingMeanPoint[],
+  total = decisionPoints.length,
 ): readonly ChartXLabel[] => {
-  const total = decisionPoints.length;
-  const positioned: PositionedLabel[] = decisionPoints.map((point, index) => {
+  const firstOrdinal = decisionPoints[0]?.ordinal ?? 0;
+  const positioned: PositionedLabel[] = decisionPoints.map((point) => {
     const prefix = point.isRetained ? "R#" : "#";
     const label = `${prefix}${point.ordinal}`;
     return {
@@ -365,12 +369,56 @@ export const createRollingXAxisLabels = (
         startTime: point.timestamp,
       } as unknown as DiscardPeriodBucket,
       label,
-      xPosition: calculateIndexedX(index, total),
+      xPosition: calculateIndexedX(point.ordinal - firstOrdinal, total),
     };
   });
 
   return mapPositionedToXLabels(positioned);
 };
+
+function rollingSpanBounds(
+  span: readonly RollingMeanPoint[],
+): readonly RollingMeanPoint[] {
+  let min = span[0] as RollingMeanPoint;
+  let max = min;
+  for (const point of span) {
+    if (point.rollingMeanLoss < min.rollingMeanLoss) {
+      min = point;
+    }
+    if (point.rollingMeanLoss > max.rollingMeanLoss) {
+      max = point;
+    }
+  }
+  if (min === max) {
+    return [min];
+  }
+  return min.ordinal < max.ordinal ? [min, max] : [max, min];
+}
+
+// Keep both endpoints and the high and low points in each span, in decision order.
+export function thinRollingMeans(
+  points: readonly RollingMeanPoint[],
+  plotPixels: number,
+): readonly RollingMeanPoint[] {
+  if (points.length <= Math.max(MIN_SAMPLE_POINTS, plotPixels)) {
+    return points;
+  }
+  const spans = Math.max(
+    1,
+    Math.floor((plotPixels - ENDPOINT_COUNT) / POINTS_PER_SPAN),
+  );
+  const spanSize = Math.ceil((points.length - ENDPOINT_COUNT) / spans);
+  const sampled = [points[0] as RollingMeanPoint];
+  for (let start = 1; start < points.length - 1; start += spanSize) {
+    const span = points.slice(
+      start,
+      Math.min(start + spanSize, points.length - 1),
+    );
+    sampled.push(...rollingSpanBounds(span));
+  }
+  sampled.push(points.at(LAST_INDEX) as RollingMeanPoint);
+  return sampled;
+}
 
 export const getLatestLoss = (points: readonly ChartPoint[]): number => {
   const lastPoint = points[points.length - 1];

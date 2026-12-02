@@ -5,6 +5,15 @@ import {
 } from "./discardQualityTrendRolling";
 import { decisionOf, noiseAdmission } from "./discardTally.test.common";
 import { describe, expect, it } from "@jest/globals";
+import {
+  runTrend,
+  sequentialDecisions,
+  storedTallyOf,
+  withTruncatedDecisionHistory,
+  withTruncatedSkipHistory,
+} from "./discardQualityTrend.test.common";
+import { MAX_RECORDS } from "./discardTally";
+import { computeDiscardQualityTrend } from "./discardQualityTrend";
 import { createTestPracticeRecord } from "./mistakeQueue.test.common";
 
 const masteredKeys = (...handKeys: string[]): ReadonlySet<string> =>
@@ -131,5 +140,52 @@ describe("buildContinuousDecisionPoints within-noise marking (#774)", () => {
       false,
       false,
     ]);
+  });
+});
+
+describe("rolling chart range", () => {
+  it.each([
+    { isRetained: false, truncate: withTruncatedSkipHistory },
+    { isRetained: true, truncate: withTruncatedDecisionHistory },
+  ])(
+    "marks line ordinals as retained only when decision history is truncated ($isRetained)",
+    ({ isRetained, truncate }) => {
+      const tally = truncate(storedTallyOf(sequentialDecisions(1, "range")));
+      const trend = computeDiscardQualityTrend(tally, {
+        granularity: "rolling20",
+        rollingRange: "all",
+      });
+
+      expect(trend.rollingMeans?.[0]).toMatchObject({ isRetained, ordinal: 1 });
+    },
+  );
+
+  it("keeps the full cap and uses earlier decisions to warm up Last 500", () => {
+    const records = sequentialDecisions(MAX_RECORDS, "full").map(
+      (record, index) => ({
+        ...record,
+        expectedPointsLoss: Number(index < MAX_RECORDS - 500),
+      }),
+    );
+    const all = runTrend(records, {
+      granularity: "rolling50",
+      rollingRange: "all",
+    });
+    const recent = runTrend(records, {
+      granularity: "rolling50",
+      rollingRange: "500",
+    });
+
+    expect(all.rollingMeans).toHaveLength(MAX_RECORDS);
+    expect(recent.rollingMeans).toHaveLength(500);
+    expect(recent.rollingMeans?.[0]).toMatchObject({
+      ordinal: 9501,
+      rollingMeanLoss: 0.98,
+    });
+    expect(recent.rollingMeans?.at(-1)).toMatchObject({
+      ordinal: MAX_RECORDS,
+      rollingMeanLoss: 0,
+    });
+    expect(recent.buckets).toStrictEqual(all.buckets);
   });
 });

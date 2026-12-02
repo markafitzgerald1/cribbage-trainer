@@ -15,4 +15,7 @@
 /src/game/expectedPlayPointsUncertainty.json
 # Vendored pegging lines companion from simulate-cribbage-games; refresh with scripts/updateExpectedPlayPointsTable.mjs.
 /src/game/expectedPlayPointsLines.json
+/src/public/pegging-policy-shards/
+/src/public/.pegging-policy-shards-*/
+/src/.pegging-policy-shards-*/
 /.claude/

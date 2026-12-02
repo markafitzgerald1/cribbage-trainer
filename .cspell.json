@@ -9,6 +9,9 @@
     "/codex.feedback.*.txt",
     "/coverage/",
     "/dist/",
+    "/src/public/pegging-policy-shards/",
+    "/src/public/.pegging-policy-shards-*/",
+    "/src/.pegging-policy-shards-*/",
     "/node_modules/",
     "/playwright-report/",
     "/blob-report/",
@@ -17,6 +20,7 @@
     "/tsconfig.tsbuildinfo"
   ],
   "words": [
+    "combobox",
     "rng",
     "precut",
     "Buildx",
@@ -65,6 +69,7 @@
     "listitem",
     "lockfile",
     "lockfiles",
+    "mapfile",
     "memorizable",
     "mktemp",
     "mousedown",

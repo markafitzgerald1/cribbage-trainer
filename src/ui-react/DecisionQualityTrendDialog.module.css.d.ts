@@ -17,6 +17,7 @@ export const lossPillOpen: string;
 export const lossPillOptimal: string;
 export const methodology: string;
 export const option: string;
+export const rangeFilter: string;
 export const severityBadge: string;
 export const severityCounts: string;
 export const summaryCard: string;
