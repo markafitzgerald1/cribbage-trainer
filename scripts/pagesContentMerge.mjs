@@ -1,5 +1,7 @@
+import { URL, fileURLToPath } from "node:url";
 import { cpSync, existsSync, mkdirSync, readdirSync, rmSync } from "node:fs";
 import path from "node:path";
+import { spawnSync } from "node:child_process";
 
 // Validated so a PR number sourced from external input (gh pr list JSON)
 // can never be used to escape the intended pr/<number> directory.
@@ -42,6 +44,8 @@ export function applyPr(prNumber, distDir, checkoutDir) {
   rmSync(target, { force: true, recursive: true });
   mkdirSync(target, { recursive: true });
   cpSync(distDir, target, { recursive: true });
+
+  return target;
 }
 
 // A no-op (not a throw) when the PR has no preview, e.g. it never had a
@@ -97,8 +101,26 @@ function main(argv) {
     applyProd(distDir, checkoutDir);
   } else if (command === "pr") {
     const [prNumber, distDir, checkoutDir] = rest;
+    const target = applyPr(prNumber, distDir, checkoutDir);
+    const installer = fileURLToPath(
+      new URL("./updatePolicyShards.py", import.meta.url),
+    );
+    // A successful live probe may describe an earlier deployment than this checkout.
+    const verification = spawnSync(
+      "python3",
+      [
+        installer,
+        "--verify-preview",
+        checkoutDir,
+        path.relative(checkoutDir, target),
+      ],
+      { stdio: "inherit" },
+    );
 
-    applyPr(prNumber, distDir, checkoutDir);
+    if (verification.error) {
+      throw verification.error;
+    }
+    process.exitCode = verification.status ?? 1;
   } else if (command === "remove") {
     const [prNumber, checkoutDir] = rest;
 
