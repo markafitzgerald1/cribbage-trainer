@@ -1,0 +1,55 @@
+@import url("./vars.css");
+
+.screen {
+  box-sizing: border-box;
+  max-inline-size: 42rem;
+  margin-inline: auto;
+  padding: 1rem;
+  background: #10381b;
+  color: var(--text-color);
+  font-family: var(--text-font-family);
+}
+
+.screen button {
+  min-block-size: 44px;
+  padding-inline: 0.65em;
+  border: 3px solid #72d572;
+  background: #0f5527;
+  color: var(--text-color);
+  font: inherit;
+}
+
+.screen button:disabled {
+  border-color: #6c8f74;
+  color: #a7c7ad;
+}
+
+.screen button:focus-visible {
+  outline: var(--focus-ring);
+  outline-offset: var(--focus-ring-offset);
+}
+
+.row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5em 1em;
+  margin-block: 0.75em;
+}
+
+ol.row {
+  padding-inline-start: 0;
+  list-style-position: inside;
+}
+
+.screen .card {
+  min-inline-size: 44px;
+  aspect-ratio: 5 / 7;
+  font-family: var(--card-font-family);
+}
+
+.card[aria-pressed="true"] {
+  border-color: #216637;
+  border-style: double;
+  background: #def8e2;
+  color: #10381b;
+}
