@@ -498,6 +498,9 @@ jobs:
           PAGES_BASE_PATH: /cribbage-trainer/pr/${{ needs.resolve-preview-pr.outputs.number }}
           VITE_GOOGLE_ANALYTICS_MEASUREMENT_ID: ${{ vars.VITE_GOOGLE_ANALYTICS_MEASUREMENT_ID }}
 
+      - name: Build static Storybook site
+        run: npm run storybook:build
+
       # The eligibility check ran before the several-minute build-and-test gate;
       # if the PR closed in that window, publishing would recreate a preview
       # that the cleanup workflow already removed (or is about to remove).
@@ -564,7 +567,7 @@ jobs:
           BODY=$(
             printf '%s\n' \
               "$MARKER" \
-              "**Preview:** $URL" \
+              "[App preview]($URL) · [Storybook preview](${URL}storybook/)" \
               "" \
               "Built from head \`${HEAD_SHA:0:7}\` merged into its base branch, deployed $DEPLOYED_AT by [run $GITHUB_RUN_ID attempt $GITHUB_RUN_ATTEMPT]($GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID/attempts/$GITHUB_RUN_ATTEMPT)."
           )
