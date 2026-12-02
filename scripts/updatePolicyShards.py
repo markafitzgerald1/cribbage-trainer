@@ -218,6 +218,10 @@ def read_pin(pin_path):
 
 
 def verify_preview(checkout, preview):
+    if preview.is_absolute() or ".." in preview.parts:
+        raise ValueError(
+            "Preview directory must be relative to the Pages checkout without parent segments"
+        )
     pin = read_pin(PIN)
     if pin is None:
         return

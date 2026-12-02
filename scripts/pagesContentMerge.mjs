@@ -1,5 +1,12 @@
 import { URL, fileURLToPath } from "node:url";
-import { cpSync, existsSync, mkdirSync, readdirSync, rmSync } from "node:fs";
+import {
+  cpSync,
+  existsSync,
+  mkdirSync,
+  readdirSync,
+  realpathSync,
+  rmSync,
+} from "node:fs";
 import path from "node:path";
 import { spawnSync } from "node:child_process";
 
@@ -141,6 +148,11 @@ function main(argv) {
   }
 }
 
-if (import.meta.url === `file://${process.argv[1]}`) {
+const [, entrypoint] = process.argv;
+if (
+  entrypoint &&
+  existsSync(entrypoint) &&
+  realpathSync(entrypoint) === fileURLToPath(import.meta.url)
+) {
   main(process.argv.slice(2));
 }
