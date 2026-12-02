@@ -353,9 +353,7 @@ describe("play a hand against the bot", () => {
       "Could not deal the hand.",
     );
 
-    fireEvent.click(
-      screen.getByRole("button", { name: /Try again|Reload page/u }),
-    );
+    click("Reload page");
 
     expect(deal.mock.calls).toStrictEqual([[DEALER]]);
     expect(navigation).toHaveBeenCalledWith(
