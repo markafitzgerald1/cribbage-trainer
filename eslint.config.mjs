@@ -24,6 +24,9 @@ export default [
   {
     ignores: [
       "dist/",
+      "src/public/pegging-policy-shards/",
+      "src/public/.pegging-policy-shards-*/",
+      "src/.pegging-policy-shards-*/",
       "coverage/",
       "storybook-static/",
       ".claude/",
