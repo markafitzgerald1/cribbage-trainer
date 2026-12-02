@@ -145,10 +145,11 @@ build artifact: the production bundle is minified, carries no HMR client, and
 resolves its modules differently, so it does not always behave like `npm
 start`. Same certificate warning, same one-time acceptance.
 
-Use a pull request preview instead when you need a real deployed origin — a
-trusted certificate, the production base path, or analytics behavior that
-depends on the origin. This path is for iterating on a visual change without
-paying a deploy per look.
+Use a pull request preview when you need a real deployed origin with a trusted
+certificate or want to check analytics behavior that depends on the origin.
+Each eligible pull request gets a comment linking to its app preview and its
+Storybook at `pr/<number>/storybook/`. Local HTTPS lets you iterate on a visual
+change without paying for a deploy per look.
 
 If the warning ever becomes more annoying than it is worth, the upgrade is
 [mkcert](https://github.com/FiloSottile/mkcert): a locally trusted certificate

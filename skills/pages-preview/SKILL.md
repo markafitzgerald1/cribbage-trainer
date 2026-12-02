@@ -76,8 +76,8 @@ and deploy-rerun rules that any PR can trip live in "CI workflow notes" in
   environment URL.** `deploy-preview` sets the `github-pages-preview`
   environment URL, but GitHub shows that only as "View deployment" deep in
   the timeline, and its Android app shows it poorly or not at all. So
-  `comment-preview-link` posts one comment holding the link and the head SHA
-  it was built from, and each later deploy normally edits that comment in
+  `comment-preview-link` posts one comment with both preview links and the
+  head SHA it was built from, and each later deploy normally edits it in
   place; the exceptions are the skips described below. It finds
   the comment by a hidden `<!-- pages-preview-link -->` marker **and** the
   REST author `github-actions[bot]`, because the token's write permission
@@ -105,6 +105,14 @@ and deploy-rerun rules that any PR can trip live in "CI workflow notes" in
   `/cribbage-trainer`); preview builds set it to `/cribbage-trainer/pr/<n>`
   and deliberately skip the `dist/`-caching step used on main, since that
   cache key hashes only source files, not the base path.
+- Build Storybook after the app because the app build clears `dist/`.
+  Storybook writes to `dist/storybook/` and its Vite builder uses `./` for
+  asset URLs, so the same build command works at both `storybook/` and
+  `pr/<number>/storybook/`. Leave `PAGES_BASE_PATH` on the app build step.
+  For a local check, serve the built tree under the full Pages path and
+  load both the manager and a story iframe to exercise the lazy assets.
+  Preview replacement and close cleanup operate on the entire PR directory,
+  including Storybook.
 - **A preview's `localStorage` is keyed by that preview's base path, so a
   console snippet in a testing plan has to pin itself to the preview being
   reviewed.** `discardTallyKey` is `DISCARD_TALLY_KEY_PREFIX` — the literal
