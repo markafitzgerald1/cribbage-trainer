@@ -126,9 +126,10 @@ export const useAnalysisReporting = (
   } = tally;
 
   const reportAnalysisRendered: ReportAnalysisRendered = useCallback(
-    (analysis, displayedAs) => {
+    (...args) => {
+      const [analysis] = args;
       reportAnalysisToTelemetry(analysis, completionSortOrder);
-      addAnalysisToTally(analysis, displayedAs);
+      addAnalysisToTally(...args);
     },
     [addAnalysisToTally, completionSortOrder, reportAnalysisToTelemetry],
   );

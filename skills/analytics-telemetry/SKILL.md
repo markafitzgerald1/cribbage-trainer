@@ -108,7 +108,9 @@ be inferred from repository changes.
   is what `useDiscardTelemetry` consumes on the way to the wire, so keeping a
   card-derived value off that type makes the card-free payload invariant
   structural rather than one more thing `reportDiscardScored` has to get
-  right. Anything else the tally alone needs belongs in the same position.
+  right. Forward the full render-report tuple to the tally. Its optional
+  table identity, admission, and deadline judgment can be dropped without
+  a type error, which loses provenance and changes how pending decisions settle.
 - **The practice ledger records drilled hands and nothing else**, because
   `recordPracticeAttempt` has exactly one caller: `usePracticeDrill`. A
   manually entered or seeded-session hand records an `isPractice: true`
