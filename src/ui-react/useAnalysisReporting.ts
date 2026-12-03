@@ -26,8 +26,6 @@ export interface AnalysisReportingProps extends DiscardTelemetryProps {
   readonly cribRole: CribRole;
   readonly isResumedOwnHand?: boolean;
   readonly resetResumedOwnHand?: (resumed: boolean) => void;
-  // The sort order on screen right now, for the tally's capture.
-  readonly sortOrder: SortOrder;
 }
 
 /*
@@ -128,10 +126,10 @@ export const useAnalysisReporting = (
   const reportAnalysisRendered: ReportAnalysisRendered = useCallback(
     (...args) => {
       const [analysis] = args;
-      reportAnalysisToTelemetry(analysis, completionSortOrder);
+      reportAnalysisToTelemetry(analysis);
       addAnalysisToTally(...args);
     },
-    [addAnalysisToTally, completionSortOrder, reportAnalysisToTelemetry],
+    [addAnalysisToTally, reportAnalysisToTelemetry],
   );
 
   // Both reports hand the tally telemetry's scope as it stands after telemetry has handled the transition, since that fresh scope is what Trainer stamps onto the history entry.
@@ -160,7 +158,7 @@ export const useAnalysisReporting = (
       reportHistoryNavigationToTelemetry(
         cards,
         entry.handScope,
-        entry.discardSortOrderConsented,
+        entry.discardSortOrderConsented ? entry.completionSortOrder : null,
       );
       const { handId } = currentHandScope();
       reportHandRestored(cards, {

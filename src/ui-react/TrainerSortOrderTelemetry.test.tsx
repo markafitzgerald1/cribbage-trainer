@@ -48,13 +48,16 @@ const prepareTelemetry = (answer: () => unknown) => {
   window.dataLayer = [];
 };
 
+const renderCurrentHand = () =>
+  renderTrainerWithInitialProps({
+    ...getInitialProps(window.location.search),
+    trackEvent,
+  });
+
 const renderScoredHand = (sort: string, complete = true) => {
   const query = `?hand=${SIX_HEARTS_HAND}&role=dealer&sort=${sort}${complete ? "&discard=AH,2H" : ""}`;
   window.history.replaceState(null, "", query);
-  return renderTrainerWithInitialProps({
-    ...getInitialProps(query),
-    trackEvent,
-  });
+  return renderCurrentHand();
 };
 
 const lastScore = () => {
@@ -65,8 +68,10 @@ const lastScore = () => {
   return score as { readonly sort_order?: string } | undefined;
 };
 
-const orderInScore = (score: ReturnType<typeof lastScore>) =>
-  score?.sort_order ?? null;
+const sortFields = (score: ReturnType<typeof lastScore>) =>
+  Object.fromEntries(
+    Object.entries(score ?? {}).filter(([key]) => key === "sort_order"),
+  );
 
 const completeDiscard = (view: ReturnType<typeof renderScoredHand>) => {
   view
@@ -81,7 +86,7 @@ const showDealOrder = () => {
   fireEvent.click(screen.getByRole("radio", { name: "DealOrder" }));
 };
 
-const acceptAddition = () => {
+const acceptAddition = (): void => {
   clickTrainerButton(/^Accept$/u);
 };
 
@@ -160,12 +165,16 @@ describe("sort order at the planned policy version", () => {
     {
       afterDeal: acceptAddition,
       answer: startWithDecisionQuality,
-      order: null,
+      sort: {},
     },
-    { afterDeal: () => null, answer: acceptFullPolicy, order: "ascending" },
+    {
+      afterDeal: () => null,
+      answer: acceptFullPolicy,
+      sort: { sort_order: "ascending" },
+    },
   ])(
-    "preserves the restored decision's sort consent (order $order)",
-    async ({ afterDeal, answer, order }) => {
+    "preserves the restored decision's sort consent (fields $sort)",
+    async ({ afterDeal, answer, sort }) => {
       prepareTelemetry(answer);
       const result = await scoreAfterInteraction(async () => {
         showDealOrder();
@@ -182,43 +191,69 @@ describe("sort order at the planned policy version", () => {
       });
 
       expect(result).toHaveProperty("source", "history");
-      expect(orderInScore(result)).toBe(order);
-      expect(Object.hasOwn(result as object, "sort_order")).toBe(
-        order !== null,
-      );
+      expect(sortFields(result)).toStrictEqual(sort);
     },
   );
 
-  it("withholds an earlier completion's order when Back keeps the same exposure", async () => {
-    prepareTelemetry(startWithDecisionQuality);
-    const result = await scoreAfterInteraction(async () => {
-      const selected = screen.getAllByRole("checkbox")[1]!;
-      fireEvent.click(selected);
-      showDealOrder();
-      acceptAddition();
-      fireEvent.click(selected);
-      window.history.back();
+  it.each([
+    { answer: startWithDecisionQuality, beforeRedo: acceptAddition, sort: {} },
+    {
+      answer: acceptFullPolicy,
+      beforeRedo: (): null => null,
+      sort: { sort_order: "deal-order" },
+    },
+  ])(
+    "keeps the interactive exposure's sort attribution after Back (fields $sort)",
+    async ({ answer, beforeRedo, sort }) => {
+      const returnToFirstCompletion = async () => {
+        const selected = screen.getAllByRole("checkbox")[1]!;
+        fireEvent.click(selected);
+        showDealOrder();
+        beforeRedo();
+        fireEvent.click(selected);
+        window.history.back();
 
-      await screen.findByRole("radio", { checked: true, name: "Ascending" });
-    });
+        await screen.findByRole("radio", { checked: true, name: "Ascending" });
+      };
+      prepareTelemetry(answer);
+      const result = await scoreAfterInteraction(returnToFirstCompletion);
 
-    expect(result).toHaveProperty("analysis_index", 2);
-    expect(result).toHaveProperty("source", "interactive");
-    expect(result).not.toHaveProperty("sort_order");
-  });
+      expect(sortFields(result)).toStrictEqual(sort);
+      expect(result).toMatchObject({
+        analysis_index: 2,
+        is_first_analysis: true,
+        source: "interactive",
+      });
+    },
+  );
 
-  it("cannot attach sort order to a pre-grant completion after a reload", () => {
-    prepareTelemetry(startWithDecisionQuality);
-    const view = renderScoredHand("ascending", false);
-    completeDiscard(view);
-    acceptAddition();
-    view.unmount();
+  it.each([
+    {
+      history: "a completion written before sort capture",
+      prepareEntry: () => {
+        prepareTelemetry(acceptFullPolicy);
+        const query = `?hand=${SIX_HEARTS_HAND}&role=dealer&sort=deal-order&discard=AH,2H`;
+        window.history.replaceState(
+          { handScope: { generatedFromSeed: false, handId: "older-hand" } },
+          "",
+          query,
+        );
+      },
+    },
+    {
+      history: "a completion from before the grant",
+      prepareEntry: () => {
+        prepareTelemetry(startWithDecisionQuality);
+        const view = renderScoredHand("ascending", false);
+        completeDiscard(view);
+        acceptAddition();
+        view.unmount();
+      },
+    },
+  ])("withholds sort order when reloading $history", ({ prepareEntry }) => {
+    prepareEntry();
     window.dataLayer = [];
-
-    renderTrainerWithInitialProps({
-      ...getInitialProps(window.location.search),
-      trackEvent,
-    });
+    renderCurrentHand();
 
     expect(lastScore()).toHaveProperty("source", "deeplink");
     expect(lastScore()).not.toHaveProperty("sort_order");

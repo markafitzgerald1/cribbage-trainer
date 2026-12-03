@@ -13,6 +13,7 @@ import type { AnalyticsChoice } from "../ui/analyticsConsent";
 import { CribRole } from "../game/expectedCribPoints";
 import type { DealtCard } from "../game/DealtCard";
 import type { DiscardQuality } from "../analysis/discardQuality";
+import { SortOrder } from "../ui/SortOrder";
 import { parseHand } from "../game/Card";
 import { renderHook } from "@testing-library/react";
 import { toDealtCards } from "../game/toDealtCards";
@@ -58,6 +59,7 @@ const setupTelemetry = ({
         },
         dealtCards,
         isSeededSession,
+        sortOrder: SortOrder.DealOrder,
         trackEvent,
         wasDeepLinked,
       }),
@@ -139,13 +141,10 @@ export const renderAnalysisOnScreen = (
   scene: Scene,
   quality: DiscardQuality | null = RENDERED_QUALITY,
 ) => {
-  scene.telemetry.reportAnalysisRendered(
-    {
-      cribRole: CribRole.Dealer,
-      quality,
-    },
-    null,
-  );
+  scene.telemetry.reportAnalysisRendered({
+    cribRole: CribRole.Dealer,
+    quality,
+  });
 };
 
 export const scoredParams = (
@@ -186,7 +185,7 @@ export const navigateHistory = (
   scene.telemetry.reportHistoryNavigation(
     handWithDiscards(hand, discards),
     entry,
-    false,
+    null,
   );
 };
 

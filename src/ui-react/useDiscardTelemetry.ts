@@ -36,8 +36,8 @@ const createDealNonce = () => crypto.randomUUID();
 
 interface ShownAnalysis {
   readonly analysisIndex: number;
+  readonly consentedSortOrder: SortOrder | null;
   readonly discardKey: string;
-  readonly discardSortOrderConsented: boolean;
   // Stamped from the exposure rather than read again when the answers render, because rendering them is what ends first-instinct status.
   readonly isFirstAnalysis: boolean;
   /*
@@ -73,11 +73,6 @@ export interface RenderedAnalysis {
   readonly quality: DiscardQuality | null;
 }
 
-interface AnalysisReport {
-  readonly analysis: RenderedAnalysis;
-  readonly completionSortOrder: SortOrder | null;
-}
-
 // Provenance is fixed when the hand is created, because the URL at emit time no longer says where the cards came from.
 interface HandScope {
   readonly generatedFromSeed: boolean;
@@ -87,14 +82,14 @@ interface HandScope {
 
 interface DealTelemetryState {
   analysisCount: number;
+  consentedSortOrder: SortOrder | null;
   readonly dealNonce: string;
-  discardSortOrderConsented: boolean;
   readonly generatedFromSeed: boolean;
   handStarted: boolean;
   hasRenderedAnalysis: boolean;
   readonly handStartSource: HandStartSource;
   // Held when answers reach the screen before the exposure that reports them exists, which is the order effects run in on a deep-linked first render.
-  pendingAnalysis: AnalysisReport | null;
+  pendingAnalysis: RenderedAnalysis | null;
   pendingCards: readonly DealtCard[];
   shown: ShownAnalysis | null;
   source: AnalysisSource;
@@ -103,11 +98,11 @@ interface DealTelemetryState {
 const createDealTelemetryState = (
   dealtCards: readonly DealtCard[],
   { generatedFromSeed, handStartSource, source }: HandScope,
-  discardSortOrderConsented = false,
+  consentedSortOrder: SortOrder | null = null,
 ): DealTelemetryState => ({
   analysisCount: 0,
+  consentedSortOrder,
   dealNonce: createDealNonce(),
-  discardSortOrderConsented,
   generatedFromSeed,
   handStartSource,
   handStarted: false,
@@ -127,6 +122,7 @@ export interface DiscardTelemetryProps {
   readonly initiallyRestoredCompletion?: boolean;
   // Only whether a seed exists crosses into telemetry; the seed value itself never does.
   readonly isSeededSession: boolean;
+  readonly sortOrder: SortOrder;
   readonly trackEvent: TrackEvent;
   readonly wasDeepLinked: boolean;
 }
@@ -140,14 +136,11 @@ export interface DiscardTelemetry {
     dealtCards: readonly DealtCard[],
     cause: HandReplacementCause,
   ) => void;
-  readonly reportAnalysisRendered: (
-    analysis: RenderedAnalysis,
-    completionSortOrder: SortOrder | null,
-  ) => void;
+  readonly reportAnalysisRendered: (analysis: RenderedAnalysis) => void;
   readonly reportHistoryNavigation: (
     dealtCards: readonly DealtCard[],
     entry: HistoryHandScope | null,
-    discardSortOrderConsented: boolean,
+    consentedSortOrder: SortOrder | null,
   ) => void;
   readonly currentDiscardSortOrderConsent: () => boolean;
   // Callers stamp this onto the history entry they write and hand it back on a restore, so an entry states which hand it holds and where those cards came from.
@@ -189,6 +182,7 @@ export const useDiscardTelemetry = ({
   dealtCards,
   initiallyRestoredCompletion = false,
   isSeededSession,
+  sortOrder,
   trackEvent,
   wasDeepLinked,
 }: DiscardTelemetryProps): DiscardTelemetry => {
@@ -201,7 +195,9 @@ export const useDiscardTelemetry = ({
         handStartSource: wasDeepLinked ? "deeplink" : "initial",
         source: wasDeepLinked ? "deeplink" : "interactive",
       },
-      !initiallyRestoredCompletion && choice.discardSortOrderConsented,
+      !initiallyRestoredCompletion && choice.discardSortOrderConsented
+        ? sortOrder
+        : null,
     ),
   );
   const { currentChoice, emit, emitAs } = useEventEmitter(choice, trackEvent);
@@ -241,7 +237,7 @@ export const useDiscardTelemetry = ({
     (
       state: DealTelemetryState,
       shown: ShownAnalysis,
-      { analysis: { cribRole, quality }, completionSortOrder }: AnalysisReport,
+      { cribRole, quality }: RenderedAnalysis,
     ) => {
       if (shown.qualityReported || !quality) {
         return;
@@ -266,10 +262,9 @@ export const useDiscardTelemetry = ({
           handStartSource: state.handStartSource,
           isFirstAnalysis: shown.isFirstAnalysis,
           schemaVersion: DISCARD_SCORED_SCHEMA_VERSION,
-          ...(completionSortOrder !== null &&
-            shown.discardSortOrderConsented &&
-            state.discardSortOrderConsented &&
-            ({ sortOrder: sortUrlValue(completionSortOrder) } as const)),
+          ...(shown.consentedSortOrder !== null &&
+            state.consentedSortOrder !== null &&
+            ({ sortOrder: sortUrlValue(shown.consentedSortOrder) } as const)),
           source: shown.source,
           // Spread from the derivation's own type rather than a widened record, so every quality field still type-checks against the event's payload.
           ...quality,
@@ -279,20 +274,17 @@ export const useDiscardTelemetry = ({
     [currentChoice, emitAs],
   );
   const reportAnalysisState = useCallback(
-    (
-      state: DealTelemetryState,
-      discardSortOrderConsented = currentChoice().discardSortOrderConsented,
-    ) => {
+    (state: DealTelemetryState, consentedSortOrder: SortOrder | null) => {
       if (!discardIsComplete(state.pendingCards)) {
         // An analysis of a discard that is no longer complete must not attach itself to the next exposure.
-        state.discardSortOrderConsented = false;
+        state.consentedSortOrder = null;
         state.pendingAnalysis = null;
         closeShownAnalysis(state);
         return;
       }
       const discardKey = serializeHand(discardedCards(state.pendingCards));
       // Back can replace the completion while telemetry keeps the exposure for the same discard.
-      state.discardSortOrderConsented = discardSortOrderConsented;
+      state.consentedSortOrder = consentedSortOrder;
       if (state.shown?.discardKey === discardKey) {
         return;
       }
@@ -311,8 +303,8 @@ export const useDiscardTelemetry = ({
       });
       const shown = {
         analysisIndex: state.analysisCount,
+        consentedSortOrder,
         discardKey,
-        discardSortOrderConsented,
         isFirstAnalysis,
         qualityConsented: decisionQualityConsented,
         qualityReported: false,
@@ -337,6 +329,15 @@ export const useDiscardTelemetry = ({
     },
     [closeShownAnalysis],
   );
+  const reportCurrentAnalysisState = useCallback(
+    (state: DealTelemetryState) => {
+      reportAnalysisState(
+        state,
+        currentChoice().discardSortOrderConsented ? sortOrder : null,
+      );
+    },
+    [currentChoice, reportAnalysisState, sortOrder],
+  );
   const reportCardToggled = useCallback(
     (newDealtCards: readonly DealtCard[], kept: boolean) => {
       const state = stateRef.current;
@@ -347,9 +348,9 @@ export const useDiscardTelemetry = ({
         dealNonce: state.dealNonce,
         discardCount: discardedCards(newDealtCards).length,
       });
-      reportAnalysisState(state);
+      reportCurrentAnalysisState(state);
     },
-    [emit, reportAnalysisState],
+    [emit, reportCurrentAnalysisState],
   );
   const reportHandReplaced = useCallback(
     (newDealtCards: readonly DealtCard[], cause: HandReplacementCause) => {
@@ -364,25 +365,24 @@ export const useDiscardTelemetry = ({
       if (cause === "deal") {
         emit("deal_clicked", { dealNonce: state.dealNonce });
       }
-      reportAnalysisState(state);
+      reportCurrentAnalysisState(state);
     },
     [
       emit,
       isSeededSession,
       replaceHand,
-      reportAnalysisState,
+      reportCurrentAnalysisState,
       reportHandStarted,
     ],
   );
   const reportAnalysisRendered = useCallback(
-    (analysis: RenderedAnalysis, completionSortOrder: SortOrder | null) => {
+    (analysis: RenderedAnalysis) => {
       const state = stateRef.current;
       state.hasRenderedAnalysis = true;
-      const report = { analysis, completionSortOrder };
       if (state.shown) {
-        reportDiscardScored(state, state.shown, report);
+        reportDiscardScored(state, state.shown, analysis);
       } else {
-        state.pendingAnalysis = report;
+        state.pendingAnalysis = analysis;
       }
     },
     [reportDiscardScored],
@@ -395,20 +395,20 @@ export const useDiscardTelemetry = ({
     [],
   );
   const currentDiscardSortOrderConsent = useCallback(
-    () => stateRef.current.discardSortOrderConsented,
+    () => stateRef.current.consentedSortOrder !== null,
     [],
   );
   const reportHistoryNavigation = useCallback(
     (
       newDealtCards: readonly DealtCard[],
       entry: HistoryHandScope | null,
-      discardSortOrderConsented: boolean,
+      consentedSortOrder: SortOrder | null,
     ) => {
       const state = stateRef.current;
       if (entry?.handId === state.dealNonce) {
         state.source = "history";
         state.pendingCards = newDealtCards;
-        reportAnalysisState(state, discardSortOrderConsented);
+        reportAnalysisState(state, consentedSortOrder);
       } else {
         const newState = replaceHand(newDealtCards, {
           // An entry written before this document loaded states nothing, and a seeded session assumes its own seed there, which can only over-exclude.
@@ -417,7 +417,7 @@ export const useDiscardTelemetry = ({
           source: "history",
         });
         reportHandStarted(newState);
-        reportAnalysisState(newState, discardSortOrderConsented);
+        reportAnalysisState(newState, consentedSortOrder);
       }
     },
     [isSeededSession, replaceHand, reportAnalysisState, reportHandStarted],
@@ -425,7 +425,7 @@ export const useDiscardTelemetry = ({
   useEffect(() => {
     // A deep-linked complete discard is reported after its first render.
     const state = stateRef.current;
-    reportAnalysisState(state, state.discardSortOrderConsented);
+    reportAnalysisState(state, state.consentedSortOrder);
   }, [reportAnalysisState]);
   return useMemo(
     () => ({

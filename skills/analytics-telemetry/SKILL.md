@@ -331,17 +331,15 @@ be inferred from repository changes.
   and #683's export does not exist yet to join against.
 - The optional `sort_order` (#867) is the sort visible at discard completion,
   using `deal-order`, `ascending`, or `descending` from the URL serializer.
-  `useAnalysisReporting` passes the tally's captured order beside
-  `RenderedAnalysis`. Keep it with a pending report when the score arrives
-  before the first exposure opens. A re-sort while the tables load must
-  preserve the earlier order, and `SortOrder.DealOrder` is numeric zero.
-  The exposure stamps its `discardSortOrder` consent. History entries carry
-  the consent that went with their completed order so Back cannot attach a
-  later grant. A restored entry without a stamp withholds the field. On
-  reload, a completed entry is recognized as an earlier decision, so the
-  sort falls outside the new document's exposure capture. A fresh complete
-  deep link captures its initial visible order. The sender also checks live
-  consent before including the field. The #869 policy release must register
+  `useDiscardTelemetry` captures the consented order when the exposure opens.
+  A later re-sort or same-discard Back can change the board and the tally's
+  capture while the score still belongs to the original exposure. History
+  entries carry the stamp for their own completed order. A restore without a
+  grant withholds the field even when it keeps an already-open exposure.
+  On reload, a completed entry with a `handScope` identifies a prior decision
+  even if it predates sort capture. A fresh complete deep link captures its
+  initial visible order. The sender also checks live consent before including
+  the field. The #869 policy release must register
   `sort_order` as a GA4 event-scoped custom dimension before reporting on it.
 - The loss is measured at full precision, not at the two decimals the
   trainer displays, because `is_optimal` has to mean the model's top choice
@@ -455,8 +453,9 @@ be inferred from repository changes.
   predates the current policy keeps sending everything that policy covered
   while the banner asks about the addition alone. The hook combines the
   decision-quality consent stamp with the live decision-quality answer for
-  `discard_scored`. It forwards the current analytics choice to `trackEvent`,
-  which applies the event's eligibility and filters separately gated fields.
+  `discard_scored`. When that eligibility check fails, the hook passes
+  `consented: false` to `trackEvent`. The sender checks the supplied analytics
+  consent and filters separately gated fields such as `sortOrder`.
 - A browser that **declined** analytics is asked nothing when the policy
   widens. The addition lives inside analytics, which is already off, so there
   is nothing to disclose and nothing to collect — and an Accept in the update

@@ -3,6 +3,7 @@ import { describe, expect, it, jest } from "@jest/globals";
 import { fireEvent, render, screen } from "@testing-library/react";
 import { AnalysisReporter } from "./useDiscardTelemetryConsentTiming.test.common";
 import { CribRole } from "../game/expectedCribPoints";
+import { SortOrder } from "../ui/SortOrder";
 import type { TrackEvent } from "../ui/trackEvent";
 import { parseHand } from "../game/Card";
 import { toDealtCards } from "../game/toDealtCards";
@@ -37,6 +38,7 @@ function WithdrawalHarness({
     },
     dealtCards: toDealtCards(parseHand(HAND), null),
     isSeededSession: false,
+    sortOrder: SortOrder.DealOrder,
     trackEvent,
     wasDeepLinked: false,
   });
@@ -64,7 +66,7 @@ function WithdrawalHarness({
       </button>
       <AnalysisReporter
         onRendered={() => {
-          telemetry.reportAnalysisRendered(RENDERED_ANALYSIS, null);
+          telemetry.reportAnalysisRendered(RENDERED_ANALYSIS);
         }}
         renderCount={renderCount}
       />

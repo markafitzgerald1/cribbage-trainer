@@ -258,7 +258,8 @@ export function Trainer({
     choice,
     cribRole,
     dealtCards,
-    initiallyRestoredCompletion: getRestoredCompletionSortOrder() !== null,
+    initiallyRestoredCompletion:
+      initialDiscards !== null && Boolean(getHistoryEntryState()?.handScope),
     isResumedOwnHand,
     isSeededSession,
     resetResumedOwnHand: setIsResumedOwnHand,
