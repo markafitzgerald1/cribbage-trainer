@@ -3,6 +3,7 @@ import {
   DECISION_QUALITY_MEASUREMENT,
   DECISION_TIME_MEASUREMENT,
   DISCARD_SORT_ORDER_MEASUREMENT,
+  TRAINING_MEASUREMENT,
   acceptedMeasurementsKey,
   analyticsConsentKey,
   answeredPolicyVersionKey,
@@ -23,6 +24,7 @@ const UNANSWERED = {
   decisionTimeConsented: false,
   discardSortOrderConsented: false,
   needsPolicyUpdateChoice: false,
+  trainingConsented: false,
 };
 
 const choiceOf = (
@@ -36,12 +38,23 @@ const choiceOf = (
   decisionTimeConsented: false,
   discardSortOrderConsented: false,
   needsPolicyUpdateChoice,
+  trainingConsented: false,
 });
 
 // A browser that answered the policy in force before decision-quality collection existed.
 const startWithEarlierChoice = (consent: boolean) => {
   clearAnalyticsChoice();
   localStorage.setItem(analyticsConsentKey, JSON.stringify(consent));
+};
+
+const acceptInNewerPreview = (...measurements: readonly string[]) => {
+  clearAnalyticsChoice();
+  storeAnalyticsChoice(true);
+  localStorage.setItem(answeredPolicyVersionKey, "9999-12-31");
+  localStorage.setItem(acceptedMeasurementsKey, measurements.join(","));
+  const layer: unknown[] = [];
+  window.dataLayer = layer;
+  return { choice: readAnalyticsChoice(), layer };
 };
 
 describe("analytics choice storage", () => {
@@ -164,6 +177,7 @@ describe("analytics choice storage", () => {
     storeMeasurementAccepted(ANALYSIS_SORT_MEASUREMENT);
     storeMeasurementAccepted(DISCARD_SORT_ORDER_MEASUREMENT);
     storeMeasurementAccepted(DECISION_TIME_MEASUREMENT);
+    storeMeasurementAccepted(TRAINING_MEASUREMENT);
 
     expect(localStorage.getItem(acceptedMeasurementsKey)).toBe(
       DECISION_QUALITY_MEASUREMENT,
@@ -180,6 +194,7 @@ describe("analytics choice storage", () => {
         DECISION_TIME_MEASUREMENT,
         DISCARD_SORT_ORDER_MEASUREMENT,
         ANALYSIS_SORT_MEASUREMENT,
+        TRAINING_MEASUREMENT,
       ].join(","),
     );
 
@@ -187,16 +202,11 @@ describe("analytics choice storage", () => {
   });
 
   it("keeps analysis sort dormant with a newer preview grant in shared storage", () => {
-    clearAnalyticsChoice();
-    storeAnalyticsChoice(true);
-    localStorage.setItem(answeredPolicyVersionKey, "9999-12-31");
-    localStorage.setItem(
-      acceptedMeasurementsKey,
-      [DECISION_QUALITY_MEASUREMENT, ANALYSIS_SORT_MEASUREMENT].join(","),
+    const { choice, layer } = acceptInNewerPreview(
+      DECISION_QUALITY_MEASUREMENT,
+      ANALYSIS_SORT_MEASUREMENT,
     );
-    window.dataLayer = [];
 
-    const choice = readAnalyticsChoice();
     trackEvent(choice, "deal_clicked", { dealNonce: "n" });
     trackEvent(choice, "analysis_sorted", {
       analysisOrder: "descending",
@@ -205,7 +215,31 @@ describe("analytics choice storage", () => {
     });
 
     expect(choice.analysisSortConsented).toBe(false);
-    expect(window.dataLayer).toHaveLength(1);
+    expect(layer).toHaveLength(1);
+  });
+
+  it("keeps training dormant with a newer preview grant in shared storage", () => {
+    const { choice, layer } = acceptInNewerPreview(TRAINING_MEASUREMENT);
+    const staleChoice = { ...choice, trainingConsented: true };
+    trackEvent(staleChoice, "load_failed", { target: "tables" });
+    trackEvent(staleChoice, "hand_started", {
+      dealNonce: "n",
+      generatedFromSeed: false,
+      isInstalled: true,
+      source: "initial",
+    });
+
+    expect(choice.trainingConsented).toBe(false);
+    expect(layer).toHaveLength(1);
+    expect(Array.from(layer.at(0) as ArrayLike<unknown>)).toStrictEqual([
+      "event",
+      "hand_started",
+      {
+        deal_nonce: "n",
+        generated_from_seed: false,
+        source: "initial",
+      },
+    ]);
   });
 
   it("withholds a granted measurement once analytics itself is withdrawn", () => {

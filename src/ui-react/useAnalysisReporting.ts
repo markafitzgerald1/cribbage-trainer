@@ -3,7 +3,6 @@ import {
   type DiscardTelemetryProps,
   type HandReplacementCause,
   type HistoryHandScope,
-  type RestoredCompletion,
   useDiscardTelemetry,
 } from "./useDiscardTelemetry";
 import {
@@ -14,6 +13,7 @@ import { useCallback, useState } from "react";
 import type { CribRole } from "../game/expectedCribPoints";
 import type { DealtCard } from "../game/DealtCard";
 import type { DiscardTallySummary } from "../ui/discardTally";
+import type { RestoredCompletion } from "./discardTelemetryCompletion";
 import type { SortOrder } from "../ui/SortOrder";
 import type { UncountedReason } from "./uncountedReason";
 import { discardIsComplete } from "../game/discardIsComplete";

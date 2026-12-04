@@ -58,6 +58,7 @@ const setupTelemetry = ({
           decisionTimeConsented: false,
           discardSortOrderConsented: false,
           needsPolicyUpdateChoice: false,
+          trainingConsented: false,
         },
         dealtCards,
         isSeededSession,

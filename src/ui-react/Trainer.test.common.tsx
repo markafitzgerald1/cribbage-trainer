@@ -35,6 +35,22 @@ import { setTableSync as setPlayTableSync } from "../game/expectedPlayPointsTabl
 import { setPlayUncertaintySync } from "../game/playUncertaintyLoader";
 
 export const mathRandom = Math.random;
+
+export const eventPayloads = (eventName: string) =>
+  (window.dataLayer ?? [])
+    .map((entry) => Array.from(entry as ArrayLike<unknown>))
+    .filter(([, name]) => name === eventName)
+    .map(([, , payload]) => payload);
+
+export const selectFirstTwoCards = () => {
+  screen
+    .getAllByRole("checkbox")
+    .slice(0, 2)
+    .forEach((card) => {
+      fireEvent.click(card);
+    });
+};
+
 const CARD_DRAW_RANDOM_VALUE = 0;
 export const DEALER_RANDOM_VALUE = 0.49;
 export const PONE_RANDOM_VALUE = 0.5;

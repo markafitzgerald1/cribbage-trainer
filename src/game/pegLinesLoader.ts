@@ -1,5 +1,6 @@
 import { type PegLines, parsePegLines } from "./pegLines";
 import linesUrl from "./expectedPlayPointsLines.json?url";
+import { reportArtifactFailure } from "../ui/trainingTelemetry";
 
 type LinesListener = (lines: PegLines) => void;
 
@@ -30,6 +31,7 @@ export const createPegLinesLoader = (
   const remember = (document: unknown): PegLines | null => {
     lines = parsePegLines(document);
     const loaded = lines;
+    if (loaded === null) reportArtifactFailure("opening_plays");
     if (loaded !== null) {
       listeners.forEach((listener) => {
         listener(loaded);
@@ -39,6 +41,7 @@ export const createPegLinesLoader = (
   };
 
   const forget = (): null => {
+    reportArtifactFailure("opening_plays");
     pending = null;
     hasFailed = true;
     return null;

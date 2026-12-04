@@ -4,6 +4,7 @@ import {
   parseUncertaintySidecar,
 } from "./uncertaintySidecar";
 import { createExpectedPointsTableLoader } from "./expectedPointsTableLoader";
+import { reportArtifactFailure } from "../ui/trainingTelemetry";
 
 interface ImportedDocument {
   readonly default: unknown;
@@ -59,7 +60,10 @@ export const createUncertaintyLoader = (
     parsed ??= loader
       .loadTable()
       .then(parse, () => null)
-      .then(remember);
+      .then((value) => {
+        if (value === null) reportArtifactFailure("uncertainty");
+        return remember(value);
+      });
     return parsed;
   };
 
