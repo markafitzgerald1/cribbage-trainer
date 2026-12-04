@@ -6,13 +6,16 @@ import {
   type TrainerEvent,
 } from "../ui/trackEvent";
 import {
+  type AnalyticsChoice,
+  hasCurrentDiscardSortOrderConsent,
+} from "../ui/analyticsConsent";
+import {
   useCallback,
   useEffect,
   useLayoutEffect,
   useMemo,
   useRef,
 } from "react";
-import type { AnalyticsChoice } from "../ui/analyticsConsent";
 import type { CribRole } from "../game/expectedCribPoints";
 import type { DealtCard } from "../game/DealtCard";
 import type { DiscardQuality } from "../analysis/discardQuality";
@@ -116,10 +119,23 @@ const createDealTelemetryState = (
 const discardedCards = (dealtCards: readonly DealtCard[]) =>
   dealtCards.filter((dealtCard) => !dealtCard.kept);
 
+export interface RestoredCompletion {
+  readonly completionSortOrder: SortOrder | null;
+  readonly discardSortOrderConsented: boolean;
+}
+
+export const restoreConsentedSortOrder = (completion: RestoredCompletion) =>
+  completion.discardSortOrderConsented ? completion.completionSortOrder : null;
+
+const captureConsentedSortOrder = (
+  choice: AnalyticsChoice,
+  order: SortOrder,
+) => (hasCurrentDiscardSortOrderConsent(choice) ? order : null);
+
 export interface DiscardTelemetryProps {
   readonly choice: AnalyticsChoice;
   readonly dealtCards: readonly DealtCard[];
-  readonly initiallyRestoredCompletion?: boolean;
+  readonly restoredCompletion?: RestoredCompletion | null;
   // Only whether a seed exists crosses into telemetry; the seed value itself never does.
   readonly isSeededSession: boolean;
   readonly sortOrder: SortOrder;
@@ -180,8 +196,8 @@ const useEventEmitter = (choice: AnalyticsChoice, trackEvent: TrackEvent) => {
 export const useDiscardTelemetry = ({
   choice,
   dealtCards,
-  initiallyRestoredCompletion = false,
   isSeededSession,
+  restoredCompletion = null,
   sortOrder,
   trackEvent,
   wasDeepLinked,
@@ -195,9 +211,9 @@ export const useDiscardTelemetry = ({
         handStartSource: wasDeepLinked ? "deeplink" : "initial",
         source: wasDeepLinked ? "deeplink" : "interactive",
       },
-      !initiallyRestoredCompletion && choice.discardSortOrderConsented
-        ? sortOrder
-        : null,
+      restoredCompletion === null
+        ? captureConsentedSortOrder(choice, sortOrder)
+        : restoreConsentedSortOrder(restoredCompletion),
     ),
   );
   const { currentChoice, emit, emitAs } = useEventEmitter(choice, trackEvent);
@@ -333,7 +349,7 @@ export const useDiscardTelemetry = ({
     (state: DealTelemetryState) => {
       reportAnalysisState(
         state,
-        currentChoice().discardSortOrderConsented ? sortOrder : null,
+        captureConsentedSortOrder(currentChoice(), sortOrder),
       );
     },
     [currentChoice, reportAnalysisState, sortOrder],

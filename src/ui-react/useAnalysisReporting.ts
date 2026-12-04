@@ -3,6 +3,8 @@ import {
   type DiscardTelemetryProps,
   type HandReplacementCause,
   type HistoryHandScope,
+  type RestoredCompletion,
+  restoreConsentedSortOrder,
   useDiscardTelemetry,
 } from "./useDiscardTelemetry";
 import {
@@ -41,9 +43,7 @@ export type ReportHandReplaced = (
 ) => void;
 
 // The order and consent come from the same completed entry.
-export interface RestoredHistoryEntry {
-  readonly completionSortOrder: SortOrder | null;
-  readonly discardSortOrderConsented: boolean;
+export interface RestoredHistoryEntry extends RestoredCompletion {
   readonly handScope: HistoryHandScope | null;
 }
 
@@ -96,6 +96,7 @@ export const useAnalysisReporting = (
     isResumedOwnHand = false,
     isSeededSession,
     resetResumedOwnHand,
+    restoredCompletion,
     sortOrder,
     wasDeepLinked,
   } = props;
@@ -104,6 +105,7 @@ export const useAnalysisReporting = (
     cribRole,
     dealtCards,
     handId: currentHandScope().handId,
+    initialCompletionSortOrder: restoredCompletion?.completionSortOrder ?? null,
     isResumedOwnHand,
     isSeededSession,
     sortOrder,
@@ -158,7 +160,7 @@ export const useAnalysisReporting = (
       reportHistoryNavigationToTelemetry(
         cards,
         entry.handScope,
-        entry.discardSortOrderConsented ? entry.completionSortOrder : null,
+        restoreConsentedSortOrder(entry),
       );
       const { handId } = currentHandScope();
       reportHandRestored(cards, {

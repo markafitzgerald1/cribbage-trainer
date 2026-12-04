@@ -4,7 +4,13 @@ import {
   trackEvent,
   trainerEventNames,
 } from "./trackEvent";
-import { describe, expect, it } from "@jest/globals";
+import { describe, expect, it, jest } from "@jest/globals";
+import { storeAnalyticsChoice } from "./analyticsConsent";
+
+jest.mock<typeof import("./privacyPolicyVersion")>(
+  "./privacyPolicyVersion",
+  () => ({ PRIVACY_POLICY_VERSION: "9999-12-31" }),
+);
 
 const consentingChoice = {
   consented: true,
@@ -82,7 +88,7 @@ describe("trackEvent", () => {
 
   const sendAndCapture = (event: TrainerEvent) => {
     const dataLayer = setupDataLayer();
-    trackEvent(consentingChoice, ...event);
+    trackEvent(storeAnalyticsChoice(true), ...event);
     return sentParams(dataLayer);
   };
 
@@ -164,7 +170,7 @@ describe("trackEvent", () => {
   it("withholds the sort field when its grant is absent at send time", () => {
     const dataLayer = setupDataLayer();
     trackEvent(
-      { ...consentingChoice, discardSortOrderConsented: false },
+      { ...storeAnalyticsChoice(true), discardSortOrderConsented: false },
       "discard_scored",
       discardScore,
     );

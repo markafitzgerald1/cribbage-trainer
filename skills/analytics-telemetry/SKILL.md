@@ -336,10 +336,13 @@ be inferred from repository changes.
   capture while the score still belongs to the original exposure. History
   entries carry the stamp for their own completed order. A restore without a
   grant withholds the field even when it keeps an already-open exposure.
-  On reload, a completed entry with a `handScope` identifies a prior decision
-  even if it predates sort capture. A fresh complete deep link captures its
-  initial visible order. The sender also checks live consent before including
-  the field. The #869 policy release must register
+  On reload, a completed entry with a `handScope` identifies a prior decision.
+  Reload and Back both use the order and grant stored on that entry. An entry
+  from before sort capture has no grant. A fresh complete deep link captures
+  its initial visible order. Capture and send both check the stored sort-order
+  grant alongside the document's choice, so a withdrawal visible in shared
+  storage stops collection of this field in an already-open document. The
+  #869 policy release must register
   `sort_order` as a GA4 event-scoped custom dimension before reporting on it.
 - The loss is measured at full precision, not at the two decimals the
   trainer displays, because `is_optimal` has to mean the model's top choice

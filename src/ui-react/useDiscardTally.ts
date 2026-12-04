@@ -57,6 +57,7 @@ interface UseDiscardTallyProps {
   readonly dealtCards: readonly DealtCard[];
   // Telemetry's identifier for the hand on screen now; a second identity kept here would drift from the one Trainer stamps onto history entries.
   readonly handId: string;
+  readonly initialCompletionSortOrder?: SortOrder | null;
   readonly isResumedOwnHand?: boolean;
   readonly isSeededSession: boolean;
   // The sort order on screen right now (see `capture` below).
@@ -141,6 +142,9 @@ interface SortOrderCapture {
 // Holds a restored entry's order until the render that shows its board; no board key can equal it, since every board key contains a "|".
 const RESTORED_ENTRY = "restored-entry";
 
+const restoredCapture = (order: SortOrder | null): SortOrderCapture | null =>
+  order === null ? null : { key: RESTORED_ENTRY, sortOrder: order };
+
 // A discard's identity: the hand and role plus the cards not kept, so a hand alone is never mistaken for one particular discard of it.
 const completionKeyFor = (
   cards: readonly DealtCard[],
@@ -152,6 +156,7 @@ export const useDiscardTally = ({
   cribRole,
   dealtCards,
   handId: boardHandId,
+  initialCompletionSortOrder = null,
   isResumedOwnHand = false,
   isSeededSession,
   sortOrder,
@@ -258,7 +263,9 @@ export const useDiscardTally = ({
    * effects run before this parent's in the same commit, so an effect could
    * lose the race and leave the first score with no capture.
    */
-  const [capture, setCapture] = useState<SortOrderCapture | null>(null);
+  const [capture, setCapture] = useState(() =>
+    restoredCapture(initialCompletionSortOrder),
+  );
   const boardCaptureKey = discardIsComplete(dealtCards)
     ? `${boardHandId}|${completionKeyFor(dealtCards, cribRole)}`
     : null;
@@ -396,11 +403,7 @@ export const useDiscardTally = ({
   const reportHandRestored: ReportHandRestored = useCallback(
     (cards, { cribRole: role, completionSortOrder, handId }) => {
       // Batched with the restored board and sort, so the next render re-seeds the capture (see `capture`).
-      setCapture(
-        completionSortOrder === null
-          ? null
-          : { key: RESTORED_ENTRY, sortOrder: completionSortOrder },
-      );
+      setCapture(restoredCapture(completionSortOrder));
       if (role === null) {
         return;
       }

@@ -161,6 +161,17 @@ describe("analytics choice storage", () => {
     );
   });
 
+  it("ignores a stored grant for a measurement this policy has not disclosed", () => {
+    clearAnalyticsChoice();
+    storeAnalyticsChoice(true);
+    localStorage.setItem(
+      acceptedMeasurementsKey,
+      [DECISION_QUALITY_MEASUREMENT, DISCARD_SORT_ORDER_MEASUREMENT].join(","),
+    );
+
+    expect(readAnalyticsChoice()).toStrictEqual(choiceOf(true, true));
+  });
+
   it("withholds a granted measurement once analytics itself is withdrawn", () => {
     clearAnalyticsChoice();
     storeAnalyticsChoice(true);

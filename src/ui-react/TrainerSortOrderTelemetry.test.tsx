@@ -90,6 +90,28 @@ const acceptAddition = (): void => {
   clickTrainerButton(/^Accept$/u);
 };
 
+const scoreAfterTableLoads = async () => {
+  await screen.findByRole("table", {}, { timeout: 8000 });
+  return lastScore();
+};
+
+const withdrawInSameOriginFrame = async (
+  key = analyticsConsentKey,
+  value = "false",
+) => {
+  const frame = document.createElement("iframe");
+  document.body.append(frame);
+  try {
+    const withdrawal = new Promise<void>((resolve) => {
+      window.addEventListener("storage", () => resolve(), { once: true });
+    });
+    frame.contentWindow!.localStorage.setItem(key, value);
+    await withdrawal;
+  } finally {
+    frame.remove();
+  }
+};
+
 describe("sort order at the planned policy version", () => {
   it.each([
     { answer: answerUpdate(true), order: "deal-order" },
@@ -127,17 +149,15 @@ describe("sort order at the planned policy version", () => {
 
   const scoreAfterInteraction = (
     changeWhileLoading: () => Promise<void> | void,
+    { order = "ascending", startComplete = false } = {},
   ) =>
-    withHeldCribTable(
-      () => {
-        completeDiscard(renderScoredHand("ascending", false));
-        return changeWhileLoading();
-      },
-      async () => {
-        await screen.findByRole("table", {}, { timeout: 8000 });
-        return lastScore();
-      },
-    );
+    withHeldCribTable(() => {
+      const view = renderScoredHand(order, startComplete);
+      if (!startComplete) {
+        completeDiscard(view);
+      }
+      return changeWhileLoading();
+    }, scoreAfterTableLoads);
 
   it("sends the completed order after a re-sort before scoring", async () => {
     prepareTelemetry(acceptFullPolicy);
@@ -146,17 +166,60 @@ describe("sort order at the planned policy version", () => {
     expect(score).toHaveProperty("sort_order", "ascending");
   });
 
-  it("cannot add sort order after a grant between decision and scoring", async () => {
-    prepareTelemetry(startWithDecisionQuality);
-    const score = await scoreAfterInteraction(() => {
-      expect(lastScore()).toBeUndefined();
+  it.each([
+    { source: "interactive", startComplete: false },
+    { source: "deeplink", startComplete: true },
+  ])(
+    "cannot add sort order after a grant between $source decision and scoring",
+    async ({ source, startComplete }) => {
+      prepareTelemetry(startWithDecisionQuality);
+      const score = await scoreAfterInteraction(
+        () => {
+          expect(lastScore()).toBeUndefined();
 
-      acceptAddition();
-    });
+          acceptAddition();
+        },
+        { startComplete },
+      );
 
-    expect(localStorage.getItem(acceptedMeasurementsKey)).toContain(
-      DISCARD_SORT_ORDER_MEASUREMENT,
+      expect(localStorage.getItem(acceptedMeasurementsKey)).toContain(
+        DISCARD_SORT_ORDER_MEASUREMENT,
+      );
+      expect(score).toMatchObject({ schema_version: 1, source });
+      expect(score).not.toHaveProperty("sort_order");
+    },
+  );
+
+  it("withholds sort order after withdrawal in another same-origin context", async () => {
+    prepareTelemetry(acceptFullPolicy);
+    const score = await scoreAfterInteraction(withdrawInSameOriginFrame);
+
+    expect(score?.sort_order).toBeUndefined();
+  });
+
+  it("withholds sort order after another same-origin context withdraws only that measurement", async () => {
+    prepareTelemetry(acceptFullPolicy);
+    const score = await scoreAfterInteraction(() =>
+      withdrawInSameOriginFrame(
+        acceptedMeasurementsKey,
+        DECISION_QUALITY_MEASUREMENT,
+      ),
     );
+
+    expect(localStorage.getItem(analyticsConsentKey)).toBe("true");
+    expect(score).toHaveProperty("schema_version", 1);
+    expect(sortFields(score)).toStrictEqual({});
+  });
+
+  it("withholds the order of a discard completed during withdrawal even after a new grant", async () => {
+    prepareTelemetry(acceptFullPolicy);
+    const score = await withHeldCribTable(async () => {
+      const view = renderScoredHand("ascending", false);
+      await withdrawInSameOriginFrame();
+      completeDiscard(view);
+      acceptFullPolicy();
+    }, scoreAfterTableLoads);
+
     expect(score).toHaveProperty("schema_version", 1);
     expect(score).not.toHaveProperty("sort_order");
   });
@@ -165,30 +228,50 @@ describe("sort order at the planned policy version", () => {
     {
       afterDeal: acceptAddition,
       answer: startWithDecisionQuality,
+      beforeDeal: showDealOrder,
+      order: "ascending",
       sort: {},
     },
     {
       afterDeal: () => null,
       answer: acceptFullPolicy,
+      beforeDeal: showDealOrder,
+      order: "ascending",
       sort: { sort_order: "ascending" },
+    },
+    {
+      afterDeal: () => null,
+      answer: acceptFullPolicy,
+      beforeDeal: () => null,
+      order: "deal-order",
+      sort: { sort_order: "deal-order" },
     },
   ])(
     "preserves the restored decision's sort consent (fields $sort)",
-    async ({ afterDeal, answer, sort }) => {
+    async ({ afterDeal, answer, beforeDeal, order, sort }) => {
       prepareTelemetry(answer);
-      const result = await scoreAfterInteraction(async () => {
-        showDealOrder();
-        clickTrainerButton(/^Deal$/u);
-        afterDeal();
+      const result = await scoreAfterInteraction(
+        async () => {
+          beforeDeal();
 
-        window.history.back();
-        await waitFor(() => {
-          expect(
-            screen.getByRole("radio", { checked: true, name: "DealOrder" }),
-          ).toBeTruthy();
-          expect(window.location.search).toContain("discard=");
-        });
-      });
+          expect(window.history.state).toMatchObject({
+            completionSortOrder: order,
+            discardSortOrderConsented: "sort_order" in sort,
+          });
+
+          clickTrainerButton(/^Deal$/u);
+          afterDeal();
+
+          window.history.back();
+          await waitFor(() => {
+            expect(
+              screen.getByRole("radio", { checked: true, name: "DealOrder" }),
+            ).toBeTruthy();
+            expect(window.location.search).toContain("discard=");
+          });
+        },
+        { order },
+      );
 
       expect(result).toHaveProperty("source", "history");
       expect(sortFields(result)).toStrictEqual(sort);
@@ -257,5 +340,25 @@ describe("sort order at the planned policy version", () => {
 
     expect(lastScore()).toHaveProperty("source", "deeplink");
     expect(lastScore()).not.toHaveProperty("sort_order");
+  });
+
+  it("preserves a consented completion's order across reloads after a re-sort", async () => {
+    prepareTelemetry(acceptFullPolicy);
+    const score = await withHeldCribTable(() => {
+      const view = renderScoredHand("ascending", false);
+      completeDiscard(view);
+      showDealOrder();
+
+      expect(window.history.state).toMatchObject({
+        completionSortOrder: "ascending",
+        discardSortOrderConsented: true,
+      });
+
+      view.unmount();
+      renderCurrentHand().unmount();
+      renderCurrentHand();
+    }, scoreAfterTableLoads);
+
+    expect(score).toHaveProperty("sort_order", "ascending");
   });
 });

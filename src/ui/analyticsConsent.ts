@@ -88,14 +88,16 @@ const recordMeasurementChoices = (
   ]);
 };
 
+const readGrantedMeasurements = (consented: boolean | null) =>
+  consented === true
+    ? readMeasurements(acceptedMeasurementsKey).filter((name) =>
+        disclosedMeasurementNames.has(name),
+      )
+    : [];
+
 export const readAnalyticsChoice = (): AnalyticsChoice => {
   const consented = readConsent();
-  const accepted =
-    consented === true
-      ? readMeasurements(acceptedMeasurementsKey).filter((name) =>
-          disclosedMeasurementNames.has(name),
-        )
-      : [];
+  const accepted = readGrantedMeasurements(consented);
   return {
     consented,
     decisionQualityConsented: accepted.includes(DECISION_QUALITY_MEASUREMENT),
@@ -107,6 +109,13 @@ export const readAnalyticsChoice = (): AnalyticsChoice => {
       localStorage.getItem(answeredPolicyVersionKey) !== PRIVACY_POLICY_VERSION,
   };
 };
+
+// Another same-origin document can withdraw the grant while this document is open.
+export const hasCurrentDiscardSortOrderConsent = (choice: AnalyticsChoice) =>
+  choice.discardSortOrderConsented &&
+  readGrantedMeasurements(
+    localStorage.getItem(analyticsConsentKey) === "true",
+  ).includes(DISCARD_SORT_ORDER_MEASUREMENT);
 
 export const storeAnalyticsChoice = (consented: boolean): AnalyticsChoice => {
   localStorage.setItem(analyticsConsentKey, JSON.stringify(consented));

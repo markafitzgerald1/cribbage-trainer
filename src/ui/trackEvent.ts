@@ -1,4 +1,7 @@
-import type { AnalyticsChoice } from "./analyticsConsent";
+import {
+  type AnalyticsChoice,
+  hasCurrentDiscardSortOrderConsent,
+} from "./analyticsConsent";
 import type { CribRole } from "../game/expectedCribPoints";
 import type { DiscardQuality } from "../analysis/discardQuality";
 import { gtag } from "./gtag";
@@ -134,7 +137,7 @@ type GatedParamEntry = {
 }[TrainerEventName];
 
 const gatedParams = [
-  ["discard_scored", "sortOrder", (choice) => choice.discardSortOrderConsented],
+  ["discard_scored", "sortOrder", hasCurrentDiscardSortOrderConsent],
 ] as const satisfies readonly GatedParamEntry[];
 
 // An unlisted event would send nothing at all, so its absence fails the build here instead, exported only because a local type nothing reads is itself an error.

@@ -79,9 +79,14 @@ const getHistoryEntryState = (): HistoryEntryState | null =>
 const toCompletionSortOrderTag = (sortOrder: SortOrder | null) =>
   sortOrder === null ? null : sortUrlValue(sortOrder);
 
-const getRestoredCompletionSortOrder = (): SortOrder | null => {
-  const tag = getHistoryEntryState()?.completionSortOrder;
-  return typeof tag === "string" ? parseSortParam(tag) : null;
+const getRestoredHistoryEntry = () => {
+  const entry = getHistoryEntryState();
+  const tag = entry?.completionSortOrder;
+  return {
+    completionSortOrder: typeof tag === "string" ? parseSortParam(tag) : null,
+    discardSortOrderConsented: entry?.discardSortOrderConsented === true,
+    handScope: entry?.handScope ?? null,
+  };
 };
 
 const getPreviousUrl = (): string | undefined =>
@@ -244,6 +249,10 @@ export function Trainer({
     initialSortOrder,
     markHistoryUpdate,
   );
+  const initialHistoryEntry = useMemo(() => {
+    const entry = getRestoredHistoryEntry();
+    return initialDiscards !== null && entry.handScope !== null ? entry : null;
+  }, [initialDiscards]);
   const {
     completionSortOrder,
     currentDiscardSortOrderConsent,
@@ -258,11 +267,10 @@ export function Trainer({
     choice,
     cribRole,
     dealtCards,
-    initiallyRestoredCompletion:
-      initialDiscards !== null && Boolean(getHistoryEntryState()?.handScope),
     isResumedOwnHand,
     isSeededSession,
     resetResumedOwnHand: setIsResumedOwnHand,
+    restoredCompletion: initialHistoryEntry,
     sortOrder,
     trackEvent,
     wasDeepLinked: initialCards !== null,
@@ -356,17 +364,9 @@ export function Trainer({
         const newDealtCards = toDealtCards(cards, discards);
         // Returning to the covered stable URL is cleanup, not user navigation.
         if (!isInternalMerge) {
-          const restoredOrder = getRestoredCompletionSortOrder();
-          const entry = getHistoryEntryState();
           reportHistoryNavigation(
             newDealtCards,
-            {
-              completionSortOrder: restoredOrder,
-              discardSortOrderConsented:
-                restoredOrder !== null &&
-                entry?.discardSortOrderConsented === true,
-              handScope: entry?.handScope ?? null,
-            },
+            getRestoredHistoryEntry(),
             urlState.cribRole,
           );
           endDrillForNavigation(newDealtCards);
