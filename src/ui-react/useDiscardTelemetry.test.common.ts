@@ -52,6 +52,7 @@ const setupTelemetry = ({
     }) =>
       useDiscardTelemetry({
         choice: {
+          analysisSortConsented: false,
           consented: currentConsent,
           decisionQualityConsented: currentDecisionQuality,
           decisionTimeConsented: false,
