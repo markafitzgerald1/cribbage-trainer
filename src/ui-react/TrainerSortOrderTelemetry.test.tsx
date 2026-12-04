@@ -114,6 +114,7 @@ describe("sort order at the planned policy version", () => {
         hand_start_source: "deeplink",
         is_first_analysis: false,
         is_optimal: expect.any(Boolean),
+        opposite_role_expected_points_loss: 0,
         schema_version: 1,
         sort_order: order,
         source: "deeplink",
