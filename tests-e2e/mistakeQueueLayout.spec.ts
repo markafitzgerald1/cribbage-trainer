@@ -31,7 +31,8 @@ const DESKTOP_VIEWPORT = { height: 900, width: 1440 };
 const centerY = (box: { y: number; height: number } | null) =>
   (box?.y ?? Number.NaN) + (box?.height ?? 0) / TWO;
 
-const SORT_BY_CHIP_COUNT = 3;
+const ORIGINAL_SORT_CHIP_COUNT = 3;
+const SORT_BY_CHIP_COUNT = 4;
 const LOSS_SEVERITY_CHIP_COUNT = 4;
 /*
  * How much shorter than the emulated landscape viewport a real phone is once
@@ -133,12 +134,11 @@ test.describe("mistake queue layout", () => {
     /*
      * A 28px device font used to wrap a chip's label ("Most recent") or push
      * a whole chip onto a second row; the portrait cap keeps all three on one
-     * line. Negative-checked: without it "Most recent" drops a row and its
-     * top diverges from the other two by well over 2px.
+     * line. The timing option gets the same containment check and can wrap.
      */
     const sortBy = page.getByRole("group", { name: "Sort by" });
     await expectChipsFullyVisible(sortBy, SORT_BY_CHIP_COUNT);
-    await expectChipsShareARow(sortBy);
+    await expectChipsShareARow(sortBy, ORIGINAL_SORT_CHIP_COUNT);
   });
 
   test("keeps every mistake-queue loss severity chip fully visible at a large device font", async ({

@@ -17,7 +17,7 @@ import {
   useRef,
 } from "react";
 import type { CribRole } from "../game/expectedCribPoints";
-import type { DealtCard } from "../game/DealtCard";
+import { type DealtCard } from "../game/DealtCard";
 import type { DiscardQuality } from "../analysis/discardQuality";
 import type { SortOrder } from "../ui/SortOrder";
 import { discardIsComplete } from "../game/discardIsComplete";
@@ -121,6 +121,7 @@ const discardedCards = (dealtCards: readonly DealtCard[]) =>
 
 export interface RestoredCompletion {
   readonly completionSortOrder: SortOrder | null;
+  readonly decisionActiveMs: number | null;
   readonly discardSortOrderConsented: boolean;
 }
 

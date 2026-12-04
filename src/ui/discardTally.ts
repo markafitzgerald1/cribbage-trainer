@@ -1,4 +1,9 @@
 import {
+  type DecisionTimeTotals,
+  readDecisionTimeTotals,
+  summarizeDecisionTime,
+} from "./decisionTime";
+import {
   type DiscardDecisionRecord,
   normalizeStoredRecords,
 } from "./discardDecisionRecord";
@@ -32,17 +37,16 @@ export const discardTallyKey = `${DISCARD_TALLY_KEY_PREFIX}${import.meta.env.BAS
  * shape can read what came before it and migrate. A version-suffixed key
  * would make every earlier tally invisible instead, which is the same as
  * discarding it.
- */
-/*
+ *
  * 6 adds DiscardDecisionRecord.oppositeRoleExpectedPointsLoss (#824). No
  * rewrite of existing rows: the field is simply absent on them, and every
  * reader treats absent as unknown rather than as zero.
  *
  * 7 adds DiscardDecisionRecord.sortOrder (#872). No rewrite of existing
  * rows; absent means unknown, never a default order.
+ * 8 interns means identities. 9 adds optional active time and lifetime sums.
  */
-// 8 interns decision means identities; absent provenance remains unknown.
-const CURRENT_VERSION = 8;
+const CURRENT_VERSION = 9;
 /*
  * Records are what #719 draws a trend from, so they cannot be replaced by the
  * counters below. They cannot grow without limit either: this shares an origin
@@ -53,6 +57,9 @@ const CURRENT_VERSION = 8;
 export const MAX_RECORDS = 10_000;
 export interface DiscardTallySummary {
   readonly decisions: number;
+  readonly meanDecisionActiveMs?: number;
+  readonly hasTimedOptimalDecisions?: boolean;
+  readonly todayMeanDecisionActiveMs?: number;
   readonly meanExpectedPointsLoss: number | null;
   readonly optimalDecisions: number;
   // Read from records rather than counters to compare today against all time without midnight resets.
@@ -72,6 +79,7 @@ export interface DiscardTallySummary {
   readonly withinNoiseDecisions: number;
 }
 interface LifetimeTotals {
+  readonly decisionTime?: DecisionTimeTotals;
   readonly decisions: number;
   readonly expectedPointsLossTotal: number;
   readonly optimalDecisions: number;
@@ -130,6 +138,7 @@ interface MaybeTally {
   readonly version?: unknown;
 }
 interface MaybeLifetime {
+  readonly decisionTime?: unknown;
   readonly decisions?: unknown;
   readonly expectedPointsLossTotal?: unknown;
   readonly optimalDecisions?: unknown;
@@ -143,13 +152,16 @@ const parseLifetime = (value: unknown): LifetimeTotals => {
   if (!isObject(value)) {
     return emptyLifetime;
   }
+  const { decisionTime, ...otherFields } = value as MaybeLifetime;
   const { decisions, expectedPointsLossTotal, optimalDecisions, skippedHands } =
-    value as MaybeLifetime;
+    otherFields;
+  const timing = readDecisionTimeTotals(decisionTime);
   return typeof decisions === "number" &&
     typeof expectedPointsLossTotal === "number" &&
     typeof optimalDecisions === "number"
     ? {
-        ...value,
+        ...otherFields,
+        ...(timing === null ? {} : { decisionTime: timing }),
         decisions,
         expectedPointsLossTotal,
         optimalDecisions,
@@ -286,6 +298,7 @@ const summarize = (
     (record) => !record.isPractice && isSameLocalDay(record.at, now),
   );
   return {
+    ...summarizeDecisionTime(lifetime.decisionTime, records, today),
     decisions: lifetime.decisions,
     meanExpectedPointsLoss:
       lifetime.decisions === 0

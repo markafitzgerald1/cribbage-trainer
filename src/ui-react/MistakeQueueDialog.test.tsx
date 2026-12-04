@@ -125,7 +125,7 @@ describe("mistake queue dialog", () => {
 
       expect(rendered.getAllByText("Mastered")).toHaveLength(2);
       expect(
-        ["Total mistakes", "Needs practice", "Mastered"].map((label) =>
+        ["Total hands", "Needs practice", "Mastered"].map((label) =>
           rendered
             .getAllByText(label)[0]!
             .nextElementSibling!.getAttribute("role"),
@@ -256,7 +256,7 @@ describe("mistake queue dialog", () => {
       });
 
       expect(
-        getByText(/No mistake hands match the selected filters/iu),
+        getByText(/No hands match the selected filters/iu),
       ).toBeInTheDocument();
     });
 

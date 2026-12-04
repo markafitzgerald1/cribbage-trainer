@@ -60,7 +60,7 @@ const storedTallyWith = (overrides: Record<string, unknown>) => ({
   revision: 4,
   skipped: [],
   tableIdentities: [readable, futureIdentity],
-  version: 8,
+  version: 9,
   ...overrides,
 });
 
@@ -126,6 +126,43 @@ describe("a later build's stored fields through this build's write", () => {
       { futureCounter: 7 },
     ]);
   });
+
+  it("keeps a decision's measured zero time", () => {
+    expect(
+      writtenRecordAfterUnrelatedWrite({ ...validRecord, decisionActiveMs: 0 }),
+    ).toMatchObject([{ decisionActiveMs: 0 }]);
+  });
+
+  it.each([
+    { name: "an unrelated write", write: () => recordSkippedHand(AT) },
+    {
+      name: "a timed decision",
+      write: () => recordDiscardDecision(decisionOf({ decisionActiveMs: 4 })),
+    },
+  ])(
+    "keeps an additive field inside the lifetime timing through $name",
+    ({ write }) => {
+      storeRaw(
+        JSON.stringify(
+          storedTallyWith({
+            lifetime: {
+              ...lifetime,
+              decisionTime: { count: 1, futureField: "kept", totalMs: 5 },
+            },
+          }),
+        ),
+      );
+      write();
+
+      expect(
+        (
+          JSON.parse(localStorage.getItem(discardTallyKey) as string) as {
+            lifetime: unknown;
+          }
+        ).lifetime,
+      ).toMatchObject({ decisionTime: { futureField: "kept" } });
+    },
+  );
 
   it("keeps a practice aggregate's additive field when that hand is rebuilt", () => {
     storeRaw(

@@ -327,7 +327,7 @@ describe("trainer practice drill", () => {
     expect(earlierRow.className).toContain("earlierChoice");
 
     const scrollBtn = view.getByRole("button", {
-      name: "Scroll to previous mistake in table",
+      name: "Scroll to previous discard in table",
     });
     const mockScroll = jest.fn();
     earlierRow.scrollIntoView = mockScroll;

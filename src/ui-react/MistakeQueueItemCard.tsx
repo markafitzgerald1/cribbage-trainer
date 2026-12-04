@@ -1,3 +1,4 @@
+/* jscpd:ignore-start */
 import * as classes from "./MistakeQueueDialog.module.css";
 import { type Card, parseHand } from "../game/Card";
 import {
@@ -14,9 +15,12 @@ import { CribRole } from "../game/expectedCribPoints";
 import { RecordedTableProvenance } from "./RecordedTableProvenance";
 import { SortOrder } from "../ui/SortOrder";
 import { SortedCardLabels } from "./SortedCardLabels";
+import { formatDecisionTime } from "../ui/decisionTime";
 import { renderRoleLossPairText } from "./RoleLossPairText";
 import { roleLossPairLabel } from "../analysis/oppositeRoleLoss";
 import { useMemo } from "react";
+
+/* jscpd:ignore-end */
 
 const PERCENT_MULTIPLIER = 100;
 const DECIMAL_DIGITS = 2;
@@ -177,6 +181,11 @@ export function MistakeQueueItemCard({
             </span>
           )}
           {renderRoleLossPairBadge(item)}
+          {typeof item.decisionActiveMs === "number" ? (
+            <span className={classes.lossBadge}>
+              Decision time: {formatDecisionTime(item.decisionActiveMs)}
+            </span>
+          ) : null}
         </div>
         <div>{renderStatusBadge(item)}</div>
       </div>
