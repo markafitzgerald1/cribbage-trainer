@@ -60,7 +60,7 @@ const storedTallyWith = (overrides: Record<string, unknown>) => ({
   revision: 4,
   skipped: [],
   tableIdentities: [readable, futureIdentity],
-  version: 9,
+  version: 10,
   ...overrides,
 });
 

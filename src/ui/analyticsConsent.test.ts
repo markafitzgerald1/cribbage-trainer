@@ -226,7 +226,7 @@ describe("analytics choice storage", () => {
       dealNonce: "n",
       generatedFromSeed: false,
       isInstalled: true,
-      source: "initial",
+      source: "drill",
     });
 
     expect(choice.trainingConsented).toBe(false);
@@ -237,7 +237,7 @@ describe("analytics choice storage", () => {
       {
         deal_nonce: "n",
         generated_from_seed: false,
-        source: "initial",
+        source: "manual",
       },
     ]);
   });

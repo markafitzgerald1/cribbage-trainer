@@ -1,17 +1,20 @@
 import {
   type AnalyticsChoice,
   hasCurrentDiscardSortOrderConsent,
+  hasCurrentTrainingConsent,
 } from "../ui/analyticsConsent";
 import type { SortOrder } from "../ui/SortOrder";
 
 export interface CompletionConsent {
   readonly consentedDecisionTime: number | null;
   readonly consentedSortOrder: SortOrder | null;
+  readonly trainingConsented: boolean;
 }
 
 export const NO_COMPLETION_CONSENT: CompletionConsent = {
   consentedDecisionTime: null,
   consentedSortOrder: null,
+  trainingConsented: false,
 };
 
 export interface RestoredCompletion {
@@ -19,6 +22,7 @@ export interface RestoredCompletion {
   readonly decisionActiveMs: number | null;
   readonly decisionTimeConsented: boolean;
   readonly discardSortOrderConsented: boolean;
+  readonly trainingConsented: boolean;
 }
 
 export const restoreCompletionConsent = (
@@ -30,6 +34,7 @@ export const restoreCompletionConsent = (
   consentedSortOrder: completion?.discardSortOrderConsented
     ? completion.completionSortOrder
     : null,
+  trainingConsented: completion?.trainingConsented === true,
 });
 
 export const captureCompletionConsent = (
@@ -39,4 +44,5 @@ export const captureCompletionConsent = (
 ): CompletionConsent => ({
   consentedDecisionTime,
   consentedSortOrder: hasCurrentDiscardSortOrderConsent(choice) ? order : null,
+  trainingConsented: hasCurrentTrainingConsent(choice),
 });
