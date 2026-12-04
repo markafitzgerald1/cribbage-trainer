@@ -1,5 +1,6 @@
 import {
   DECISION_QUALITY_MEASUREMENT,
+  DECISION_TIME_MEASUREMENT,
   DISCARD_SORT_ORDER_MEASUREMENT,
   acceptedMeasurementsKey,
   analyticsConsentKey,
@@ -16,6 +17,7 @@ import { describe, expect, it } from "@jest/globals";
 const UNANSWERED = {
   consented: null,
   decisionQualityConsented: false,
+  decisionTimeConsented: false,
   discardSortOrderConsented: false,
   needsPolicyUpdateChoice: false,
 };
@@ -27,6 +29,7 @@ const choiceOf = (
 ) => ({
   consented,
   decisionQualityConsented,
+  decisionTimeConsented: false,
   discardSortOrderConsented: false,
   needsPolicyUpdateChoice,
 });
@@ -155,18 +158,23 @@ describe("analytics choice storage", () => {
     storeAnalyticsChoice(true);
 
     storeMeasurementAccepted(DISCARD_SORT_ORDER_MEASUREMENT);
+    storeMeasurementAccepted(DECISION_TIME_MEASUREMENT);
 
     expect(localStorage.getItem(acceptedMeasurementsKey)).toBe(
       DECISION_QUALITY_MEASUREMENT,
     );
   });
 
-  it("ignores a stored grant for a measurement this policy has not disclosed", () => {
+  it("ignores stored grants for measurements this policy has not disclosed", () => {
     clearAnalyticsChoice();
     storeAnalyticsChoice(true);
     localStorage.setItem(
       acceptedMeasurementsKey,
-      [DECISION_QUALITY_MEASUREMENT, DISCARD_SORT_ORDER_MEASUREMENT].join(","),
+      [
+        DECISION_QUALITY_MEASUREMENT,
+        DECISION_TIME_MEASUREMENT,
+        DISCARD_SORT_ORDER_MEASUREMENT,
+      ].join(","),
     );
 
     expect(readAnalyticsChoice()).toStrictEqual(choiceOf(true, true));

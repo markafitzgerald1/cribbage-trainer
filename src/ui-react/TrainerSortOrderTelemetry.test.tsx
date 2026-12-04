@@ -12,14 +12,14 @@ import {
 import {
   SIX_HEARTS_HAND,
   clickTrainerButton,
-  renderTrainerWithInitialProps,
+  lastDiscardScorePayload,
+  renderCurrentTrainerWithTelemetry,
   setAnalysisTables,
   withHeldCribTable,
+  writeInSameOriginFrame,
 } from "./Trainer.test.common";
 import { describe, expect, it, jest } from "@jest/globals";
 import { fireEvent, screen, waitFor } from "@testing-library/react";
-import { getInitialProps } from "../ui/getInitialProps";
-import { trackEvent } from "../ui/trackEvent";
 /* jscpd:ignore-end */
 
 // Stand in for the batch release while exercising the real consent stores and sender.
@@ -48,25 +48,14 @@ const prepareTelemetry = (answer: () => unknown) => {
   window.dataLayer = [];
 };
 
-const renderCurrentHand = () =>
-  renderTrainerWithInitialProps({
-    ...getInitialProps(window.location.search),
-    trackEvent,
-  });
-
 const renderScoredHand = (sort: string, complete = true) => {
   const query = `?hand=${SIX_HEARTS_HAND}&role=dealer&sort=${sort}${complete ? "&discard=AH,2H" : ""}`;
   window.history.replaceState(null, "", query);
-  return renderCurrentHand();
+  return renderCurrentTrainerWithTelemetry();
 };
 
-const lastScore = () => {
-  const last = window.dataLayer
-    ?.map((entry) => Array.from(entry as ArrayLike<unknown>))
-    .findLast(([, name]) => name === "discard_scored");
-  const [, , score] = last ?? [];
-  return score as { readonly sort_order?: string } | undefined;
-};
+const lastScore = () =>
+  lastDiscardScorePayload() as { readonly sort_order?: string } | undefined;
 
 const sortFields = (score: ReturnType<typeof lastScore>) =>
   Object.fromEntries(
@@ -95,22 +84,10 @@ const scoreAfterTableLoads = async () => {
   return lastScore();
 };
 
-const withdrawInSameOriginFrame = async (
+const withdrawInSameOriginFrame = (
   key = analyticsConsentKey,
   value = "false",
-) => {
-  const frame = document.createElement("iframe");
-  document.body.append(frame);
-  try {
-    const withdrawal = new Promise<void>((resolve) => {
-      window.addEventListener("storage", () => resolve(), { once: true });
-    });
-    frame.contentWindow!.localStorage.setItem(key, value);
-    await withdrawal;
-  } finally {
-    frame.remove();
-  }
-};
+) => writeInSameOriginFrame(key, value);
 
 describe("sort order at the planned policy version", () => {
   it.each([
@@ -336,7 +313,7 @@ describe("sort order at the planned policy version", () => {
   ])("withholds sort order when reloading $history", ({ prepareEntry }) => {
     prepareEntry();
     window.dataLayer = [];
-    renderCurrentHand();
+    renderCurrentTrainerWithTelemetry();
 
     expect(lastScore()).toHaveProperty("source", "deeplink");
     expect(lastScore()).not.toHaveProperty("sort_order");
@@ -355,8 +332,8 @@ describe("sort order at the planned policy version", () => {
       });
 
       view.unmount();
-      renderCurrentHand().unmount();
-      renderCurrentHand();
+      renderCurrentTrainerWithTelemetry().unmount();
+      renderCurrentTrainerWithTelemetry();
     }, scoreAfterTableLoads);
 
     expect(score).toHaveProperty("sort_order", "ascending");
