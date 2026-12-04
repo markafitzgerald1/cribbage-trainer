@@ -1,19 +1,24 @@
+import type {
+  AnalysisOrder,
+  analysisSortUrlValue,
+  sortUrlValue,
+} from "./urlAnalysisState";
 import {
   type AnalyticsChoice,
+  hasCurrentAnalysisSortConsent,
   hasCurrentDecisionTimeConsent,
   hasCurrentDiscardSortOrderConsent,
 } from "./analyticsConsent";
 import type { CribRole } from "../game/expectedCribPoints";
 import type { DiscardQuality } from "../analysis/discardQuality";
 import { gtag } from "./gtag";
-import type { sortUrlValue } from "./urlAnalysisState";
 
 export type AnalysisSource = "deeplink" | "history" | "interactive";
 
 export type HandStartSource =
   "deal" | "deeplink" | "history" | "initial" | "manual";
 
-// Payloads stay card-free: counts, indices, source, provenance, and the per-hand nonce only.
+// Payloads stay card-free, including when a control also updates URL state.
 interface TrainerEventParamsByName {
   readonly analysis_shown: {
     readonly analysisIndex: number;
@@ -22,6 +27,11 @@ interface TrainerEventParamsByName {
     readonly generatedFromSeed: boolean;
     readonly isFirstAnalysis: boolean;
     readonly source: AnalysisSource;
+  };
+  readonly analysis_sorted: {
+    readonly analysisOrder: AnalysisOrder;
+    readonly analysisSort: ReturnType<typeof analysisSortUrlValue>;
+    readonly dealNonce: string;
   };
   readonly analysis_unshown: {
     readonly analysisIndex: number;
@@ -107,6 +117,7 @@ const eventParamKeys = [
       "source",
     ],
   ],
+  ["analysis_sorted", ["analysisOrder", "analysisSort", "dealNonce"]],
   ["analysis_unshown", ["analysisIndex", "dealNonce"]],
   ["card_selected", ["dealNonce", "discardCount"]],
   ["card_unselected", ["dealNonce", "discardCount"]],
@@ -144,6 +155,13 @@ const gatedParams = [
   ["discard_scored", "decisionActiveMs", hasCurrentDecisionTimeConsent],
 ] as const satisfies readonly GatedParamEntry[];
 
+const gatedEvents = [
+  ["analysis_sorted", hasCurrentAnalysisSortConsent],
+] as const satisfies readonly (readonly [
+  TrainerEventName,
+  (choice: AnalyticsChoice) => boolean,
+])[];
+
 // An unlisted event would send nothing at all, so its absence fails the build here instead, exported only because a local type nothing reads is itself an error.
 type AssertNever<Name extends never> = Name;
 export type EveryEventIsListed = AssertNever<
@@ -171,6 +189,13 @@ export const trackEvent: TrackEvent = (choice, ...event) => {
   }
   // Taken apart here rather than named as parameters, which widens the pair back into independent types.
   const [eventName, params] = event;
+  if (
+    gatedEvents.some(
+      ([name, permitted]) => name === eventName && !permitted(choice),
+    )
+  ) {
+    return;
+  }
   const allowedKeys = allowedParamKeys(eventName);
   const withheldKeys = gatedParams
     .filter(([name, , permitted]) => name === eventName && !permitted(choice))

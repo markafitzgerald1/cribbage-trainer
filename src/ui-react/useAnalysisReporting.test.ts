@@ -36,6 +36,7 @@ const startReporting = (
     ({ dealtCards, sortOrder }: BoardProps) =>
       useAnalysisReporting({
         choice: {
+          analysisSortConsented: false,
           consented: false,
           decisionQualityConsented: false,
           decisionTimeConsented: false,

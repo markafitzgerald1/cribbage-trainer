@@ -114,9 +114,9 @@ const parseAnalysisSortParam = (
   }
 };
 
-const analysisSortUrlValue = (
+export const analysisSortUrlValue = (
   scoreSortKey: ScoredKeepDiscardSortKey,
-): string => {
+) => {
   switch (scoreSortKey) {
     case ScoredKeepDiscardSortKey.ExpectedHandPoints:
       return "hand";
