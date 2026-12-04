@@ -6,6 +6,7 @@ export const ANALYSIS_SORT_MEASUREMENT = "analysisSort";
 export const DECISION_QUALITY_MEASUREMENT = "decisionQuality";
 export const DECISION_TIME_MEASUREMENT = "decisionTime";
 export const DISCARD_SORT_ORDER_MEASUREMENT = "discardSortOrder";
+export const TRAINING_MEASUREMENT = "training";
 
 /*
  * Every measurement disclosed on its own, with the policy version that
@@ -20,6 +21,7 @@ const gatedMeasurements = [
   { introducedIn: "9999-12-31", name: DISCARD_SORT_ORDER_MEASUREMENT },
   { introducedIn: "9999-12-31", name: DECISION_TIME_MEASUREMENT },
   { introducedIn: "9999-12-31", name: ANALYSIS_SORT_MEASUREMENT },
+  { introducedIn: "9999-12-31", name: TRAINING_MEASUREMENT },
 ] as const;
 
 const disclosedMeasurements = gatedMeasurements.filter(
@@ -53,6 +55,7 @@ export interface AnalyticsChoice {
    * an Accept here would silently turn analytics itself back on.
    */
   readonly needsPolicyUpdateChoice: boolean;
+  readonly trainingConsented: boolean;
 }
 
 const readConsent = (): boolean | null => {
@@ -115,6 +118,7 @@ export const readAnalyticsChoice = (): AnalyticsChoice => {
     needsPolicyUpdateChoice:
       consented === true &&
       localStorage.getItem(answeredPolicyVersionKey) !== PRIVACY_POLICY_VERSION,
+    trainingConsented: accepted.includes(TRAINING_MEASUREMENT),
   };
 };
 
@@ -133,6 +137,14 @@ export const hasCurrentDiscardSortOrderConsent = (choice: AnalyticsChoice) =>
 
 export const hasCurrentDecisionTimeConsent = (choice: AnalyticsChoice) =>
   choice.decisionTimeConsented && isCurrentlyGranted(DECISION_TIME_MEASUREMENT);
+
+export const hasCurrentTrainingConsent = (choice: AnalyticsChoice): boolean => {
+  try {
+    return choice.trainingConsented && isCurrentlyGranted(TRAINING_MEASUREMENT);
+  } catch {
+    return false;
+  }
+};
 
 export const storeAnalyticsChoice = (consented: boolean): AnalyticsChoice => {
   localStorage.setItem(analyticsConsentKey, JSON.stringify(consented));

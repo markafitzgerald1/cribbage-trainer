@@ -37,6 +37,7 @@ function WithdrawalHarness({
       decisionTimeConsented: false,
       discardSortOrderConsented: false,
       needsPolicyUpdateChoice: false,
+      trainingConsented: false,
     },
     dealtCards: toDealtCards(parseHand(HAND), null),
     isSeededSession: false,

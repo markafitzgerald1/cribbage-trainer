@@ -12,8 +12,15 @@ import {
 import {
   type AnalyticsChoice,
   hasCurrentDecisionTimeConsent,
-  hasCurrentDiscardSortOrderConsent,
+  hasCurrentTrainingConsent,
 } from "../ui/analyticsConsent";
+import {
+  type CompletionConsent,
+  NO_COMPLETION_CONSENT,
+  type RestoredCompletion,
+  captureCompletionConsent,
+  restoreCompletionConsent,
+} from "./discardTelemetryCompletion";
 import { useCallback, useEffect, useMemo, useRef } from "react";
 import type { CribRole } from "../game/expectedCribPoints";
 import { type DealtCard } from "../game/DealtCard";
@@ -84,16 +91,6 @@ interface HandScope {
   readonly source: AnalysisSource;
 }
 
-interface CompletionConsent {
-  readonly consentedDecisionTime: number | null;
-  readonly consentedSortOrder: SortOrder | null;
-}
-
-const NO_COMPLETION_CONSENT: CompletionConsent = {
-  consentedDecisionTime: null,
-  consentedSortOrder: null,
-};
-
 interface DealTelemetryState {
   analysisCount: number;
   completionConsent: CompletionConsent;
@@ -129,29 +126,6 @@ const createDealTelemetryState = (
 
 const discardedCards = (dealtCards: readonly DealtCard[]) =>
   dealtCards.filter((dealtCard) => !dealtCard.kept);
-
-export interface RestoredCompletion {
-  readonly completionSortOrder: SortOrder | null;
-  readonly decisionActiveMs: number | null;
-  readonly decisionTimeConsented: boolean;
-  readonly discardSortOrderConsented: boolean;
-}
-
-const restoreCompletionConsent = (
-  completion: RestoredCompletion | null,
-): CompletionConsent => ({
-  consentedDecisionTime: completion?.decisionTimeConsented
-    ? completion.decisionActiveMs
-    : null,
-  consentedSortOrder: completion?.discardSortOrderConsented
-    ? completion.completionSortOrder
-    : null,
-});
-
-const captureConsentedSortOrder = (
-  choice: AnalyticsChoice,
-  order: SortOrder,
-) => (hasCurrentDiscardSortOrderConsent(choice) ? order : null);
 
 export interface DiscardTelemetryProps {
   readonly choice: AnalyticsChoice;
@@ -213,10 +187,7 @@ export const useDiscardTelemetry = ({
         source: wasDeepLinked ? "deeplink" : "interactive",
       },
       restoredCompletion === null
-        ? {
-            ...NO_COMPLETION_CONSENT,
-            consentedSortOrder: captureConsentedSortOrder(choice, sortOrder),
-          }
+        ? captureCompletionConsent(choice, sortOrder)
         : restoreCompletionConsent(restoredCompletion),
     ),
   );
@@ -227,9 +198,15 @@ export const useDiscardTelemetry = ({
         return;
       }
       state.handStarted = true;
+      const trainingConsented = hasCurrentTrainingConsent(currentChoice());
       emit("hand_started", {
         dealNonce: state.dealNonce,
         generatedFromSeed: state.generatedFromSeed,
+        ...(trainingConsented && {
+          isInstalled:
+            window.matchMedia?.("(display-mode: standalone)").matches ||
+            Reflect.get(navigator, "standalone") === true,
+        }),
         source: state.handStartSource,
       });
     },
@@ -368,10 +345,10 @@ export const useDiscardTelemetry = ({
         hasCurrentDecisionTimeConsent(liveChoice)
           ? decisionActiveMs
           : null;
-      reportAnalysisState(state, {
-        consentedDecisionTime,
-        consentedSortOrder: captureConsentedSortOrder(liveChoice, sortOrder),
-      });
+      reportAnalysisState(
+        state,
+        captureCompletionConsent(liveChoice, sortOrder, consentedDecisionTime),
+      );
     },
     [currentChoice, reportAnalysisState, sortOrder],
   );
