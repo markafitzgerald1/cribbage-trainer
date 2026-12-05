@@ -1,8 +1,11 @@
 /* jscpd:ignore-start */
 import {
   DISCARD_CARDS_MEASUREMENT,
+  acceptedMeasurementsKey,
   analyticsConsentKey,
+  answeredPolicyVersionKey,
   clearAnalyticsChoice,
+  readAnalyticsChoice,
   storeAnalyticsChoice,
   storeMeasurementAccepted,
   storePolicyUpdateChoice,
@@ -87,6 +90,73 @@ describe("card opt-in", () => {
     },
   );
 
+  const olderBuildAnswered = () =>
+    localStorage.setItem(answeredPolicyVersionKey, "2026-08-22");
+
+  it.each([
+    {
+      name: "an older build turned off",
+      stale: () => localStorage.setItem(analyticsConsentKey, "false"),
+      then: () => storeAnalyticsChoice(true),
+    },
+    {
+      name: "lost its answer",
+      stale: () => localStorage.removeItem(analyticsConsentKey),
+      then: () => storeAnalyticsChoice(true),
+    },
+    {
+      name: "an older build answered last",
+      stale: olderBuildAnswered,
+      then: readAnalyticsChoice,
+    },
+    {
+      name: "has no recorded policy answer",
+      stale: () => localStorage.removeItem(answeredPolicyVersionKey),
+      then: readAnalyticsChoice,
+    },
+    {
+      name: "accepts the update after an older build",
+      stale: olderBuildAnswered,
+      then: () => storePolicyUpdateChoice(true),
+    },
+    {
+      name: "declines the update after an older build",
+      stale: olderBuildAnswered,
+      then: () => storePolicyUpdateChoice(false),
+    },
+    {
+      kept: true,
+      name: "is accepted again",
+      stale: () => null,
+      then: () => storeAnalyticsChoice(true),
+    },
+    {
+      kept: true,
+      name: "answers an already current policy",
+      stale: () => null,
+      then: () => storePolicyUpdateChoice(false),
+    },
+  ])(
+    "keeps a stored opt-in only if still answered when analytics $name",
+    ({ kept = false, stale, then }) => {
+      optIn();
+      stale();
+
+      expect(then().discardCardsConsented).toBe(kept);
+    },
+  );
+
+  it("removes only the card grant when analytics is turned off", () => {
+    optIn();
+    const granted = localStorage.getItem(acceptedMeasurementsKey)!.split(",");
+    storeAnalyticsChoice(false);
+
+    expect(localStorage.getItem(acceptedMeasurementsKey)).toBe(
+      granted.filter((name) => name !== DISCARD_CARDS_MEASUREMENT).join(","),
+    );
+    expect(granted).toContain(DISCARD_CARDS_MEASUREMENT);
+  });
+
   it.each([
     {
       name: "is turned off after opting in",
@@ -101,6 +171,14 @@ describe("card opt-in", () => {
         clearAnalyticsChoice();
         storeAnalyticsChoice(false);
         storeMeasurementAccepted(DISCARD_CARDS_MEASUREMENT);
+      },
+    },
+    {
+      name: "is unanswered when the opt-in is attempted",
+      turnOff: () => {
+        clearAnalyticsChoice();
+        storeMeasurementAccepted(DISCARD_CARDS_MEASUREMENT);
+        localStorage.setItem(analyticsConsentKey, "true");
       },
     },
   ])("needs a new opt-in when analytics $name", ({ turnOff }) => {

@@ -206,6 +206,31 @@ describe("analytics choice storage", () => {
     expect(readAnalyticsChoice()).toStrictEqual(choiceOf(true, true));
   });
 
+  it("keeps cards dormant with a newer preview grant in shared storage", () => {
+    const { choice, layer } = acceptInNewerPreview(
+      DECISION_QUALITY_MEASUREMENT,
+      DISCARD_CARDS_MEASUREMENT,
+    );
+
+    trackEvent({ ...choice, discardCardsConsented: true }, "discard_scored", {
+      analysisIndex: 1,
+      cribRole: "Dealer",
+      dealNonce: "n",
+      dealtCards: "AH,2H,3H,4H,5H,6H",
+      expectedPointsLoss: 0,
+      generatedFromSeed: false,
+      handStartSource: "deal",
+      isFirstAnalysis: true,
+      isOptimal: true,
+      schemaVersion: 1,
+      source: "interactive",
+    });
+
+    expect(JSON.stringify(Array.from(layer[0] as IArguments))).not.toContain(
+      "dealt_cards",
+    );
+  });
+
   it("keeps analysis sort dormant with a newer preview grant in shared storage", () => {
     const { choice, layer } = acceptInNewerPreview(
       DECISION_QUALITY_MEASUREMENT,

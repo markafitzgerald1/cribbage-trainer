@@ -103,7 +103,7 @@ const recordMeasurementChoices = (
   ]);
 };
 
-// A separate opt-in ends with analytics, since turning analytics back on must not send cards again unasked.
+// A separate opt-in ends with analytics, and an older build sharing storage can end analytics without removing it.
 const forgetSeparateOptIns = () => {
   const accepted = readMeasurements(acceptedMeasurementsKey);
   if (accepted.some((name) => separateOptIns.has(name))) {
@@ -114,12 +114,26 @@ const forgetSeparateOptIns = () => {
   }
 };
 
-const readGrantedMeasurements = (consented: boolean | null) =>
-  consented === true
-    ? readMeasurements(acceptedMeasurementsKey).filter((name) =>
-        disclosedMeasurementNames.has(name),
-      )
-    : [];
+const addedSince = (answeredVersion: string) =>
+  disclosedMeasurements
+    .filter(({ introducedIn }) => introducedIn > answeredVersion)
+    .map(({ name }): string => name);
+
+const readAnsweredVersion = () =>
+  localStorage.getItem(answeredPolicyVersionKey) ?? "";
+
+// An older build that answered last may have turned analytics off and on, so a separate opt-in waits for an answer at least as new as itself.
+const readGrantedMeasurements = (consented: boolean | null) => {
+  if (consented !== true) {
+    return [];
+  }
+  const unanswered = addedSince(readAnsweredVersion());
+  return readMeasurements(acceptedMeasurementsKey).filter(
+    (name) =>
+      disclosedMeasurementNames.has(name) &&
+      !(separateOptIns.has(name) && unanswered.includes(name)),
+  );
+};
 
 export const readAnalyticsChoice = (): AnalyticsChoice => {
   const consented = readConsent();
@@ -168,6 +182,9 @@ export const hasCurrentTrainingConsent = (choice: AnalyticsChoice): boolean => {
 };
 
 export const storeAnalyticsChoice = (consented: boolean): AnalyticsChoice => {
+  if (!consented || readConsent() !== true) {
+    forgetSeparateOptIns();
+  }
   localStorage.setItem(analyticsConsentKey, JSON.stringify(consented));
   localStorage.setItem(answeredPolicyVersionKey, PRIVACY_POLICY_VERSION);
   if (consented) {
@@ -184,8 +201,6 @@ export const storeAnalyticsChoice = (consented: boolean): AnalyticsChoice => {
       ),
       [],
     );
-  } else {
-    forgetSeparateOptIns();
   }
   return readAnalyticsChoice();
 };
@@ -204,13 +219,13 @@ export const storePolicyUpdateChoice = (accepted: boolean): AnalyticsChoice => {
    * the question for good. The comparison selects what to ask about; the
    * answer is still recorded against each measurement by name.
    */
-  const previouslyAnswered =
-    localStorage.getItem(answeredPolicyVersionKey) ?? "";
+  const unanswered = addedSince(readAnsweredVersion());
+  // Answering the update would otherwise revive a separate opt-in that was waiting for this answer.
+  if (unanswered.some((name) => separateOptIns.has(name))) {
+    forgetSeparateOptIns();
+  }
   localStorage.setItem(answeredPolicyVersionKey, PRIVACY_POLICY_VERSION);
-  const added = disclosedMeasurements
-    .filter(({ introducedIn }) => introducedIn > previouslyAnswered)
-    .map(({ name }) => name)
-    .filter((name) => !separateOptIns.has(name));
+  const added = unanswered.filter((name) => !separateOptIns.has(name));
   recordMeasurementChoices(accepted ? added : [], accepted ? [] : added);
   return readAnalyticsChoice();
 };
