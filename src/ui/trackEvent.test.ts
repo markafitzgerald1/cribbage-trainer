@@ -30,6 +30,7 @@ const consentingChoice = {
   consented: true,
   decisionQualityConsented: true,
   decisionTimeConsented: false,
+  discardCardsConsented: false,
   discardSortOrderConsented: true,
   needsPolicyUpdateChoice: false,
   trainingConsented: true,

@@ -141,7 +141,15 @@ be inferred from repository changes.
   scope should be the first one carrying that scope's identifier, so "first
   event per hand" is a question about the data rather than about which call
   site ran first (#689). Payloads stay card-free: counts, indices, source,
-  provenance, and the identifier only.
+  provenance, and the identifier only. The one exception is the staged
+  `discardCards` measurement, below.
+- `discardCards` sends the dealt six and discarded two on `discard_scored`,
+  only for an unaided, unseeded `initial` or `deal` hand. It is a separate
+  opt-in: bulk grants skip it, so only `storeMeasurementAccepted` grants it.
+  Its release needs its own unchecked control and a way to withdraw it, in the
+  banner and Analytics Settings, plus policy text that drops every card-free
+  promise it breaks. Keep the card values out of GA4 custom dimensions; query
+  them in BigQuery.
 - `TrainerEventParams` is keyed by event name, so each event carries exactly
   its own parameters and `TrainerEventName` is `keyof` that map — a new event
   cannot be declared without declaring what it sends (#688). This is what
