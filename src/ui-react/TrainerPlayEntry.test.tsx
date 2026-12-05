@@ -1,16 +1,24 @@
 import "@testing-library/jest-dom";
 import {
   SIX_HEARTS_HAND,
+  eventCalls,
   renderTrainerWithInitialProps,
+  setAnalysisTables,
+  startTelemetryCapture,
+  withPlayFlag,
 } from "./Trainer.test.common";
 import { botHandDeal, botShard } from "../game/botHand.test.common";
 import { describe, expect, it, jest } from "@jest/globals";
+import { discardTallyKey, readTallyForDisplay } from "../ui/discardTally";
 import { fireEvent, screen, within } from "@testing-library/react";
 import type { BotShardLookup } from "../game/botHand";
 import { CribRole } from "../game/expectedCribPoints";
 import { PONE } from "../game/pegging";
+import { clearAnalyticsChoice } from "../ui/analyticsConsent";
 import { createPolicyShardLoader } from "../game/pegPolicyShardLoader";
+import { createSampleMistakeTally } from "./MistakeQueueDialog.test.common";
 import { dealBotHand } from "../game/botHandDeal";
+import { ownHandKey } from "../ui/ownHandKey";
 import { parseHand } from "../game/Card";
 
 jest.mock("../game/botHandDeal");
@@ -35,18 +43,111 @@ const openPlayEntry = async () => {
   return { forHand, getShard, play };
 };
 
-const withPlayFlag = async (check: () => Promise<string>) => {
-  window.history.replaceState(null, "", "/?seed=check&play=1");
-  const random = jest.spyOn(Math, "random").mockReturnValue(0);
-  try {
-    return await check();
-  } finally {
-    random.mockRestore();
-    window.history.replaceState(null, "", "/");
-  }
-};
-
 describe("trainer play entry", () => {
+  it("defers recovery of an expired trainer decision until the trainer opens", async () => {
+    const tally = createSampleMistakeTally();
+    const pendingTally = {
+      ...tally,
+      records: tally.records.map((record) => ({
+        ...record,
+        at: 1,
+        recencyAt: 1,
+        recordedAdmission: "pending",
+      })),
+    };
+    localStorage.setItem(discardTallyKey, JSON.stringify(pendingTally));
+    const pendingCount = () =>
+      readTallyForDisplay().records.filter(
+        (record) => record.recordedAdmission === "pending",
+      ).length;
+    const remaining = await withPlayFlag(async () => {
+      try {
+        expect(pendingCount()).toBeGreaterThan(0);
+
+        renderTrainerWithInitialProps({ isSeededSession: true });
+        await screen.findByRole("region", { name: "Play a hand" });
+
+        expect(pendingCount()).toBe(pendingTally.records.length);
+
+        fireEvent.click(
+          screen.getByRole("button", { name: "Back to trainer" }),
+        );
+        return pendingCount();
+      } finally {
+        localStorage.removeItem(discardTallyKey);
+      }
+    });
+
+    expect(remaining).toBe(0);
+  });
+
+  it.each(["?play=1", "?seed=check&play=1"])(
+    "preserves another tab's open trainer hand at %s",
+    async (search) => {
+      const marker = "another-tab|AS,2S,3S,4S,5S,6S|dealer";
+      localStorage.setItem(ownHandKey, marker);
+      const storedMarker = await withPlayFlag(async () => {
+        renderTrainerWithInitialProps({
+          isSeededSession: new URLSearchParams(search).has("seed"),
+        });
+        await screen.findByRole("region", { name: "Play a hand" });
+
+        return localStorage.getItem(ownHandKey);
+      }, search).finally(() => {
+        localStorage.removeItem(ownHandKey);
+      });
+
+      expect(storedMarker).toBe(marker);
+    },
+  );
+
+  it.each([
+    { cards: null, discards: null, exposures: 0, name: "fresh deal" },
+    {
+      cards: parseHand(SIX_HEARTS_HAND),
+      discards: parseHand("2H,3H"),
+      exposures: 1,
+      name: "complete deep link",
+    },
+  ])(
+    "starts trainer telemetry only on return for a $name",
+    async ({ cards, discards, exposures }) => {
+      const trackEvent = startTelemetryCapture(true);
+      const loadGoogleAnalytics = jest.fn();
+      setAnalysisTables();
+      const shown = await withPlayFlag(async () => {
+        try {
+          renderTrainerWithInitialProps({
+            initialCards: cards,
+            initialDiscards: discards,
+            loadGoogleAnalytics,
+            trackEvent,
+          });
+          await screen.findByRole("region", { name: "Play a hand" });
+
+          expect(trackEvent.mock.calls.map(([, name]) => name)).toStrictEqual(
+            [],
+          );
+          expect(loadGoogleAnalytics).not.toHaveBeenCalled();
+
+          fireEvent.click(
+            screen.getByRole("button", { name: "Back to trainer" }),
+          );
+
+          expect(loadGoogleAnalytics).toHaveBeenCalledWith(true);
+          expect(eventCalls(trackEvent, "hand_started")).toHaveLength(1);
+
+          return eventCalls(trackEvent, "analysis_shown");
+        } finally {
+          clearAnalyticsChoice();
+          localStorage.removeItem(ownHandKey);
+        }
+      });
+
+      expect(shown).toHaveLength(exposures);
+    },
+  );
+
   it("loads the bot lookup for the cut hand and returns to the normalized trainer URL", async () => {
     const returnedSearch = await withPlayFlag(async () => {
       const { forHand, getShard, play } = await openPlayEntry();

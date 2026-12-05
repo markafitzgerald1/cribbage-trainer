@@ -31,6 +31,21 @@ import { setTableSync as setPlayTableSync } from "../game/expectedPlayPointsTabl
 import { setPlayUncertaintySync } from "../game/playUncertaintyLoader";
 
 export const mathRandom = Math.random;
+
+export async function withPlayFlag<Result>(
+  check: () => Promise<Result>,
+  search = "?seed=check&play=1",
+) {
+  window.history.replaceState(null, "", search);
+  const random = jest.spyOn(Math, "random").mockReturnValue(0);
+  try {
+    return await check();
+  } finally {
+    random.mockRestore();
+    window.history.replaceState(null, "", "/");
+  }
+}
+
 const CARD_DRAW_RANDOM_VALUE = 0;
 export const DEALER_RANDOM_VALUE = 0.49;
 export const PONE_RANDOM_VALUE = 0.5;
@@ -109,6 +124,7 @@ type InitialTrainerProps = Partial<
     | "initialScoreSortKey"
     | "initialSortOrder"
     | "isSeededSession"
+    | "loadGoogleAnalytics"
     | "trackEvent"
   >
 >;
@@ -123,6 +139,7 @@ export const renderTrainerWithInitialProps = ({
   initialScoreSortKey = null,
   initialSortOrder = null,
   isSeededSession = false,
+  loadGoogleAnalytics = jest.fn(),
   trackEvent = jest.fn(),
 }: InitialTrainerProps): RenderResult =>
   render(
@@ -136,7 +153,7 @@ export const renderTrainerWithInitialProps = ({
       initialScoreSortKey={initialScoreSortKey}
       initialSortOrder={initialSortOrder}
       isSeededSession={isSeededSession}
-      loadGoogleAnalytics={jest.fn()}
+      loadGoogleAnalytics={loadGoogleAnalytics}
       trackEvent={trackEvent}
     />,
   );

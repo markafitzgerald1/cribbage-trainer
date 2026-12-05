@@ -60,6 +60,7 @@ interface UseDiscardTallyProps {
   readonly initialCompletionSortOrder?: SortOrder | null;
   readonly isResumedOwnHand?: boolean;
   readonly isSeededSession: boolean;
+  readonly isTrainerVisible?: boolean;
   // The sort order on screen right now (see `capture` below).
   readonly sortOrder: SortOrder;
   readonly wasDeepLinked: boolean;
@@ -159,13 +160,14 @@ export const useDiscardTally = ({
   initialCompletionSortOrder = null,
   isResumedOwnHand = false,
   isSeededSession,
+  isTrainerVisible = true,
   sortOrder,
   wasDeepLinked,
 }: UseDiscardTallyProps): DiscardTally => {
   const [summary, setSummary] = useState<DiscardTallySummary>(() =>
     readDiscardTally(Date.now()),
   );
-  const recordDecision = useAdmissionRecording(setSummary);
+  const recordDecision = useAdmissionRecording(setSummary, isTrainerVisible);
   /*
    * Provenance belongs to the hand, not to the moment a score arrives, and
    * the cards on screen never say where they came from. Holding it per hand
@@ -235,7 +237,7 @@ export const useDiscardTally = ({
 
   const hasRecordedInitialHand = useRef(false);
   useEffect(() => {
-    if (hasRecordedInitialHand.current) {
+    if (!isTrainerVisible || hasRecordedInitialHand.current) {
       return;
     }
     hasRecordedInitialHand.current = true;
@@ -244,7 +246,14 @@ export const useDiscardTally = ({
     } else if (!isResumedOwnHand) {
       writeOwnHand(null);
     }
-  }, [cribRole, dealtCards, isResumedOwnHand, isSeededSession, wasDeepLinked]);
+  }, [
+    cribRole,
+    dealtCards,
+    isResumedOwnHand,
+    isSeededSession,
+    isTrainerVisible,
+    wasDeepLinked,
+  ]);
 
   /*
    * The sort order on screen when the discard now on the board arrived:
@@ -282,24 +291,17 @@ export const useDiscardTally = ({
   }
 
   /*
-   * Today is computed when a hand is recorded, so a tab left open across
-   * local midnight goes on showing yesterday's play under "today" — a label
-   * asserting something false, which is worse than a figure simply missing.
-   * Returning to the tab recomputes it, which also picks up anything another
-   * tab recorded while this one was hidden.
-   *
-   * A tab left visible across midnight still shows the old day until its
-   * next interaction. Catching that needs a timer armed for the next
-   * midnight, which is more machinery than a figure nobody is looking at.
-   */
-  /*
    * Watched rather than reported, because completion is a property of the
    * cards and nothing has to announce it: the score that follows may never
    * arrive if the expected-points tables are slow or fail, and a decision
    * does not stop being one for that.
    */
   useEffect(() => {
-    if (discardIsComplete(dealtCards) && openHand.current !== null) {
+    if (
+      isTrainerVisible &&
+      discardIsComplete(dealtCards) &&
+      openHand.current !== null
+    ) {
       decidedHands.current.add(openHand.current.handId ?? openHand.current.key);
       // A decided hand must not reopen after a card is withdrawn and the page reloads.
       try {
@@ -310,8 +312,9 @@ export const useDiscardTally = ({
         // Storage errors are swallowed.
       }
     }
-  }, [dealtCards]);
+  }, [dealtCards, isTrainerVisible]);
 
+  // On return, refresh the date and pick up decisions recorded in other tabs.
   useEffect(() => {
     const refreshWhenVisible = () => {
       if (document.visibilityState === "visible") {

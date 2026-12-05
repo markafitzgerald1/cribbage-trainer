@@ -175,7 +175,7 @@ const decodeCardListCommas = (query: string): string =>
 export const removePlayFlag = (search: string): string => {
   const params = new URLSearchParams(search);
   params.delete(PLAY_PARAM);
-  return `?${decodeCardListCommas(params.toString())}`;
+  return params.size === 0 ? "" : `?${decodeCardListCommas(params.toString())}`;
 };
 
 export const serializeUrlAnalysisState = (

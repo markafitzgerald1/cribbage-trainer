@@ -33,6 +33,7 @@ import { DiscardTallyView } from "./DiscardTallyView";
 import { EnterCardsDialog } from "./EnterCardsDialog";
 import type { HistoryHandScope } from "./useDiscardTelemetry";
 import { InteractiveHand } from "./InteractiveHand";
+import { PlayUnavailable } from "./PlayUnavailable";
 import type { ScoredKeepDiscardSortKey } from "../analysis/compareByExpectedScoreDescending";
 import { ScoredPossibleKeepDiscards } from "./ScoredPossibleKeepDiscards";
 import { SortOrder } from "../ui/SortOrder";
@@ -55,7 +56,10 @@ import { useSortOrder } from "./useSortOrder";
 import { useTrainerEntry } from "./useTrainerEntry";
 
 const PlayBotHand = lazy(() =>
-  import("./PlayBotHand").then((module) => ({ default: module.PlayBotHand })),
+  import("./PlayBotHand").then(
+    (module) => ({ default: module.PlayBotHand }),
+    () => ({ default: PlayUnavailable }),
+  ),
 );
 
 export interface TrainerProps {
@@ -103,6 +107,7 @@ const getPreviousUrl = (): string | undefined =>
 
 const useAnalyticsConsent = (
   loadGoogleAnalytics: (consented: boolean | null) => void,
+  isTrainerVisible: boolean,
 ) => {
   const choiceOnFirstRender = useMemo(() => readAnalyticsChoice(), []);
   const [choice, setChoice] = useState<AnalyticsChoice>(choiceOnFirstRender);
@@ -126,13 +131,15 @@ const useAnalyticsConsent = (
     setChoice(storeMeasurementAccepted(DECISION_QUALITY_MEASUREMENT));
   }, []);
   useEffect(() => {
-    if (analyticsConsented === false) {
+    if (isTrainerVisible && analyticsConsented === false) {
       clearGoogleAnalyticsCookies();
     }
-  }, [analyticsConsented]);
+  }, [analyticsConsented, isTrainerVisible]);
   useEffect(() => {
-    loadGoogleAnalytics(analyticsConsented);
-  }, [analyticsConsented, loadGoogleAnalytics]);
+    if (isTrainerVisible) {
+      loadGoogleAnalytics(analyticsConsented);
+    }
+  }, [analyticsConsented, isTrainerVisible, loadGoogleAnalytics]);
   return {
     allowDecisionQuality,
     choice,
@@ -200,7 +207,7 @@ export function Trainer({
     choosePolicyUpdate,
     setConsented,
     wasAnsweredOnFirstRender,
-  } = useAnalyticsConsent(loadGoogleAnalytics);
+  } = useAnalyticsConsent(loadGoogleAnalytics, !showPlay);
   const historyFlags = useRef({ isMerging: false, shouldPush: false });
 
   // Preserve the current history entry only when its state is stable.
@@ -242,6 +249,7 @@ export function Trainer({
     dealtCards,
     isResumedOwnHand,
     isSeededSession,
+    isTrainerVisible: !showPlay,
     resetResumedOwnHand: setIsResumedOwnHand,
     restoredCompletion: initialHistoryEntry,
     sortOrder,
@@ -285,7 +293,9 @@ export function Trainer({
       analysisOrder,
       cribRole,
       dealtCards,
-      ownHandId: readOwnHandId(toHandKey(dealtCards, cribRole)),
+      ownHandId: showPlay
+        ? initialOwnHandId
+        : readOwnHandId(toHandKey(dealtCards, cribRole)),
       scoreSortKey,
       sortOrder,
     });
@@ -321,7 +331,9 @@ export function Trainer({
     currentDiscardSortOrderConsent,
     currentHandScope,
     dealtCards,
+    initialOwnHandId,
     scoreSortKey,
+    showPlay,
     sortOrder,
   ]);
 
@@ -354,7 +366,9 @@ export function Trainer({
       }
       restoreAnalysisSort(urlState);
     };
-    window.addEventListener("popstate", handlePopState);
+    if (!showPlay) {
+      window.addEventListener("popstate", handlePopState);
+    }
     return () => {
       window.removeEventListener("popstate", handlePopState);
     };
@@ -364,6 +378,7 @@ export function Trainer({
     restoreAnalysisSort,
     setDealState,
     setSortOrder,
+    showPlay,
   ]);
 
   const enterCardsDialog = useEnterCardsDialog(

@@ -95,6 +95,7 @@ export const useAnalysisReporting = (
     dealtCards,
     isResumedOwnHand = false,
     isSeededSession,
+    isTrainerVisible = true,
     resetResumedOwnHand,
     restoredCompletion,
     sortOrder,
@@ -108,6 +109,7 @@ export const useAnalysisReporting = (
     initialCompletionSortOrder: restoredCompletion?.completionSortOrder ?? null,
     isResumedOwnHand,
     isSeededSession,
+    isTrainerVisible,
     sortOrder,
     wasDeepLinked,
   });

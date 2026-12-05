@@ -734,6 +734,11 @@ they bind any PR that makes a claim about a phone or ships a guard.
   generator continue. The play seat, cards and starter use their own draws.
   Check the next trainer Deal as well as the first board: an extra draw
   during play leaves the first board intact and shifts the next deal.
+  URL normalization during play preserves any incoming ownership token.
+  Defer trainer telemetry and tally writes until the board is visible.
+  Writing ownership for a hidden deal can replace another tab's resume
+  marker. Test a rejected play module request separately from a failed
+  policy shard request. A module failure still needs a path back.
 
 ## Lint gauntlet interplay (agent checklist)
 

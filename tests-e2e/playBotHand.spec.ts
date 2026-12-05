@@ -54,6 +54,21 @@ test("the default trainer has no play entry, chunk or shard requests", async ({
   expect(requests).toStrictEqual([]);
 });
 
+test("the trainer remains reachable after the play chunk fails", async ({
+  page,
+}) => {
+  const requests = watchPlayRequests(page);
+  await page.route(PLAY_CHUNK, (route) => route.abort());
+  await page.goto(playPath);
+
+  await expect(page.getByRole("alert")).toHaveText("Play is unavailable.");
+  expect(requests.some((url) => PLAY_CHUNK.test(url))).toBe(true);
+  await page.getByRole("button", { name: "Back to trainer" }).press("Enter");
+  await expect(trainerHeading(page)).toBeFocused();
+  await expect(page).toHaveURL(/[?&]seed=play-entry(?:&|$)/u);
+  await expect(page).not.toHaveURL(/[?&]play=/u);
+});
+
 const openReloadedPlayScreen = async (page: Page) => {
   await page.goto(playPath);
   await expect(playScreen(page)).toBeVisible();

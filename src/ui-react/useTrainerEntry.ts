@@ -12,10 +12,11 @@ export function useTrainerEntry(initializeDeal: () => DealState) {
     hasPlayFlag(window.location.search) ? "play" : "trainer",
   );
   const handleReturn = useCallback(() => {
+    const { hash, pathname, search } = window.location;
     window.history.replaceState(
       window.history.state,
       "",
-      removePlayFlag(window.location.search),
+      `${pathname}${removePlayFlag(search)}${hash}`,
     );
     setMode("returned");
   }, []);
