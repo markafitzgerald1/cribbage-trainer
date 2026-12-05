@@ -1,5 +1,6 @@
 import {
   type AnalyticsChoice,
+  hasCurrentDecisionTimeConsent,
   hasCurrentDiscardSortOrderConsent,
 } from "./analyticsConsent";
 import type { CribRole } from "../game/expectedCribPoints";
@@ -32,6 +33,7 @@ interface TrainerEventParamsByName {
   // The quality fields come from the shared derivation rather than being restated here, so the wire contract cannot drift from what the trainer measured.
   readonly discard_scored: DiscardQuality & {
     readonly analysisIndex: number;
+    readonly decisionActiveMs?: number;
     readonly cribRole: CribRole;
     readonly dealNonce: string;
     readonly generatedFromSeed: boolean;
@@ -115,6 +117,7 @@ const eventParamKeys = [
       "analysisIndex",
       "cribRole",
       "dealNonce",
+      "decisionActiveMs",
       "expectedPointsLoss",
       "generatedFromSeed",
       "handStartSource",
@@ -138,6 +141,7 @@ type GatedParamEntry = {
 
 const gatedParams = [
   ["discard_scored", "sortOrder", hasCurrentDiscardSortOrderConsent],
+  ["discard_scored", "decisionActiveMs", hasCurrentDecisionTimeConsent],
 ] as const satisfies readonly GatedParamEntry[];
 
 // An unlisted event would send nothing at all, so its absence fails the build here instead, exported only because a local type nothing reads is itself an error.

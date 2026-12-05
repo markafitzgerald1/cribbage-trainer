@@ -33,6 +33,7 @@ function WithdrawalHarness({
     choice: {
       consented,
       decisionQualityConsented: consented,
+      decisionTimeConsented: false,
       discardSortOrderConsented: false,
       needsPolicyUpdateChoice: false,
     },

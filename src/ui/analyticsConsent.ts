@@ -3,6 +3,7 @@ import { PRIVACY_POLICY_VERSION } from "./privacyPolicyVersion";
 export { PRIVACY_POLICY_VERSION };
 
 export const DECISION_QUALITY_MEASUREMENT = "decisionQuality";
+export const DECISION_TIME_MEASUREMENT = "decisionTime";
 export const DISCARD_SORT_ORDER_MEASUREMENT = "discardSortOrder";
 
 /*
@@ -16,6 +17,7 @@ export const DISCARD_SORT_ORDER_MEASUREMENT = "discardSortOrder";
 const gatedMeasurements = [
   { introducedIn: "2026-08-22", name: DECISION_QUALITY_MEASUREMENT },
   { introducedIn: "9999-12-31", name: DISCARD_SORT_ORDER_MEASUREMENT },
+  { introducedIn: "9999-12-31", name: DECISION_TIME_MEASUREMENT },
 ] as const;
 
 const disclosedMeasurements = gatedMeasurements.filter(
@@ -37,6 +39,7 @@ export interface AnalyticsChoice {
   readonly consented: boolean | null;
   // Consent to the decision-quality collection this policy version adds.
   readonly decisionQualityConsented: boolean;
+  readonly decisionTimeConsented: boolean;
   readonly discardSortOrderConsented: boolean;
   /*
    * True only when analytics is on under an answer given to an earlier
@@ -101,6 +104,7 @@ export const readAnalyticsChoice = (): AnalyticsChoice => {
   return {
     consented,
     decisionQualityConsented: accepted.includes(DECISION_QUALITY_MEASUREMENT),
+    decisionTimeConsented: accepted.includes(DECISION_TIME_MEASUREMENT),
     discardSortOrderConsented: accepted.includes(
       DISCARD_SORT_ORDER_MEASUREMENT,
     ),
@@ -111,11 +115,17 @@ export const readAnalyticsChoice = (): AnalyticsChoice => {
 };
 
 // Another same-origin document can withdraw the grant while this document is open.
-export const hasCurrentDiscardSortOrderConsent = (choice: AnalyticsChoice) =>
-  choice.discardSortOrderConsented &&
+const isCurrentlyGranted = (measurement: string) =>
   readGrantedMeasurements(
     localStorage.getItem(analyticsConsentKey) === "true",
-  ).includes(DISCARD_SORT_ORDER_MEASUREMENT);
+  ).includes(measurement);
+
+export const hasCurrentDiscardSortOrderConsent = (choice: AnalyticsChoice) =>
+  choice.discardSortOrderConsented &&
+  isCurrentlyGranted(DISCARD_SORT_ORDER_MEASUREMENT);
+
+export const hasCurrentDecisionTimeConsent = (choice: AnalyticsChoice) =>
+  choice.decisionTimeConsented && isCurrentlyGranted(DECISION_TIME_MEASUREMENT);
 
 export const storeAnalyticsChoice = (consented: boolean): AnalyticsChoice => {
   localStorage.setItem(analyticsConsentKey, JSON.stringify(consented));
