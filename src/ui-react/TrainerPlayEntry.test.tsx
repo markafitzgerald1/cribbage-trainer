@@ -244,6 +244,7 @@ describe("trainer play entry", () => {
 
     expect(tryId).toMatch(/^[\da-f-]{36}$/u);
     expect(tryId).not.toBe(openingId);
+    expect(loadGoogleAnalytics).toHaveBeenCalledWith(true);
     expect(loadGoogleAnalytics.mock.invocationCallOrder.at(0)).toBeLessThan(
       trackEvent.mock.invocationCallOrder.at(0) as number,
     );

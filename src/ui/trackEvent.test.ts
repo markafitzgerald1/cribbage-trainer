@@ -208,7 +208,11 @@ describe("trackEvent", () => {
       const choice = storeAnalyticsChoice(true);
       setConsent();
 
-      trackEvent(choice, "play_opened", { source: "url", tryId: "t" });
+      FULL_PAYLOADS.filter(([name]) => name.startsWith("play_")).forEach(
+        (event) => {
+          trackEvent(choice, ...(event as unknown as TrainerEvent));
+        },
+      );
 
       expect(dataLayer).toHaveLength(0);
     },
