@@ -150,6 +150,8 @@ describe("discard fluency", () => {
   it("shows how long this hand's first discard took until it is revised", () => {
     const board = start(false);
     const beforeChoosing = decidedNote();
+    // A region mounted together with its text is often not announced.
+    const alreadyLive = [...document.querySelectorAll("[aria-live='polite']")];
     board.setTime(4200);
     selectDiscard();
     const decidedText = decidedNote();
@@ -160,7 +162,7 @@ describe("discard fluency", () => {
     const whileRevising = decidedNote();
     toggleCard(2);
 
-    expect(announced).not.toBeNull();
+    expect(alreadyLive).toContain(announced);
     expect([
       beforeChoosing,
       decidedText,
