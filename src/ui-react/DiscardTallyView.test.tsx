@@ -31,7 +31,7 @@ const clickFirstPractice = (view: RenderedTally) => {
 };
 
 const queueHeadingGone = (view: RenderedTally) =>
-  view.queryByRole("heading", { name: "Mistake queue" }) === null;
+  view.queryByRole("heading", { name: "Practice queue" }) === null;
 
 const openQueueForDrill = (
   onStartDrill: ((item: MistakeQueueItem) => void) | null,
@@ -44,7 +44,7 @@ const openQueueForDrill = (
       summary={discardTallySummary(MISTAKE_SUMMARY)}
     />,
   );
-  clickButton(view, "Mistake queue");
+  clickButton(view, "Practice queue");
   return view;
 };
 
@@ -172,15 +172,15 @@ describe("discard tally view", () => {
       optimalDecisions: 3,
     });
 
-    expect(queryByRole("button", { name: "Mistake queue" })).toBeNull();
+    expect(queryByRole("button", { name: "Practice queue" })).toBeNull();
   });
 
   it("opens and closes mistake queue dialog when sub-optimal decisions are present", () => {
     seedMistakeDecision();
 
     const success = verifyModalOpenAndClose(
-      "Mistake queue",
-      "Mistake queue",
+      "Practice queue",
+      "Practice queue",
       renderTally({
         decisions: 1,
         meanExpectedPointsLoss: 1.5,
@@ -202,7 +202,7 @@ describe("discard tally view", () => {
     expect(onStartDrill).toHaveBeenCalledTimes(1);
     expect(queueHeadingGone(view)).toBe(true);
 
-    clickButton(view, "Mistake queue");
+    clickButton(view, "Practice queue");
     clickButton(view, "Start drill");
 
     expect(onStartAutoDrill).toHaveBeenCalledTimes(1);
@@ -242,7 +242,7 @@ describe("discard tally view", () => {
       />,
     );
 
-    fireEvent.click(getByRole("button", { name: "Mistake queue" }));
+    fireEvent.click(getByRole("button", { name: "Practice queue" }));
 
     expect(container).toHaveTextContent("5♥6♥7♥8♥9♥10♥");
     expect(container).toHaveTextContent("Previous discard:5♥6♥");

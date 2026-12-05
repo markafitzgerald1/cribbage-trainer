@@ -125,14 +125,14 @@ export const OpenMistakeQueue: StoryObj<typeof meta> = {
     tally: sampleMistakeTally,
   },
   play: async ({ canvas }) => {
-    const queueButton = canvas.getByRole("button", { name: "Mistake queue" });
+    const queueButton = canvas.getByRole("button", { name: "Practice queue" });
 
     await expect(queueButton).toBeVisible();
 
     await userEvent.click(queueButton);
 
     await expect(
-      canvas.getByRole("heading", { name: "Mistake queue" }),
+      canvas.getByRole("heading", { name: "Practice queue" }),
     ).toBeVisible();
 
     // Classification runs in chunks after the dialog opens; wait for both recorded discards.
@@ -178,13 +178,13 @@ export const StartAutomaticDrill: StoryObj<typeof meta> = {
   },
   play: async ({ args, canvas }) => {
     await userEvent.click(
-      canvas.getByRole("button", { name: "Mistake queue" }),
+      canvas.getByRole("button", { name: "Practice queue" }),
     );
     await userEvent.click(canvas.getByRole("button", { name: "Start drill" }));
 
     await expect(args.onStartAutoDrill).toHaveBeenCalledTimes(1);
     await expect(
-      canvas.queryByRole("heading", { name: "Mistake queue" }),
+      canvas.queryByRole("heading", { name: "Practice queue" }),
     ).toBeNull();
   },
 };
@@ -230,7 +230,7 @@ export const EveryMistakeWithinNoise: StoryObj<typeof meta> = {
   play: async ({ canvas }) => {
     await expect(canvas.getByText("1/1")).toBeVisible();
     await expect(
-      canvas.queryByRole("button", { name: "Mistake queue" }),
+      canvas.queryByRole("button", { name: "Practice queue" }),
     ).not.toBeInTheDocument();
   },
 };

@@ -233,7 +233,7 @@ const testDiscardTallyScreenshot = () =>
     );
     await renderThenSelectTwoDiscards(page, constantHandQuery, true);
     await expect(
-      page.getByRole("button", { exact: true, name: "Mistake queue" }),
+      page.getByRole("button", { exact: true, name: "Practice queue" }),
     ).toBeVisible();
 
     /*

@@ -123,7 +123,7 @@ export const openSeededTrainer = async (
 };
 
 export const startDrillOnFirstMistake = async (page: Page) => {
-  await page.getByRole("button", { name: "Mistake queue" }).click();
+  await page.getByRole("button", { name: "Practice queue" }).click();
   // This seeded mistake's asynchronous comparison moves its action as the badge arrives.
   await expect(
     page.getByRole("note", { name: /^Current-table comparison:/u }).first(),

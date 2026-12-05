@@ -26,7 +26,7 @@ type View = ReturnType<typeof renderTally>;
 const ALL_THREE = [RECORDED_OPTIMAL, RECORDED_WITHIN_NOISE, RECORDED_MISTAKE];
 
 const queueButton = (view: View) =>
-  view.queryByRole("button", { name: "Mistake queue" });
+  view.queryByRole("button", { name: "Practice queue" });
 
 const openTrend = (view: View) => {
   fireEvent.click(view.getByRole("button", { name: "Quality trend" }));
@@ -150,7 +150,7 @@ describe("noise-aware tally, queue and trend, as recorded (#774)", () => {
     ).toBeInTheDocument();
   });
 
-  it("hides the Mistake queue button when every mistake is recorded as within noise", () => {
+  it("hides the Practice queue button when every mistake is recorded as within noise", () => {
     const view = renderTally([RECORDED_OPTIMAL, RECORDED_WITHIN_NOISE]);
 
     expect(queueButton(view)).toBeNull();
