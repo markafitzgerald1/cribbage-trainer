@@ -131,7 +131,7 @@ describe("trainer telemetry wiring", () => {
       });
 
       expect(trackEvent.mock.calls.at(-1)).toStrictEqual([
-        consent,
+        expect.objectContaining({ consented: consent }),
         eventName,
         { dealNonce: expect.any(String), discardCount },
       ]);
@@ -142,9 +142,13 @@ describe("trainer telemetry wiring", () => {
     const { trackEvent } = setupTelemetryTrainer(false);
     fireEvent.click(screen.getByRole("button", { name: "Deal" }));
 
-    expect(trackEvent).toHaveBeenCalledWith(false, "deal_clicked", {
-      dealNonce: expect.any(String),
-    });
+    expect(trackEvent).toHaveBeenCalledWith(
+      expect.objectContaining({ consented: false }),
+      "deal_clicked",
+      {
+        dealNonce: expect.any(String),
+      },
+    );
   });
 
   it("scores a completed discard once its ranked answers are on screen", () => {
@@ -192,6 +196,7 @@ describe("trainer telemetry wiring", () => {
 
     expect(window.history.state).toStrictEqual({
       completionSortOrder: null,
+      discardSortOrderConsented: false,
       handScope: { generatedFromSeed: true, handId: expect.any(String) },
     });
   });
@@ -273,11 +278,15 @@ describe("trainer telemetry wiring", () => {
   it("marks the initial hand of a seeded session as seed-derived", () => {
     const trackEvent = setupInitialPropsTrainer({ isSeededSession: true });
 
-    expect(trackEvent).toHaveBeenCalledWith(true, "hand_started", {
-      dealNonce: expect.any(String),
-      generatedFromSeed: true,
-      source: "initial",
-    });
+    expect(trackEvent).toHaveBeenCalledWith(
+      expect.objectContaining({ consented: true }),
+      "hand_started",
+      {
+        dealNonce: expect.any(String),
+        generatedFromSeed: true,
+        source: "initial",
+      },
+    );
   });
 
   // Spending the injected generator on an identifier would change which hands a seeded link deals.

@@ -1,15 +1,12 @@
 /* jscpd:ignore-start */
-import * as cribLoader from "../game/expectedCribPointsTableLoader";
 import {
   clickIndices,
-  setAnalysisTables,
   startTrainerWithEmptyTally,
+  withHeldCribTable,
 } from "./Trainer.test.common";
-import { describe, expect, it, jest } from "@jest/globals";
+import { describe, expect, it } from "@jest/globals";
 import { screen, waitFor } from "@testing-library/react";
-import type { ExpectedCribPointsTable } from "../game/expectedCribPoints";
 import { SortOrder } from "../ui/SortOrder";
-import expectedCribPointsTableData from "../game/expectedCribPointsTable.json";
 import { readTallyForDisplay } from "../ui/discardTally";
 /* jscpd:ignore-end */
 
@@ -22,33 +19,13 @@ const startTrainer = (initialSortOrder: SortOrder) =>
   startTrainerWithEmptyTally({ initialSortOrder });
 
 // Holds the crib table back while the interaction runs, then releases it and returns the sort order the recorded decision carries.
-const recordedWithTablesLoadingDuring = async (
-  interact: () => Promise<void>,
-) => {
-  const held: { release?: () => void } = {};
-  const heldCribTable = new Promise<ExpectedCribPointsTable>((resolve) => {
-    held.release = () => {
-      resolve(
-        expectedCribPointsTableData as unknown as ExpectedCribPointsTable,
-      );
-    };
-  });
-  const spy = jest
-    .spyOn(cribLoader, "loadTable")
-    .mockReturnValue(heldCribTable);
-  try {
-    cribLoader.setTableSync(null);
-    await interact();
-    held.release?.();
+const recordedWithTablesLoadingDuring = (interact: () => Promise<void>) =>
+  withHeldCribTable(interact, async () => {
     await waitFor(() => {
       expect(recordedSortOrder()).toBeDefined();
     }, waitUnderLoad);
     return recordedSortOrder();
-  } finally {
-    spy.mockRestore();
-    setAnalysisTables();
-  }
-};
+  });
 
 const travel = async (move: () => void, shownSortOrder: string) => {
   move();

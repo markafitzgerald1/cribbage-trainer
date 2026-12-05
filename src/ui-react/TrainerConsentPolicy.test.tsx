@@ -5,13 +5,14 @@ import {
   declinedMeasurementsKey,
   storePolicyUpdateChoice,
 } from "../ui/analyticsConsent";
-import { describe, expect, it } from "@jest/globals";
 import {
+  clickTrainerButton,
   eventCalls,
   mathRandom,
   renderTrainerWithGenerator,
   startTelemetryCapture,
 } from "./Trainer.test.common";
+import { describe, expect, it } from "@jest/globals";
 import { fireEvent, screen } from "@testing-library/react";
 /* jscpd:ignore-end */
 
@@ -35,12 +36,8 @@ const renderWithEarlierChoice = (consent: boolean, declineUpdate = false) => {
   };
 };
 
-const clickButton = (name: string) => {
-  fireEvent.click(screen.getByRole("button", { name }));
-};
-
 const scoredConsents = (trackEvent: ReturnType<typeof startTelemetryCapture>) =>
-  eventCalls(trackEvent, "discard_scored").map(([consented]) => consented);
+  eventCalls(trackEvent, "discard_scored").map(([choice]) => choice.consented);
 
 const scoredConsentsAfterDiscard = ({
   completeDiscard,
@@ -51,7 +48,7 @@ const scoredConsentsAfterDiscard = ({
 };
 
 const cardConsents = (trackEvent: ReturnType<typeof startTelemetryCapture>) =>
-  eventCalls(trackEvent, "card_selected").map(([consented]) => consented);
+  eventCalls(trackEvent, "card_selected").map(([choice]) => choice.consented);
 
 describe("analytics policy update", () => {
   it("asks again when the stored choice predates the current policy", () => {
@@ -63,7 +60,7 @@ describe("analytics policy update", () => {
   it("sends decision-quality events once the update is accepted", () => {
     const trainer = renderWithEarlierChoice(true);
 
-    clickButton("Accept");
+    clickTrainerButton("Accept");
 
     expect(scoredConsentsAfterDiscard(trainer)).toStrictEqual([true]);
   });
@@ -72,7 +69,7 @@ describe("analytics policy update", () => {
   it("keeps analytics running and the new measurement off when declined", () => {
     const { completeDiscard, trackEvent } = renderWithEarlierChoice(true);
 
-    clickButton("Decline");
+    clickTrainerButton("Decline");
     completeDiscard();
 
     expect(localStorage.getItem(analyticsConsentKey)).toBe("true");
@@ -103,8 +100,8 @@ describe("analytics policy update", () => {
     renderWithEarlierChoice(false);
     localStorage.setItem(declinedMeasurementsKey, DECISION_QUALITY_MEASUREMENT);
 
-    clickButton("Analytics Settings");
-    clickButton("Allow analytics");
+    clickTrainerButton("Analytics Settings");
+    clickTrainerButton("Allow analytics");
 
     expect(
       screen.getByRole("button", {
@@ -116,8 +113,8 @@ describe("analytics policy update", () => {
   it("turns the declined measurement on again from analytics settings", () => {
     const trainer = renderWithEarlierChoice(true, true);
 
-    clickButton("Analytics Settings");
-    clickButton("Allow decision-quality measurements");
+    clickTrainerButton("Analytics Settings");
+    clickTrainerButton("Allow decision-quality measurements");
 
     expect(scoredConsentsAfterDiscard(trainer)).toStrictEqual([true]);
   });

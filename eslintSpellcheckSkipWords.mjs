@@ -51,6 +51,7 @@ export const spellcheckSkipWords = [
   "href",
   "ico",
   "idempotency",
+  "iframe",
   "interpretable",
   "invariance",
   "jscpd",

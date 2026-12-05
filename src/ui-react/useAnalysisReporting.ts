@@ -3,6 +3,8 @@ import {
   type DiscardTelemetryProps,
   type HandReplacementCause,
   type HistoryHandScope,
+  type RestoredCompletion,
+  restoreConsentedSortOrder,
   useDiscardTelemetry,
 } from "./useDiscardTelemetry";
 import {
@@ -26,8 +28,6 @@ export interface AnalysisReportingProps extends DiscardTelemetryProps {
   readonly cribRole: CribRole;
   readonly isResumedOwnHand?: boolean;
   readonly resetResumedOwnHand?: (resumed: boolean) => void;
-  // The sort order on screen right now, for the tally's capture.
-  readonly sortOrder: SortOrder;
 }
 
 /*
@@ -42,9 +42,8 @@ export type ReportHandReplaced = (
   cribRole: CribRole,
 ) => void;
 
-// What a restored history entry recorded, each half null when it recorded none; telemetry reads only the scope.
-export interface RestoredHistoryEntry {
-  readonly completionSortOrder: SortOrder | null;
+// The order and consent come from the same completed entry.
+export interface RestoredHistoryEntry extends RestoredCompletion {
   readonly handScope: HistoryHandScope | null;
 }
 
@@ -97,6 +96,7 @@ export const useAnalysisReporting = (
     isResumedOwnHand = false,
     isSeededSession,
     resetResumedOwnHand,
+    restoredCompletion,
     sortOrder,
     wasDeepLinked,
   } = props;
@@ -105,6 +105,7 @@ export const useAnalysisReporting = (
     cribRole,
     dealtCards,
     handId: currentHandScope().handId,
+    initialCompletionSortOrder: restoredCompletion?.completionSortOrder ?? null,
     isResumedOwnHand,
     isSeededSession,
     sortOrder,
@@ -156,7 +157,11 @@ export const useAnalysisReporting = (
 
   const reportHistoryNavigation: ReportHistoryNavigation = useCallback(
     (cards, entry, role) => {
-      reportHistoryNavigationToTelemetry(cards, entry.handScope);
+      reportHistoryNavigationToTelemetry(
+        cards,
+        entry.handScope,
+        restoreConsentedSortOrder(entry),
+      );
       const { handId } = currentHandScope();
       reportHandRestored(cards, {
         completionSortOrder: entry.completionSortOrder,

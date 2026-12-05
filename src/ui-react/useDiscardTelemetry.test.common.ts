@@ -9,9 +9,11 @@ import type {
   TrainerEventParams,
 } from "../ui/trackEvent";
 import { expect, jest } from "@jest/globals";
+import type { AnalyticsChoice } from "../ui/analyticsConsent";
 import { CribRole } from "../game/expectedCribPoints";
 import type { DealtCard } from "../game/DealtCard";
 import type { DiscardQuality } from "../analysis/discardQuality";
+import { SortOrder } from "../ui/SortOrder";
 import { parseHand } from "../game/Card";
 import { renderHook } from "@testing-library/react";
 import { toDealtCards } from "../game/toDealtCards";
@@ -49,10 +51,15 @@ const setupTelemetry = ({
       readonly currentDecisionQuality: boolean;
     }) =>
       useDiscardTelemetry({
-        consented: currentConsent,
+        choice: {
+          consented: currentConsent,
+          decisionQualityConsented: currentDecisionQuality,
+          discardSortOrderConsented: false,
+          needsPolicyUpdateChoice: false,
+        },
         dealtCards,
-        decisionQualityConsented: currentDecisionQuality,
         isSeededSession,
+        sortOrder: SortOrder.DealOrder,
         trackEvent,
         wasDeepLinked,
       }),
@@ -87,7 +94,7 @@ export const expectTelemetryScene = (
 };
 
 type TrackEventCall<Name extends TrainerEventName> = readonly [
-  boolean | null,
+  AnalyticsChoice,
   Name,
   TrainerEventParams<Name>,
 ];
@@ -178,6 +185,7 @@ export const navigateHistory = (
   scene.telemetry.reportHistoryNavigation(
     handWithDiscards(hand, discards),
     entry,
+    null,
   );
 };
 

@@ -3,6 +3,7 @@ import { describe, expect, it, jest } from "@jest/globals";
 import { fireEvent, render, screen } from "@testing-library/react";
 import { AnalysisReporter } from "./useDiscardTelemetryConsentTiming.test.common";
 import { CribRole } from "../game/expectedCribPoints";
+import { SortOrder } from "../ui/SortOrder";
 import type { TrackEvent } from "../ui/trackEvent";
 import { parseHand } from "../game/Card";
 import { toDealtCards } from "../game/toDealtCards";
@@ -29,10 +30,15 @@ function WithdrawalHarness({
   const [consented, setConsented] = useState(true);
   const [renderCount, setRenderCount] = useState(0);
   const telemetry = useDiscardTelemetry({
-    consented,
+    choice: {
+      consented,
+      decisionQualityConsented: consented,
+      discardSortOrderConsented: false,
+      needsPolicyUpdateChoice: false,
+    },
     dealtCards: toDealtCards(parseHand(HAND), null),
-    decisionQualityConsented: consented,
     isSeededSession: false,
+    sortOrder: SortOrder.DealOrder,
     trackEvent,
     wasDeepLinked: false,
   });
@@ -79,7 +85,7 @@ describe("useDiscardTelemetry consent timing", () => {
     expect(
       trackEvent.mock.calls
         .filter(([, eventName]) => eventName === "discard_scored")
-        .map(([consented]) => consented),
+        .map(([choice]) => choice.consented),
     ).toStrictEqual([false]);
   });
 });

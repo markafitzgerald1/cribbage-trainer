@@ -1,12 +1,9 @@
-/*
- * The privacy policy's own version, stored with the answer given to it. A
- * policy that widens collection can then ask again for the part it added
- * without discarding the answer already given to the narrower one, which is
- * what rotating the consent key would do.
- */
-export const PRIVACY_POLICY_VERSION = "2026-08-22";
+import { PRIVACY_POLICY_VERSION } from "./privacyPolicyVersion";
+
+export { PRIVACY_POLICY_VERSION };
 
 export const DECISION_QUALITY_MEASUREMENT = "decisionQuality";
+export const DISCARD_SORT_ORDER_MEASUREMENT = "discardSortOrder";
 
 /*
  * Every measurement disclosed on its own, with the policy version that
@@ -18,7 +15,16 @@ export const DECISION_QUALITY_MEASUREMENT = "decisionQuality";
  */
 const gatedMeasurements = [
   { introducedIn: "2026-08-22", name: DECISION_QUALITY_MEASUREMENT },
+  { introducedIn: "9999-12-31", name: DISCARD_SORT_ORDER_MEASUREMENT },
 ] as const;
+
+const disclosedMeasurements = gatedMeasurements.filter(
+  ({ introducedIn }) => introducedIn <= PRIVACY_POLICY_VERSION,
+);
+
+const disclosedMeasurementNames = new Set<string>(
+  disclosedMeasurements.map(({ name }) => name),
+);
 
 export const analyticsConsentKey = "analyticsConsent-2026-07-23";
 const legacyAnalyticsConsentKey = "analyticsConsent";
@@ -31,6 +37,7 @@ export interface AnalyticsChoice {
   readonly consented: boolean | null;
   // Consent to the decision-quality collection this policy version adds.
   readonly decisionQualityConsented: boolean;
+  readonly discardSortOrderConsented: boolean;
   /*
    * True only when analytics is on under an answer given to an earlier
    * policy, which is the one case with something to ask about. An unanswered
@@ -81,20 +88,34 @@ const recordMeasurementChoices = (
   ]);
 };
 
+const readGrantedMeasurements = (consented: boolean | null) =>
+  consented === true
+    ? readMeasurements(acceptedMeasurementsKey).filter((name) =>
+        disclosedMeasurementNames.has(name),
+      )
+    : [];
+
 export const readAnalyticsChoice = (): AnalyticsChoice => {
   const consented = readConsent();
+  const accepted = readGrantedMeasurements(consented);
   return {
     consented,
-    decisionQualityConsented:
-      consented === true &&
-      readMeasurements(acceptedMeasurementsKey).includes(
-        DECISION_QUALITY_MEASUREMENT,
-      ),
+    decisionQualityConsented: accepted.includes(DECISION_QUALITY_MEASUREMENT),
+    discardSortOrderConsented: accepted.includes(
+      DISCARD_SORT_ORDER_MEASUREMENT,
+    ),
     needsPolicyUpdateChoice:
       consented === true &&
       localStorage.getItem(answeredPolicyVersionKey) !== PRIVACY_POLICY_VERSION,
   };
 };
+
+// Another same-origin document can withdraw the grant while this document is open.
+export const hasCurrentDiscardSortOrderConsent = (choice: AnalyticsChoice) =>
+  choice.discardSortOrderConsented &&
+  readGrantedMeasurements(
+    localStorage.getItem(analyticsConsentKey) === "true",
+  ).includes(DISCARD_SORT_ORDER_MEASUREMENT);
 
 export const storeAnalyticsChoice = (consented: boolean): AnalyticsChoice => {
   localStorage.setItem(analyticsConsentKey, JSON.stringify(consented));
@@ -108,9 +129,7 @@ export const storeAnalyticsChoice = (consented: boolean): AnalyticsChoice => {
      */
     const declined = readMeasurements(declinedMeasurementsKey);
     recordMeasurementChoices(
-      gatedMeasurements
-        .map(({ name }) => name)
-        .filter((name) => !declined.includes(name)),
+      [...disclosedMeasurementNames].filter((name) => !declined.includes(name)),
       [],
     );
   }
@@ -134,7 +153,7 @@ export const storePolicyUpdateChoice = (accepted: boolean): AnalyticsChoice => {
   const previouslyAnswered =
     localStorage.getItem(answeredPolicyVersionKey) ?? "";
   localStorage.setItem(answeredPolicyVersionKey, PRIVACY_POLICY_VERSION);
-  const added = gatedMeasurements
+  const added = disclosedMeasurements
     .filter(({ introducedIn }) => introducedIn > previouslyAnswered)
     .map(({ name }) => name);
   recordMeasurementChoices(accepted ? added : [], accepted ? [] : added);
@@ -143,7 +162,9 @@ export const storePolicyUpdateChoice = (accepted: boolean): AnalyticsChoice => {
 
 // Accepting one measurement from Analytics Settings grants that measurement and no other.
 export const storeMeasurementAccepted = (name: string): AnalyticsChoice => {
-  recordMeasurementChoices([name], []);
+  if (disclosedMeasurementNames.has(name)) {
+    recordMeasurementChoices([name], []);
+  }
   return readAnalyticsChoice();
 };
 

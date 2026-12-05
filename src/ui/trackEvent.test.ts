@@ -4,7 +4,34 @@ import {
   trackEvent,
   trainerEventNames,
 } from "./trackEvent";
-import { describe, expect, it } from "@jest/globals";
+import { describe, expect, it, jest } from "@jest/globals";
+import { storeAnalyticsChoice } from "./analyticsConsent";
+
+jest.mock<typeof import("./privacyPolicyVersion")>(
+  "./privacyPolicyVersion",
+  () => ({ PRIVACY_POLICY_VERSION: "9999-12-31" }),
+);
+
+const consentingChoice = {
+  consented: true,
+  decisionQualityConsented: true,
+  discardSortOrderConsented: true,
+  needsPolicyUpdateChoice: false,
+};
+
+const discardScore = {
+  analysisIndex: 1,
+  cribRole: "Dealer",
+  dealNonce: "n",
+  expectedPointsLoss: 1.25,
+  generatedFromSeed: false,
+  handStartSource: "deal",
+  isFirstAnalysis: true,
+  isOptimal: false,
+  schemaVersion: 1,
+  sortOrder: "deal-order",
+  source: "interactive",
+} as const;
 
 describe("trackEvent", () => {
   const setupDataLayer = () => {
@@ -17,7 +44,7 @@ describe("trackEvent", () => {
     (consented) => {
       const dataLayer = setupDataLayer();
 
-      trackEvent(consented, "card_selected", {
+      trackEvent({ ...consentingChoice, consented }, "card_selected", {
         dealNonce: "nonce",
         discardCount: 1,
       });
@@ -30,7 +57,7 @@ describe("trackEvent", () => {
     delete window.dataLayer;
 
     expect(() => {
-      trackEvent(true, "deal_clicked", { dealNonce: "nonce" });
+      trackEvent(consentingChoice, "deal_clicked", { dealNonce: "nonce" });
     }).not.toThrow();
   });
 
@@ -49,21 +76,7 @@ describe("trackEvent", () => {
     ["card_selected", { dealNonce: "n", discardCount: 1 }],
     ["card_unselected", { dealNonce: "n", discardCount: 0 }],
     ["deal_clicked", { dealNonce: "n" }],
-    [
-      "discard_scored",
-      {
-        analysisIndex: 1,
-        cribRole: "Dealer",
-        dealNonce: "n",
-        expectedPointsLoss: 1.25,
-        generatedFromSeed: false,
-        handStartSource: "deal",
-        isFirstAnalysis: true,
-        isOptimal: false,
-        schemaVersion: 1,
-        source: "interactive",
-      },
-    ],
+    ["discard_scored", discardScore],
     [
       "hand_started",
       { dealNonce: "n", generatedFromSeed: true, source: "deal" },
@@ -75,7 +88,7 @@ describe("trackEvent", () => {
 
   const sendAndCapture = (event: TrainerEvent) => {
     const dataLayer = setupDataLayer();
-    trackEvent(true, ...event);
+    trackEvent(storeAnalyticsChoice(true), ...event);
     return sentParams(dataLayer);
   };
 
@@ -100,6 +113,7 @@ describe("trackEvent", () => {
   it("sends an event only the parameters it declares", () => {
     const everyParam = {
       analysisIndex: 9,
+      cards: "AH,2H",
       cribRole: "Pone",
       dealNonce: "n",
       discardCount: 4,
@@ -109,7 +123,9 @@ describe("trackEvent", () => {
       isFirstAnalysis: true,
       isOptimal: true,
       schemaVersion: 1,
+      sortOrder: "descending",
       source: "deal",
+      url: "?hand=AH,2H",
     };
     const sent = FULL_PAYLOADS.map((event) =>
       sendAndCapture([event[0], everyParam] as unknown as TrainerEvent),
@@ -130,7 +146,7 @@ describe("trackEvent", () => {
   it("pushes a gtag event with snake_case parameter keys when consented", () => {
     const dataLayer = setupDataLayer();
 
-    trackEvent(true, "analysis_shown", {
+    trackEvent(consentingChoice, "analysis_shown", {
       analysisIndex: 1,
       dealNonce: "nonce",
       generatedFromSeed: false,
@@ -149,5 +165,17 @@ describe("trackEvent", () => {
         source: "interactive",
       },
     ]);
+  });
+
+  it("withholds the sort field when its grant is absent at send time", () => {
+    const dataLayer = setupDataLayer();
+    trackEvent(
+      { ...storeAnalyticsChoice(true), discardSortOrderConsented: false },
+      "discard_scored",
+      discardScore,
+    );
+
+    expect(sentParams(dataLayer)).toHaveProperty("schema_version", 1);
+    expect(sentParams(dataLayer)).not.toHaveProperty("sort_order");
   });
 });

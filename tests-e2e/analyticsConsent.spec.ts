@@ -4,16 +4,21 @@ import {
 } from "./blockGoogleAnalytics";
 import { type Page, expect, test } from "@playwright/test";
 import { analyticsConsentKey } from "../src/ui/analyticsConsent";
+import { waitForAnalysis } from "./renderThenSelectTwoDiscards";
 
 const analyticsCookieNames = async (page: Page) =>
   (await page.context().cookies())
     .map((cookie) => cookie.name)
     .filter((name) => name.startsWith("_ga"));
 
-const useTrainer = async (page: Page) => {
+const chooseDiscard = async (page: Page) => {
   const checkboxes = page.getByRole("checkbox");
   await checkboxes.nth(0).click();
   await checkboxes.nth(1).click();
+};
+
+const useTrainer = async (page: Page) => {
+  await chooseDiscard(page);
   await page.getByRole("button", { exact: true, name: "Deal" }).click();
 };
 
@@ -60,6 +65,26 @@ test("loads the tag once analytics is accepted", async ({ page }) => {
 
   await expect.poll(() => googleRequests.length).toBeGreaterThan(0);
   expect(await page.evaluate(() => "dataLayer" in window)).toBe(true);
+});
+
+test("current policy acceptance sends a score without sort order", async ({
+  page,
+}) => {
+  await startTrainer(page);
+  await page.getByRole("button", { exact: true, name: "Accept" }).click();
+  await chooseDiscard(page);
+  await waitForAnalysis(page);
+
+  const readScore = () =>
+    page.evaluate(() => {
+      const event = window.dataLayer
+        ?.map((entry) => Array.from(entry as ArrayLike<unknown>))
+        .find(([, name]) => name === "discard_scored");
+      const [, , score] = event ?? [];
+      return score;
+    });
+  await expect.poll(readScore).toHaveProperty("schema_version", 1);
+  expect(await readScore()).not.toHaveProperty("sort_order");
 });
 
 const policyUpdateHeading = (page: Page) =>

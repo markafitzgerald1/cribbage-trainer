@@ -108,7 +108,9 @@ be inferred from repository changes.
   is what `useDiscardTelemetry` consumes on the way to the wire, so keeping a
   card-derived value off that type makes the card-free payload invariant
   structural rather than one more thing `reportDiscardScored` has to get
-  right. Anything else the tally alone needs belongs in the same position.
+  right. Forward the full render-report tuple to the tally. Its optional
+  table identity, admission, and deadline judgment can be dropped without
+  a type error, which loses provenance and changes how pending decisions settle.
 - **The practice ledger records drilled hands and nothing else**, because
   `recordPracticeAttempt` has exactly one caller: `usePracticeDrill`. A
   manually entered or seeded-session hand records an `isPractice: true`
@@ -327,6 +329,21 @@ be inferred from repository changes.
   `analysis_shown` carries. The bookkeeping is repeated rather than joined
   because the filtering contract above has to be applicable to a single row,
   and #683's export does not exist yet to join against.
+- The optional `sort_order` (#867) is the sort visible at discard completion,
+  using `deal-order`, `ascending`, or `descending` from the URL serializer.
+  `useDiscardTelemetry` captures the consented order when the exposure opens.
+  A later re-sort or same-discard Back can change the board and the tally's
+  capture while the score still belongs to the original exposure. History
+  entries carry the stamp for their own completed order. A restore without a
+  grant withholds the field even when it keeps an already-open exposure.
+  On reload, a completed entry with a `handScope` identifies a prior decision.
+  Reload and Back both use the order and grant stored on that entry. An entry
+  from before sort capture has no grant. A fresh complete deep link captures
+  its initial visible order. Capture and send both check the stored sort-order
+  grant alongside the document's choice, so a withdrawal visible in shared
+  storage stops collection of this field in an already-open document. The
+  #869 policy release must register
+  `sort_order` as a GA4 event-scoped custom dimension before reporting on it.
 - The loss is measured at full precision, not at the two decimals the
   trainer displays, because `is_optimal` has to mean the model's top choice
   for "played the top choice N% of the time" to be true. A choice trailing by
@@ -437,10 +454,11 @@ be inferred from repository changes.
   rotated: rotating it discards the answer already given to the narrower
   policy, which is what the #665 criteria rule out. A stored consent that
   predates the current policy keeps sending everything that policy covered
-  while the banner asks about the addition alone, and `discard_scored` is
-  the one event gated on the newer acceptance — the hook emits it through
-  `trackEvent` with the decision-quality consent in place of the base one,
-  so the send path stays the single gate.
+  while the banner asks about the addition alone. The hook combines the
+  decision-quality consent stamp with the live decision-quality answer for
+  `discard_scored`. When that eligibility check fails, the hook passes
+  `consented: false` to `trackEvent`. The sender checks the supplied analytics
+  consent and filters separately gated fields such as `sortOrder`.
 - A browser that **declined** analytics is asked nothing when the policy
   widens. The addition lives inside analytics, which is already off, so there
   is nothing to disclose and nothing to collect — and an Accept in the update
@@ -458,20 +476,19 @@ be inferred from repository changes.
   prevent, one level down: the next additive policy would stop
   decision-quality collection the moment it shipped, and declining only what
   _that_ policy adds would leave it off for good, discarding an acceptance
-  already given (Codex, on #732 — the fifth round). So
-  `DECISION_QUALITY_POLICY_VERSION` is frozen at its own value and the check
-  is "accepted at or after", which is why the versions are zero-padded ISO
-  dates: the comparison is lexicographic. A new gated measurement gets its
-  own frozen constant; none of them may track `PRIVACY_POLICY_VERSION`.
-- A measurement's `introducedIn` must equal the `PRIVACY_POLICY_VERSION` of
-  the release whose banner first asks about it, and the two have to move in
-  the same commit. Bumping the policy version alone leaves the measurement
-  introduced by an older one, and `storePolicyUpdateChoice` grants only what
-  came after the version the browser last answered — so the banner asks, the
-  user accepts, and nothing is granted. Nothing catches that today: the two
-  constants were equal from the start, and a browser that has answered no
-  version at all is granted everything regardless, which is the only case the
-  specs can currently express.
+  already given (Codex, on #732 — the fifth round). The `decisionQuality`
+  entry's `introducedIn` stays frozen. Policy dates are zero-padded ISO dates
+  so the grant logic can compare them lexicographically. Each measurement
+  has its own frozen date independent of `PRIVACY_POLICY_VERSION`.
+- Consent can grant only measurements whose `introducedIn` is at or before
+  the policy being answered, whether the user accepts analytics for the
+  first time, answers a policy update, or revisits a measurement in Settings.
+  For the staged #869 batch, `9999-12-31` keeps new measurements outside the
+  current disclosure. The release commit replaces that sentinel with its ship
+  date and uses the same date for `PRIVACY_POLICY_VERSION`, with the policy
+  and banner copy updated together. `storePolicyUpdateChoice` grants only
+  measurements added since the browser's last answer. Verify the release
+  dates match and bump `DISCARD_SCORED_SCHEMA_VERSION` once for the batch.
 - Declining the addition must not travel through the dialog's `onChange`.
   That callback is also withdrawal: `onChange(false)` from Analytics
   Settings turns analytics off and reloads the page, whereas declining the

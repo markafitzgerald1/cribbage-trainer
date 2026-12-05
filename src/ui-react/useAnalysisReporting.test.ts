@@ -1,13 +1,18 @@
 /* jscpd:ignore-start */
 import { HAND, OTHER_HAND, handOf } from "./useDiscardTally.test.common";
+import {
+  type ReportAnalysisRendered,
+  useAnalysisReporting,
+} from "./useAnalysisReporting";
 import { act, renderHook } from "@testing-library/react";
 import { clearDiscardTally, readTallyForDisplay } from "../ui/discardTally";
 import { describe, expect, it, jest } from "@jest/globals";
 import { CribRole } from "../game/expectedCribPoints";
 import type { DealtCard } from "../game/DealtCard";
+import { SIDECAR_SETTLE_TIMEOUT_MS } from "./useUncertainty";
 import { SortOrder } from "../ui/SortOrder";
 import type { TrackEvent } from "../ui/trackEvent";
-import { useAnalysisReporting } from "./useAnalysisReporting";
+import { shippedTableIdentity } from "../game/tableIdentity";
 /* jscpd:ignore-end */
 
 interface BoardProps {
@@ -30,10 +35,14 @@ const startReporting = (
   return renderHook(
     ({ dealtCards, sortOrder }: BoardProps) =>
       useAnalysisReporting({
-        consented: false,
+        choice: {
+          consented: false,
+          decisionQualityConsented: false,
+          discardSortOrderConsented: false,
+          needsPolicyUpdateChoice: false,
+        },
         cribRole: CribRole.Dealer,
         dealtCards,
-        decisionQualityConsented: false,
         isSeededSession,
         sortOrder,
         trackEvent,
@@ -59,7 +68,11 @@ const navigateHistory = (
   act(() => {
     reporting.result.current.reportHistoryNavigation(
       board.dealtCards,
-      { completionSortOrder, handScope: { generatedFromSeed: false, handId } },
+      {
+        completionSortOrder,
+        discardSortOrderConsented: false,
+        handScope: { generatedFromSeed: false, handId },
+      },
       CribRole.Dealer,
     );
     reporting.rerender(board);
@@ -120,6 +133,26 @@ const moves: readonly {
   },
 ];
 
+const reportMistake = (
+  reporting: Reporting,
+  ...metadata: [
+    tableIdentity?: Parameters<ReportAnalysisRendered>[2],
+    admission?: Parameters<ReportAnalysisRendered>[3],
+    judgeAtDeadline?: Parameters<ReportAnalysisRendered>[4],
+  ]
+) => {
+  act(() => {
+    reporting.result.current.reportAnalysisRendered(
+      {
+        cribRole: CribRole.Dealer,
+        quality: { expectedPointsLoss: 2, isOptimal: false },
+      },
+      null,
+      ...metadata,
+    );
+  });
+};
+
 // Two re-sorts push entries, then the given history move, then the score, as when the tables are still loading; a restore onto a re-sort's entry takes back the completion's order.
 const resortTwiceMoveAndScore = (
   reporting: Reporting,
@@ -133,15 +166,7 @@ const resortTwiceMoveAndScore = (
   move.forEach((step) => {
     step(reporting, entries);
   });
-  act(() => {
-    reporting.result.current.reportAnalysisRendered(
-      {
-        cribRole: CribRole.Dealer,
-        quality: { expectedPointsLoss: 2, isOptimal: false },
-      },
-      null,
-    );
-  });
+  reportMistake(reporting);
   return readTallyForDisplay().records[0]?.sortOrder;
 };
 
@@ -221,5 +246,40 @@ describe("the note for a hand a practice drill loaded", () => {
     replaceWithOtherHand(reporting, "drill");
 
     expect(reporting.result.current.uncountedReason).toBe("drill");
+  });
+});
+
+describe("analysis metadata for the local tally", () => {
+  const admission = { basis: "sampling-noise-v1", eligible: false } as const;
+  const recordThroughDeadline = () => {
+    jest.useFakeTimers();
+    try {
+      const reporting = completedFirstHand({})();
+      reportMistake(
+        reporting,
+        shippedTableIdentity,
+        "pending",
+        () => admission,
+      );
+      const pending = readTallyForDisplay().records;
+
+      act(() => {
+        jest.advanceTimersByTime(SIDECAR_SETTLE_TIMEOUT_MS);
+      });
+      return { pending, settled: readTallyForDisplay().records };
+    } finally {
+      jest.useRealTimers();
+    }
+  };
+
+  it("records table provenance and settles a pending admission with its deadline judgment", () => {
+    const { pending, settled } = recordThroughDeadline();
+
+    expect(pending).toMatchObject([
+      { recordedAdmission: "pending", tableIdentity: shippedTableIdentity },
+    ]);
+    expect(settled).toMatchObject([
+      { recordedAdmission: admission, tableIdentity: shippedTableIdentity },
+    ]);
   });
 });
