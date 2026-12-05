@@ -4,6 +4,7 @@ export { PRIVACY_POLICY_VERSION };
 
 export const DECISION_QUALITY_MEASUREMENT = "decisionQuality";
 export const DISCARD_SORT_ORDER_MEASUREMENT = "discardSortOrder";
+export const PLAY_EVENTS_MEASUREMENT = "playEvents";
 
 /*
  * Every measurement disclosed on its own, with the policy version that
@@ -16,6 +17,7 @@ export const DISCARD_SORT_ORDER_MEASUREMENT = "discardSortOrder";
 const gatedMeasurements = [
   { introducedIn: "2026-08-22", name: DECISION_QUALITY_MEASUREMENT },
   { introducedIn: "9999-12-31", name: DISCARD_SORT_ORDER_MEASUREMENT },
+  { introducedIn: "9999-12-31", name: PLAY_EVENTS_MEASUREMENT },
 ] as const;
 
 const disclosedMeasurements = gatedMeasurements.filter(
@@ -110,12 +112,18 @@ export const readAnalyticsChoice = (): AnalyticsChoice => {
   };
 };
 
-// Another same-origin document can withdraw the grant while this document is open.
-export const hasCurrentDiscardSortOrderConsent = (choice: AnalyticsChoice) =>
-  choice.discardSortOrderConsented &&
+// Another same-origin document can withdraw a grant while this document is open.
+const hasCurrentMeasurementConsent = (name: string) =>
   readGrantedMeasurements(
     localStorage.getItem(analyticsConsentKey) === "true",
-  ).includes(DISCARD_SORT_ORDER_MEASUREMENT);
+  ).includes(name);
+
+export const hasCurrentDiscardSortOrderConsent = (choice: AnalyticsChoice) =>
+  choice.discardSortOrderConsented &&
+  hasCurrentMeasurementConsent(DISCARD_SORT_ORDER_MEASUREMENT);
+
+export const readPlayEventsConsent = () =>
+  hasCurrentMeasurementConsent(PLAY_EVENTS_MEASUREMENT);
 
 export const storeAnalyticsChoice = (consented: boolean): AnalyticsChoice => {
   localStorage.setItem(analyticsConsentKey, JSON.stringify(consented));

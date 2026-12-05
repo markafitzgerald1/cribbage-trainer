@@ -1,5 +1,13 @@
 import "@testing-library/jest-dom";
 import {
+  DECISION_QUALITY_MEASUREMENT,
+  PLAY_EVENTS_MEASUREMENT,
+  acceptedMeasurementsKey,
+  clearAnalyticsChoice,
+  readAnalyticsChoice,
+  storeAnalyticsChoice,
+} from "../ui/analyticsConsent";
+import {
   SIX_HEARTS_HAND,
   eventCalls,
   renderTrainerWithInitialProps,
@@ -14,18 +22,35 @@ import { fireEvent, screen, within } from "@testing-library/react";
 import type { BotShardLookup } from "../game/botHand";
 import { CribRole } from "../game/expectedCribPoints";
 import { PONE } from "../game/pegging";
-import { clearAnalyticsChoice } from "../ui/analyticsConsent";
+import type { TrackEvent } from "../ui/trackEvent";
 import { createPolicyShardLoader } from "../game/pegPolicyShardLoader";
 import { createSampleMistakeTally } from "./MistakeQueueDialog.test.common";
 import { dealBotHand } from "../game/botHandDeal";
 import { ownHandKey } from "../ui/ownHandKey";
 import { parseHand } from "../game/Card";
+import userEvent from "@testing-library/user-event";
 
 jest.mock("../game/botHandDeal");
 jest.mock("../game/pegPolicyShardLoader");
+jest.mock<{ readonly PRIVACY_POLICY_VERSION: string }>(
+  "../ui/privacyPolicyVersion",
+  () => ({ PRIVACY_POLICY_VERSION: "9999-12-31" }),
+);
 
-const openPlayEntry = async () => {
-  const getShard = jest.fn<BotShardLookup>(() => botShard);
+const storePlayConsent = (allowPlay: boolean) => {
+  clearAnalyticsChoice();
+  storeAnalyticsChoice(true);
+  const grants = allowPlay
+    ? [DECISION_QUALITY_MEASUREMENT, PLAY_EVENTS_MEASUREMENT]
+    : [DECISION_QUALITY_MEASUREMENT];
+  localStorage.setItem(acceptedMeasurementsKey, grants.join(","));
+  return readAnalyticsChoice();
+};
+
+const openPlayEntry = async (
+  props: Parameters<typeof renderTrainerWithInitialProps>[0] = {},
+  getShard = jest.fn<BotShardLookup>(() => botShard),
+) => {
   const forHand = jest.fn<ReturnType<typeof createPolicyShardLoader>>(
     () => getShard,
   );
@@ -34,6 +59,7 @@ const openPlayEntry = async () => {
   renderTrainerWithInitialProps({
     initialCards: parseHand(SIX_HEARTS_HAND),
     initialCribRole: CribRole.Pone,
+    ...props,
   });
   const play = within(
     await screen.findByRole("region", { name: "Play a hand" }),
@@ -41,6 +67,60 @@ const openPlayEntry = async () => {
   fireEvent.click(play.getByRole("button", { name: "Deal" }));
   await play.findByRole("group", { name: "Your deal" });
   return { forHand, getShard, play };
+};
+
+type PlayRegion = Awaited<ReturnType<typeof openPlayEntry>>["play"];
+
+const playClicker = (play: PlayRegion) => {
+  const user = userEvent.setup();
+  return (name: string) => user.click(play.getByRole("button", { name }));
+};
+
+const cutPlay = async (click: ReturnType<typeof playClicker>) => {
+  await click("Discard 2 of hearts");
+  await click("Discard 3 of hearts");
+  await click("Discard and cut");
+};
+
+async function finishPegging(
+  play: PlayRegion,
+  click: ReturnType<typeof playClicker>,
+) {
+  const pegAt = async (count: number, card: string) => {
+    await play.findByText(new RegExp(`^Your play\\. Count ${count}\\.`, "u"));
+    await click(`Play ${card}`);
+  };
+  await pegAt(10, "K of hearts");
+  await pegAt(25, "6 of hearts");
+  await pegAt(9, "K of clubs");
+  await pegAt(0, "J of hearts");
+  await play.findByRole("region", { name: "Hand complete" });
+}
+
+const capturePlayFunnel = async (allowPlay: boolean) => {
+  const choice = storePlayConsent(allowPlay);
+  const trackEvent = jest.fn<TrackEvent>();
+  const loadGoogleAnalytics = jest.fn();
+  const shard = jest
+    .fn<BotShardLookup>(() => botShard)
+    .mockReturnValueOnce(null);
+  try {
+    await withPlayFlag(async () => {
+      const { play } = await openPlayEntry(
+        { loadGoogleAnalytics, trackEvent },
+        shard,
+      );
+      const click = playClicker(play);
+      await cutPlay(click);
+      await play.findByRole("alert");
+      await click("Try again");
+      await finishPegging(play, click);
+    });
+
+    return { choice, loadGoogleAnalytics, trackEvent };
+  } finally {
+    clearAnalyticsChoice();
+  }
 };
 
 describe("trainer play entry", () => {
@@ -113,6 +193,7 @@ describe("trainer play entry", () => {
     "starts trainer telemetry only on return for a $name",
     async ({ cards, discards, exposures }) => {
       const trackEvent = startTelemetryCapture(true);
+      storePlayConsent(false);
       const loadGoogleAnalytics = jest.fn();
       setAnalysisTables();
       const shown = await withPlayFlag(async () => {
@@ -148,19 +229,70 @@ describe("trainer play entry", () => {
     },
   );
 
+  it("keeps the complete play funnel silent without the named grant", async () => {
+    const { loadGoogleAnalytics, trackEvent } = await capturePlayFunnel(false);
+
+    expect(loadGoogleAnalytics).not.toHaveBeenCalled();
+    expect(trackEvent).not.toHaveBeenCalled();
+  });
+
+  it("reports each play step once when the measurement is live and accepted", async () => {
+    const { choice, loadGoogleAnalytics, trackEvent } =
+      await capturePlayFunnel(true);
+    const openingId = trackEvent.mock.calls.at(0)?.[2].tryId;
+    const tryId = trackEvent.mock.calls.at(1)?.[2].tryId;
+
+    expect(tryId).toMatch(/^[\da-f-]{36}$/u);
+    expect(tryId).not.toBe(openingId);
+    expect(loadGoogleAnalytics.mock.invocationCallOrder.at(0)).toBeLessThan(
+      trackEvent.mock.invocationCallOrder.at(0) as number,
+    );
+    expect(trackEvent.mock.calls).toStrictEqual([
+      [choice, "play_opened", { source: "url", tryId: openingId }],
+      [choice, "play_hand_started", { seat: "dealer", tryId }],
+      [choice, "play_discarded", { seat: "dealer", tryId }],
+      [choice, "play_error", { stage: "bot_policy", tryId }],
+      [
+        choice,
+        "play_hand_completed",
+        {
+          botPeggingPoints: 1,
+          playerPeggingPoints: 3,
+          seat: "dealer",
+          tryId,
+        },
+      ],
+    ]);
+  });
+
+  it("checks consent again after the attempt starts", async () => {
+    storePlayConsent(true);
+    const trackEvent = jest.fn<TrackEvent>();
+    try {
+      await withPlayFlag(async () => {
+        const missingShard = jest.fn<BotShardLookup>(() => null);
+        const { play } = await openPlayEntry({ trackEvent }, missingShard);
+        storeAnalyticsChoice(false);
+
+        await cutPlay(playClicker(play));
+        await play.findByRole("alert");
+      });
+    } finally {
+      clearAnalyticsChoice();
+    }
+
+    const eventNames = trackEvent.mock.calls.map(([, name]) => name);
+
+    expect(eventNames).toStrictEqual(["play_opened", "play_hand_started"]);
+  });
+
   it("loads the bot lookup for the cut hand and returns to the normalized trainer URL", async () => {
     const returnedSearch = await withPlayFlag(async () => {
       const { forHand, getShard, play } = await openPlayEntry();
 
       expect(forHand).not.toHaveBeenCalled();
 
-      fireEvent.click(
-        play.getByRole("button", { name: "Discard 2 of hearts" }),
-      );
-      fireEvent.click(
-        play.getByRole("button", { name: "Discard 3 of hearts" }),
-      );
-      fireEvent.click(play.getByRole("button", { name: "Discard and cut" }));
+      await cutPlay(playClicker(play));
       await play.findByText(/^Your play\. Count 10\./u);
 
       expect(forHand).toHaveBeenCalledWith("5_5_9_Q", "6_J_K_K");
