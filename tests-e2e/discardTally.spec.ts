@@ -233,7 +233,7 @@ test("caps the stacked tally's em lengths and drops the share so its figures fit
 /*
  * Side-by-side mode has the same trap with a worse consequence: the tally
  * sits in the fixed-height left column, so a wrapped-label height pushes the
- * "Quality trend" / "Mistake queue" buttons off a short phone landscape and
+ * "Quality trend" / "Practice queue" buttons off a short phone landscape and
  * out of reach. The landscape cap keeps the labels on one line.
  */
 test("keeps the tally labels on one line in landscape at a large device font", async ({
@@ -249,7 +249,7 @@ test("keeps the tally labels on one line in landscape at a large device font", a
  * implicit row past the bottom of a short landscape viewport. The tally
  * font cap does not help — the figure's height is what overflows. A phone
  * whose fixed-height html/body/app chain does not scroll then strands the
- * "Quality trend" / "Mistake queue" buttons off screen (an emulator, whose
+ * "Quality trend" / "Practice queue" buttons off screen (an emulator, whose
  * body does scroll, cannot show this — hence the asserted mechanism rather
  * than button geometry). `.dynamic-ui` becomes its own scroll container so
  * the overflow is reachable there instead of spilling past the app box.

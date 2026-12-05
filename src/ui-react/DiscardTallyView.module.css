@@ -185,7 +185,7 @@
  * the tally sits below the analysis in the fixed-height grid, so when a
  * large device font-size wraps the loss label and "Hands skipped" onto
  * two or three lines each, the extra height pushes the "Quality trend" and
- * "Mistake queue" buttons past the bottom of a short phone-landscape
+ * "Practice queue" buttons past the bottom of a short phone-landscape
  * viewport — and Android Chrome does not always scroll the app box to
  * reach them. Cap the tally font with a viewport unit (a no-op at the
  * default scale, where 1em stays below 2vw) and keep every label and
