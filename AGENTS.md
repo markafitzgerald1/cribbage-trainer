@@ -728,6 +728,13 @@ they bind any PR that makes a claim about a phone or ships a guard.
   the practice drill out of that comparison, or it fails on shipped
   behavior instead of on the feature under test.
 
+- The private play entry opens from its URL flag. Trainer still initializes
+  and serializes its board while the lazy play screen is active. Returning
+  removes the flag in place so the same board, history entry and seeded
+  generator continue. The play seat, cards and starter use their own draws.
+  Check the next trainer Deal as well as the first board: an extra draw
+  during play leaves the first board intact and shifts the next deal.
+
 ## Lint gauntlet interplay (agent checklist)
 
 - Every lint task is glob-driven, so a file the Docker image never received is

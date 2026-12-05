@@ -20,6 +20,10 @@ export type AnalysisOrder = "ascending" | "descending";
 
 export const SEED_PARAM = "seed";
 export const OWN_HAND_PARAM = "own";
+const PLAY_PARAM = "play";
+
+export const hasPlayFlag = (search: string): boolean =>
+  new URLSearchParams(search).get(PLAY_PARAM) === "1";
 
 export interface UrlAnalysisState {
   readonly analysisOrder: AnalysisOrder | null;
@@ -167,6 +171,12 @@ const decodeCardListCommas = (query: string): string =>
         : pair,
     )
     .join("&");
+
+export const removePlayFlag = (search: string): string => {
+  const params = new URLSearchParams(search);
+  params.delete(PLAY_PARAM);
+  return `?${decodeCardListCommas(params.toString())}`;
+};
 
 export const serializeUrlAnalysisState = (
   search: string,
