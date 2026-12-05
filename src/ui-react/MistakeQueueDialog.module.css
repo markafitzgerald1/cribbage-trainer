@@ -696,6 +696,7 @@
     font-size: 1.3rem;
   }
 
+  .sort-note,
   .subtitle {
     display: none;
   }

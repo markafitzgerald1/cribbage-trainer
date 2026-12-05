@@ -393,8 +393,8 @@ export function MistakeQueueDialog({
 
         {byTime ? (
           <p className={classes.sortNote}>
-            Includes slow best choices as well as mistakes. Pick hands one at a
-            time: the automatic drill is off for this sort.
+            Includes timed best choices as well as mistakes, slowest first.
+            Start drill is off for this sort.
           </p>
         ) : null}
 
