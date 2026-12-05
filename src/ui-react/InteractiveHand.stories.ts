@@ -95,3 +95,12 @@ export const NotCountedRestoredHand = uncountedStory("restored");
 export const NotCountedRevisedHand = uncountedStory("revised");
 export const NotCountedDecidedHand = uncountedStory("decided");
 export const NotCountedDrillHand = uncountedStory("drill");
+
+export const WithDecisionTime: Story = {
+  args: { ...createStory(SortOrder.DealOrder).args, decisionActiveMs: 4200 },
+  play: async ({ canvasElement }) => {
+    await expect(
+      within(canvasElement).getByText("Decided in 4.2 s"),
+    ).toBeVisible();
+  },
+};

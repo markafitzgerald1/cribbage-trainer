@@ -96,6 +96,13 @@
   padding: 0.5rem 0.6rem;
 }
 
+.decision-time-note {
+  color: var(--text-color);
+  font-family: var(--text-font-family);
+  font-size: 0.95rem;
+  margin-top: 0.5rem;
+}
+
 .fresh-hand-notice {
   border: 1.5px solid #43a047;
   border-radius: 10px;
@@ -168,6 +175,11 @@
 }
 
 @media (aspect-ratio >= 6 / 5) {
+  .decision-time-note {
+    font-size: min(0.95rem, 1.65vw);
+    margin-top: min(0.5rem, 1vw);
+  }
+
   .uncounted-note,
   .fresh-hand-notice {
     font-size: min(0.95rem, 1.65vw);
