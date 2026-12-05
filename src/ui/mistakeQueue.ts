@@ -4,6 +4,7 @@ import { type Card } from "../game/Card";
 import { CribRole } from "../game/expectedCribPoints";
 import type { TableIdentity } from "../game/tableIdentity";
 import { isAdmittedMistake } from "./recordedAdmission";
+import { isTimedOptimalDecision } from "./decisionTime";
 import { parseHandKey } from "./handKey";
 
 export { SUCCESSES_FOR_MASTERY } from "./practiceLedger";
@@ -15,7 +16,8 @@ const FRACTION_TWO_THIRDS_NUMERATOR = 2;
 const FRACTION_TWO_THIRDS_DENOMINATOR = 3;
 const FRACTION_TWO_THIRDS =
   FRACTION_TWO_THIRDS_NUMERATOR / FRACTION_TWO_THIRDS_DENOMINATOR;
-export type MistakeQueueSortOrder = "highestLoss" | "mostRecent" | "priority";
+export type MistakeQueueSortOrder =
+  "highestLoss" | "longestTime" | "mostRecent" | "priority";
 
 export type MistakeQueueStatusFilter = "active" | "all" | "mastered";
 
@@ -36,7 +38,9 @@ export interface MistakeQueueItem {
   readonly cards: readonly Card[];
   readonly consecutiveSuccesses: number;
   readonly cribRole: CribRole;
+  readonly decisionActiveMs?: number;
   readonly handKey: string;
+  readonly isBestChoice?: boolean;
   readonly isMastered: boolean;
   readonly lastAttemptAt: number;
   readonly lossIfWrong: number;
@@ -122,6 +126,8 @@ export const computePriority = (lossIfWrong: number, pWrong: number): number =>
 interface HandAggregate {
   tableIdentity: TableIdentity | null;
   discardKey: string | null;
+  decisionActiveMs: number | undefined;
+  isMistake: boolean;
   expectedPointsLoss: number;
   handKey: string;
   oppositeRoleExpectedPointsLoss: number | null;
@@ -155,23 +161,32 @@ interface HandAggregate {
  */
 const aggregateMistakeRecords = (
   records: readonly DiscardDecisionRecord[],
+  includeTimedOptimal: boolean,
 ): Map<string, HandAggregate> => {
   const map = new Map<string, HandAggregate>();
 
   for (const record of records) {
-    if (isAdmittedMistake(record)) {
+    const isMistake = isAdmittedMistake(record);
+    if (isMistake || (includeTimedOptimal && isTimedOptimalDecision(record))) {
       const existing = map.get(record.handKey);
       const recencyAt = record.recencyAt ?? record.at;
       const originalAt = existing
         ? Math.min(existing.originalAt, record.at)
         : record.at;
+      const replacesExisting =
+        !existing ||
+        (isMistake === existing.isMistake
+          ? recencyAt >= existing.recencyAt
+          : isMistake);
       map.set(
         record.handKey,
-        !existing || recencyAt >= existing.recencyAt
+        replacesExisting
           ? {
+              decisionActiveMs: record.decisionActiveMs,
               discardKey: record.discardKey,
               expectedPointsLoss: record.expectedPointsLoss,
               handKey: record.handKey,
+              isMistake,
               oppositeRoleExpectedPointsLoss:
                 record.oppositeRoleExpectedPointsLoss ?? null,
               originalAt,
@@ -202,12 +217,13 @@ const createCandidateQueueItem = ({
   const consecutiveSuccesses = practice?.consecutiveSuccesses ?? 0;
   const isMastered = consecutiveSuccesses >= SUCCESSES_FOR_MASTERY;
   const attempts = (practice?.attempts ?? 0) + 1;
-  const wrong = (practice?.wrong ?? 0) + 1;
+  const wrong = (practice?.wrong ?? 0) + Number(aggregate.isMistake);
   const pWrong = wrong / attempts;
 
   const totalWrongLoss =
-    (practice?.totalWrongLoss ?? 0) + aggregate.expectedPointsLoss;
-  const lossIfWrong = totalWrongLoss / wrong;
+    (practice?.totalWrongLoss ?? 0) +
+    (aggregate.isMistake ? aggregate.expectedPointsLoss : 0);
+  const lossIfWrong = wrong === 0 ? 0 : totalWrongLoss / wrong;
   const priority = computePriority(lossIfWrong, pWrong);
   const lastAttemptAt = practice
     ? Math.max(practice.lastAttemptAt, aggregate.recencyAt)
@@ -218,8 +234,12 @@ const createCandidateQueueItem = ({
     cards,
     consecutiveSuccesses,
     cribRole,
+    ...(typeof aggregate.decisionActiveMs === "number"
+      ? { decisionActiveMs: aggregate.decisionActiveMs }
+      : {}),
     handKey: aggregate.handKey,
     isMastered,
+    isMistake: aggregate.isMistake,
     lastAttemptAt,
     lossIfWrong,
     originalDecisionAt: aggregate.originalAt,
@@ -235,8 +255,12 @@ const createCandidateQueueItem = ({
 
 export const buildMistakeQueue = (
   tally: StoredTally,
+  includeTimedOptimal = false,
 ): readonly MistakeQueueItem[] => {
-  const mistakeMap = aggregateMistakeRecords(tally.records);
+  const mistakeMap = aggregateMistakeRecords(
+    tally.records,
+    includeTimedOptimal,
+  );
   if (mistakeMap.size === 0) {
     return [];
   }
@@ -261,12 +285,17 @@ export const buildMistakeQueue = (
     }
   }
 
-  const losses = candidateItems.map((item) => item.lossIfWrong);
+  const losses = candidateItems.flatMap((item) =>
+    item.isMistake ? [item.lossIfWrong] : [],
+  );
   const thresholds = computeLossQuantileThresholds(losses);
 
-  return candidateItems.map((item) => ({
+  return candidateItems.map(({ isMistake, ...item }) => ({
     ...item,
-    lossQuantile: classifyLossQuantile(item.lossIfWrong, thresholds),
+    ...(isMistake ? {} : { isBestChoice: true }),
+    lossQuantile: isMistake
+      ? classifyLossQuantile(item.lossIfWrong, thresholds)
+      : null,
   }));
 };
 
@@ -307,6 +336,8 @@ export const filterMistakeQueue = (
   });
 };
 
+const UNKNOWN_DECISION_TIME = -1;
+
 const getSortDeltas = (
   firstItem: MistakeQueueItem,
   secondItem: MistakeQueueItem,
@@ -325,7 +356,11 @@ const getSortDeltas = (
     };
   }
   return {
-    primaryDelta: secondItem.lastAttemptAt - firstItem.lastAttemptAt,
+    primaryDelta:
+      sortOrder === "longestTime"
+        ? (secondItem.decisionActiveMs ?? UNKNOWN_DECISION_TIME) -
+          (firstItem.decisionActiveMs ?? UNKNOWN_DECISION_TIME)
+        : secondItem.lastAttemptAt - firstItem.lastAttemptAt,
     secondaryDelta: secondItem.priority - firstItem.priority,
   };
 };

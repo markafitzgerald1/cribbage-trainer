@@ -22,6 +22,7 @@ export interface DiscardDecisionRecord {
   readonly recordedAdmission?: RecordedAdmission | null;
   readonly at: number;
   readonly cribRole: CribRole;
+  readonly decisionActiveMs?: number;
   // Serialized in deal order; null on records from versions before 3.
   readonly discardKey: string | null;
   // Cards and role; collapses re-renders from Back/Forward/sorts/reloads.
@@ -62,6 +63,7 @@ const STORED_SORT_ORDERS: readonly string[] =
 interface MaybeDecisionRecord {
   readonly at?: unknown;
   readonly cribRole?: unknown;
+  readonly decisionActiveMs?: unknown;
   readonly discardKey?: unknown;
   readonly handKey?: unknown;
   readonly expectedPointsLoss?: unknown;
@@ -154,8 +156,11 @@ export const normalizeStoredRecords = (
     if (isStoredDecisionRecord(record)) {
       const previousRecencyAt =
         normalized[normalized.length - 1]?.recencyAt ?? record.at - 1;
+      const { decisionActiveMs, ...decision } =
+        withoutUnreadableReference(record);
       normalized.push({
-        ...withoutUnreadableReference(record),
+        ...decision,
+        ...(isFiniteNonNegative(decisionActiveMs) ? { decisionActiveMs } : {}),
         // Absent in a record written before version 3, or invalid, permanently null.
         discardKey: normalizeDiscardKey(record.discardKey),
         recencyAt: Math.max(

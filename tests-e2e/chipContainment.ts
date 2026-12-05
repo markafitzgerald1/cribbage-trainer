@@ -66,15 +66,14 @@ export const expectChipsFullyVisible = async (
 /*
  * Only for groups whose wrapping would be a regression. Loss severity and the
  * trend dialog's groups wrap on purpose, so they use the containment helper
- * alone; Sort by is held on one row by the portrait sizing caps, and a wrap
- * there means those caps have slipped. Containment cannot see that, since
- * wrapped chips are still fully inside their group.
+ * alone. The original three mistake-queue sort chips share one row. The
+ * time-sort chip can wrap while all four remain fully visible.
  */
-export const expectChipsShareARow = async (group: Locator) => {
+export const expectChipsShareARow = async (group: Locator, count: number) => {
   const tops = await Promise.all(
-    (await group.locator("label").all()).map(
-      async (chip) => (await boxOf(chip)).top,
-    ),
+    (await group.locator("label").all())
+      .slice(0, count)
+      .map(async (chip) => (await boxOf(chip)).top),
   );
 
   expect(Math.max(...tops) - Math.min(...tops)).toBeLessThan(

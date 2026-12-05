@@ -11,12 +11,14 @@ import {
   type ReportAnalysisRendered,
   useDiscardTally,
 } from "./useDiscardTally";
+import { useCallback, useState } from "react";
 import type { CribRole } from "../game/expectedCribPoints";
 import type { DealtCard } from "../game/DealtCard";
 import type { DiscardTallySummary } from "../ui/discardTally";
 import type { SortOrder } from "../ui/SortOrder";
 import type { UncountedReason } from "./uncountedReason";
-import { useCallback } from "react";
+import { discardIsComplete } from "../game/discardIsComplete";
+import { useDecisionTime } from "./useDecisionTime";
 // Extends rather than restates the telemetry surface, so a change there cannot leave this one describing a shape that no longer exists.
 /*
  * The telemetry surface, plus what the tally needs on top of it. Replacing a
@@ -72,6 +74,7 @@ export interface AnalysisReporting extends Omit<
   "reportAnalysisRendered" | "reportHandReplaced" | "reportHistoryNavigation"
 > {
   readonly completionSortOrder: SortOrder | null;
+  readonly decisionActiveMs: number | null;
   readonly reportAnalysisRendered: ReportAnalysisRendered;
   readonly reportHandReplaced: ReportHandReplaced;
   readonly reportHistoryNavigation: ReportHistoryNavigation;
@@ -101,10 +104,19 @@ export const useAnalysisReporting = (
     wasDeepLinked,
   } = props;
   const { currentHandScope } = telemetry;
+  const { handId: boardHandId } = currentHandScope();
+  const [timedHandId, setTimedHandId] = useState(
+    wasDeepLinked || discardIsComplete(dealtCards) ? null : boardHandId,
+  );
+  const [decisionActiveMs, setDecisionActiveMs] = useState(
+    restoredCompletion?.decisionActiveMs ?? null,
+  );
+  const stopDecisionTime = useDecisionTime(timedHandId);
   const tally = useDiscardTally({
     cribRole,
     dealtCards,
-    handId: currentHandScope().handId,
+    decisionActiveMs,
+    handId: boardHandId,
     initialCompletionSortOrder: restoredCompletion?.completionSortOrder ?? null,
     isResumedOwnHand,
     isSeededSession,
@@ -113,6 +125,7 @@ export const useAnalysisReporting = (
   });
   const {
     reportAnalysisRendered: reportAnalysisToTelemetry,
+    reportCardToggled: reportToggleToTelemetry,
     reportHandReplaced: reportHandToTelemetry,
     reportHistoryNavigation: reportHistoryNavigationToTelemetry,
   } = telemetry;
@@ -134,6 +147,18 @@ export const useAnalysisReporting = (
     [addAnalysisToTally, reportAnalysisToTelemetry],
   );
 
+  const reportCardToggled: DiscardTelemetry["reportCardToggled"] = useCallback(
+    (cards, kept) => {
+      const elapsed = discardIsComplete(cards) ? stopDecisionTime() : null;
+      if (elapsed !== null) {
+        setTimedHandId(null);
+      }
+      setDecisionActiveMs(elapsed);
+      reportToggleToTelemetry(cards, kept);
+    },
+    [reportToggleToTelemetry, stopDecisionTime],
+  );
+
   // Both reports hand the tally telemetry's scope as it stands after telemetry has handled the transition, since that fresh scope is what Trainer stamps onto the history entry.
   const reportHandReplaced: ReportHandReplaced = useCallback(
     (cards, cause, role) => {
@@ -141,9 +166,12 @@ export const useAnalysisReporting = (
       // Telemetry's hand sources stay deal and manual: a drill load is a manual replacement there, and only the tally's note tells the two apart.
       const telemetryCause = cause === "drill" ? "manual" : cause;
       reportHandToTelemetry(cards, telemetryCause);
+      const { handId } = currentHandScope();
+      setTimedHandId(handId);
+      setDecisionActiveMs(null);
       reportHandOrigin(cards, telemetryCause, {
         cribRole: role,
-        handId: currentHandScope().handId,
+        handId,
         isDrillLoad: cause === "drill",
       });
     },
@@ -157,6 +185,12 @@ export const useAnalysisReporting = (
 
   const reportHistoryNavigation: ReportHistoryNavigation = useCallback(
     (cards, entry, role) => {
+      if (entry.handScope?.handId !== currentHandScope().handId) {
+        setTimedHandId(null);
+      }
+      setDecisionActiveMs(
+        discardIsComplete(cards) ? entry.decisionActiveMs : null,
+      );
       reportHistoryNavigationToTelemetry(
         cards,
         entry.handScope,
@@ -175,7 +209,9 @@ export const useAnalysisReporting = (
   return {
     ...telemetry,
     completionSortOrder,
+    decisionActiveMs,
     reportAnalysisRendered,
+    reportCardToggled,
     reportHandReplaced,
     reportHistoryNavigation,
     tallySummary,

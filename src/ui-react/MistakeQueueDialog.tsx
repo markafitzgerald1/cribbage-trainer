@@ -35,6 +35,7 @@ const SORT_OPTIONS: readonly DialogFilterOption<MistakeQueueSortOrder>[] = [
   { label: "Priority", value: "priority" },
   { label: "Highest loss", value: "highestLoss" },
   { label: "Most recent", value: "mostRecent" },
+  { label: "Longest time", value: "longestTime" },
 ];
 
 const STATUS_OPTIONS: readonly DialogFilterOption<MistakeQueueStatusFilter>[] =
@@ -116,7 +117,7 @@ function renderEmptyState(options: {
     );
   }
 
-  let message = "No mistake hands match the selected filters.";
+  let message = "No hands match the selected filters.";
   if (options.totalCount === 0) {
     message = options.hasLifetimeMistakes
       ? "All recorded mistake hands have aged out of the recent history window. Play more hands to add new mistakes to your practice queue."
@@ -147,12 +148,15 @@ interface MistakeQueueBaseData {
   readonly totalCount: number;
 }
 
-function buildMistakeQueueBaseData(tally: StoredTally): MistakeQueueBaseData {
-  const allItems = buildMistakeQueue(tally);
+function buildMistakeQueueBaseData(
+  tally: StoredTally,
+  byTime: boolean,
+): MistakeQueueBaseData {
+  const allItems = buildMistakeQueue(tally, byTime);
   const thresholds = computeLossQuantileThresholds(
     allItems.map((item) => item.lossIfWrong),
   );
-  const quantileOptions = buildQuantileOptions(thresholds);
+  const quantileOptions = byTime ? [] : buildQuantileOptions(thresholds);
   const totalCount = allItems.length;
   const activeCount = allItems.filter((item) => !item.isMastered).length;
   const masteredCount = allItems.filter((item) => item.isMastered).length;
@@ -242,10 +246,13 @@ export function MistakeQueueDialog({
     () => (show ? (tally ?? readTallyForDisplay()) : null),
     [show, tally],
   );
+  const byTime = filters.sort === "longestTime";
   const baseQueueData = useMemo(
     () =>
-      activeTally === null ? null : buildMistakeQueueBaseData(activeTally),
-    [activeTally],
+      activeTally === null
+        ? null
+        : buildMistakeQueueBaseData(activeTally, byTime),
+    [activeTally, byTime],
   );
   const derivedQueueData = useMemo(() => {
     if (baseQueueData === null) {
@@ -260,6 +267,7 @@ export function MistakeQueueDialog({
     });
     const sortedItems = sortMistakeQueue(filteredItems, filters.sort);
     const isAllMastered =
+      !byTime &&
       filters.status === "active" &&
       baseQueueData.totalCount > 0 &&
       baseQueueData.activeCount === 0;
@@ -270,6 +278,7 @@ export function MistakeQueueDialog({
     };
   }, [
     baseQueueData,
+    byTime,
     filters.quantile,
     filters.role,
     filters.sort,
@@ -310,7 +319,7 @@ export function MistakeQueueDialog({
           {onStartAutoDrill === null ? null : (
             <button
               className={classes.startDrillButton}
-              disabled={activeCount === 0}
+              disabled={byTime || activeCount === 0}
               onClick={onStartAutoDrill}
               type="button"
             >
@@ -326,15 +335,17 @@ export function MistakeQueueDialog({
           </button>
         </div>
         <p className={classes.subtitle}>
-          Hands where you previously discarded sub-optimally. Master a hand by
-          choosing the optimal discard {SUCCESSES_FOR_MASTERY} consecutive times
-          in practice.
+          Master a hand by choosing the optimal discard {SUCCESSES_FOR_MASTERY}{" "}
+          consecutive times in practice.
         </p>
 
         <DialogSummaryCards
           classes={classes}
           metrics={[
-            { label: "Total mistakes", value: totalCount },
+            {
+              label: "Total hands",
+              value: totalCount,
+            },
             { label: "Needs practice", value: activeCount },
             { label: "Mastered", value: masteredCount },
           ]}
@@ -379,6 +390,13 @@ export function MistakeQueueDialog({
             />
           )}
         </div>
+
+        {byTime ? (
+          <p className={classes.sortNote}>
+            Includes timed best choices as well as mistakes, slowest first.
+            Start drill is off for this sort.
+          </p>
+        ) : null}
 
         <div className={classes.itemsList}>
           {sortedItems.length === 0 ? (

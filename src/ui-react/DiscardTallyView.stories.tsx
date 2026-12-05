@@ -256,3 +256,18 @@ export const WithinNoiseInQualityTrend: StoryObj<typeof meta> = {
     await expect(await canvas.findByText("Within noise")).toBeVisible();
   },
 };
+
+export const MeasuredDecisionTime: StoryObj<typeof meta> = {
+  args: {
+    summary: discardTallySummary({
+      meanDecisionActiveMs: 8400,
+      todayDecisions: 1,
+      todayMeanDecisionActiveMs: 5200,
+    }),
+  },
+  play: async ({ canvas }) => {
+    await expect(canvas.getByText("Avg decision time")).toBeVisible();
+    await expect(canvas.getByText("5.2 s")).toBeVisible();
+    await expect(canvas.getByText("8.4 s")).toBeVisible();
+  },
+};
