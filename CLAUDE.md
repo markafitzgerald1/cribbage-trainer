@@ -149,7 +149,7 @@ own handling and that is where it lives.
 - This host's own rendering mismatch is what makes that workaround necessary
   here specifically, not just "being in a cloud session": glyph antialiasing
   on this host needs roughly 47,000px of slack against the configured
-  `maxDiffPixels` of 800, while a real 1%-card-width regression (`1.212em`
+  `maxDiffPixels` of 100, while a real 1%-card-width regression (`1.212em`
   to `1.2em`) peaks at 23,514px and a card-border thickening (`0.022em` to
   `0.03em`) at 4,171px — both would sit under a threshold raised to absorb
   this host's noise and stop being caught. Playwright's per-pixel
