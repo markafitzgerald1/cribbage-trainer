@@ -172,12 +172,12 @@ export function InteractiveHand({
             {uncountedNoteText(uncountedReason)}
           </p>
         ) : null}
+        {decisionActiveMs !== null && !practiceDrill ? (
+          <p className={classes.decisionTimeNote}>
+            Decided in {formatDecisionTime(decisionActiveMs)}
+          </p>
+        ) : null}
       </div>
-      {decisionActiveMs !== null && !practiceDrill ? (
-        <p className={classes.decisionTimeNote}>
-          Decided in {formatDecisionTime(decisionActiveMs)}
-        </p>
-      ) : null}
       {practiceDrill ? renderDrillPanel(practiceDrill, sortOrder) : null}
       {(showFreshHandNotice || showRestoredHandNotice) && !practiceDrill ? (
         <p

@@ -88,9 +88,12 @@ const openTimedDrill = () => {
   clickTrainerButton(/^Practice this$/u);
 };
 
+const toggleCard = (index: number) =>
+  fireEvent.click(screen.getAllByRole("checkbox")[index]!);
+
 const reviseDiscard = () => {
-  fireEvent.click(screen.getAllByRole("checkbox")[1]!);
-  fireEvent.click(screen.getAllByRole("checkbox")[2]!);
+  toggleCard(1);
+  toggleCard(2);
 };
 
 const sortByDealOrder = () =>
@@ -149,14 +152,31 @@ describe("discard fluency", () => {
     const beforeChoosing = decidedNote();
     board.setTime(4200);
     selectDiscard();
-    const decided = decidedNote();
-    reviseDiscard();
+    const decidedText = decidedNote();
+    const announced = screen
+      .getByText(/^Decided in/u)
+      .closest("[aria-live='polite']");
+    toggleCard(1);
+    const whileRevising = decidedNote();
+    toggleCard(2);
 
-    expect([beforeChoosing, decided, decidedNote()]).toStrictEqual([
-      null,
-      "Decided in 4.2 s",
-      null,
-    ]);
+    expect(announced).not.toBeNull();
+    expect([
+      beforeChoosing,
+      decidedText,
+      whileRevising,
+      decidedNote(),
+    ]).toStrictEqual([null, "Decided in 4.2 s", null, null]);
+  });
+
+  it("drops the time when another hand is dealt", () => {
+    const board = start(false);
+    board.setTime(4200);
+    selectDiscard();
+    const decided = decidedNote();
+    clickTrainerButton(/^Deal$/u);
+
+    expect([decided, decidedNote()]).toStrictEqual(["Decided in 4.2 s", null]);
   });
 
   it("keeps this hand's time off the board during a practice drill", () => {
