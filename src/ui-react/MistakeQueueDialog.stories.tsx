@@ -1,6 +1,10 @@
 /* jscpd:ignore-start */
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import {
+  RECORDED_MISTAKE,
+  RECORDED_OPTIMAL,
+} from "./discardTallyNoise.test.common";
+import {
   clickStoryButtonExpectingCall,
   expectStoryTextVisible,
   playStoryEscape,
@@ -102,5 +106,27 @@ export const StartDrillFromCard: QueueStory = {
       "Start drill",
       args.onStartAutoDrill,
     );
+  },
+};
+
+export const BrowseByDecisionTime: QueueStory = {
+  args: {
+    tally: {
+      ...sampleTally,
+      records: [
+        { ...RECORDED_OPTIMAL, decisionActiveMs: 12600 },
+        { ...RECORDED_MISTAKE, decisionActiveMs: 0 },
+      ],
+    },
+  },
+  play: async ({ canvas, canvasElement }) => {
+    await expect(canvas.queryByText("Decision time: 12.6 s")).toBeNull();
+
+    await selectStoryRadioOption(canvasElement, "Longest time");
+
+    await expect(
+      canvas.getAllByText(/^Decision time/u).map((badge) => badge.textContent),
+    ).toStrictEqual(["Decision time: 12.6 s", "Decision time: 0.0 s"]);
+    await expect(canvas.getAllByText("Best choice")).toHaveLength(1);
   },
 };

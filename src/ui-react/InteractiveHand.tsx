@@ -39,6 +39,7 @@ const renderDrillPanel = (
     onLocateEarlierChoice,
     onNextHand,
     phase,
+    recordedDecisionActiveMs,
     verdict,
   }: InteractiveHandDrill,
   sortOrder: SortOrder,
@@ -51,6 +52,7 @@ const renderDrillPanel = (
     onLocateEarlierChoice={onLocateEarlierChoice}
     onNextHand={onNextHand}
     phase={phase}
+    recordedDecisionActiveMs={recordedDecisionActiveMs}
     sortOrder={sortOrder}
     verdict={verdict}
   />
