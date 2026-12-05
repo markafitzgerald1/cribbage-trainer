@@ -7,6 +7,7 @@ import {
   type AnalyticsChoice,
   hasCurrentAnalysisSortConsent,
   hasCurrentDecisionTimeConsent,
+  hasCurrentDiscardCardsConsent,
   hasCurrentDiscardSortOrderConsent,
   hasCurrentTrainingConsent,
 } from "./analyticsConsent";
@@ -56,7 +57,7 @@ type TrainingEventParams = {
   >;
 };
 
-// Payloads stay card-free, including when a control also updates URL state.
+// Payloads stay card-free, including when a control also updates URL state, apart from the two discard_scored card fields behind their own opt-in.
 interface TrainerEventParamsByName extends TrainingEventParams {
   readonly analysis_shown: {
     readonly analysisIndex: number;
@@ -84,6 +85,8 @@ interface TrainerEventParamsByName extends TrainingEventParams {
     readonly decisionActiveMs?: number;
     readonly cribRole: CribRole;
     readonly dealNonce: string;
+    readonly dealtCards?: string;
+    readonly discardedCards?: string;
     readonly generatedFromSeed: boolean;
     // Where the hand itself came from, which `source` does not say: a typed-in hand reaches its first discard as an ordinary interactive one, and only this separates practice from population play.
     readonly handStartSource: HandStartSource;
@@ -199,7 +202,9 @@ const eventParamKeys = [
       "analysisIndex",
       "cribRole",
       "dealNonce",
+      "dealtCards",
       "decisionActiveMs",
+      "discardedCards",
       "expectedPointsLoss",
       "generatedFromSeed",
       "handStartSource",
@@ -226,6 +231,8 @@ type GatedParamEntry = {
 const gatedParams = [
   ["discard_scored", "sortOrder", hasCurrentDiscardSortOrderConsent],
   ["discard_scored", "decisionActiveMs", hasCurrentDecisionTimeConsent],
+  ["discard_scored", "dealtCards", hasCurrentDiscardCardsConsent],
+  ["discard_scored", "discardedCards", hasCurrentDiscardCardsConsent],
   [
     "discard_scored",
     "oppositeRoleExpectedPointsLoss",
