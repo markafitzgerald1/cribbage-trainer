@@ -13,7 +13,7 @@ const testTimeoutMs = 60_000;
 export default defineConfig({
   expect: {
     toHaveScreenshot: {
-      // Anything under this limit passes CI and survives a snapshot update.
+      // A change under this limit passes CI, and a plain update keeps the file.
       // A reworded badge changes only a few hundred pixels.
       maxDiffPixels: 100,
     },

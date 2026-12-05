@@ -155,11 +155,12 @@ baselines so CI agrees with what was generated locally.
     `git status` actually shows changed `tests-e2e` images) before assuming the
     regeneration took effect.
   - `maxDiffPixels` (`playwright.config.ts`) is 100. On a CI run at a limit of
-    zero (trainer #1047, 2026-12-05), 52 of 60 baselines generated on arm64
-    matched CI's amd64 exactly, two differed by 2 and 3 pixels, and the other
-    six held outdated content. That is one run, not a bound on the noise.
-    Do not raise the limit to make a shot pass without reading its diff: at
-    800, a reworded badge (about 420 pixels) passed CI for ten days.
+    zero (trainer #1047, 2026-12-05), Playwright's comparator counted no
+    differing pixels on CI's amd64 for 52 of 60 baselines generated on arm64,
+    and 2 and 3 pixels for two more; the other six held outdated content. That
+    is one run, not a bound on the noise. Do not raise the limit to make a
+    shot pass without reading its diff: at 800, a reworded badge (about 420
+    pixels) passed CI for ten days.
   - A plain `--update-snapshots` rewrites only baselines that differ beyond
     the limit, so a change under it leaves the old image in place with no
     message. One regeneration after #986 rewrote four landscape cards (883
