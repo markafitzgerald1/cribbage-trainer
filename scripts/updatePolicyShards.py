@@ -196,7 +196,7 @@ def update(output=OUTPUT, pin_path=PIN):
 
 
 def shared_preview_url(index_digest):
-    url = f"{PRODUCTION_URL}/{TAG}/{index_digest}/"
+    url = f"{PRODUCTION_URL}{policy_path(index_digest)}"
     try:
         check_digest(download(url + INDEX_NAME), index_digest, INDEX_NAME)
     except (HTTPException, OSError, ValueError):
@@ -204,13 +204,53 @@ def shared_preview_url(index_digest):
     return urlsplit(url).path
 
 
-def install_pinned(output=OUTPUT, pin_path=PIN, preview=False):
+def policy_path(index_digest):
+    return f"/{TAG}/{index_digest}/"
+
+
+def read_pin(pin_path):
     try:
         pin = json.loads(pin_path.read_text(encoding="utf-8"))
     except FileNotFoundError:
+        return None
+    validate_pin(pin)
+    return pin
+
+
+def verify_preview(checkout, preview):
+    if preview.is_absolute() or ".." in preview.parts:
+        raise ValueError(
+            "Preview directory must be relative to the Pages checkout without parent segments"
+        )
+    pin = read_pin(PIN)
+    if pin is None:
+        return
+    index_digest = pin["index_sha256"]
+    shared_url = environ.get("VITE_POLICY_SHARDS_URL")
+    checkout = checkout.resolve()
+    served_root = checkout / preview
+    if shared_url is not None:
+        expected_url = urlsplit(PRODUCTION_URL).path + policy_path(index_digest)
+        if shared_url != expected_url:
+            raise ValueError(f"Expected shared policy URL {expected_url}, got {shared_url!r}")
+        served_root = checkout
+    target = served_root / TAG / index_digest
+
+    def read_file(name):
+        file = target / name
+        if file.resolve() != file or not file.is_file():
+            raise ValueError(f"Missing regular policy file: {file.relative_to(checkout)}")
+        return file.read_bytes()
+
+    names = (file.relative_to(target).as_posix() for file in target.rglob("*") if not file.is_dir())
+    verified_files(read_file, names, index_digest)
+
+
+def install_pinned(output=OUTPUT, pin_path=PIN, preview=False):
+    pin = read_pin(pin_path)
+    if pin is None:
         print("No pegging policy pin; skipping shard install")
         return
-    validate_pin(pin)
     if preview and (url := shared_preview_url(pin["index_sha256"])):
         with Path(environ["GITHUB_ENV"]).open("a", encoding="utf-8") as destination:
             destination.write(f"VITE_POLICY_SHARDS_URL={url}\n")
@@ -224,5 +264,12 @@ if __name__ == "__main__":
         update()
     elif argv[1:] in (["--pinned"], ["--pinned", "--preview"]):
         install_pinned(preview="--preview" in argv)
+    elif len(argv) == 4 and argv[1] == "--verify-preview":
+        try:
+            verify_preview(Path(argv[2]), Path(argv[3]))
+        except (OSError, ValueError, KeyError, TypeError) as error:
+            raise SystemExit(f"Refusing to publish preview: {error}") from error
     else:
-        raise SystemExit("Usage: updatePolicyShards.py [--pinned [--preview]]")
+        raise SystemExit(
+            "Usage: updatePolicyShards.py [--pinned [--preview] | --verify-preview CHECKOUT PR_DIR]"
+        )

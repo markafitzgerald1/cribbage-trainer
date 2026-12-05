@@ -16,7 +16,7 @@ from zipfile import ZipFile
 
 from updatePolicyShards import (
     HTTPSRedirectHandler, PIN, PRODUCTION_URL, RELEASE_URL, STAGING_PREFIX, TAG,
-    download, install_pinned, update, validate_pin,
+    download, install_pinned, update, validate_pin, verify_preview,
 )
 
 PONE = "pone/A_2_3_4.bin.gz"
@@ -409,6 +409,21 @@ class PolicyUpdaterTest(unittest.TestCase):
                         ])
                     self.assertFalse(env_file.exists())
                     self.assertEqual((self.target / DEALER).read_bytes(), SHARDS[DEALER])
+
+    def test_preview_verification_rejects_paths_outside_the_checkout(self):
+        index, archive = fixture()
+        self.write_pin(index, archive)
+        checkout = self.root / "pages-content"
+        checkout.mkdir()
+        outside = self.root.resolve() / "outside"
+        with patch("updatePolicyShards.download", return_value=archive):
+            install_pinned(outside / TAG, self.pin)
+
+        with patch("updatePolicyShards.PIN", self.pin), patch.dict(environ, clear=True):
+            for preview in (outside, Path("../outside")):
+                with self.subTest(preview=preview):
+                    with self.assertRaisesRegex(ValueError, "relative to the Pages checkout"):
+                        verify_preview(checkout, preview)
 
 
 if __name__ == "__main__":
