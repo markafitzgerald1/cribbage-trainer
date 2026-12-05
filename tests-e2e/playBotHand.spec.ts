@@ -152,7 +152,7 @@ const trainerDeal = (page: Page) => {
   return [params.get("hand"), params.get("role")];
 };
 
-test("playing and reloading before returning to a seeded trainer preserves its first two deals", async ({
+test("reloading and playing before returning to a seeded trainer preserves its first two deals", async ({
   page,
 }) => {
   await page.goto(`${trainerPath}?seed=${seed}`);
@@ -163,10 +163,11 @@ test("playing and reloading before returning to a seeded trainer preserves its f
   const second = trainerDeal(page);
 
   await page.goto(playPath);
-  await dealButton(page).click();
-  await expect(page.getByRole("group", { name: "Your deal" })).toBeVisible();
   await reloadPlayScreen(page);
   await expect(page).toHaveURL(playPath);
+  // Dealing after the reload keeps any draw by Play in the generator under test.
+  await dealButton(page).click();
+  await expect(page.getByRole("group", { name: "Your deal" })).toBeVisible();
   await backToTrainer(page).press("Enter");
   await expect(trainerHeading(page)).toBeFocused();
   expect(trainerDeal(page)).toEqual(first);
