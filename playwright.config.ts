@@ -15,7 +15,7 @@ export default defineConfig({
     toHaveScreenshot: {
       // This threshold sits above the arm64-dev/amd64-CI antialiasing floor.
       // Text ghosting through a translucent modal set that floor near 635px.
-      maxDiffPixels: 800,
+      maxDiffPixels: 0,
     },
   },
   forbidOnly: isContinuousIntegration,
