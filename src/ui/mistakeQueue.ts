@@ -40,6 +40,7 @@ export interface MistakeQueueItem {
   readonly cribRole: CribRole;
   readonly decisionActiveMs?: number;
   readonly handKey: string;
+  readonly isBestChoice?: boolean;
   readonly isMastered: boolean;
   readonly lastAttemptAt: number;
   readonly lossIfWrong: number;
@@ -291,6 +292,7 @@ export const buildMistakeQueue = (
 
   return candidateItems.map(({ isMistake, ...item }) => ({
     ...item,
+    ...(isMistake ? {} : { isBestChoice: true }),
     lossQuantile: isMistake
       ? classifyLossQuantile(item.lossIfWrong, thresholds)
       : null,

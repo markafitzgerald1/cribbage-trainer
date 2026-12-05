@@ -391,6 +391,13 @@ export function MistakeQueueDialog({
           )}
         </div>
 
+        {byTime ? (
+          <p className={classes.sortNote}>
+            Includes slow best choices as well as mistakes. Pick hands one at a
+            time: the automatic drill is off for this sort.
+          </p>
+        ) : null}
+
         <div className={classes.itemsList}>
           {sortedItems.length === 0 ? (
             renderEmptyState({

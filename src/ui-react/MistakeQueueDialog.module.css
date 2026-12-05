@@ -38,6 +38,7 @@
   padding-top: var(--spacing);
 }
 
+.sort-note,
 .subtitle {
   color: #a8d5af;
   font-size: 0.85rem;

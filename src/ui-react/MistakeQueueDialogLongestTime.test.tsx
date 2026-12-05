@@ -1,20 +1,31 @@
 import "@testing-library/jest-dom";
 import "@testing-library/jest-dom/jest-globals";
 import {
+  MistakeQueueDialog,
+  type MistakeQueueDialogProps,
+} from "./MistakeQueueDialog";
+import {
   createAllMasteredTally,
   createSampleMistakeTally,
 } from "./MistakeQueueDialog.test.common";
+import {
+  createMockTally,
+  createTestMistakeRecord,
+} from "../ui/mistakeQueue.test.common";
 import { describe, expect, it, jest } from "@jest/globals";
-import { MistakeQueueDialog } from "./MistakeQueueDialog";
-import type { StoredTally } from "../ui/discardTally";
 import { render } from "@testing-library/react";
 import { setAnalysisTables } from "./Trainer.test.common";
 
-const renderByTime = (tally: StoredTally) => {
+const SORT_NOTE = /^Includes slow best choices/u;
+
+const renderByTime = (
+  tally: MistakeQueueDialogProps["tally"],
+  initialSortOrder: MistakeQueueDialogProps["initialSortOrder"] = "longestTime",
+) => {
   setAnalysisTables();
   return render(
     <MistakeQueueDialog
-      initialSortOrder="longestTime"
+      initialSortOrder={initialSortOrder}
       initialStatusFilter="active"
       onClose={jest.fn()}
       onStartAutoDrill={jest.fn()}
@@ -30,6 +41,38 @@ describe("mistake queue sorted by longest time", () => {
 
     expect(queryByRole("group", { name: "Loss severity" })).toBeNull();
     expect(getByRole("button", { name: "Start drill" })).toBeDisabled();
+  });
+
+  it("labels only the slow best choice and says the sort includes them", () => {
+    const { getAllByText, getByText } = renderByTime(
+      createMockTally({
+        records: [
+          createTestMistakeRecord({ decisionActiveMs: 1 }),
+          createTestMistakeRecord({
+            decisionActiveMs: 2,
+            expectedPointsLoss: 0,
+            handKey: "QS,2C,3C,4C,5C,6C|Pone",
+            isOptimal: true,
+          }),
+        ],
+      }),
+    );
+
+    expect(getByText(SORT_NOTE)).toBeInTheDocument();
+    expect(getAllByText("Best choice")).toHaveLength(1);
+    expect(getAllByText("Best choice")[0]?.closest("div")).toHaveTextContent(
+      "Recorded cost: 0.00 points",
+    );
+  });
+
+  it("drops the note and the best choice under other sorts", () => {
+    const { queryByText } = renderByTime(
+      createSampleMistakeTally(),
+      "priority",
+    );
+
+    expect(queryByText(SORT_NOTE)).toBeNull();
+    expect(queryByText("Best choice")).toBeNull();
   });
 
   it("does not celebrate mastered mistakes", () => {
