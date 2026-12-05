@@ -728,17 +728,16 @@ they bind any PR that makes a claim about a phone or ships a guard.
   the practice drill out of that comparison, or it fails on shipped
   behavior instead of on the feature under test.
 
-- The private play entry opens from its URL flag. Trainer still initializes
-  and serializes its board while the lazy play screen is active. Returning
-  removes the flag in place so the same board, history entry and seeded
-  generator continue. The play seat, cards and starter use their own draws.
-  Check the next trainer Deal as well as the first board: an extra draw
-  during play leaves the first board intact and shifts the next deal.
-  URL normalization during play preserves any incoming ownership token.
-  Defer trainer telemetry and tally writes until the board is visible.
-  Writing ownership for a hidden deal can replace another tab's resume
-  marker. Test a rejected play module request separately from a failed
-  policy shard request. A module failure still needs a path back.
+- The private play entry leaves the URL and history state intact while play
+  is showing. Returning removes the flag in place and normalizes the trainer
+  URL. A reload must preserve an incoming ownership token and advance a
+  seed-only session to deal two after the player sees and leaves deal one.
+  Serializing before the trainer opens makes the hidden deal look shared on
+  reload and bypasses the initial seeded draws. The play seat, cards and
+  starter use their own draws. Mount the trainer on return so its initial
+  deal, sort capture, telemetry and tally start together. Test a rejected
+  play module request separately from a failed policy shard request. A module
+  failure still needs a path back.
 
 ## Lint gauntlet interplay (agent checklist)
 

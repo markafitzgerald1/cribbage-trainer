@@ -1,4 +1,4 @@
-import { type Page, expect, test } from "@playwright/test";
+import { type Locator, type Page, expect, test } from "@playwright/test";
 
 const trainerPath = "/cribbage-trainer/";
 const seed = "play-entry";
@@ -9,6 +9,8 @@ const playScreen = (page: Page) =>
   page.getByRole("region", { name: "Play a hand" });
 const trainerHeading = (page: Page) =>
   page.getByRole("heading", { name: "Cribbage Trainer" });
+const backToTrainer = (page: Page) =>
+  page.getByRole("button", { name: "Back to trainer" });
 const selectDiscards = async (page: Page) => {
   const cards = page
     .getByRole("group", { name: "Your deal" })
@@ -54,33 +56,60 @@ test("the default trainer has no play entry, chunk or shard requests", async ({
   expect(requests).toStrictEqual([]);
 });
 
-test("the trainer remains reachable after the play chunk fails", async ({
+const playTextColor = "rgb(238, 238, 238)";
+const playBackground = "rgb(16, 56, 27)";
+const failPlayChunkAfterLoading = (page: Page) =>
+  page.route(PLAY_CHUNK, async (route) => {
+    const status = page.getByRole("status");
+    try {
+      await expect(status).toContainText("Loading hand");
+      await expect.soft(status).toHaveCSS("color", playTextColor);
+      await expect.soft(status).toHaveCSS("background-color", playBackground);
+    } finally {
+      await route.abort();
+    }
+  });
+
+const expectPlayBackButtonStyle = async (back: Locator) => {
+  await expect.soft(back).toHaveCSS("min-block-size", "44px");
+  await expect.soft(back).toHaveCSS("border-top-color", "rgb(114, 213, 114)");
+  await expect.soft(back).toHaveCSS("outline-color", "rgb(222, 248, 226)");
+  await expect.soft(back).toHaveCSS("outline-style", "solid");
+  await expect.soft(back).toHaveCSS("outline-width", "2px");
+  await expect.soft(back).toHaveCSS("outline-offset", "2px");
+};
+
+test("play loading and chunk failure use the play palette and allow a keyboard return", async ({
   page,
 }) => {
   const requests = watchPlayRequests(page);
-  await page.route(PLAY_CHUNK, (route) => route.abort());
-  await page.goto(playPath);
+  await failPlayChunkAfterLoading(page);
+  await page.goto(playPath, { waitUntil: "commit" });
 
-  await expect(page.getByRole("alert")).toHaveText("Play is unavailable.");
+  const alert = page.getByRole("alert");
+  await expect(alert).toHaveText("Play is unavailable.");
+  await expect.soft(alert).toHaveCSS("color", playTextColor);
+  await expect
+    .soft(alert.locator(".."))
+    .toHaveCSS("background-color", playBackground);
   expect(requests.some((url) => PLAY_CHUNK.test(url))).toBe(true);
-  await page.getByRole("button", { name: "Back to trainer" }).press("Enter");
+  const back = backToTrainer(page);
+  await page.keyboard.press("Tab");
+  await expect(back).toBeFocused();
+  await expectPlayBackButtonStyle(back);
+  await back.press("Enter");
   await expect(trainerHeading(page)).toBeFocused();
   await expect(page).toHaveURL(/[?&]seed=play-entry(?:&|$)/u);
   await expect(page).not.toHaveURL(/[?&]play=/u);
 });
 
-const openReloadedPlayScreen = async (page: Page) => {
-  await page.goto(playPath);
-  await expect(playScreen(page)).toBeVisible();
-  await expect(page).toHaveURL(/[?&]hand=/u);
-  await expect(page).toHaveURL(/[?&]play=1(?:&|$)/u);
+const reloadPlayScreen = async (page: Page) => {
   await page.reload();
   await expect(playScreen(page)).toBeVisible();
+  await expect(page).toHaveURL(/[?&]play=1(?:&|$)/u);
 };
 
-test("the URL flag survives normalization and reload, then a failed shard can be retried", async ({
-  page,
-}) => {
+test("a failed shard can be retried after reloading play", async ({ page }) => {
   const requests = watchPlayRequests(page);
   let failFirstRequest = true;
   await page.route("**/pegging-policy-shards/**/*.bin.gz", async (route) => {
@@ -92,7 +121,9 @@ test("the URL flag survives normalization and reload, then a failed shard can be
     await route.fulfill({ body: OPENING_SHARD });
   });
 
-  await openReloadedPlayScreen(page);
+  await page.goto(playPath);
+  await expect(playScreen(page)).toBeVisible();
+  await reloadPlayScreen(page);
   await page.evaluate(() => {
     Math.random = () => 0;
   });
@@ -121,7 +152,7 @@ const trainerDeal = (page: Page) => {
   return [params.get("hand"), params.get("role")];
 };
 
-test("playing before returning to a seeded trainer preserves its first two deals", async ({
+test("playing and reloading before returning to a seeded trainer preserves its first two deals", async ({
   page,
 }) => {
   await page.goto(`${trainerPath}?seed=${seed}`);
@@ -134,10 +165,44 @@ test("playing before returning to a seeded trainer preserves its first two deals
   await page.goto(playPath);
   await dealButton(page).click();
   await expect(page.getByRole("group", { name: "Your deal" })).toBeVisible();
-  await page.getByRole("button", { name: "Back to trainer" }).press("Enter");
+  await reloadPlayScreen(page);
+  await expect(page).toHaveURL(playPath);
+  await backToTrainer(page).press("Enter");
   await expect(trainerHeading(page)).toBeFocused();
   expect(trainerDeal(page)).toEqual(first);
 
   await dealButton(page).click();
   await expect.poll(() => trainerDeal(page)).toEqual(second);
+});
+
+test("reloading unseeded play opens a counted trainer deal on return", async ({
+  page,
+}) => {
+  await page.goto(`${trainerPath}?play=1`);
+  await expect(playScreen(page)).toBeVisible();
+  await reloadPlayScreen(page);
+  await expect(page).toHaveURL(`${trainerPath}?play=1`);
+  await backToTrainer(page).click();
+
+  await expect(trainerHeading(page)).toBeFocused();
+  await expect(page).toHaveURL(/[?&]own=[^&]+/u);
+  await expect(page).not.toHaveURL(/[?&]play=/u);
+});
+
+test("reloading play from the player's own hand preserves the original trainer URL", async ({
+  page,
+}) => {
+  await page.goto(trainerPath);
+  await expect(page).toHaveURL(/[?&]own=[^&]+/u);
+  const ownHandUrl = page.url();
+  const ownPlayUrl = `${ownHandUrl}&play=1`;
+
+  await page.goto(ownPlayUrl);
+  await expect(playScreen(page)).toBeVisible();
+  await reloadPlayScreen(page);
+  await expect(page).toHaveURL(ownPlayUrl);
+  await backToTrainer(page).click();
+
+  await expect(trainerHeading(page)).toBeFocused();
+  await expect(page).toHaveURL(ownHandUrl);
 });

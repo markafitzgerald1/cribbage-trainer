@@ -22,6 +22,7 @@ import {
 import { CARDS_PER_DEALT_HAND } from "../game/facts";
 import { type ExpectedCribPointsTable } from "../game/expectedCribPoints";
 import { type ExpectedPlayPointsTable } from "../game/expectedPlayPoints";
+import { TrainerEntry } from "./TrainerEntry";
 import type { TrainerEventName } from "../ui/trackEvent";
 import { clearDiscardTally } from "../ui/discardTally";
 import expectedCribPointsTableData from "../game/expectedCribPointsTable.json";
@@ -143,7 +144,7 @@ export const renderTrainerWithInitialProps = ({
   trackEvent = jest.fn(),
 }: InitialTrainerProps): RenderResult =>
   render(
-    <Trainer
+    <TrainerEntry
       generateRandomNumber={generateRandomNumber}
       initialAnalysisOrder={initialAnalysisOrder}
       initialCards={initialCards}

@@ -1,7 +1,8 @@
 import { type ReactElement, StrictMode } from "react";
-import { Trainer, type TrainerProps } from "./ui-react/Trainer";
 import { describe, expect, it, jest } from "@jest/globals";
 import ReactDOMClient from "react-dom/client";
+import { TrainerEntry } from "./ui-react/TrainerEntry";
+import type { TrainerProps } from "./ui-react/Trainer";
 
 describe("app entrypoint", () => {
   const moduleId = "./index";
@@ -44,7 +45,7 @@ describe("app entrypoint", () => {
       expect([
         trainerElement.type,
         trainerElement.props.initialAnalysisOrder,
-      ]).toStrictEqual([Trainer, null]);
+      ]).toStrictEqual([TrainerEntry, null]);
     } finally {
       jest.resetAllMocks();
     }

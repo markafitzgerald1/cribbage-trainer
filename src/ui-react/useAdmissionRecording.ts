@@ -41,13 +41,12 @@ export type RecordDecision = (
 // The wait belongs to the recorded decision, so leaving its analysis cannot strand it.
 export const useAdmissionRecording = (
   onWritten: (summary: DiscardTallySummary) => void,
-  isTrainerVisible = true,
 ): RecordDecision => {
   // Read in the effect rather than during render, which re-parsed the whole tally on every render.
   const hasRecoveredStored = useRef(false);
   const pending = useRef(new Map<string, PendingDecision>());
   useEffect(() => {
-    if (!isTrainerVisible || hasRecoveredStored.current) {
+    if (hasRecoveredStored.current) {
       return;
     }
     hasRecoveredStored.current = true;
@@ -75,7 +74,7 @@ export const useAdmissionRecording = (
         }
       }
     }
-  }, [isTrainerVisible, onWritten]);
+  }, [onWritten]);
 
   return useCallback(
     (decision, judgeAtDeadline = null) => {

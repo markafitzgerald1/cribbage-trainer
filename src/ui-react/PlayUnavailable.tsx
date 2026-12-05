@@ -1,10 +1,12 @@
+import * as classes from "./PlayBotHand.module.css";
+
 export function PlayUnavailable({
   onReturn,
 }: {
   readonly onReturn: () => void;
 }) {
   return (
-    <div>
+    <div className={classes.screen}>
       <p role="alert">Play is unavailable.</p>
       <button
         onClick={onReturn}

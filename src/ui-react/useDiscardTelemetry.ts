@@ -138,7 +138,6 @@ export interface DiscardTelemetryProps {
   readonly restoredCompletion?: RestoredCompletion | null;
   // Only whether a seed exists crosses into telemetry; the seed value itself never does.
   readonly isSeededSession: boolean;
-  readonly isTrainerVisible?: boolean;
   readonly sortOrder: SortOrder;
   readonly trackEvent: TrackEvent;
   readonly wasDeepLinked: boolean;
@@ -200,7 +199,6 @@ export const useDiscardTelemetry = ({
   isSeededSession,
   restoredCompletion = null,
   sortOrder,
-  isTrainerVisible = true,
   trackEvent,
   wasDeepLinked,
 }: DiscardTelemetryProps): DiscardTelemetry => {
@@ -234,10 +232,8 @@ export const useDiscardTelemetry = ({
     [currentChoice, emit],
   );
   useEffect(() => {
-    if (isTrainerVisible) {
-      reportHandStarted(stateRef.current);
-    }
-  }, [choice.consented, isTrainerVisible, reportHandStarted, trackEvent]);
+    reportHandStarted(stateRef.current);
+  }, [choice.consented, reportHandStarted, trackEvent]);
   const closeShownAnalysis = useCallback(
     (state: DealTelemetryState) => {
       if (!state.shown) {
@@ -444,11 +440,9 @@ export const useDiscardTelemetry = ({
   );
   useEffect(() => {
     // A deep-linked complete discard is reported after its first render.
-    if (isTrainerVisible) {
-      const state = stateRef.current;
-      reportAnalysisState(state, state.consentedSortOrder);
-    }
-  }, [isTrainerVisible, reportAnalysisState]);
+    const state = stateRef.current;
+    reportAnalysisState(state, state.consentedSortOrder);
+  }, [reportAnalysisState]);
   return useMemo(
     () => ({
       currentDiscardSortOrderConsent,

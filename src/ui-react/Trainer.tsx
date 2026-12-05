@@ -17,15 +17,7 @@ import {
 import { type Card, serializeHand } from "../game/Card";
 import { type CribRole, randomCribRole } from "../game/expectedCribPoints";
 import { type DealState, useDealHand } from "./useDealHand";
-import {
-  Suspense,
-  lazy,
-  useCallback,
-  useEffect,
-  useMemo,
-  useRef,
-  useState,
-} from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
 import { AnalyticsConsentDialog } from "./AnalyticsConsentDialog";
 import type { DealtCard } from "../game/DealtCard";
@@ -33,7 +25,6 @@ import { DiscardTallyView } from "./DiscardTallyView";
 import { EnterCardsDialog } from "./EnterCardsDialog";
 import type { HistoryHandScope } from "./useDiscardTelemetry";
 import { InteractiveHand } from "./InteractiveHand";
-import { PlayUnavailable } from "./PlayUnavailable";
 import type { ScoredKeepDiscardSortKey } from "../analysis/compareByExpectedScoreDescending";
 import { ScoredPossibleKeepDiscards } from "./ScoredPossibleKeepDiscards";
 import { SortOrder } from "../ui/SortOrder";
@@ -53,19 +44,12 @@ import { useEnterCardsDialog } from "./useEnterCardsDialog";
 import { usePracticeDrill } from "./usePracticeDrill";
 import { usePracticeNavigation } from "./usePracticeNavigation";
 import { useSortOrder } from "./useSortOrder";
-import { useTrainerEntry } from "./useTrainerEntry";
-
-const PlayBotHand = lazy(() =>
-  import("./PlayBotHand").then(
-    (module) => ({ default: module.PlayBotHand }),
-    () => ({ default: PlayUnavailable }),
-  ),
-);
 
 export interface TrainerProps {
   readonly generateRandomNumber: () => number;
   readonly loadGoogleAnalytics: (consented: boolean | null) => void;
   readonly trackEvent: TrackEvent;
+  readonly headingRef?: ((heading: HTMLHeadingElement | null) => void) | null;
   readonly initialAnalysisOrder?: AnalysisOrder | null;
   readonly initialCards?: Card[] | null;
   readonly initialCribRole?: CribRole | null;
@@ -107,7 +91,6 @@ const getPreviousUrl = (): string | undefined =>
 
 const useAnalyticsConsent = (
   loadGoogleAnalytics: (consented: boolean | null) => void,
-  isTrainerVisible: boolean,
 ) => {
   const choiceOnFirstRender = useMemo(() => readAnalyticsChoice(), []);
   const [choice, setChoice] = useState<AnalyticsChoice>(choiceOnFirstRender);
@@ -131,15 +114,13 @@ const useAnalyticsConsent = (
     setChoice(storeMeasurementAccepted(DECISION_QUALITY_MEASUREMENT));
   }, []);
   useEffect(() => {
-    if (isTrainerVisible && analyticsConsented === false) {
+    if (analyticsConsented === false) {
       clearGoogleAnalyticsCookies();
     }
-  }, [analyticsConsented, isTrainerVisible]);
+  }, [analyticsConsented]);
   useEffect(() => {
-    if (isTrainerVisible) {
-      loadGoogleAnalytics(analyticsConsented);
-    }
-  }, [analyticsConsented, isTrainerVisible, loadGoogleAnalytics]);
+    loadGoogleAnalytics(analyticsConsented);
+  }, [analyticsConsented, loadGoogleAnalytics]);
   return {
     allowDecisionQuality,
     choice,
@@ -169,6 +150,7 @@ export function Trainer({
   generateRandomNumber: generator,
   loadGoogleAnalytics,
   trackEvent,
+  headingRef = null,
   initialAnalysisOrder = null,
   initialCards = null,
   initialCribRole = null,
@@ -178,21 +160,16 @@ export function Trainer({
   initialSortOrder = null,
   isSeededSession = false,
 }: TrainerProps) {
-  const {
-    dealState: { cribRole, dealtCards },
-    handleReturn,
-    headingRef,
-    setDealState,
-    showPlay,
-  } = useTrainerEntry(() => {
-    const cards = initialCards
+  const [dealState, setDealState] = useState<DealState>(() => {
+    const dealtCards = initialCards
       ? toDealtCards(initialCards, initialDiscards)
       : dealHand(generator);
     return {
       cribRole: initialCribRole ?? randomCribRole(generator),
-      dealtCards: cards,
+      dealtCards,
     };
   });
+  const { cribRole, dealtCards } = dealState;
   const [isResumedOwnHand, setIsResumedOwnHand] = useState(() =>
     checkIsResumedOwnHand({
       cribRole,
@@ -207,7 +184,7 @@ export function Trainer({
     choosePolicyUpdate,
     setConsented,
     wasAnsweredOnFirstRender,
-  } = useAnalyticsConsent(loadGoogleAnalytics, !showPlay);
+  } = useAnalyticsConsent(loadGoogleAnalytics);
   const historyFlags = useRef({ isMerging: false, shouldPush: false });
 
   // Preserve the current history entry only when its state is stable.
@@ -249,7 +226,6 @@ export function Trainer({
     dealtCards,
     isResumedOwnHand,
     isSeededSession,
-    isTrainerVisible: !showPlay,
     resetResumedOwnHand: setIsResumedOwnHand,
     restoredCompletion: initialHistoryEntry,
     sortOrder,
@@ -262,7 +238,7 @@ export function Trainer({
       reportHandReplaced(state.dealtCards, cause, state.cribRole);
       setDealState(state);
     },
-    [markHistoryUpdate, reportHandReplaced, setDealState],
+    [markHistoryUpdate, reportHandReplaced],
   );
   const {
     deal: dealNewHand,
@@ -293,9 +269,7 @@ export function Trainer({
       analysisOrder,
       cribRole,
       dealtCards,
-      ownHandId: showPlay
-        ? initialOwnHandId
-        : readOwnHandId(toHandKey(dealtCards, cribRole)),
+      ownHandId: readOwnHandId(toHandKey(dealtCards, cribRole)),
       scoreSortKey,
       sortOrder,
     });
@@ -331,9 +305,7 @@ export function Trainer({
     currentDiscardSortOrderConsent,
     currentHandScope,
     dealtCards,
-    initialOwnHandId,
     scoreSortKey,
-    showPlay,
     sortOrder,
   ]);
 
@@ -366,9 +338,7 @@ export function Trainer({
       }
       restoreAnalysisSort(urlState);
     };
-    if (!showPlay) {
-      window.addEventListener("popstate", handlePopState);
-    }
+    window.addEventListener("popstate", handlePopState);
     return () => {
       window.removeEventListener("popstate", handlePopState);
     };
@@ -376,13 +346,11 @@ export function Trainer({
     endDrillForNavigation,
     reportHistoryNavigation,
     restoreAnalysisSort,
-    setDealState,
     setSortOrder,
-    showPlay,
   ]);
 
   const enterCardsDialog = useEnterCardsDialog(
-    { cribRole, dealtCards },
+    dealState,
     applyManualHand,
     drill.isActive,
   );
@@ -402,14 +370,10 @@ export function Trainer({
         dealtCards: newDealtCards,
       });
     },
-    [cribRole, dealtCards, markHistoryUpdate, reportCardToggled, setDealState],
+    [cribRole, dealtCards, markHistoryUpdate, reportCardToggled],
   );
 
-  return showPlay ? (
-    <Suspense fallback={<p role="status">Loading hand…</p>}>
-      <PlayBotHand onReturn={handleReturn} />
-    </Suspense>
-  ) : (
+  return (
     <div className={classes.app}>
       <header className={classes.appHeader}>
         <h1
@@ -508,6 +472,7 @@ export function Trainer({
 }
 
 Trainer.defaultProps = {
+  headingRef: null,
   initialAnalysisOrder: null,
   initialCards: null,
   initialCribRole: null,

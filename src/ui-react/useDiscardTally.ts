@@ -5,7 +5,6 @@ import type {
 import {
   type DiscardTallySummary,
   hasRecordedAuthenticDecision,
-  readDiscardTally,
   recordSkippedHand,
 } from "../ui/discardTally";
 /* jscpd:ignore-start */
@@ -35,6 +34,7 @@ import { discardIsComplete } from "../game/discardIsComplete";
 import { sortUrlValue } from "../ui/urlAnalysisState";
 import { toHandKey } from "../ui/handKey";
 import { useAdmissionRecording } from "./useAdmissionRecording";
+import { useDiscardTallySummary } from "./useDiscardTallySummary";
 /* jscpd:ignore-end */
 
 /*
@@ -60,7 +60,6 @@ interface UseDiscardTallyProps {
   readonly initialCompletionSortOrder?: SortOrder | null;
   readonly isResumedOwnHand?: boolean;
   readonly isSeededSession: boolean;
-  readonly isTrainerVisible?: boolean;
   // The sort order on screen right now (see `capture` below).
   readonly sortOrder: SortOrder;
   readonly wasDeepLinked: boolean;
@@ -160,14 +159,11 @@ export const useDiscardTally = ({
   initialCompletionSortOrder = null,
   isResumedOwnHand = false,
   isSeededSession,
-  isTrainerVisible = true,
   sortOrder,
   wasDeepLinked,
 }: UseDiscardTallyProps): DiscardTally => {
-  const [summary, setSummary] = useState<DiscardTallySummary>(() =>
-    readDiscardTally(Date.now()),
-  );
-  const recordDecision = useAdmissionRecording(setSummary, isTrainerVisible);
+  const [summary, setSummary] = useDiscardTallySummary();
+  const recordDecision = useAdmissionRecording(setSummary);
   /*
    * Provenance belongs to the hand, not to the moment a score arrives, and
    * the cards on screen never say where they came from. Holding it per hand
@@ -237,7 +233,7 @@ export const useDiscardTally = ({
 
   const hasRecordedInitialHand = useRef(false);
   useEffect(() => {
-    if (!isTrainerVisible || hasRecordedInitialHand.current) {
+    if (hasRecordedInitialHand.current) {
       return;
     }
     hasRecordedInitialHand.current = true;
@@ -246,14 +242,7 @@ export const useDiscardTally = ({
     } else if (!isResumedOwnHand) {
       writeOwnHand(null);
     }
-  }, [
-    cribRole,
-    dealtCards,
-    isResumedOwnHand,
-    isSeededSession,
-    isTrainerVisible,
-    wasDeepLinked,
-  ]);
+  }, [cribRole, dealtCards, isResumedOwnHand, isSeededSession, wasDeepLinked]);
 
   /*
    * The sort order on screen when the discard now on the board arrived:
@@ -297,11 +286,7 @@ export const useDiscardTally = ({
    * does not stop being one for that.
    */
   useEffect(() => {
-    if (
-      isTrainerVisible &&
-      discardIsComplete(dealtCards) &&
-      openHand.current !== null
-    ) {
+    if (discardIsComplete(dealtCards) && openHand.current !== null) {
       decidedHands.current.add(openHand.current.handId ?? openHand.current.key);
       // A decided hand must not reopen after a card is withdrawn and the page reloads.
       try {
@@ -312,20 +297,7 @@ export const useDiscardTally = ({
         // Storage errors are swallowed.
       }
     }
-  }, [dealtCards, isTrainerVisible]);
-
-  // On return, refresh the date and pick up decisions recorded in other tabs.
-  useEffect(() => {
-    const refreshWhenVisible = () => {
-      if (document.visibilityState === "visible") {
-        setSummary(readDiscardTally(Date.now()));
-      }
-    };
-    document.addEventListener("visibilitychange", refreshWhenVisible);
-    return () => {
-      document.removeEventListener("visibilitychange", refreshWhenVisible);
-    };
-  }, []);
+  }, [dealtCards]);
 
   const { markDiscardCounted, setHandReason, uncountedReason } =
     useUncountedReason(boardHandId, boardCaptureKey, () =>
@@ -381,7 +353,7 @@ export const useDiscardTally = ({
       openHand.current = { handId, key };
       writeOwnHand(reason === null ? key : null);
     },
-    [isSeededSession, notePractice],
+    [isSeededSession, notePractice, setSummary],
   );
 
   /*
@@ -507,7 +479,14 @@ export const useDiscardTally = ({
       }
       setSummary(nextSummary);
     },
-    [boardHandId, capture, dealtCards, markDiscardCounted, recordDecision],
+    [
+      boardHandId,
+      capture,
+      dealtCards,
+      markDiscardCounted,
+      recordDecision,
+      setSummary,
+    ],
   );
 
   return {
