@@ -145,7 +145,8 @@ be inferred from repository changes.
   `discardCards` measurement, below.
 - `discardCards` sends the dealt six and discarded two on `discard_scored`,
   only for an unaided, unseeded `initial` or `deal` hand. It is a separate
-  opt-in: bulk grants skip it, so only `storeMeasurementAccepted` grants it.
+  opt-in: bulk grants skip it, so only `storeMeasurementAccepted` grants it,
+  only while analytics is on, and turning analytics off forgets it.
   Its release needs its own unchecked control and a way to withdraw it, in the
   banner and Analytics Settings, plus policy text that drops every card-free
   promise it breaks. Keep the card values out of GA4 custom dimensions; query

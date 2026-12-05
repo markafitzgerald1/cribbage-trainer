@@ -2,6 +2,7 @@ import {
   ANALYSIS_SORT_MEASUREMENT,
   DECISION_QUALITY_MEASUREMENT,
   DECISION_TIME_MEASUREMENT,
+  DISCARD_CARDS_MEASUREMENT,
   DISCARD_SORT_ORDER_MEASUREMENT,
   TRAINING_MEASUREMENT,
   acceptedMeasurementsKey,
@@ -180,6 +181,7 @@ describe("analytics choice storage", () => {
     storeMeasurementAccepted(DISCARD_SORT_ORDER_MEASUREMENT);
     storeMeasurementAccepted(DECISION_TIME_MEASUREMENT);
     storeMeasurementAccepted(TRAINING_MEASUREMENT);
+    storeMeasurementAccepted(DISCARD_CARDS_MEASUREMENT);
 
     expect(localStorage.getItem(acceptedMeasurementsKey)).toBe(
       DECISION_QUALITY_MEASUREMENT,
@@ -197,6 +199,7 @@ describe("analytics choice storage", () => {
         DISCARD_SORT_ORDER_MEASUREMENT,
         ANALYSIS_SORT_MEASUREMENT,
         TRAINING_MEASUREMENT,
+        DISCARD_CARDS_MEASUREMENT,
       ].join(","),
     );
 

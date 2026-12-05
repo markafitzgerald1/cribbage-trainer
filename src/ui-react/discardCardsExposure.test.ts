@@ -7,11 +7,16 @@ import {
   storeMeasurementAccepted,
   storePolicyUpdateChoice,
 } from "../ui/analyticsConsent";
+import { HAND, handWithDiscards } from "./useDiscardTelemetry.test.common";
+import type { HandStartSource, TrackEvent } from "../ui/trackEvent";
+import { act, renderHook } from "@testing-library/react";
 import { describe, expect, it, jest } from "@jest/globals";
-import type { HandStartSource } from "../ui/trackEvent";
+import { CribRole } from "../game/expectedCribPoints";
+import { SortOrder } from "../ui/SortOrder";
 import { captureExposureCards } from "./discardCardsExposure";
 import { parseHand } from "../game/Card";
 import { toDealtCards } from "../game/toDealtCards";
+import { useDiscardTelemetry } from "./useDiscardTelemetry";
 
 jest.mock<typeof import("../ui/privacyPolicyVersion")>(
   "../ui/privacyPolicyVersion",
@@ -42,7 +47,71 @@ const capture = (
     isFirstAnalysis,
   );
 
+const cardsSentWhenOptingIn = (beforeTheChoice: boolean) => {
+  clearAnalyticsChoice();
+  const analyticsOnly = storeAnalyticsChoice(true);
+  const trackEvent = jest.fn<TrackEvent>();
+  const { rerender, result } = renderHook(
+    (choice) =>
+      useDiscardTelemetry({
+        choice,
+        dealtCards: handWithDiscards(HAND, null),
+        isSeededSession: false,
+        sortOrder: SortOrder.DealOrder,
+        trackEvent,
+        wasDeepLinked: false,
+      }),
+    { initialProps: beforeTheChoice ? optIn() : analyticsOnly },
+  );
+  act(() => {
+    result.current.reportCardToggled(handWithDiscards(HAND, "AH,2H"), false);
+  });
+  rerender(optIn());
+  act(() => {
+    result.current.reportAnalysisRendered({
+      cribRole: CribRole.Dealer,
+      quality: { expectedPointsLoss: 0, isOptimal: true },
+    });
+  });
+  const score = trackEvent.mock.calls.find(
+    ([, name]) => name === "discard_scored",
+  );
+  return Object.hasOwn(score![2], "dealtCards");
+};
+
 describe("card opt-in", () => {
+  it.each([true, false])(
+    "sends cards only if opted in before the choice (%s)",
+    (beforeTheChoice) => {
+      expect(cardsSentWhenOptingIn(beforeTheChoice)).toBe(beforeTheChoice);
+    },
+  );
+
+  it.each([
+    {
+      name: "is turned off after opting in",
+      turnOff: () => {
+        optIn();
+        storeAnalyticsChoice(false);
+      },
+    },
+    {
+      name: "is off when the opt-in is attempted",
+      turnOff: () => {
+        clearAnalyticsChoice();
+        storeAnalyticsChoice(false);
+        storeMeasurementAccepted(DISCARD_CARDS_MEASUREMENT);
+      },
+    },
+  ])("needs a new opt-in when analytics $name", ({ turnOff }) => {
+    turnOff();
+
+    expect(storeAnalyticsChoice(true)).toMatchObject({
+      decisionQualityConsented: true,
+      discardCardsConsented: false,
+    });
+  });
+
   it.each(["initial", "deal"] as const)(
     "captures the dealt and discarded cards of a random %s hand",
     (handStartSource) => {

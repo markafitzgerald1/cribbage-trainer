@@ -1,8 +1,6 @@
 /* jscpd:ignore-start */
 import {
-  type AnalyticsChoice,
   DISCARD_CARDS_MEASUREMENT,
-  acceptedMeasurementsKey,
   clearAnalyticsChoice,
   storeAnalyticsChoice,
   storeMeasurementAccepted,
@@ -65,24 +63,6 @@ const cardsOnScreen = () => {
   };
 };
 
-const sendCardScore = (choice: AnalyticsChoice) => {
-  trackEvent(choice, "discard_scored", {
-    analysisIndex: 1,
-    cribRole: "Dealer",
-    dealNonce: "n",
-    dealtCards: "AH,2H,3H,4H,5H,6H",
-    discardedCards: "AH,2H",
-    expectedPointsLoss: 0,
-    generatedFromSeed: false,
-    handStartSource: "deal",
-    isFirstAnalysis: true,
-    isOptimal: true,
-    schemaVersion: 1,
-    source: "interactive",
-  });
-  return lastDiscardScorePayload();
-};
-
 describe("card telemetry", () => {
   it.each([
     { hand: "first", reach: () => Promise.resolve() },
@@ -108,15 +88,7 @@ describe("card telemetry", () => {
   it("sends no cards to a player who accepted only analytics", async () => {
     start({ optedIn: false });
 
-    await expect(score()).resolves.not.toHaveProperty("dealt_cards");
-  });
-
-  it("withholds cards when the opt-in is withdrawn before sending", () => {
-    const choice = answerConsent(true);
-    localStorage.setItem(acceptedMeasurementsKey, "decisionQuality");
-    window.dataLayer = [];
-
-    const payload = sendCardScore(choice);
+    const payload = await score();
 
     expect(payload).not.toHaveProperty("dealt_cards");
     expect(payload).not.toHaveProperty("discarded_cards");

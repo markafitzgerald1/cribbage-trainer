@@ -1,7 +1,9 @@
 import {
   ANALYSIS_SORT_MEASUREMENT,
   type AnalyticsChoice,
+  DECISION_QUALITY_MEASUREMENT,
   DECISION_TIME_MEASUREMENT,
+  DISCARD_CARDS_MEASUREMENT,
   DISCARD_SORT_ORDER_MEASUREMENT,
   TRAINING_MEASUREMENT,
   acceptedMeasurementsKey,
@@ -64,10 +66,14 @@ const setupDataLayer = () => {
 const sentParams = (dataLayer: readonly unknown[]) =>
   Array.from(dataLayer[0] as IArguments)[2] as Record<string, unknown>;
 
-const sendAndCapture = (
-  event: TrainerEvent,
-  choice = storeAnalyticsChoice(true),
-) => {
+const acceptEverything = () => {
+  storeAnalyticsChoice(true);
+  return storeMeasurementAccepted(DISCARD_CARDS_MEASUREMENT);
+};
+
+const cards = { dealtCards: "AH,2H,3H,4H,5H,6H", discardedCards: "AH,2H" };
+
+const sendAndCapture = (event: TrainerEvent, choice = acceptEverything()) => {
   const dataLayer = setupDataLayer();
   trackEvent(choice, ...event);
   return sentParams(dataLayer);
@@ -112,7 +118,7 @@ describe("trackEvent", () => {
     ["card_selected", { dealNonce: "n", discardCount: 1 }],
     ["card_unselected", { dealNonce: "n", discardCount: 0 }],
     ["deal_clicked", { dealNonce: "n" }],
-    ["discard_scored", discardScore],
+    ["discard_scored", { ...discardScore, ...cards }],
     [
       "hand_started",
       {
@@ -236,6 +242,35 @@ describe("trackEvent", () => {
     },
   );
 
+  const everyOtherGrant = [
+    DECISION_QUALITY_MEASUREMENT,
+    ANALYSIS_SORT_MEASUREMENT,
+    DISCARD_SORT_ORDER_MEASUREMENT,
+    DECISION_TIME_MEASUREMENT,
+    TRAINING_MEASUREMENT,
+  ].join(",");
+
+  it.each([
+    { documentGrant: true, sharedGrant: everyOtherGrant },
+    { documentGrant: false, sharedGrant: DISCARD_CARDS_MEASUREMENT },
+  ])(
+    "withholds cards unless document and storage both grant them ($documentGrant)",
+    ({ documentGrant, sharedGrant }) => {
+      const choice = {
+        ...acceptEverything(),
+        discardCardsConsented: documentGrant,
+      };
+      localStorage.setItem(acceptedMeasurementsKey, sharedGrant);
+      const sent = sendAndCapture(
+        ["discard_scored", { ...discardScore, ...cards }],
+        choice,
+      );
+
+      expect(sent).not.toHaveProperty("dealt_cards");
+      expect(sent).not.toHaveProperty("discarded_cards");
+    },
+  );
+
   it("covers every event this module can send", () => {
     expect(FULL_PAYLOADS.map(([eventName]) => eventName)).toStrictEqual(
       trainerEventNames,
@@ -264,8 +299,10 @@ describe("trackEvent", () => {
       cribRole: "Pone",
       cribRoleFilter: "all",
       dealNonce: "n",
+      dealtCards: "AH,2H,3H,4H,5H,6H",
       decisions: 1,
       discardCount: 4,
+      discardedCards: "AH,2H",
       expectedPointsLoss: 0.5,
       feature: "quality_trend",
       generatedFromSeed: true,

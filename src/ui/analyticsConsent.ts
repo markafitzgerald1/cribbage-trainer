@@ -103,6 +103,17 @@ const recordMeasurementChoices = (
   ]);
 };
 
+// A separate opt-in ends with analytics, since turning analytics back on must not send cards again unasked.
+const forgetSeparateOptIns = () => {
+  const accepted = readMeasurements(acceptedMeasurementsKey);
+  if (accepted.some((name) => separateOptIns.has(name))) {
+    writeMeasurements(
+      acceptedMeasurementsKey,
+      accepted.filter((name) => !separateOptIns.has(name)),
+    );
+  }
+};
+
 const readGrantedMeasurements = (consented: boolean | null) =>
   consented === true
     ? readMeasurements(acceptedMeasurementsKey).filter((name) =>
@@ -173,6 +184,8 @@ export const storeAnalyticsChoice = (consented: boolean): AnalyticsChoice => {
       ),
       [],
     );
+  } else {
+    forgetSeparateOptIns();
   }
   return readAnalyticsChoice();
 };
@@ -204,7 +217,10 @@ export const storePolicyUpdateChoice = (accepted: boolean): AnalyticsChoice => {
 
 // Accepting one measurement from Analytics Settings grants that measurement and no other.
 export const storeMeasurementAccepted = (name: string): AnalyticsChoice => {
-  if (disclosedMeasurementNames.has(name)) {
+  if (
+    disclosedMeasurementNames.has(name) &&
+    (!separateOptIns.has(name) || readConsent() === true)
+  ) {
     recordMeasurementChoices([name], []);
   }
   return readAnalyticsChoice();
