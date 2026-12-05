@@ -16,6 +16,7 @@ import {
 } from "../ui/analyticsConsent";
 import { type Card, serializeHand } from "../game/Card";
 import { type CribRole, randomCribRole } from "../game/expectedCribPoints";
+import { type DealState, useDealHand } from "./useDealHand";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
 import { AnalyticsConsentDialog } from "./AnalyticsConsentDialog";
@@ -38,8 +39,8 @@ import { toDealtCards } from "../game/toDealtCards";
 import { toHandKey } from "../ui/handKey";
 import { useAnalysisReporting } from "./useAnalysisReporting";
 import { useAnalysisSort } from "./useAnalysisSort";
-import { useDealHand } from "./useDealHand";
 import { useDiscardLiveRegion } from "./useDiscardLiveRegion";
+import { useEnterCardsDialog } from "./useEnterCardsDialog";
 import { usePracticeDrill } from "./usePracticeDrill";
 import { usePracticeNavigation } from "./usePracticeNavigation";
 import { useSortOrder } from "./useSortOrder";
@@ -48,6 +49,7 @@ export interface TrainerProps {
   readonly generateRandomNumber: () => number;
   readonly loadGoogleAnalytics: (consented: boolean | null) => void;
   readonly trackEvent: TrackEvent;
+  readonly headingRef?: ((heading: HTMLHeadingElement | null) => void) | null;
   readonly initialAnalysisOrder?: AnalysisOrder | null;
   readonly initialCards?: Card[] | null;
   readonly initialCribRole?: CribRole | null;
@@ -56,11 +58,6 @@ export interface TrainerProps {
   readonly initialScoreSortKey?: ScoredKeepDiscardSortKey | null;
   readonly initialSortOrder?: SortOrder | null;
   readonly isSeededSession?: boolean;
-}
-
-interface DealState {
-  readonly cribRole: CribRole;
-  readonly dealtCards: DealtCard[];
 }
 
 interface HistoryEntryState {
@@ -91,15 +88,6 @@ const getRestoredHistoryEntry = () => {
 
 const getPreviousUrl = (): string | undefined =>
   getHistoryEntryState()?.previousUrl;
-
-const isUnchangedEnteredHand = (
-  cards: readonly Card[],
-  cribRole: CribRole,
-  dealState: DealState,
-) =>
-  cribRole === dealState.cribRole &&
-  dealState.dealtCards.every((card) => card.kept) &&
-  serializeHand(cards) === serializeHand(dealState.dealtCards);
 
 const useAnalyticsConsent = (
   loadGoogleAnalytics: (consented: boolean | null) => void,
@@ -142,38 +130,6 @@ const useAnalyticsConsent = (
   };
 };
 
-const useEnterCardsDialog = (
-  dealState: DealState,
-  setDealState: (state: DealState) => void,
-  isDrillActive: boolean,
-) => {
-  const [show, setShow] = useState(false);
-  if (show && isDrillActive) {
-    setShow(false);
-  }
-  const handleOpen = useCallback(() => {
-    setShow(true);
-  }, []);
-  const handleClose = useCallback(() => {
-    setShow(false);
-  }, []);
-  const handleSubmit = useCallback(
-    (cards: Card[], cribRole: CribRole) => {
-      if (isUnchangedEnteredHand(cards, cribRole, dealState)) {
-        setShow(false);
-        return;
-      }
-      setDealState({
-        cribRole,
-        dealtCards: toDealtCards(cards, null),
-      });
-      setShow(false);
-    },
-    [dealState, setDealState],
-  );
-  return { handleClose, handleOpen, handleSubmit, show };
-};
-
 const checkIsResumedOwnHand = ({
   cribRole,
   dealtCards,
@@ -194,6 +150,7 @@ export function Trainer({
   generateRandomNumber: generator,
   loadGoogleAnalytics,
   trackEvent,
+  headingRef = null,
   initialAnalysisOrder = null,
   initialCards = null,
   initialCribRole = null,
@@ -419,7 +376,13 @@ export function Trainer({
   return (
     <div className={classes.app}>
       <header className={classes.appHeader}>
-        <h1 className={classes.appTitle}>Cribbage Trainer</h1>
+        <h1
+          className={classes.appTitle}
+          ref={headingRef}
+          tabIndex={-1}
+        >
+          Cribbage Trainer
+        </h1>
         <p className={classes.tagline}>
           Sharpen your cribbage discards with expected-score analysis.
         </p>
@@ -509,6 +472,7 @@ export function Trainer({
 }
 
 Trainer.defaultProps = {
+  headingRef: null,
   initialAnalysisOrder: null,
   initialCards: null,
   initialCribRole: null,
