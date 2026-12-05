@@ -115,6 +115,16 @@ describe("card opt-in", () => {
       then: readAnalyticsChoice,
     },
     {
+      name: "accepts analytics after an older build restarted it",
+      stale: olderBuildAnswered,
+      then: () => storeAnalyticsChoice(true),
+    },
+    {
+      name: "accepts analytics with no recorded policy answer",
+      stale: () => localStorage.removeItem(answeredPolicyVersionKey),
+      then: () => storeAnalyticsChoice(true),
+    },
+    {
       name: "accepts the update after an older build",
       stale: olderBuildAnswered,
       then: () => storePolicyUpdateChoice(true),
@@ -165,22 +175,6 @@ describe("card opt-in", () => {
         storeAnalyticsChoice(false);
       },
     },
-    {
-      name: "is off when the opt-in is attempted",
-      turnOff: () => {
-        clearAnalyticsChoice();
-        storeAnalyticsChoice(false);
-        storeMeasurementAccepted(DISCARD_CARDS_MEASUREMENT);
-      },
-    },
-    {
-      name: "is unanswered when the opt-in is attempted",
-      turnOff: () => {
-        clearAnalyticsChoice();
-        storeMeasurementAccepted(DISCARD_CARDS_MEASUREMENT);
-        localStorage.setItem(analyticsConsentKey, "true");
-      },
-    },
   ])("needs a new opt-in when analytics $name", ({ turnOff }) => {
     turnOff();
 
@@ -213,6 +207,19 @@ describe("card opt-in", () => {
       expect(capture("deal", exclusion)).toBeNull();
     },
   );
+
+  it.each([
+    { name: "off", prepare: () => storeAnalyticsChoice(false) },
+    { name: "unanswered", prepare: () => null },
+  ])("records no opt-in while analytics is $name", ({ prepare }) => {
+    clearAnalyticsChoice();
+    prepare();
+    storeMeasurementAccepted(DISCARD_CARDS_MEASUREMENT);
+
+    expect(String(localStorage.getItem(acceptedMeasurementsKey))).not.toContain(
+      DISCARD_CARDS_MEASUREMENT,
+    );
+  });
 
   it("captures nothing when the exposure opens without the opt-in", () => {
     const withoutCards = () => {

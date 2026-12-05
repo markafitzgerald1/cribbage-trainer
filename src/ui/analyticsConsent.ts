@@ -103,17 +103,6 @@ const recordMeasurementChoices = (
   ]);
 };
 
-// A separate opt-in ends with analytics, and an older build sharing storage can end analytics without removing it.
-const forgetSeparateOptIns = () => {
-  const accepted = readMeasurements(acceptedMeasurementsKey);
-  if (accepted.some((name) => separateOptIns.has(name))) {
-    writeMeasurements(
-      acceptedMeasurementsKey,
-      accepted.filter((name) => !separateOptIns.has(name)),
-    );
-  }
-};
-
 const addedSince = (answeredVersion: string) =>
   disclosedMeasurements
     .filter(({ introducedIn }) => introducedIn > answeredVersion)
@@ -133,6 +122,17 @@ const readGrantedMeasurements = (consented: boolean | null) => {
       disclosedMeasurementNames.has(name) &&
       !(separateOptIns.has(name) && unanswered.includes(name)),
   );
+};
+
+// Any bulk answer keeps a separate opt-in only if it is in effect now, so a grant that lapsed in storage never comes back unasked.
+const forgetSeparateOptInsExcept = (inEffect: readonly string[]) => {
+  const accepted = readMeasurements(acceptedMeasurementsKey);
+  const kept = accepted.filter(
+    (name) => !separateOptIns.has(name) || inEffect.includes(name),
+  );
+  if (kept.length < accepted.length) {
+    writeMeasurements(acceptedMeasurementsKey, kept);
+  }
 };
 
 export const readAnalyticsChoice = (): AnalyticsChoice => {
@@ -182,9 +182,9 @@ export const hasCurrentTrainingConsent = (choice: AnalyticsChoice): boolean => {
 };
 
 export const storeAnalyticsChoice = (consented: boolean): AnalyticsChoice => {
-  if (!consented || readConsent() !== true) {
-    forgetSeparateOptIns();
-  }
+  forgetSeparateOptInsExcept(
+    consented ? readGrantedMeasurements(readConsent()) : [],
+  );
   localStorage.setItem(analyticsConsentKey, JSON.stringify(consented));
   localStorage.setItem(answeredPolicyVersionKey, PRIVACY_POLICY_VERSION);
   if (consented) {
@@ -220,10 +220,7 @@ export const storePolicyUpdateChoice = (accepted: boolean): AnalyticsChoice => {
    * answer is still recorded against each measurement by name.
    */
   const unanswered = addedSince(readAnsweredVersion());
-  // Answering the update would otherwise revive a separate opt-in that was waiting for this answer.
-  if (unanswered.some((name) => separateOptIns.has(name))) {
-    forgetSeparateOptIns();
-  }
+  forgetSeparateOptInsExcept(readGrantedMeasurements(readConsent()));
   localStorage.setItem(answeredPolicyVersionKey, PRIVACY_POLICY_VERSION);
   const added = unanswered.filter((name) => !separateOptIns.has(name));
   recordMeasurementChoices(accepted ? added : [], accepted ? [] : added);
