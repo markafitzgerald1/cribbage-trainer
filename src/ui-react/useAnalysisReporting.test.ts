@@ -38,6 +38,7 @@ const startReporting = (
         choice: {
           consented: false,
           decisionQualityConsented: false,
+          decisionTimeConsented: false,
           discardSortOrderConsented: false,
           needsPolicyUpdateChoice: false,
         },
@@ -71,6 +72,7 @@ const navigateHistory = (
       {
         completionSortOrder,
         decisionActiveMs: null,
+        decisionTimeConsented: false,
         discardSortOrderConsented: false,
         handScope: { generatedFromSeed: false, handId },
       },

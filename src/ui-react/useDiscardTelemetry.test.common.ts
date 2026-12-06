@@ -54,6 +54,7 @@ const setupTelemetry = ({
         choice: {
           consented: currentConsent,
           decisionQualityConsented: currentDecisionQuality,
+          decisionTimeConsented: false,
           discardSortOrderConsented: false,
           needsPolicyUpdateChoice: false,
         },
