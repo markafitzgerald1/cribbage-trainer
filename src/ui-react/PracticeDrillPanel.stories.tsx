@@ -112,7 +112,7 @@ export const ReviewWithEarlierDiscardLocate: Story = {
   play: async ({ args, canvasElement }) => {
     await clickStoryButtonExpectingCall(
       canvasElement,
-      "Scroll to previous mistake in table",
+      "Scroll to previous discard in table",
       args.onLocateEarlierChoice,
     );
   },
@@ -133,7 +133,7 @@ export const ReviewWithRepeatedMistake: Story = {
   play: async ({ canvasElement }) => {
     await expect(
       within(canvasElement).getByRole("button", {
-        name: "Scroll to previous mistake in table",
+        name: "Scroll to previous discard in table",
       }),
     ).toBeInTheDocument();
 
@@ -192,4 +192,10 @@ export const SubCentRetry: Story = {
       }),
     ).toBeVisible();
   },
+};
+
+export const EarlierDecisionTime: Story = {
+  args: { recordedDecisionActiveMs: 12600 },
+  play: ({ canvasElement }) =>
+    expectStoryTextVisible(canvasElement, "Earlier decision time: 12.6 s"),
 };

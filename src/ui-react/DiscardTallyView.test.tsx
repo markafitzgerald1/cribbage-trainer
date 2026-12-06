@@ -89,6 +89,16 @@ const verifyModalOpenAndClose = (
 };
 
 describe("discard tally view", () => {
+  it("shows an all-time duration without substituting zero for today's unknown time", () => {
+    const { getByText, queryByText } = renderTally({
+      meanDecisionActiveMs: 16200,
+      todayDecisions: 1,
+    });
+
+    expect(getByText("16.2 s")).toBeVisible();
+    expect(queryByText("0.0 s")).toBeNull();
+  });
+
   /*
    * Today is named once as a column heading rather than beside every figure,
    * and the column exists only when today has something in it. A zero there

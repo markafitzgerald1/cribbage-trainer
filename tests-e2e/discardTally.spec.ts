@@ -149,7 +149,12 @@ const expectTallyLabelsUnwrapped = async (page: Page) => {
   await page.addStyleTag({ content: "html { font-size: 28px; }" });
 
   const labelMetrics = await Promise.all(
-    ["As recorded", "Avg recorded loss", "Best choice"].map(async (label) => {
+    [
+      "As recorded",
+      "Avg recorded loss",
+      "Avg decision time",
+      "Best choice",
+    ].map(async (label) => {
       const locator = page.getByText(label, { exact: true });
       const box = await locator.boundingBox();
       const fontSize = await locator.evaluate((element) =>

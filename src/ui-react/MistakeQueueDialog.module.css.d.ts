@@ -36,6 +36,7 @@ export const quantileMedium: string;
 export const roleBadge: string;
 export const severityGroup: string;
 export const showMoreButton: string;
+export const sortNote: string;
 export const statusBadge: string;
 export const subtitle: string;
 export const summaryCard: string;
