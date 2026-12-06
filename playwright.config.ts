@@ -13,9 +13,9 @@ const testTimeoutMs = 60_000;
 export default defineConfig({
   expect: {
     toHaveScreenshot: {
-      // This threshold sits above the arm64-dev/amd64-CI antialiasing floor.
-      // Text ghosting through a translucent modal set that floor near 635px.
-      maxDiffPixels: 800,
+      // A change under this limit passes CI, and a plain update keeps the file.
+      // A reworded badge changes only a few hundred pixels.
+      maxDiffPixels: 100,
     },
   },
   forbidOnly: isContinuousIntegration,
