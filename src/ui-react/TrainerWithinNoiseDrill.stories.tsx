@@ -86,7 +86,7 @@ const startDrillAndRetry = async (
   ranks: readonly string[],
 ) => {
   await fireEvent.click(
-    within(canvasElement).getByRole("button", { name: "Mistake queue" }),
+    within(canvasElement).getByRole("button", { name: "Practice queue" }),
   );
   await fireEvent.click(
     within(canvasElement).getByRole("button", { name: "Practice this" }),
