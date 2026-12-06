@@ -19,7 +19,7 @@ export const OffersInstallWhenTheBrowserAllowsIt: Story = {
     return () => localStorage.removeItem(installDismissedKey);
   },
   play: async ({ canvasElement }) => {
-    const canvas = within(canvasElement);
+    const canvas = within(canvasElement.ownerDocument.body);
     const event = Object.assign(new Event("beforeinstallprompt"), {
       prompt: () => Promise.resolve(),
       userChoice: Promise.resolve({ outcome: "dismissed" as const }),
