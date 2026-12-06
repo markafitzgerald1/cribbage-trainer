@@ -34,8 +34,21 @@ async function chooseDiscards(canvasElement: HTMLElement) {
 const discardAndCut = (canvas: Awaited<ReturnType<typeof chooseDiscards>>) =>
   userEvent.click(canvas.getByRole("button", { name: "Discard and cut" }));
 
+async function finishPegging(
+  canvas: Awaited<ReturnType<typeof chooseDiscards>>,
+) {
+  const pegAt = async (count: number, card: string) => {
+    await canvas.findByText(new RegExp(`^Your play\\. Count ${count}\\.`, "u"));
+    await userEvent.click(canvas.getByRole("button", { name: `Play ${card}` }));
+  };
+  await pegAt(10, "K of hearts");
+  await pegAt(25, "6 of hearts");
+  await pegAt(9, "K of clubs");
+  await pegAt(0, "J of hearts");
+}
+
 export const WholeHand: Story = {
-  args: { lookupShard: fn(() => botShard) },
+  args: { lookupShard: fn(() => botShard), reportEvent: fn() },
   decorators: [
     (Story) =>
       createElement(
@@ -44,7 +57,7 @@ export const WholeHand: Story = {
         createElement(Story),
       ),
   ],
-  play: async ({ canvasElement }) => {
+  play: async ({ args, canvasElement }) => {
     await expect(
       within(canvasElement).getByRole("button", { name: "Deal" }),
     ).toHaveStyle({
@@ -72,18 +85,7 @@ export const WholeHand: Story = {
     });
 
     await discardAndCut(canvas);
-    const pegAt = async (count: number, card: string) => {
-      await canvas.findByText(
-        new RegExp(`^Your play\\. Count ${count}\\.`, "u"),
-      );
-      await userEvent.click(
-        canvas.getByRole("button", { name: `Play ${card}` }),
-      );
-    };
-    await pegAt(10, "K of hearts");
-    await pegAt(25, "6 of hearts");
-    await pegAt(9, "K of clubs");
-    await pegAt(0, "J of hearts");
+    await finishPegging(canvas);
     const result = await canvas.findByRole("region", { name: "Hand complete" });
 
     await expect(
@@ -91,6 +93,11 @@ export const WholeHand: Story = {
     ).toHaveStyle({ listStylePosition: "inside" });
     await expect(result).toHaveTextContent(/You \(dealer\).*Pegging 3\./u);
     await expect(result).toHaveTextContent(/Dealer crib: 2♥ 3♥ 4♥ 8♥/u);
+    await expect(args.reportEvent).toHaveBeenCalledTimes(4);
+    await expect(args.reportEvent).toHaveBeenLastCalledWith(
+      "play_hand_completed",
+      expect.objectContaining({ botPeggingPoints: 1, playerPeggingPoints: 3 }),
+    );
 
     await expect(canvas.getByRole("button", { name: "Deal" })).toHaveFocus();
 
@@ -105,6 +112,7 @@ export const WholeHand: Story = {
     await expect(
       canvas.queryByRole("region", { name: "Hand complete" }),
     ).not.toBeInTheDocument();
+    await expect(args.reportEvent).toHaveBeenCalledTimes(5);
   },
 };
 

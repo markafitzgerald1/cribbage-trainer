@@ -1,12 +1,14 @@
 import {
   DECISION_QUALITY_MEASUREMENT,
   DISCARD_SORT_ORDER_MEASUREMENT,
+  PLAY_EVENTS_MEASUREMENT,
   acceptedMeasurementsKey,
   analyticsConsentKey,
   answeredPolicyVersionKey,
   clearAnalyticsChoice,
   declinedMeasurementsKey,
   readAnalyticsChoice,
+  readPlayEventsConsent,
   storeAnalyticsChoice,
   storeMeasurementAccepted,
   storePolicyUpdateChoice,
@@ -38,6 +40,29 @@ const startWithEarlierChoice = (consent: boolean) => {
 };
 
 describe("analytics choice storage", () => {
+  it("does not grant the future measurement through any current consent action", () => {
+    startWithEarlierChoice(true);
+    storePolicyUpdateChoice(true);
+    storeAnalyticsChoice(true);
+    storeMeasurementAccepted(PLAY_EVENTS_MEASUREMENT);
+
+    expect({
+      accepted: localStorage.getItem(acceptedMeasurementsKey),
+      declined: localStorage.getItem(declinedMeasurementsKey),
+    }).toStrictEqual({ accepted: DECISION_QUALITY_MEASUREMENT, declined: "" });
+  });
+
+  it("withholds play even with a future grant already in storage", () => {
+    clearAnalyticsChoice();
+
+    expect(readPlayEventsConsent()).toBe(false);
+
+    storeAnalyticsChoice(true);
+    localStorage.setItem(acceptedMeasurementsKey, PLAY_EVENTS_MEASUREMENT);
+
+    expect(readPlayEventsConsent()).toBe(false);
+  });
+
   it("reads an unanswered browser as owing nothing yet", () => {
     clearAnalyticsChoice();
 

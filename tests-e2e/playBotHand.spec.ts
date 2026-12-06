@@ -1,3 +1,15 @@
+import {
+  DECISION_QUALITY_MEASUREMENT,
+  PLAY_EVENTS_MEASUREMENT,
+  PRIVACY_POLICY_VERSION,
+  acceptedMeasurementsKey,
+  analyticsConsentKey,
+  answeredPolicyVersionKey,
+} from "../src/ui/analyticsConsent";
+import {
+  GOOGLE_TAG_SELECTOR,
+  blockGoogleAnalytics,
+} from "./blockGoogleAnalytics";
 import { type Locator, type Page, expect, test } from "@playwright/test";
 
 const trainerPath = "/cribbage-trainer/";
@@ -109,8 +121,40 @@ const reloadPlayScreen = async (page: Page) => {
   await expect(page).toHaveURL(/[?&]play=1(?:&|$)/u);
 };
 
-test("a failed shard can be retried after reloading play", async ({ page }) => {
-  const requests = watchPlayRequests(page);
+const seedDormantPlayConsent = async (page: Page) => {
+  const googleRequests = await blockGoogleAnalytics(page);
+  await page.addInitScript(
+    (choice) => {
+      for (const [key, value] of Object.entries(choice)) {
+        localStorage.setItem(key, value);
+      }
+    },
+    {
+      [acceptedMeasurementsKey]: [
+        DECISION_QUALITY_MEASUREMENT,
+        PLAY_EVENTS_MEASUREMENT,
+      ].join(","),
+      [analyticsConsentKey]: "true",
+      [answeredPolicyVersionKey]: PRIVACY_POLICY_VERSION,
+    },
+  );
+  return googleRequests;
+};
+
+const expectDormantPlayAnalytics = async (
+  page: Page,
+  googleRequests: readonly string[],
+) => {
+  await expect(page.locator(GOOGLE_TAG_SELECTOR)).toHaveCount(0);
+  expect(await page.evaluate(() => window.dataLayer)).toBeUndefined();
+  expect(googleRequests).toStrictEqual([]);
+  await backToTrainer(page).click();
+  await expect(trainerHeading(page)).toBeFocused();
+  await expect.poll(() => googleRequests.length).toBe(1);
+  await expect(page.locator(GOOGLE_TAG_SELECTOR)).toHaveCount(1);
+};
+
+const failFirstShardRequest = async (page: Page) => {
   let failFirstRequest = true;
   await page.route("**/pegging-policy-shards/**/*.bin.gz", async (route) => {
     if (failFirstRequest) {
@@ -120,7 +164,14 @@ test("a failed shard can be retried after reloading play", async ({ page }) => {
     }
     await route.fulfill({ body: OPENING_SHARD });
   });
+};
 
+test("a failed shard can be retried after reloading play while its analytics remain dormant", async ({
+  page,
+}) => {
+  const googleRequests = await seedDormantPlayConsent(page);
+  const requests = watchPlayRequests(page);
+  await failFirstShardRequest(page);
   await page.goto(playPath);
   await expect(playScreen(page)).toBeVisible();
   await reloadPlayScreen(page);
@@ -138,13 +189,14 @@ test("a failed shard can be retried after reloading play", async ({ page }) => {
   await expect(page.getByRole("alert")).toHaveText(
     "Bot pegging policy is unavailable.",
   );
-  const retry = page.getByRole("button", { name: "Try again" });
-  await retry.click();
+  await page.getByRole("button", { name: "Try again" }).click();
   await expect(page.getByText(/^Your play\. Count /u)).toBeVisible();
   const shardRequests = requests.filter((url) => SHARD_PATH.test(url));
   expect(shardRequests).toHaveLength(SHARD_REQUESTS_WITH_RETRY);
   expect(shardRequests.at(0)).toMatch(/\/pone\/7_8_9_T\.bin\.gz$/u);
   expect(shardRequests.at(1)).toBe(shardRequests.at(0));
+
+  await expectDormantPlayAnalytics(page, googleRequests);
 });
 
 const trainerDeal = (page: Page) => {
