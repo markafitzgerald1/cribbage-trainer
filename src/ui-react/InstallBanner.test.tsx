@@ -1,4 +1,5 @@
 import {
+  INSTALL_REOFFER_AFTER_MS,
   type InstallPromptEvent,
   installDismissedKey,
 } from "../ui/installPrompt";
@@ -19,6 +20,10 @@ const IPHONE_CHROME =
 const IPAD_SAFARI =
   "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Safari/605.1.15";
 const DESKTOP_SAFARI = IPAD_SAFARI;
+const IPHONE_WEBVIEW =
+  "Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Mobile/15E148";
+const TOUCH_MAC_CHROME =
+  "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0.0.0 Safari/537.36";
 const ANDROID_CHROME =
   "Mozilla/5.0 (Linux; Android 14; Pixel 7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0.0.0 Mobile Safari/537.36";
 const ANDROID_SAMSUNG =
@@ -58,7 +63,9 @@ const setEnvironment = ({
   });
   Object.defineProperty(window, "matchMedia", {
     configurable: true,
-    value: () => ({ matches: standaloneDisplay }),
+    value: (query: string) => ({
+      matches: standaloneDisplay && query === "(display-mode: standalone)",
+    }),
   });
 };
 
@@ -74,12 +81,15 @@ const fireInstallPrompt = (
     new Event("beforeinstallprompt", { cancelable: true }),
     {
       prompt,
-      userChoice: Promise.resolve({
-        outcome:
-          outcome === "accepted"
-            ? ("accepted" as const)
-            : ("dismissed" as const),
-      }),
+      userChoice:
+        outcome === "unavailable"
+          ? Promise.resolve({ outcome: "accepted" as const })
+          : Promise.resolve({
+              outcome:
+                outcome === "accepted"
+                  ? ("accepted" as const)
+                  : ("dismissed" as const),
+            }),
     },
   );
   act(() => {
@@ -88,9 +98,10 @@ const fireInstallPrompt = (
   return { event, prompt };
 };
 
-const clickButton = async (name: string) => {
+const clickButton = async (name: string, clicks = 1) => {
   await act(async () => {
-    fireEvent.click(screen.getByRole("button", { name }));
+    const button = screen.getByRole("button", { name });
+    Array.from({ length: clicks }).forEach(() => fireEvent.click(button));
     await Promise.resolve();
   });
 };
@@ -133,7 +144,7 @@ describe("install banner", () => {
     mount(desktop);
     const { event, prompt } = fireInstallPrompt("accepted");
 
-    await clickButton("Install");
+    await clickButton("Install", 2);
 
     expect(event.defaultPrevented).toBe(true);
     expect(prompt).toHaveBeenCalledTimes(1);
@@ -163,40 +174,68 @@ describe("install banner", () => {
     expectNoBanner();
   });
 
-  it("offers again once the reoffer period has passed", () => {
-    mount(desktop);
-    localStorage.setItem(installDismissedKey, "1");
+  it.each([
+    { offered: false, stored: -INSTALL_REOFFER_AFTER_MS + 1 },
+    { offered: true, stored: -INSTALL_REOFFER_AFTER_MS },
+    { offered: true, stored: Number.POSITIVE_INFINITY },
+    { offered: true, stored: INSTALL_REOFFER_AFTER_MS },
+  ])(
+    "decides on a decline stored at $stored from now",
+    ({ offered, stored }) => {
+      mount(desktop);
+      const now = 5 * INSTALL_REOFFER_AFTER_MS;
+      const spy = jest.spyOn(Date, "now").mockReturnValue(now);
+      try {
+        localStorage.setItem(installDismissedKey, String(now + stored));
+        fireInstallPrompt("accepted");
+      } finally {
+        spy.mockRestore();
+      }
 
-    fireInstallPrompt("accepted");
-
-    expectInstallOffered();
-  });
+      expect(screen.queryByRole("button", { name: "Install" }) !== null).toBe(
+        offered,
+      );
+    },
+  );
 
   it("offers install when it cannot read the stored dismissal", () => {
     mount(desktop);
-    jest.spyOn(Storage.prototype, "getItem").mockImplementation(() => {
-      throw new Error("denied");
-    });
-
-    fireInstallPrompt("accepted");
+    const spy = jest
+      .spyOn(Storage.prototype, "getItem")
+      .mockImplementation(() => {
+        throw new Error("denied");
+      });
+    try {
+      fireInstallPrompt("accepted");
+    } finally {
+      spy.mockRestore();
+    }
 
     expectInstallOffered();
   });
 
   it("closes the banner when storage refuses to save the dismissal", async () => {
     mount(desktop);
-    jest.spyOn(Storage.prototype, "setItem").mockImplementation(() => {
-      throw new Error("full");
-    });
-    fireInstallPrompt("accepted");
-
-    await clickButton("Not now");
+    const spy = jest
+      .spyOn(Storage.prototype, "setItem")
+      .mockImplementation(() => {
+        throw new Error("full");
+      });
+    try {
+      fireInstallPrompt("accepted");
+      await clickButton("Not now");
+    } finally {
+      spy.mockRestore();
+    }
 
     expectNoBanner();
   });
 
-  it("hides once the app is installed", () => {
-    mount(desktop);
+  it.each([
+    { name: "an install offer", userAgent: DESKTOP_SAFARI },
+    { name: "the iOS steps", userAgent: IPHONE_SAFARI },
+  ])("hides $name once the app is installed", ({ userAgent }) => {
+    mount({ userAgent });
     fireInstallPrompt("accepted");
 
     act(() => {
@@ -243,6 +282,12 @@ describe("install banner", () => {
     { name: "Samsung Internet", userAgent: ANDROID_SAMSUNG },
     { name: "an Android web view", userAgent: ANDROID_WEBVIEW },
     { name: "Android Firefox", userAgent: ANDROID_FIREFOX },
+    { name: "an iOS web view", userAgent: IPHONE_WEBVIEW },
+    {
+      maxTouchPoints: 5,
+      name: "Chrome on a touch Mac",
+      userAgent: TOUCH_MAC_CHROME,
+    },
   ])(
     "shows nothing on $name until the browser offers install",
     (environment) => {
@@ -260,5 +305,14 @@ describe("install banner", () => {
     fireInstallPrompt("accepted");
 
     expectNoBanner();
+  });
+
+  it("stops listening once unmounted", () => {
+    const view = mount(desktop);
+    view.unmount();
+
+    const { event } = fireInstallPrompt("accepted");
+
+    expect(event.defaultPrevented).toBe(false);
   });
 });

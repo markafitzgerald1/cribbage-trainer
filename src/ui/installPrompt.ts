@@ -14,7 +14,7 @@ const matchesStandaloneDisplay = (): boolean =>
   typeof window.matchMedia === "function" &&
   window.matchMedia("(display-mode: standalone)").matches;
 
-// Safari on iOS has no display-mode media query for a home-screen app, only its own navigator flag.
+// Older iOS Safari reports a home-screen app only through its own navigator flag, so both are checked.
 export const isStandalone = (): boolean =>
   matchesStandaloneDisplay() ||
   (navigator as Navigator & { standalone?: boolean }).standalone === true;
@@ -25,8 +25,13 @@ export const isIosSafari = (): boolean => {
   const isIosDevice =
     /iPad|iPhone|iPod/u.test(userAgent) ||
     (/Macintosh/u.test(userAgent) && maxTouchPoints > 1);
-  const isOtherBrowser = /CriOS|FxiOS|EdgiOS|OPiOS/u.test(userAgent);
-  return isIosDevice && !isOtherBrowser;
+  // Safari is the only iOS browser whose user agent carries both tokens; web views lack Safari/ and other browsers add their own name.
+  const isSafari = /Version\//u.test(userAgent) && /Safari\//u.test(userAgent);
+  const isOtherBrowser =
+    /CriOS|FxiOS|EdgiOS|OPiOS|OPT\/|GSA\/|DuckDuckGo|YaBrowser|Chrome\//u.test(
+      userAgent,
+    );
+  return isIosDevice && isSafari && !isOtherBrowser;
 };
 
 // Chrome on Android only fires the install event once the site has a service worker, but its menu offers install regardless.
@@ -42,7 +47,9 @@ export const isAndroidChrome = (): boolean => {
 export const wasRecentlyDismissed = (now: number): boolean => {
   try {
     const stored = Number(localStorage.getItem(installDismissedKey));
-    return stored > 0 && now - stored < INSTALL_REOFFER_AFTER_MS;
+    return (
+      stored > 0 && stored <= now && now - stored < INSTALL_REOFFER_AFTER_MS
+    );
   } catch {
     return false;
   }

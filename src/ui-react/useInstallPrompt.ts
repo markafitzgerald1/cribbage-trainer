@@ -24,8 +24,13 @@ const recordDecline = () => {
   recordDismissal(Date.now());
 };
 
-const installThrough =
-  (event: InstallPromptEvent, onUsed: () => void) => () => {
+const installThrough = (event: InstallPromptEvent, onUsed: () => void) => {
+  let used = false;
+  return () => {
+    if (used) {
+      return;
+    }
+    used = true;
     onUsed();
     event
       .prompt()
@@ -36,6 +41,7 @@ const installThrough =
         }
       }, recordDecline);
   };
+};
 
 export function useInstallPrompt(): InstallPrompt {
   const [showsIosSteps, setShowsIosSteps] = useState(

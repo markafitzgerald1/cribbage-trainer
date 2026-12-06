@@ -1,12 +1,13 @@
 import * as classes from "./InstallBannerView.module.css";
 import type { InstallPrompt } from "./useInstallPrompt";
+import { createPortal } from "react-dom";
 
 const installMessage = ({
   onInstall,
   showsIosSteps,
 }: Pick<InstallPrompt, "onInstall" | "showsIosSteps">): string => {
   if (onInstall !== null) {
-    return "Install Cribbage Trainer to play it like an app, even offline.";
+    return "Install Cribbage Trainer to play it like an app.";
   }
   return showsIosSteps
     ? "Install Cribbage Trainer: tap the Share button in Safari, then \u201cAdd to Home Screen\u201d."
@@ -22,7 +23,7 @@ export function InstallBannerView({
   if (onInstall === null && !showsIosSteps && !showsMenuSteps) {
     return null;
   }
-  return (
+  return createPortal(
     <section
       aria-label="Install Cribbage Trainer"
       className={classes.installBanner}
@@ -46,6 +47,7 @@ export function InstallBannerView({
           Not now
         </button>
       </div>
-    </section>
+    </section>,
+    document.body,
   );
 }

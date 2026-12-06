@@ -1,6 +1,7 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { expect, userEvent, waitFor, within } from "storybook/test";
 import { InstallBanner } from "./InstallBanner";
+import { installDismissedKey } from "../ui/installPrompt";
 
 const meta = {
   component: InstallBanner,
@@ -13,6 +14,10 @@ export default meta;
 type Story = StoryObj<typeof meta>;
 
 export const OffersInstallWhenTheBrowserAllowsIt: Story = {
+  beforeEach: () => {
+    localStorage.removeItem(installDismissedKey);
+    return () => localStorage.removeItem(installDismissedKey);
+  },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     const event = Object.assign(new Event("beforeinstallprompt"), {

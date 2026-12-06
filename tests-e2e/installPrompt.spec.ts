@@ -14,7 +14,9 @@ test("iOS Safari explains Add to Home Screen until dismissed", async ({
   await expect(banner).toContainText("Add to Home Screen");
 
   await banner.getByRole("button", { name: "Not now" }).click();
+  await expect(banner).toBeHidden();
   await page.reload();
 
+  await expect(page.getByRole("checkbox").first()).toBeVisible();
   await expect(banner).toBeHidden();
 });
