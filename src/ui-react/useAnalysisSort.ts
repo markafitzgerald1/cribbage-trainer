@@ -3,27 +3,34 @@ import { useCallback, useState } from "react";
 import { ScoredKeepDiscardSortKey } from "../analysis/compareByExpectedScoreDescending";
 
 export const useAnalysisSort = (
-  initialKey: ScoredKeepDiscardSortKey | null,
-  initialOrder: AnalysisOrder | null,
+  initial: {
+    readonly key: ScoredKeepDiscardSortKey | null;
+    readonly order: AnalysisOrder | null;
+  },
   markHistoryUpdate: () => void,
+  reportAnalysisSorted: (
+    key: ScoredKeepDiscardSortKey,
+    order: AnalysisOrder,
+  ) => void,
 ) => {
   const [scoreSortKey, setScoreSortKey] = useState(
-    initialKey ?? ScoredKeepDiscardSortKey.ExpectedNetPoints,
+    initial.key ?? ScoredKeepDiscardSortKey.ExpectedNetPoints,
   );
   const [analysisOrder, setAnalysisOrder] = useState<AnalysisOrder>(
-    initialOrder ?? "descending",
+    initial.order ?? "descending",
   );
   const changeScoreSortKey = useCallback(
     (key: ScoredKeepDiscardSortKey) => {
-      markHistoryUpdate();
-      setAnalysisOrder(
+      const order =
         key === scoreSortKey && analysisOrder === "descending"
           ? "ascending"
-          : "descending",
-      );
+          : "descending";
+      markHistoryUpdate();
+      reportAnalysisSorted(key, order);
+      setAnalysisOrder(order);
       setScoreSortKey(key);
     },
-    [analysisOrder, markHistoryUpdate, scoreSortKey],
+    [analysisOrder, markHistoryUpdate, reportAnalysisSorted, scoreSortKey],
   );
   const restoreAnalysisSort = useCallback((state: UrlAnalysisState) => {
     if (state.scoreSortKey !== null) {

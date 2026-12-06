@@ -2,6 +2,7 @@ import { PRIVACY_POLICY_VERSION } from "./privacyPolicyVersion";
 
 export { PRIVACY_POLICY_VERSION };
 
+export const ANALYSIS_SORT_MEASUREMENT = "analysisSort";
 export const DECISION_QUALITY_MEASUREMENT = "decisionQuality";
 export const DECISION_TIME_MEASUREMENT = "decisionTime";
 export const DISCARD_SORT_ORDER_MEASUREMENT = "discardSortOrder";
@@ -18,6 +19,7 @@ const gatedMeasurements = [
   { introducedIn: "2026-08-22", name: DECISION_QUALITY_MEASUREMENT },
   { introducedIn: "9999-12-31", name: DISCARD_SORT_ORDER_MEASUREMENT },
   { introducedIn: "9999-12-31", name: DECISION_TIME_MEASUREMENT },
+  { introducedIn: "9999-12-31", name: ANALYSIS_SORT_MEASUREMENT },
 ] as const;
 
 const disclosedMeasurements = gatedMeasurements.filter(
@@ -35,6 +37,7 @@ export const declinedMeasurementsKey = "analyticsDeclinedMeasurements";
 export const answeredPolicyVersionKey = "analyticsPolicyAnswered";
 
 export interface AnalyticsChoice {
+  readonly analysisSortConsented: boolean;
   // Consent to analytics itself, which every event from #250 follows.
   readonly consented: boolean | null;
   // Consent to the decision-quality collection this policy version adds.
@@ -102,6 +105,7 @@ export const readAnalyticsChoice = (): AnalyticsChoice => {
   const consented = readConsent();
   const accepted = readGrantedMeasurements(consented);
   return {
+    analysisSortConsented: accepted.includes(ANALYSIS_SORT_MEASUREMENT),
     consented,
     decisionQualityConsented: accepted.includes(DECISION_QUALITY_MEASUREMENT),
     decisionTimeConsented: accepted.includes(DECISION_TIME_MEASUREMENT),
@@ -119,6 +123,9 @@ const isCurrentlyGranted = (measurement: string) =>
   readGrantedMeasurements(
     localStorage.getItem(analyticsConsentKey) === "true",
   ).includes(measurement);
+
+export const hasCurrentAnalysisSortConsent = (choice: AnalyticsChoice) =>
+  choice.analysisSortConsented && isCurrentlyGranted(ANALYSIS_SORT_MEASUREMENT);
 
 export const hasCurrentDiscardSortOrderConsent = (choice: AnalyticsChoice) =>
   choice.discardSortOrderConsented &&
