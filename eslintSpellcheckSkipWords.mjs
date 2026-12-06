@@ -1,5 +1,10 @@
 export const spellcheckSkipWords = [
   "rng",
+  "appinstalled",
+  "beforeinstallprompt",
+  "cancelable",
+  "cri",
+  "reoffer",
   "precut",
   "amd64",
   "antialiasing",

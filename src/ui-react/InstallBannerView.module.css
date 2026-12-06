@@ -1,0 +1,50 @@
+@import url("./vars.css");
+
+.install-banner {
+  background-color: #10381b;
+  border: 2px solid #43a047;
+  border-radius: 0.5em;
+  top: 0.5em;
+  box-shadow: 0 4px 16px rgb(0 0 0 / 40%);
+  box-sizing: border-box;
+  color: var(--text-color);
+  font-family: var(--text-font-family);
+  font-size: clamp(0.875rem, 3.2vw, 1.125rem);
+  left: 0.5em;
+  margin: 0 auto;
+  max-width: 32em;
+  padding: 0.5em 0.75em;
+  position: fixed;
+  right: 0.5em;
+  z-index: 10;
+}
+
+.install-banner p {
+  margin: 0 0 0.5em;
+}
+
+.install-actions {
+  display: flex;
+  gap: 0.5em;
+  justify-content: flex-end;
+}
+
+.install-button {
+  background-color: #197536;
+  border: 2px solid #72d572;
+  border-radius: 10px;
+  color: white;
+  cursor: pointer;
+  font: inherit;
+  padding: 0.35em 0.9em;
+}
+
+.install-button:hover {
+  background-color: #218838;
+  border-color: #8cee8c;
+}
+
+.install-button:focus-visible {
+  outline: var(--focus-ring);
+  outline-offset: var(--focus-ring-offset);
+}
