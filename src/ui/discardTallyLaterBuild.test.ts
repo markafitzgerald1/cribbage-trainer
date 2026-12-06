@@ -60,7 +60,7 @@ const storedTallyWith = (overrides: Record<string, unknown>) => ({
   revision: 4,
   skipped: [],
   tableIdentities: [readable, futureIdentity],
-  version: 9,
+  version: 8,
   ...overrides,
 });
 
@@ -128,20 +128,30 @@ describe("a later build's stored fields through this build's write", () => {
   });
 
   it("keeps a decision's measured zero time", () => {
-    expect(
-      writtenRecordAfterUnrelatedWrite({ ...validRecord, decisionActiveMs: 0 }),
-    ).toMatchObject([{ decisionActiveMs: 0 }]);
+    const written = writeUnrelatedAndReadStored(
+      storedTallyWith({ records: [{ ...validRecord, decisionActiveMs: 0 }] }),
+    );
+
+    expect(written).toMatchObject({
+      records: [{ decisionActiveMs: 0 }],
+      revision: 5,
+    });
   });
 
   it.each([
-    { name: "an unrelated write", write: () => recordSkippedHand(AT) },
+    {
+      name: "an unrelated write",
+      timing: { count: 1, totalMs: 5 },
+      write: () => recordSkippedHand(AT),
+    },
     {
       name: "a timed decision",
+      timing: { count: 2, totalMs: 9 },
       write: () => recordDiscardDecision(decisionOf({ decisionActiveMs: 4 })),
     },
   ])(
     "keeps an additive field inside the lifetime timing through $name",
-    ({ write }) => {
+    ({ timing, write }) => {
       storeRaw(
         JSON.stringify(
           storedTallyWith({
@@ -155,12 +165,11 @@ describe("a later build's stored fields through this build's write", () => {
       write();
 
       expect(
-        (
-          JSON.parse(localStorage.getItem(discardTallyKey) as string) as {
-            lifetime: unknown;
-          }
-        ).lifetime,
-      ).toMatchObject({ decisionTime: { futureField: "kept" } });
+        JSON.parse(localStorage.getItem(discardTallyKey) as string),
+      ).toMatchObject({
+        lifetime: { decisionTime: { ...timing, futureField: "kept" } },
+        revision: 5,
+      });
     },
   );
 
