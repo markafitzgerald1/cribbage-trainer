@@ -26,6 +26,7 @@ import { AnalyticsConsentDialog } from "./AnalyticsConsentDialog";
 import type { DealtCard } from "../game/DealtCard";
 import { DiscardTallyView } from "./DiscardTallyView";
 import { EnterCardsDialog } from "./EnterCardsDialog";
+import { InstallBanner } from "./InstallBanner";
 import { InteractiveHand } from "./InteractiveHand";
 import type { ScoredKeepDiscardSortKey } from "../analysis/compareByExpectedScoreDescending";
 import { ScoredPossibleKeepDiscards } from "./ScoredPossibleKeepDiscards";
@@ -492,6 +493,7 @@ export function Trainer({
           sortOrder={sortOrder}
           summary={tallySummary}
         />
+        <InstallBanner />
         <AnalyticsConsentDialog
           consent={choice.consented}
           decisionQualityConsented={choice.decisionQualityConsented}
