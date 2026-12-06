@@ -19,6 +19,14 @@ const IPHONE_CHROME =
 const IPAD_SAFARI =
   "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Safari/605.1.15";
 const DESKTOP_SAFARI = IPAD_SAFARI;
+const ANDROID_CHROME =
+  "Mozilla/5.0 (Linux; Android 14; Pixel 7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0.0.0 Mobile Safari/537.36";
+const ANDROID_SAMSUNG =
+  "Mozilla/5.0 (Linux; Android 14; SM-S911B) AppleWebKit/537.36 (KHTML, like Gecko) SamsungBrowser/25.0 Chrome/121.0.0.0 Mobile Safari/537.36";
+const ANDROID_WEBVIEW =
+  "Mozilla/5.0 (Linux; Android 14; Pixel 7; wv) AppleWebKit/537.36 (KHTML, like Gecko) Version/4.0 Chrome/130.0.0.0 Mobile Safari/537.36";
+const ANDROID_FIREFOX =
+  "Mozilla/5.0 (Android 14; Mobile; rv:130.0) Gecko/130.0 Firefox/130.0";
 
 interface Environment {
   readonly maxTouchPoints?: number;
@@ -96,6 +104,24 @@ const expectNoBanner = () => {
   expect(screen.queryByRole("region")).toBeNull();
 };
 
+const expectStepsOnly = (steps: RegExp) => {
+  expect(screen.getByText(steps)).toBeTruthy();
+  expect(screen.queryByRole("button", { name: "Install" })).toBeNull();
+};
+
+const declineAndRevisit = async (
+  environment: Environment,
+  offerInstall = false,
+) => {
+  const first = mount(environment);
+  if (offerInstall) {
+    fireInstallPrompt("accepted");
+  }
+  await clickButton("Not now");
+  first.unmount();
+  render(<InstallBanner />);
+};
+
 const expectInstallOffered = () => {
   expect(screen.getByRole("button", { name: "Install" })).toBeTruthy();
 };
@@ -130,11 +156,7 @@ describe("install banner", () => {
   });
 
   it("offers nothing to a later visit after Not now", async () => {
-    const first = mount(desktop);
-    fireInstallPrompt("accepted");
-    await clickButton("Not now");
-    first.unmount();
-    render(<InstallBanner />);
+    await declineAndRevisit(desktop, true);
 
     fireInstallPrompt("accepted");
 
@@ -190,10 +212,27 @@ describe("install banner", () => {
   ])("explains Add to Home Screen on $name", async (environment) => {
     mount(environment);
 
-    expect(screen.getByText(/Add to Home Screen/u)).toBeTruthy();
-    expect(screen.queryByRole("button", { name: "Install" })).toBeNull();
+    expectStepsOnly(/Add to Home Screen/u);
 
     await clickButton("Not now");
+
+    expectNoBanner();
+  });
+
+  it("explains the browser menu on Android Chrome until it offers install", () => {
+    mount({ userAgent: ANDROID_CHROME });
+
+    expectStepsOnly(/Install app/u);
+
+    fireInstallPrompt("accepted");
+
+    expect(screen.queryByText(/Install app/u)).toBeNull();
+
+    expectInstallOffered();
+  });
+
+  it("closes the menu hint on Not now and stays closed", async () => {
+    await declineAndRevisit({ userAgent: ANDROID_CHROME });
 
     expectNoBanner();
   });
@@ -201,6 +240,9 @@ describe("install banner", () => {
   it.each([
     { name: "desktop Safari", userAgent: DESKTOP_SAFARI },
     { name: "iPhone Chrome", userAgent: IPHONE_CHROME },
+    { name: "Samsung Internet", userAgent: ANDROID_SAMSUNG },
+    { name: "an Android web view", userAgent: ANDROID_WEBVIEW },
+    { name: "Android Firefox", userAgent: ANDROID_FIREFOX },
   ])(
     "shows nothing on $name until the browser offers install",
     (environment) => {

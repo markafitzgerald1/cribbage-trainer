@@ -29,6 +29,16 @@ export const isIosSafari = (): boolean => {
   return isIosDevice && !isOtherBrowser;
 };
 
+// Chrome on Android only fires the install event once the site has a service worker, but its menu offers install regardless.
+export const isAndroidChrome = (): boolean => {
+  const { userAgent } = navigator;
+  return (
+    /Android/u.test(userAgent) &&
+    /Chrome\//u.test(userAgent) &&
+    !/SamsungBrowser|OPR|EdgA|YaBrowser|UCBrowser|; wv\)/u.test(userAgent)
+  );
+};
+
 export const wasRecentlyDismissed = (now: number): boolean => {
   try {
     const stored = Number(localStorage.getItem(installDismissedKey));

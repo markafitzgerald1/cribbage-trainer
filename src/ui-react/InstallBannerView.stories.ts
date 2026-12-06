@@ -18,9 +18,24 @@ export const Native: Story = {
     onDismiss: () => null,
     onInstall: () => null,
     showsIosSteps: false,
+    showsMenuSteps: false,
   },
 };
 
 export const Ios: Story = {
-  args: { onDismiss: () => null, onInstall: null, showsIosSteps: true },
+  args: {
+    onDismiss: () => null,
+    onInstall: null,
+    showsIosSteps: true,
+    showsMenuSteps: false,
+  },
+};
+
+export const AndroidMenu: Story = {
+  args: {
+    onDismiss: () => null,
+    onInstall: null,
+    showsIosSteps: false,
+    showsMenuSteps: true,
+  },
 };

@@ -1,12 +1,25 @@
 import * as classes from "./InstallBannerView.module.css";
 import type { InstallPrompt } from "./useInstallPrompt";
 
+const installMessage = ({
+  onInstall,
+  showsIosSteps,
+}: Pick<InstallPrompt, "onInstall" | "showsIosSteps">): string => {
+  if (onInstall !== null) {
+    return "Install Cribbage Trainer to play it like an app, even offline.";
+  }
+  return showsIosSteps
+    ? "Install Cribbage Trainer: tap the Share button in Safari, then \u201cAdd to Home Screen\u201d."
+    : "Install Cribbage Trainer: open the browser menu (the three dots), then tap \u201cInstall app\u201d or \u201cAdd to Home screen\u201d.";
+};
+
 export function InstallBannerView({
   onDismiss,
   onInstall,
   showsIosSteps,
+  showsMenuSteps,
 }: InstallPrompt) {
-  if (onInstall === null && !showsIosSteps) {
+  if (onInstall === null && !showsIosSteps && !showsMenuSteps) {
     return null;
   }
   return (
@@ -14,14 +27,7 @@ export function InstallBannerView({
       aria-label="Install Cribbage Trainer"
       className={classes.installBanner}
     >
-      {onInstall === null ? (
-        <p>
-          Install Cribbage Trainer: tap the Share button in Safari, then
-          &ldquo;Add to Home Screen&rdquo;.
-        </p>
-      ) : (
-        <p>Install Cribbage Trainer to play it like an app, even offline.</p>
-      )}
+      <p>{installMessage({ onInstall, showsIosSteps })}</p>
       <div className={classes.installActions}>
         {onInstall === null ? null : (
           <button
