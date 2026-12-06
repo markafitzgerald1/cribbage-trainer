@@ -11,7 +11,10 @@ export const SUCCESSES_FOR_MASTERY = 2;
 export interface PracticeRecord {
   readonly attempts: number;
   readonly consecutiveSuccesses: number;
+  readonly firstAttemptAt?: number;
   readonly handKey: string;
+  readonly masteredAt?: number | null;
+  readonly practiceNonce?: string;
   readonly lastAttemptAt: number;
   readonly totalWrongLoss: number;
   readonly wrong: number;
@@ -35,7 +38,10 @@ export type PracticeAttempt = { readonly detail?: PracticeAttemptDetail } & (
 interface MaybePracticeRecord {
   readonly attempts?: unknown;
   readonly consecutiveSuccesses?: unknown;
+  readonly firstAttemptAt?: unknown;
   readonly handKey?: unknown;
+  readonly masteredAt?: unknown;
+  readonly practiceNonce?: unknown;
   readonly lastAttemptAt?: unknown;
   readonly totalWrongLoss?: unknown;
   readonly wrong?: unknown;
@@ -59,6 +65,19 @@ const hasConsistentSuccessStreak = (
 ): boolean =>
   consecutiveSuccesses <= attempts - wrong &&
   (wrong !== 0 || consecutiveSuccesses === attempts);
+
+const PRACTICE_NONCE =
+  /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/u;
+
+const validTime = (value: unknown) =>
+  typeof value === "undefined" || isFiniteNonNegative(value);
+
+const validTiming = (candidate: MaybePracticeRecord): boolean =>
+  validTime(candidate.firstAttemptAt) &&
+  (candidate.masteredAt === null || validTime(candidate.masteredAt)) &&
+  (typeof candidate.practiceNonce === "undefined" ||
+    (typeof candidate.practiceNonce === "string" &&
+      PRACTICE_NONCE.test(candidate.practiceNonce)));
 
 export const isStoredPracticeRecord = (
   value: unknown,
@@ -89,6 +108,7 @@ export const isStoredPracticeRecord = (
     candidate.lastAttemptAt >= 0 &&
     isFiniteNonNegative(candidate.totalWrongLoss) &&
     hasConsistentWrongLoss(candidate.wrong, candidate.totalWrongLoss) &&
+    validTiming(candidate) &&
     parseHandKey(candidate.handKey) !== null
   );
 };
@@ -148,6 +168,16 @@ const computeConsecutiveSuccesses = (
   }
   return (existing?.consecutiveSuccesses ?? 0) + 1;
 };
+
+/*
+ * A record without a nonce was written before mastery was dated, so enough
+ * successes outside its current streak may once have been a mastery.
+ */
+const mayHaveMasteredBefore = (record: PracticeRecord): boolean =>
+  record.consecutiveSuccesses >= SUCCESSES_FOR_MASTERY ||
+  (!record.practiceNonce &&
+    record.attempts - record.wrong - record.consecutiveSuccesses >=
+      SUCCESSES_FOR_MASTERY);
 
 const BEFORE_FIRST_TIMESTAMP = -1;
 
@@ -219,7 +249,18 @@ export const updatePracticeRecords = (
   const remaining = practice.filter(
     (recordItem) => recordItem.handKey !== attempt.handKey,
   );
-  const updated = [...remaining, nextRecord];
+  // The wall clock and the ledger's recency order can diverge.
+  const mayHaveMastered = existing ? mayHaveMasteredBefore(existing) : false;
+  const record = {
+    ...nextRecord,
+    ...(!existing && { firstAttemptAt: attempt.at }),
+    ...(typeof existing?.masteredAt === "undefined" &&
+      (mayHaveMastered || consecutiveSuccesses === SUCCESSES_FOR_MASTERY) && {
+        masteredAt: mayHaveMastered ? null : attempt.at,
+      }),
+    practiceNonce: existing?.practiceNonce ?? crypto.randomUUID(),
+  };
+  const updated = [...remaining, record];
   if (updated.length <= maxRecords) {
     return updated;
   }

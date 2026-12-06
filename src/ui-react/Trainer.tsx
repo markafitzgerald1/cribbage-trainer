@@ -85,6 +85,7 @@ const getRestoredHistoryEntry = () => {
     decisionTimeConsented: entry?.decisionTimeConsented === true,
     discardSortOrderConsented: entry?.discardSortOrderConsented === true,
     handScope: entry?.handScope ?? null,
+    trainingConsented: entry?.trainingConsented === true,
   } satisfies RestoredCompletion & { handScope: HistoryHandScope | null };
 };
 
@@ -170,7 +171,6 @@ const useEnterCardsDialog = (
   );
   return { handleClose, handleOpen, handleSubmit, show };
 };
-
 const checkIsResumedOwnHand = ({
   cribRole,
   dealtCards,
@@ -395,7 +395,6 @@ export function Trainer({
     applyManualHand,
     drill.isActive,
   );
-
   const toggleKept = useCallback(
     (dealOrderIndex: number) => {
       // Snapshot history intent before mutating the shared card.

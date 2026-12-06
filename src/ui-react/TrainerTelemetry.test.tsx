@@ -200,6 +200,7 @@ describe("trainer telemetry wiring", () => {
       decisionTimeConsented: false,
       discardSortOrderConsented: false,
       handScope: { generatedFromSeed: true, handId: expect.any(String) },
+      trainingConsented: false,
     });
   });
 

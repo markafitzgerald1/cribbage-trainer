@@ -1,5 +1,9 @@
 /* jscpd:ignore-start */
 import {
+  clearAnalyticsChoice,
+  storeAnalyticsChoice,
+} from "../ui/analyticsConsent";
+import {
   createMockTally,
   createTestMistakeRecord,
   createTestPracticeRecord,
@@ -10,6 +14,7 @@ import { CribRole } from "../game/expectedCribPoints";
 import type { Meta } from "./stories.common";
 import { Trainer } from "./Trainer";
 import { createGenerator } from "../game/randomNumberGenerator";
+import { trackEvent } from "../ui/trackEvent";
 /* jscpd:ignore-end */
 
 const meta = {
@@ -141,6 +146,37 @@ export const WithinNoiseRetryCountsAsSuccess = {
       basis: "sampling-noise-v1",
       outcome: "success",
     });
+  },
+};
+
+export const LegacyRetryReachesMastery = {
+  args: { trackEvent },
+  beforeEach: () => {
+    const clearTally = seedWithinNoiseTally(1);
+    storeAnalyticsChoice(true);
+    window.dataLayer = [];
+    return () => {
+      clearTally();
+      clearAnalyticsChoice();
+      Reflect.deleteProperty(window, "dataLayer");
+    };
+  },
+  play: async (context: { canvasElement: HTMLElement }) => {
+    const canvas = await startDrillAndRetry(context.canvasElement, ["Q", "2"]);
+
+    await expect(
+      await canvas.findByText(/Mastered\./u, {}, VERDICT_TIMEOUT),
+    ).toBeVisible();
+
+    const [record] = readTallyForDisplay().practice;
+    const names = window.dataLayer?.map((entry) =>
+      Array.from(entry as ArrayLike<unknown>).at(1),
+    );
+
+    await expect(record?.masteredAt).toBeGreaterThan(0);
+    await expect(record).not.toHaveProperty("firstAttemptAt");
+    await expect(names).toContain("discard_scored");
+    await expect(names).not.toContain("hand_mastered");
   },
 };
 
