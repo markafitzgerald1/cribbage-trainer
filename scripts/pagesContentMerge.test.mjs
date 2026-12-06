@@ -1,3 +1,4 @@
+import { URL, fileURLToPath } from "node:url";
 import {
   applyPr,
   applyProd,
@@ -5,15 +6,23 @@ import {
   prunePreviews,
   removePr,
 } from "./pagesContentMerge.mjs";
-import { deepStrictEqual, doesNotThrow, ok, throws } from "node:assert/strict";
+import {
+  deepStrictEqual,
+  doesNotThrow,
+  match,
+  ok,
+  throws,
+} from "node:assert/strict";
 import {
   mkdirSync,
   mkdtempSync,
   readFileSync,
   rmSync,
+  symlinkSync,
   writeFileSync,
 } from "node:fs";
 import path from "node:path";
+import { spawnSync } from "node:child_process";
 import { test } from "node:test";
 import { tmpdir } from "node:os";
 
@@ -153,6 +162,27 @@ test("assertDeployable rejects a tree without a production root", () => {
     rmSync(checkoutDir, { force: true, recursive: true });
     rmSync(distDir, { force: true, recursive: true });
   }
+});
+
+test("the CLI rejects a tree without a production root through a symlink", (context) => {
+  const checkoutDir = makeTempDir();
+  context.after(() => rmSync(checkoutDir, { force: true, recursive: true }));
+  const script = path.join(checkoutDir, "pages merge.mjs");
+  symlinkSync(
+    fileURLToPath(new URL("./pagesContentMerge.mjs", import.meta.url)),
+    script,
+  );
+
+  const result = spawnSync(
+    process.execPath,
+    [script, "assert-deployable", checkoutDir],
+    {
+      encoding: "utf8",
+    },
+  );
+
+  deepStrictEqual(result.status, 1);
+  match(result.stderr, /no root index\.html/u);
 });
 
 test("prunePreviews removes only directories whose PR is not in the open set", () => {

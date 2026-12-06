@@ -109,11 +109,11 @@ describe("decision table provenance", () => {
           version: number;
         }
       ).version,
-    ).toBe(10);
+    ).toBe(9);
   });
 
-  it("keeps v11 bytes after display and an attempted decision write", () => {
-    const bytes = JSON.stringify(storedWith({ version: 11 }));
+  it("keeps v10 bytes after display and an attempted decision write", () => {
+    const bytes = JSON.stringify(storedWith({ version: 10 }));
     storeRaw(bytes);
 
     expect(readTallyForDisplay().records).toStrictEqual([]);

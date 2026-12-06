@@ -1,6 +1,7 @@
 import {
   createMockTally,
   createTestMistakeRecord,
+  createTestPracticeRecord,
 } from "./mistakeQueue.test.common";
 import { describe, expect, it } from "@jest/globals";
 import { buildMistakeQueue } from "./mistakeQueue";
@@ -37,5 +38,24 @@ describe("mistake queue with timed best choices", () => {
       ...quantiles(false),
       ...optimalQuantiles,
     });
+  });
+
+  it("keeps a best choice labeled after a wrong practice attempt", () => {
+    const record = createTestMistakeRecord({
+      decisionActiveMs: 1,
+      expectedPointsLoss: 0,
+      isOptimal: true,
+    });
+    const practice = createTestPracticeRecord({
+      totalWrongLoss: 1,
+      wrong: 1,
+    });
+
+    expect(
+      buildMistakeQueue(
+        createMockTally({ practice: [practice], records: [record] }),
+        true,
+      ),
+    ).toMatchObject([{ isBestChoice: true, wrong: 1 }]);
   });
 });

@@ -107,9 +107,14 @@ and deploy-rerun rules that any PR can trip live in "CI workflow notes" in
   `dist/`. Preview builds hash the deployed `shards.json` at the versioned
   production URL. A match lets them use that same-origin path with no extra
   shard files in the shared tree. Otherwise the preview installs its pinned
-  copy, adding about 33 MB to the site. An older preview that reused
-  production's shards can lose access when production changes versions.
-  Rebuilding the preview installs its own copy.
+  copy, adding about 33 MB to the site. The `pr` merge command checks the
+  pinned index and every listed shard at the loader's chosen path in the
+  merged checkout before the action pushes or uploads it. A failed production
+  deploy can leave the live index matching the pin while the checkout already
+  contains a new version. The preview fails in that case if it chose the shared
+  path. An older preview that reused production's shards can lose access when
+  production changes versions. Rebuilding the preview installs its own copy
+  if the live index no longer matches.
 - Build Storybook after the app because the app build clears `dist/`.
   Storybook writes to `dist/storybook/` and its Vite builder uses `./` for
   asset URLs, so the same build command works at both `storybook/` and

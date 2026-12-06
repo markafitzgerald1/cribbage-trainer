@@ -44,9 +44,9 @@ export const discardTallyKey = `${DISCARD_TALLY_KEY_PREFIX}${import.meta.env.BAS
  *
  * 7 adds DiscardDecisionRecord.sortOrder (#872). No rewrite of existing
  * rows; absent means unknown, never a default order. 8 interns means
- * identities. 9 adds active time and lifetime sums. 10 adds mastery timing.
+ * identities; absent provenance stays unknown. 9 dates practice mastery.
  */
-const CURRENT_VERSION = 10;
+const CURRENT_VERSION = 9;
 /*
  * Records are what #719 draws a trend from, so they cannot be replaced by the
  * counters below. They cannot grow without limit either: this shares an origin

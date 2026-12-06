@@ -260,7 +260,7 @@ const storedTallyOf = (
   revision: 3,
   skipped: [] as readonly SkippedHand[],
   tableIdentities: [],
-  version: 8,
+  version: 9,
 });
 
 describe("sweeping a tally already in storage", () => {
@@ -305,7 +305,7 @@ describe("sweeping a tally already in storage", () => {
       lifetime: { ...before.lifetime, skippedHands: 1 },
       revision: before.revision + 1,
       skipped: [{ at: BEFORE_SHIPPED + 100 }],
-      version: 10,
+      version: 9,
     });
   });
 });

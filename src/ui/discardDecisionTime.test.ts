@@ -57,7 +57,7 @@ describe("stored discard fluency", () => {
     expect(readTallyForDisplay().records[0]).not.toHaveProperty(
       "decisionActiveMs",
     );
-    expect(readTallyForDisplay().version).toBe(10);
+    expect(readTallyForDisplay().version).toBe(9);
   });
 
   it("keeps the lifetime timing after a record ages out", () => {

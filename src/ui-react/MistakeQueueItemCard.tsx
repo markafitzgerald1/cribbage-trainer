@@ -153,6 +153,11 @@ export function MistakeQueueItemCard({
       <div className={classes.itemHeader}>
         <div className={classes.itemBadges}>
           <span className={classes.roleBadge}>{roleLabel}</span>
+          {item.isBestChoice ? (
+            <span className={`${classes.statusBadge} ${classes.masteredBadge}`}>
+              Best choice
+            </span>
+          ) : null}
           {item.lossQuantile === null ? null : (
             <span
               className={`${classes.quantileBadge} ${getQuantileBadgeClass(item.lossQuantile)}`}
