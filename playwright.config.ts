@@ -9,6 +9,21 @@ const isContinuousIntegration = Boolean(
   process.env["CI"] && process.env["CI"] !== "false",
 );
 const testTimeoutMs = 60_000;
+// Mirrors installDismissedKey, which reads Vite's BASE_URL and so cannot be imported here.
+// Without it Mobile Safari's iOS install banner covers the controls every spec clicks.
+const installDismissedStorageKey =
+  "cribbage_trainer_install_dismissed/cribbage-trainer";
+const installDismissedState = {
+  cookies: [],
+  origins: [
+    {
+      localStorage: [
+        { name: installDismissedStorageKey, value: String(Date.now()) },
+      ],
+      origin: "http://localhost:4173",
+    },
+  ],
+};
 
 export default defineConfig({
   expect: {
@@ -51,6 +66,7 @@ export default defineConfig({
   timeout: testTimeoutMs,
   use: {
     baseURL: "http://localhost:4173",
+    storageState: installDismissedState,
     trace: "on-first-retry",
   },
   webServer: {
