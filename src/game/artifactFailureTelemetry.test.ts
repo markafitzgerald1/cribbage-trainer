@@ -1,0 +1,100 @@
+import {
+  clearAnalyticsChoice,
+  storeAnalyticsChoice,
+} from "../ui/analyticsConsent";
+import { describe, expect, it, jest } from "@jest/globals";
+import { CRIB_UNCERTAINTY_CONTRACT } from "./cribUncertainty";
+import { bindTrainingChoice } from "../ui/trainingTelemetry";
+import { createPegLinesLoader } from "./pegLinesLoader";
+import { createUncertaintyLoader } from "./uncertaintyLoader";
+import { loadTable as loadCribTable } from "./expectedCribPointsTableLoader";
+import { loadTable as loadPlayTable } from "./expectedPlayPointsTableLoader";
+
+jest.mock<typeof import("../ui/privacyPolicyVersion")>(
+  "../ui/privacyPolicyVersion",
+  () => ({ PRIVACY_POLICY_VERSION: "9999-12-31" }),
+);
+
+const unavailable = () => {
+  throw new Error("Offline");
+};
+
+jest.mock<typeof import("./expectedCribPointsTable.json")>(
+  "./expectedCribPointsTable.json",
+  () => unavailable(),
+);
+jest.mock<typeof import("./expectedPlayPointsTable.json")>(
+  "./expectedPlayPointsTable.json",
+  () => unavailable(),
+);
+
+const withConsentedLayer = async (load: () => Promise<void>) => {
+  clearAnalyticsChoice();
+  const layer: unknown[] = [];
+  window.dataLayer = layer;
+  const unbind = bindTrainingChoice(storeAnalyticsChoice(true));
+  try {
+    await load();
+    return layer.map((entry) => Array.from(entry as ArrayLike<unknown>));
+  } finally {
+    unbind();
+  }
+};
+
+const rejectRequest = () => Promise.reject(new Error("Offline"));
+
+describe("artifact load telemetry", () => {
+  it.each([
+    { load: loadCribTable, name: "crib" },
+    { load: loadPlayTable, name: "play" },
+  ])(
+    "reports one $name means failure for a shared request",
+    async ({ load }) => {
+      const events = await withConsentedLayer(async () => {
+        const request = load();
+
+        expect(Object.is(load(), request)).toBe(true);
+        await expect(request).rejects.toThrow("Offline");
+      });
+
+      expect(events).toStrictEqual([
+        ["event", "load_failed", { target: "tables" }],
+      ]);
+    },
+  );
+
+  it.each([
+    {
+      load: () => createPegLinesLoader(rejectRequest).loadPegLines,
+      name: "an unreachable opening plays file",
+      target: "opening_plays",
+    },
+    {
+      load: () =>
+        createPegLinesLoader(() => Promise.resolve({ schema: "invalid" }))
+          .loadPegLines,
+      name: "a malformed opening plays file",
+      target: "opening_plays",
+    },
+    {
+      load: () =>
+        createUncertaintyLoader(rejectRequest, CRIB_UNCERTAINTY_CONTRACT)
+          .loadUncertainty,
+      name: "an unreachable uncertainty file",
+      target: "uncertainty",
+    },
+  ])(
+    "reports $name only once for a shared request",
+    async ({ load, target }) => {
+      const requestFile = load();
+      const events = await withConsentedLayer(async () => {
+        const pending = requestFile();
+
+        expect(Object.is(requestFile(), pending)).toBe(true);
+        await expect(pending).resolves.toBeNull();
+      });
+
+      expect(events).toStrictEqual([["event", "load_failed", { target }]]);
+    },
+  );
+});

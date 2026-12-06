@@ -15,6 +15,7 @@ import {
 import {
   SIX_HEARTS_HAND,
   clickTrainerButton,
+  eventPayloads,
   lastDiscardScorePayload,
   renderCurrentTrainerWithTelemetry,
   setAnalysisTables,
@@ -352,12 +353,6 @@ const renderAtPlannedPolicy = (answer: () => unknown) => {
   window.history.replaceState(null, "", completeLink);
   return { user: userEvent.setup(), view: renderCurrentTrainerWithTelemetry() };
 };
-
-const eventPayloads = (eventName: string) =>
-  (window.dataLayer ?? [])
-    .map((entry) => Array.from(entry as ArrayLike<unknown>))
-    .filter(([, name]) => name === eventName)
-    .map(([, , payload]) => payload);
 
 const sortPayloads = () => eventPayloads("analysis_sorted");
 

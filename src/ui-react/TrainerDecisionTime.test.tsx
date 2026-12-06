@@ -15,6 +15,7 @@ import {
   lastDiscardScorePayload,
   renderCurrentTrainerWithTelemetry,
   renderTrainerWithInitialProps,
+  selectFirstTwoCards,
   setAnalysisTables,
   withHeldCribTable,
   writeInSameOriginFrame,
@@ -84,17 +85,8 @@ const start = (
 const startHidden = () =>
   start(true, () => null, { initialVisibility: "hidden" });
 
-const selectDiscard = () => {
-  screen
-    .getAllByRole("checkbox")
-    .slice(0, 2)
-    .forEach((card) => {
-      fireEvent.click(card);
-    });
-};
-
 const selectBeforeScoring = () => {
-  selectDiscard();
+  selectFirstTwoCards();
 
   expect(lastDiscardScorePayload()).toBeUndefined();
 };
@@ -108,12 +100,12 @@ const withdrawTimingInFrame = () =>
 const withdrawBeforeCompletion = async () => {
   const grants = localStorage.getItem(acceptedMeasurementsKey)!;
   await withdrawTimingInFrame();
-  selectDiscard();
+  selectFirstTwoCards();
   await writeInSameOriginFrame(acceptedMeasurementsKey, grants);
 };
 
 const withdrawAfterCompletion = async () => {
-  selectDiscard();
+  selectFirstTwoCards();
   await withdrawTimingInFrame();
 };
 
@@ -164,7 +156,7 @@ describe("discard fluency", () => {
 
     expect(screen.getByText("Earlier decision time: 12.6 s")).toBeTruthy();
 
-    selectDiscard();
+    selectFirstTwoCards();
     clickTrainerButton(/^Check discard$/u);
     const verdict = await screen.findByText(
       /points behind the best choice with current tables\./u,
@@ -179,7 +171,7 @@ describe("discard fluency", () => {
     clickTrainerButton(/^Mistake queue$/u);
     clickTrainerButton(/^Practice this$/u);
     board.setTime(1750);
-    selectDiscard();
+    selectFirstTwoCards();
     clickTrainerButton(/^Check discard$/u);
 
     expect(window.history.state).toHaveProperty("decisionActiveMs", 1250);
@@ -191,7 +183,7 @@ describe("discard fluency", () => {
   it("preserves a measured zero when a hand has never been visible", () => {
     const board = startHidden();
     board.setTime(22000);
-    selectDiscard();
+    selectFirstTwoCards();
 
     expect(lastDiscardScorePayload()).toHaveProperty("decision_active_ms", 0);
   });
@@ -199,7 +191,7 @@ describe("discard fluency", () => {
   it("does not time a revised choice after the first analysis", () => {
     const board = start(true);
     board.setTime(4);
-    selectDiscard();
+    selectFirstTwoCards();
     fireEvent.click(screen.getAllByRole("checkbox")[1]!);
     fireEvent.click(screen.getAllByRole("checkbox")[2]!);
 
@@ -213,7 +205,7 @@ describe("discard fluency", () => {
 
   it("keeps completed decisions from external history entries free of timing", () => {
     const { view } = start(true);
-    selectDiscard();
+    selectFirstTwoCards();
     const completed = window.location.search;
     view.unmount();
     window.history.replaceState(null, "", completed);
@@ -233,7 +225,7 @@ describe("discard fluency", () => {
       `?hand=${SIX_HEARTS_HAND}&role=dealer`,
     );
     renderCurrentTrainerWithTelemetry();
-    selectDiscard();
+    selectFirstTwoCards();
 
     expect(window.history.state).toHaveProperty("decisionActiveMs", null);
     expect(lastDiscardScorePayload()).not.toHaveProperty("decision_active_ms");
@@ -247,7 +239,7 @@ describe("discard fluency", () => {
       board.setTime(51000);
       board.show("visible");
       board.setTime(53250.5);
-      selectDiscard();
+      selectFirstTwoCards();
       board.setTime(90000);
     });
 
@@ -264,7 +256,7 @@ describe("discard fluency", () => {
     board.setTime(4000);
     clickTrainerButton(/^Deal$/u);
     board.setTime(705004.5);
-    selectDiscard();
+    selectFirstTwoCards();
 
     expect(lastDiscardScorePayload()).toHaveProperty(
       "decision_active_ms",
@@ -275,7 +267,7 @@ describe("discard fluency", () => {
   it("keeps timing off the first score of a seeded hand", () => {
     const board = start(true, () => null, { isSeededSession: true });
     board.setTime(2500);
-    selectDiscard();
+    selectFirstTwoCards();
 
     expect(window.history.state).toHaveProperty("decisionActiveMs", 2500);
     expect(firstScoreFrom("initial", true)).not.toHaveProperty(
@@ -315,7 +307,7 @@ describe("discard fluency", () => {
     const board = start(true);
     await finishScoringAfter(async () => {
       board.setTime(2500);
-      selectDiscard();
+      selectFirstTwoCards();
       clickTrainerButton(/^Deal$/u);
       board.setTime(7000);
       await waitForBack(() => {
@@ -394,7 +386,7 @@ describe("discard fluency", () => {
 
     await finishScoringAfter(() => {
       board.setTime(4000);
-      selectDiscard();
+      selectFirstTwoCards();
       clickTrainerButton(/^Accept$/u);
     });
 

@@ -8,8 +8,10 @@ import {
   hasCurrentAnalysisSortConsent,
   hasCurrentDecisionTimeConsent,
   hasCurrentDiscardSortOrderConsent,
+  hasCurrentTrainingConsent,
 } from "./analyticsConsent";
 import type { CribRole } from "../game/expectedCribPoints";
+import type { CribRoleFilter } from "./discardQualityTrend";
 import type { DiscardQuality } from "../analysis/discardQuality";
 import { gtag } from "./gtag";
 
@@ -18,8 +20,28 @@ export type AnalysisSource = "deeplink" | "history" | "interactive";
 export type HandStartSource =
   "deal" | "deeplink" | "history" | "initial" | "manual";
 
+const features = ["mistake_queue", "quality_trend", "enter_cards"] as const;
+const loadTargets = ["tables", "uncertainty", "opening_plays"] as const;
+export type LoadTarget = (typeof loadTargets)[number];
+
+interface TrainingParams {
+  readonly cribRoleFilter: CribRoleFilter;
+  readonly decisions: number;
+  readonly feature: (typeof features)[number];
+  readonly masteredCount: number;
+  readonly queueSize: number;
+  readonly skippedHands: number;
+  readonly target: LoadTarget;
+}
+type TrainingEventParams = {
+  [Entry in (typeof trainingParamKeys)[number] as Entry[0]]: Pick<
+    TrainingParams,
+    Entry[1][number]
+  >;
+};
+
 // Payloads stay card-free, including when a control also updates URL state.
-interface TrainerEventParamsByName {
+interface TrainerEventParamsByName extends TrainingEventParams {
   readonly analysis_shown: {
     readonly analysisIndex: number;
     readonly dealNonce: string;
@@ -58,6 +80,7 @@ interface TrainerEventParamsByName {
   readonly hand_started: {
     readonly dealNonce: string;
     readonly generatedFromSeed: boolean;
+    readonly isInstalled?: boolean;
     readonly source: HandStartSource;
   };
 }
@@ -106,6 +129,14 @@ type EventParamKeyEntry = {
   ];
 }[TrainerEventName];
 
+const trainingParamKeys = [
+  ["feature_opened", ["feature"]],
+  ["load_failed", ["target"]],
+  ["mistake_queue_opened", ["masteredCount", "queueSize"]],
+  ["tally_shown", ["decisions", "skippedHands"]],
+  ["trend_opened", ["cribRoleFilter", "decisions"]],
+] as const;
+
 const eventParamKeys = [
   [
     "analysis_shown",
@@ -139,7 +170,8 @@ const eventParamKeys = [
       "source",
     ],
   ],
-  ["hand_started", ["dealNonce", "generatedFromSeed", "source"]],
+  ["hand_started", ["dealNonce", "generatedFromSeed", "isInstalled", "source"]],
+  ...trainingParamKeys,
 ] as const satisfies readonly EventParamKeyEntry[];
 
 type GatedParamEntry = {
@@ -153,6 +185,7 @@ type GatedParamEntry = {
 const gatedParams = [
   ["discard_scored", "sortOrder", hasCurrentDiscardSortOrderConsent],
   ["discard_scored", "decisionActiveMs", hasCurrentDecisionTimeConsent],
+  ["hand_started", "isInstalled", hasCurrentTrainingConsent],
 ] as const satisfies readonly GatedParamEntry[];
 
 const gatedEvents = [
@@ -190,6 +223,10 @@ export const trackEvent: TrackEvent = (choice, ...event) => {
   // Taken apart here rather than named as parameters, which widens the pair back into independent types.
   const [eventName, params] = event;
   if (
+    (trainingParamKeys.some(([name]) => name === eventName) &&
+      !hasCurrentTrainingConsent(choice)) ||
+    (eventName === "feature_opened" && !features.includes(params.feature)) ||
+    (eventName === "load_failed" && !loadTargets.includes(params.target)) ||
     gatedEvents.some(
       ([name, permitted]) => name === eventName && !permitted(choice),
     )

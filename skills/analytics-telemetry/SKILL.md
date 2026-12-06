@@ -604,3 +604,17 @@ be inferred from repository changes.
   schema-version bump.
   Register the field as an event-scoped metric and read it through both
   numeric slots in the warehouse.
+- Report artifact failures from the promise the loader caches. A consumer
+  effect may subscribe again to the same failed promise, including when
+  the visible verdict begins waiting, and multiple rows can share one
+  request. Emit only a fixed artifact category. Use the staged policy
+  sentinel for the training measurement and disclose its payloads with
+  the batch release.
+- Training events check the mounted document's choice and the current shared
+  storage grant. A same-origin grant cannot enable a document whose choice
+  predates it, and a same-origin withdrawal takes effect at send time. Test
+  the training grant with the other staged measurements declined and with
+  each of them accepted on its own.
+- Report installed status from standalone display mode or Safari's standalone
+  flag. Test Safari with the display-mode query returning false so either
+  observation can independently establish the installed state.
