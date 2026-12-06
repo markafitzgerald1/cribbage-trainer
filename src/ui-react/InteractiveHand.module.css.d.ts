@@ -1,6 +1,7 @@
 declare const classes: {
   readonly controls: string;
   readonly dealActions: string;
+  readonly decisionTimeNote: string;
   readonly enterCards: string;
   readonly freshHandNotice: string;
   readonly interactiveHand: string;
