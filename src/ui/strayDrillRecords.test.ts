@@ -305,7 +305,6 @@ describe("sweeping a tally already in storage", () => {
       lifetime: { ...before.lifetime, skippedHands: 1 },
       revision: before.revision + 1,
       skipped: [{ at: BEFORE_SHIPPED + 100 }],
-      version: 9,
     });
   });
 });

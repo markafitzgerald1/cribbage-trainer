@@ -127,5 +127,6 @@ export const BrowseByDecisionTime: QueueStory = {
     await expect(
       canvas.getAllByText(/^Decision time/u).map((badge) => badge.textContent),
     ).toStrictEqual(["Decision time: 12.6 s", "Decision time: 0.0 s"]);
+    await expect(canvas.getAllByText("Best choice")).toHaveLength(1);
   },
 };
