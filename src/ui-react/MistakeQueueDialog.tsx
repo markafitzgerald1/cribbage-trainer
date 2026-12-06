@@ -310,10 +310,10 @@ export function MistakeQueueDialog({
       show={show}
     >
       <section
-        aria-label="Mistake queue"
+        aria-label="Practice queue"
         className={classes.dialog}
       >
-        <h2 className={classes.title}>Mistake queue</h2>
+        <h2 className={classes.title}>Practice queue</h2>
         {/* Primary and secondary actions sit above the summary and filters so the way out of the dialog is on screen before the list is scrolled (AGENTS.md short-screen rule). */}
         <div className={classes.actionBar}>
           {onStartAutoDrill === null ? null : (

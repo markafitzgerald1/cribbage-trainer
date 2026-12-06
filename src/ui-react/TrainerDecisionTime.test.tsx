@@ -84,7 +84,7 @@ const decidedNote = () =>
   screen.queryByText(/^Decided in/u)?.textContent ?? null;
 
 const openTimedDrill = () => {
-  clickTrainerButton(/^Mistake queue$/u);
+  clickTrainerButton(/^Practice queue$/u);
   clickTrainerButton(/^Practice this$/u);
 };
 
@@ -126,7 +126,7 @@ describe("discard fluency", () => {
   it("lets the player drill a timed best choice without treating it as a mistake", async () => {
     start(false, recordTimedBestChoice);
 
-    clickTrainerButton(/^Mistake queue$/u);
+    clickTrainerButton(/^Practice queue$/u);
 
     expect(
       screen.getByRole("radio", { checked: true, name: "Longest time" }),

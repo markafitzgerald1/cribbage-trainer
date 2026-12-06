@@ -99,7 +99,7 @@ const openDrillFromQueue = async (
   if (options.openCardEntry) {
     await clickDrillButton(view, user, "Enter cards");
   }
-  await clickDrillButton(view, user, "Mistake queue");
+  await clickDrillButton(view, user, "Practice queue");
   if (options.focusedAction) {
     view.getByRole("button", { name: options.focusedAction }).focus();
     fireEvent.click(view.getByRole("button", { name: "Practice this" }));
@@ -235,7 +235,7 @@ describe("trainer practice drill", () => {
 
     expect(view.queryByRole("heading", { name: "Enter cards" })).toBeNull();
 
-    await clickDrillButton(view, user, "Mistake queue");
+    await clickDrillButton(view, user, "Practice queue");
 
     expect(
       view.queryAllByRole("button", { name: "Practice this" }),
