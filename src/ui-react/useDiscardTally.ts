@@ -54,6 +54,7 @@ export type DisplayedHandRelabeling = readonly Suit[];
 
 interface UseDiscardTallyProps {
   readonly cribRole: CribRole;
+  readonly decisionActiveMs?: number | null;
   readonly dealtCards: readonly DealtCard[];
   // Telemetry's identifier for the hand on screen now; a second identity kept here would drift from the one Trainer stamps onto history entries.
   readonly handId: string;
@@ -154,6 +155,7 @@ const completionKeyFor = (
 
 export const useDiscardTally = ({
   cribRole,
+  decisionActiveMs = null,
   dealtCards,
   handId: boardHandId,
   initialCompletionSortOrder = null,
@@ -164,20 +166,12 @@ export const useDiscardTally = ({
 }: UseDiscardTallyProps): DiscardTally => {
   const [summary, setSummary] = useDiscardTallySummary();
   const recordDecision = useAdmissionRecording(setSummary);
-  /*
-   * Provenance belongs to the hand, not to the moment a score arrives, and
+  /* Provenance belongs to the hand, not to the moment a score arrives, and
    * the cards on screen never say where they came from. Holding it per hand
    * is also what makes history navigation well-defined: a hand returned to
    * by Back is filed as practice, whether or not its answers were ever
    * shown, rather than being reclassified by whatever the app happens to be
-   * doing when it reappears.
-   */
-  /*
-   * The hand currently on screen, and whether its decision has been counted.
-   * Dealing away from a hand that never was is what a skip is, so the check
-   * has to happen at the moment of replacement rather than later: once the
-   * cards change there is nothing left to notice was abandoned.
-   */
+   * doing when it reappears. */
   const isPracticeInitialHand =
     isSeededSession || (wasDeepLinked && !isResumedOwnHand);
   const openHand = useRef<OpenHand | null>(
@@ -433,6 +427,7 @@ export const useDiscardTally = ({
         {
           at: Date.now(),
           cribRole: scoredRole,
+          ...(decisionActiveMs === null ? {} : { decisionActiveMs }),
           discardKey,
           expectedPointsLoss: quality.expectedPointsLoss,
           handKey,
@@ -483,6 +478,7 @@ export const useDiscardTally = ({
       boardHandId,
       capture,
       dealtCards,
+      decisionActiveMs,
       markDiscardCounted,
       recordDecision,
       setSummary,

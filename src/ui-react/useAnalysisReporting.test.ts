@@ -70,6 +70,7 @@ const navigateHistory = (
       board.dealtCards,
       {
         completionSortOrder,
+        decisionActiveMs: null,
         discardSortOrderConsented: false,
         handScope: { generatedFromSeed: false, handId },
       },

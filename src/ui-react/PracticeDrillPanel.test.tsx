@@ -61,7 +61,7 @@ const renderRevealedPanelWithMistake = (
     ...result,
     scrollButton: () =>
       result.getByRole("button", {
-        name: "Scroll to previous mistake in table",
+        name: "Scroll to previous discard in table",
       }),
   };
 };

@@ -17,13 +17,16 @@ import {
 import { type Card, serializeHand } from "../game/Card";
 import { type CribRole, randomCribRole } from "../game/expectedCribPoints";
 import { type DealState, useDealHand } from "./useDealHand";
+import type {
+  HistoryHandScope,
+  RestoredCompletion,
+} from "./useDiscardTelemetry";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
 import { AnalyticsConsentDialog } from "./AnalyticsConsentDialog";
 import type { DealtCard } from "../game/DealtCard";
 import { DiscardTallyView } from "./DiscardTallyView";
 import { EnterCardsDialog } from "./EnterCardsDialog";
-import type { HistoryHandScope } from "./useDiscardTelemetry";
 import { InteractiveHand } from "./InteractiveHand";
 import type { ScoredKeepDiscardSortKey } from "../analysis/compareByExpectedScoreDescending";
 import { ScoredPossibleKeepDiscards } from "./ScoredPossibleKeepDiscards";
@@ -33,6 +36,7 @@ import { clearGoogleAnalyticsCookies } from "../ui/clearGoogleAnalyticsCookies";
 import { dealHand } from "../game/dealHand";
 import { discardIsComplete } from "../game/discardIsComplete";
 import { hasTallyToShow } from "../ui/discardTally";
+import { isFiniteNonNegative } from "../ui/isFiniteNonNegative";
 import { isStableDiscardState } from "../game/isStableDiscardState";
 import { readOwnHandId } from "../ui/ownHandKey";
 import { toDealtCards } from "../game/toDealtCards";
@@ -60,34 +64,27 @@ export interface TrainerProps {
   readonly isSeededSession?: boolean;
 }
 
-interface HistoryEntryState {
-  // Older entries may lack a validated sort capture and its consent stamp.
-  readonly completionSortOrder?: unknown;
-  readonly discardSortOrderConsented?: unknown;
-  // Identical cards can belong to distinct hands.
+interface HistoryEntryState extends Readonly<
+  Partial<Record<keyof RestoredCompletion, unknown>>
+> {
   readonly handScope?: HistoryHandScope;
-  // The URL of the entry directly beneath this one.
   readonly previousUrl?: string;
 }
 
-const getHistoryEntryState = (): HistoryEntryState | null =>
+const getHistoryEntryState = () =>
   window.history.state as HistoryEntryState | null;
-
-const toCompletionSortOrderTag = (sortOrder: SortOrder | null) =>
-  sortOrder === null ? null : sortUrlValue(sortOrder);
 
 const getRestoredHistoryEntry = () => {
   const entry = getHistoryEntryState();
   const tag = entry?.completionSortOrder;
+  const elapsed = entry?.decisionActiveMs;
   return {
     completionSortOrder: typeof tag === "string" ? parseSortParam(tag) : null,
+    decisionActiveMs: isFiniteNonNegative(elapsed) ? elapsed : null,
     discardSortOrderConsented: entry?.discardSortOrderConsented === true,
     handScope: entry?.handScope ?? null,
-  };
+  } satisfies RestoredCompletion & { handScope: HistoryHandScope | null };
 };
-
-const getPreviousUrl = (): string | undefined =>
-  getHistoryEntryState()?.previousUrl;
 
 const useAnalyticsConsent = (
   loadGoogleAnalytics: (consented: boolean | null) => void,
@@ -146,6 +143,23 @@ const checkIsResumedOwnHand = ({
   !discardIsComplete(dealtCards) &&
   readOwnHandId(toHandKey(dealtCards, cribRole)) === initialOwnHandId;
 
+const drillBoardProps = (
+  drill: ReturnType<typeof usePracticeDrill>,
+  dealtCards: readonly DealtCard[],
+) =>
+  drill.isActive
+    ? {
+        canCommit: discardIsComplete(dealtCards),
+        hasNextHand: drill.hasNextHand,
+        onCommit: drill.onCommit,
+        onExit: drill.onExit,
+        onNextHand: drill.onNextHand,
+        phase: drill.phase,
+        recordedDecisionActiveMs: drill.activeItem?.decisionActiveMs ?? null,
+        verdict: drill.verdict,
+      }
+    : null;
+
 export function Trainer({
   generateRandomNumber: generator,
   loadGoogleAnalytics,
@@ -186,9 +200,7 @@ export function Trainer({
     wasAnsweredOnFirstRender,
   } = useAnalyticsConsent(loadGoogleAnalytics);
   const historyFlags = useRef({ isMerging: false, shouldPush: false });
-
-  // Preserve the current history entry only when its state is stable.
-  // Transient single-card selections get replaced, so Back skips them.
+  // Replace transient single-card selections so Back skips them.
   const markHistoryUpdate = useCallback(() => {
     historyFlags.current.shouldPush = isStableDiscardState(dealtCards);
   }, [dealtCards]);
@@ -214,6 +226,7 @@ export function Trainer({
     completionSortOrder,
     currentDiscardSortOrderConsent,
     currentHandScope,
+    decisionActiveMs,
     reportAnalysisRendered,
     reportCardToggled,
     reportHandReplaced,
@@ -274,7 +287,9 @@ export function Trainer({
       sortOrder,
     });
     const historyState = {
-      completionSortOrder: toCompletionSortOrderTag(completionSortOrder),
+      completionSortOrder:
+        completionSortOrder === null ? null : sortUrlValue(completionSortOrder),
+      decisionActiveMs,
       discardSortOrderConsented: currentDiscardSortOrderConsent(),
       handScope: currentHandScope(),
     };
@@ -284,7 +299,7 @@ export function Trainer({
         "",
         url,
       );
-    } else if (url === getPreviousUrl()) {
+    } else if (url === getHistoryEntryState()?.previousUrl) {
       // Merging avoids an adjacent duplicate that would make Back a no-op.
       // The abandoned transient entry survives only as a Forward entry.
       historyFlags.current.isMerging = true;
@@ -304,6 +319,7 @@ export function Trainer({
     cribRole,
     currentDiscardSortOrderConsent,
     currentHandScope,
+    decisionActiveMs,
     dealtCards,
     scoreSortKey,
     sortOrder,
@@ -311,7 +327,6 @@ export function Trainer({
 
   useEffect(() => {
     const handlePopState = () => {
-      // Navigation must never push, even if a click just set the push flag.
       historyFlags.current.shouldPush = false;
       const isInternalMerge = historyFlags.current.isMerging;
       historyFlags.current.isMerging = false;
@@ -319,7 +334,6 @@ export function Trainer({
       if (urlState.cards) {
         const { cards, discards } = urlState;
         const newDealtCards = toDealtCards(cards, discards);
-        // Returning to the covered stable URL is cleanup, not user navigation.
         if (!isInternalMerge) {
           reportHistoryNavigation(
             newDealtCards,
@@ -357,8 +371,7 @@ export function Trainer({
 
   const toggleKept = useCallback(
     (dealOrderIndex: number) => {
-      // The array copy shares card objects with the current state.
-      // Snapshot history intent before the kept mutation changes it.
+      // Snapshot history intent before mutating the shared card.
       markHistoryUpdate();
       const newDealtCards = [...dealtCards];
       // eslint-disable-next-line security/detect-object-injection, @typescript-eslint/no-non-null-assertion
@@ -406,19 +419,7 @@ export function Trainer({
           onDeal={dealNewHand}
           onEnterCards={enterCardsDialog.handleOpen}
           onSortOrderChange={changeSortOrder}
-          practiceDrill={
-            drill.isActive
-              ? {
-                  canCommit: discardIsComplete(dealtCards),
-                  hasNextHand: drill.hasNextHand,
-                  onCommit: drill.onCommit,
-                  onExit: drill.onExit,
-                  onNextHand: drill.onNextHand,
-                  phase: drill.phase,
-                  verdict: drill.verdict,
-                }
-              : null
-          }
+          practiceDrill={drillBoardProps(drill, dealtCards)}
           showFreshHandNotice={freshHandNoticeShown}
           showRestoredHandNotice={showRestoredHandNotice}
           sortOrder={sortOrder}

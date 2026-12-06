@@ -18,6 +18,7 @@ import { MistakeQueueDialog } from "./MistakeQueueDialog";
 import type { MistakeQueueItem } from "../ui/mistakeQueue";
 import { SortOrder } from "../ui/SortOrder";
 import { TALLY_HISTORY_HELP } from "../ui/recordedHistory";
+import { formatDecisionTime } from "../ui/decisionTime";
 
 const SHARE_FRACTION_DIGITS = 1;
 const PER_CENT = 100;
@@ -65,6 +66,20 @@ const renderMeasure = (
     <span className={classes.figure}>{allTime}</span>
   </>
 );
+
+const renderDecisionTime = (
+  { meanDecisionActiveMs, todayMeanDecisionActiveMs }: DiscardTallySummary,
+  hasToday: boolean,
+) =>
+  typeof meanDecisionActiveMs === "number"
+    ? renderMeasure(
+        "Avg decision time",
+        typeof todayMeanDecisionActiveMs === "number"
+          ? formatDecisionTime(todayMeanDecisionActiveMs)
+          : blankWhen(hasToday),
+        formatDecisionTime(meanDecisionActiveMs),
+      )
+    : null;
 
 const recordedLossFigure = (
   period: "all time" | "today",
@@ -196,6 +211,7 @@ export function DiscardTallyView({
                 ),
             recordedLossFigure("all time", summary.meanExpectedPointsLoss),
           )}
+      {renderDecisionTime(summary, hasToday)}
       {judged === 0
         ? null
         : renderMeasure(
@@ -228,7 +244,7 @@ export function DiscardTallyView({
         >
           Quality trend
         </button>
-        {hasMistakes ? (
+        {hasMistakes || summary.hasTimedOptimalDecisions === true ? (
           <button
             className={classes.trendButton}
             onClick={handleOpenQueue}
@@ -249,6 +265,7 @@ export function DiscardTallyView({
       ) : null}
       {showQueue ? (
         <MistakeQueueDialog
+          initialSortOrder={hasMistakes ? "priority" : "longestTime"}
           onClose={handleCloseQueue}
           onStartAutoDrill={handleStartAutoDrill}
           onStartDrill={handleStartDrill}
