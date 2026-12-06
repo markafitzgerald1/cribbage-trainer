@@ -8,6 +8,7 @@ import { NOISE_THRESHOLD_QUALIFIER } from "../ui/recordedHistory";
 import { SUCCESSES_FOR_MASTERY } from "../ui/mistakeQueue";
 import { SortOrder } from "../ui/SortOrder";
 import { SortedCardLabels } from "./SortedCardLabels";
+import { formatDecisionTime } from "../ui/decisionTime";
 import { parseHand } from "../game/Card";
 import { sameTableIdentity } from "../game/tableIdentity";
 
@@ -19,6 +20,7 @@ export interface PracticeDrillPanelProps {
   readonly onLocateEarlierChoice?: () => void;
   readonly onNextHand: () => void;
   readonly phase: PracticeDrillPhase;
+  readonly recordedDecisionActiveMs?: number | null | undefined;
   readonly sortOrder: SortOrder;
   readonly verdict: PracticeVerdict | null;
 }
@@ -62,10 +64,10 @@ const renderDiscard = (
   if (onLocate) {
     return (
       <button
-        aria-label="Scroll to previous mistake in table"
+        aria-label="Scroll to previous discard in table"
         className={classes.locateEarlierButton}
         onClick={onLocate}
-        title="Scroll to previous mistake in table"
+        title="Scroll to previous discard in table"
         type="button"
       >
         {cards}
@@ -274,6 +276,7 @@ export function PracticeDrillPanel({
   onLocateEarlierChoice = defaultLocateEarlier,
   onNextHand,
   phase,
+  recordedDecisionActiveMs = null,
   sortOrder,
   verdict,
 }: PracticeDrillPanelProps): React.JSX.Element {
@@ -293,10 +296,16 @@ export function PracticeDrillPanel({
         sortOrder,
         verdict,
       })}
+      {recordedDecisionActiveMs === null ? null : (
+        <p className={classes.provenanceNote}>
+          Earlier decision time: {formatDecisionTime(recordedDecisionActiveMs)}
+        </p>
+      )}
     </section>
   );
 }
 
 PracticeDrillPanel.defaultProps = {
   onLocateEarlierChoice: defaultLocateEarlier,
+  recordedDecisionActiveMs: null,
 };

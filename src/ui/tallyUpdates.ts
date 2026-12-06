@@ -10,6 +10,7 @@ import {
 import { MAX_ATTEMPT_LOG } from "./practiceAttemptLog";
 import type { StoredTally } from "./discardTally";
 import { decisionAdmission } from "./recordedAdmission";
+import { isFiniteNonNegative } from "./isFiniteNonNegative";
 
 const addToLifetime = (
   lifetime: StoredTally["lifetime"],
@@ -19,6 +20,17 @@ const addToLifetime = (
     ? lifetime
     : {
         ...lifetime,
+        ...(isFiniteNonNegative(decision.decisionActiveMs)
+          ? {
+              decisionTime: {
+                ...lifetime.decisionTime,
+                count: (lifetime.decisionTime?.count ?? 0) + 1,
+                totalMs:
+                  (lifetime.decisionTime?.totalMs ?? 0) +
+                  decision.decisionActiveMs,
+              },
+            }
+          : {}),
         decisions: lifetime.decisions + 1,
         expectedPointsLossTotal:
           lifetime.expectedPointsLossTotal + decision.expectedPointsLoss,

@@ -580,3 +580,10 @@ be inferred from repository changes.
   verify there is no tag, data layer, Google request, or analytics cookie.
   After accepting, verify the consent update precedes `/g/collect` trainer
   events and an analytics cookie may be created.
+- Discard fluency (#735) measures visible time from a fresh hand's committed
+  render to its first completed selection. It uses the monotonic clock and
+  visibility changes, so table loading after selection adds no time. Raw
+  milliseconds are kept locally, including zero, with absent time treated
+  as unknown. The tally averages only timed authentic decisions. The queue's
+  Longest time sort also admits timed best choices for manual drills.
+  Accuracy, timing and the practice mastery rule remain independent.

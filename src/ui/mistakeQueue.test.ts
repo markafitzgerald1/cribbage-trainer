@@ -117,7 +117,35 @@ describe("mistakeQueue", () => {
     });
   });
 
+  it("sorts measured zero ahead of unknown and sorts known times longest first", () => {
+    const timed = { ...mockItemA, decisionActiveMs: 0 };
+    const slow = { ...mockItemMastered, decisionActiveMs: 35000 };
+
+    expect(
+      sortMistakeQueue([timed, mockItemB, slow], "longestTime"),
+    ).toStrictEqual([slow, timed, mockItemB]);
+  });
+
   describe("buildMistakeQueue", () => {
+    it("keeps an admitted mistake when a duplicate timed best choice shares its key", () => {
+      const mistake = createTestMistakeRecord({ expectedPointsLoss: 3 });
+      const optimal = {
+        ...mistake,
+        at: mistake.at + 1,
+        decisionActiveMs: 0,
+        expectedPointsLoss: 0,
+        isOptimal: true,
+      };
+
+      const queue = buildMistakeQueue(
+        createMockTally({ records: [mistake, optimal] }),
+        true,
+      );
+
+      expect(queue).toMatchObject([{ previousDiscardLoss: 3, wrong: 1 }]);
+      expect(queue[0]).not.toHaveProperty("decisionActiveMs");
+    });
+
     it("returns an empty queue when tally has no records", () => {
       expect(buildMistakeQueue(createMockTally())).toStrictEqual([]);
     });
