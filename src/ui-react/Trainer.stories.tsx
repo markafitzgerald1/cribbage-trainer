@@ -413,10 +413,10 @@ export const RecoverUnfinishedDecisions = {
       ]);
     });
 
-    await fireEvent.click(getButton(canvasElement, "Mistake queue"));
+    await fireEvent.click(getButton(canvasElement, "Practice queue"));
 
     await expect(
-      within(canvasElement).getByRole("heading", { name: "Mistake queue" }),
+      within(canvasElement).getByRole("heading", { name: "Practice queue" }),
     ).toBeVisible();
   },
 };
@@ -424,7 +424,7 @@ export const RecoverUnfinishedDecisions = {
 export const PracticeDrillFromMistakeQueue = {
   beforeEach: seedStoredTally(mistakeFixtures.createSampleMistakeTally),
   play: async ({ canvasElement }: { canvasElement: HTMLElement }) => {
-    await fireEvent.click(getButton(canvasElement, "Mistake queue"));
+    await fireEvent.click(getButton(canvasElement, "Practice queue"));
     const canvas = within(canvasElement);
     await fireEvent.click(
       canvas.getAllByRole("button", { name: "Practice this" })[0]!,
