@@ -2,6 +2,7 @@ import {
   ANALYSIS_SORT_MEASUREMENT,
   DECISION_QUALITY_MEASUREMENT,
   DECISION_TIME_MEASUREMENT,
+  DISCARD_CARDS_MEASUREMENT,
   DISCARD_SORT_ORDER_MEASUREMENT,
   TRAINING_MEASUREMENT,
   acceptedMeasurementsKey,
@@ -22,6 +23,7 @@ const UNANSWERED = {
   consented: null,
   decisionQualityConsented: false,
   decisionTimeConsented: false,
+  discardCardsConsented: false,
   discardSortOrderConsented: false,
   needsPolicyUpdateChoice: false,
   trainingConsented: false,
@@ -36,6 +38,7 @@ const choiceOf = (
   consented,
   decisionQualityConsented,
   decisionTimeConsented: false,
+  discardCardsConsented: false,
   discardSortOrderConsented: false,
   needsPolicyUpdateChoice,
   trainingConsented: false,
@@ -178,6 +181,7 @@ describe("analytics choice storage", () => {
     storeMeasurementAccepted(DISCARD_SORT_ORDER_MEASUREMENT);
     storeMeasurementAccepted(DECISION_TIME_MEASUREMENT);
     storeMeasurementAccepted(TRAINING_MEASUREMENT);
+    storeMeasurementAccepted(DISCARD_CARDS_MEASUREMENT);
 
     expect(localStorage.getItem(acceptedMeasurementsKey)).toBe(
       DECISION_QUALITY_MEASUREMENT,
@@ -195,10 +199,36 @@ describe("analytics choice storage", () => {
         DISCARD_SORT_ORDER_MEASUREMENT,
         ANALYSIS_SORT_MEASUREMENT,
         TRAINING_MEASUREMENT,
+        DISCARD_CARDS_MEASUREMENT,
       ].join(","),
     );
 
     expect(readAnalyticsChoice()).toStrictEqual(choiceOf(true, true));
+  });
+
+  it("keeps cards dormant with a newer preview grant in shared storage", () => {
+    const { choice, layer } = acceptInNewerPreview(
+      DECISION_QUALITY_MEASUREMENT,
+      DISCARD_CARDS_MEASUREMENT,
+    );
+
+    trackEvent({ ...choice, discardCardsConsented: true }, "discard_scored", {
+      analysisIndex: 1,
+      cribRole: "Dealer",
+      dealNonce: "n",
+      dealtCards: "AH,2H,3H,4H,5H,6H",
+      expectedPointsLoss: 0,
+      generatedFromSeed: false,
+      handStartSource: "deal",
+      isFirstAnalysis: true,
+      isOptimal: true,
+      schemaVersion: 1,
+      source: "interactive",
+    });
+
+    expect(JSON.stringify(Array.from(layer[0] as IArguments))).not.toContain(
+      "dealt_cards",
+    );
   });
 
   it("keeps analysis sort dormant with a newer preview grant in shared storage", () => {

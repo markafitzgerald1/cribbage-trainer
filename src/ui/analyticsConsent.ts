@@ -5,6 +5,7 @@ export { PRIVACY_POLICY_VERSION };
 export const ANALYSIS_SORT_MEASUREMENT = "analysisSort";
 export const DECISION_QUALITY_MEASUREMENT = "decisionQuality";
 export const DECISION_TIME_MEASUREMENT = "decisionTime";
+export const DISCARD_CARDS_MEASUREMENT = "discardCards";
 export const DISCARD_SORT_ORDER_MEASUREMENT = "discardSortOrder";
 export const TRAINING_MEASUREMENT = "training";
 
@@ -22,7 +23,11 @@ const gatedMeasurements = [
   { introducedIn: "9999-12-31", name: DECISION_TIME_MEASUREMENT },
   { introducedIn: "9999-12-31", name: ANALYSIS_SORT_MEASUREMENT },
   { introducedIn: "9999-12-31", name: TRAINING_MEASUREMENT },
+  { introducedIn: "9999-12-31", name: DISCARD_CARDS_MEASUREMENT },
 ] as const;
+
+// Granted only by name, so neither accepting analytics nor accepting a policy update ever sends cards.
+const separateOptIns = new Set<string>([DISCARD_CARDS_MEASUREMENT]);
 
 const disclosedMeasurements = gatedMeasurements.filter(
   ({ introducedIn }) => introducedIn <= PRIVACY_POLICY_VERSION,
@@ -45,6 +50,7 @@ export interface AnalyticsChoice {
   // Consent to the decision-quality collection this policy version adds.
   readonly decisionQualityConsented: boolean;
   readonly decisionTimeConsented: boolean;
+  readonly discardCardsConsented: boolean;
   readonly discardSortOrderConsented: boolean;
   /*
    * True only when analytics is on under an answer given to an earlier
@@ -97,12 +103,37 @@ const recordMeasurementChoices = (
   ]);
 };
 
-const readGrantedMeasurements = (consented: boolean | null) =>
-  consented === true
-    ? readMeasurements(acceptedMeasurementsKey).filter((name) =>
-        disclosedMeasurementNames.has(name),
-      )
-    : [];
+const addedSince = (answeredVersion: string) =>
+  disclosedMeasurements
+    .filter(({ introducedIn }) => introducedIn > answeredVersion)
+    .map(({ name }): string => name);
+
+const readAnsweredVersion = () =>
+  localStorage.getItem(answeredPolicyVersionKey) ?? "";
+
+// An older build that answered last may have turned analytics off and on, so a separate opt-in waits for an answer at least as new as itself.
+const readGrantedMeasurements = (consented: boolean | null) => {
+  if (consented !== true) {
+    return [];
+  }
+  const unanswered = addedSince(readAnsweredVersion());
+  return readMeasurements(acceptedMeasurementsKey).filter(
+    (name) =>
+      disclosedMeasurementNames.has(name) &&
+      !(separateOptIns.has(name) && unanswered.includes(name)),
+  );
+};
+
+// Any bulk answer keeps a separate opt-in only if it is in effect now, so a grant that lapsed in storage never comes back unasked.
+const forgetSeparateOptInsExcept = (inEffect: readonly string[]) => {
+  const accepted = readMeasurements(acceptedMeasurementsKey);
+  const kept = accepted.filter(
+    (name) => !separateOptIns.has(name) || inEffect.includes(name),
+  );
+  if (kept.length < accepted.length) {
+    writeMeasurements(acceptedMeasurementsKey, kept);
+  }
+};
 
 export const readAnalyticsChoice = (): AnalyticsChoice => {
   const consented = readConsent();
@@ -112,6 +143,7 @@ export const readAnalyticsChoice = (): AnalyticsChoice => {
     consented,
     decisionQualityConsented: accepted.includes(DECISION_QUALITY_MEASUREMENT),
     decisionTimeConsented: accepted.includes(DECISION_TIME_MEASUREMENT),
+    discardCardsConsented: accepted.includes(DISCARD_CARDS_MEASUREMENT),
     discardSortOrderConsented: accepted.includes(
       DISCARD_SORT_ORDER_MEASUREMENT,
     ),
@@ -138,6 +170,9 @@ export const hasCurrentDiscardSortOrderConsent = (choice: AnalyticsChoice) =>
 export const hasCurrentDecisionTimeConsent = (choice: AnalyticsChoice) =>
   choice.decisionTimeConsented && isCurrentlyGranted(DECISION_TIME_MEASUREMENT);
 
+export const hasCurrentDiscardCardsConsent = (choice: AnalyticsChoice) =>
+  choice.discardCardsConsented && isCurrentlyGranted(DISCARD_CARDS_MEASUREMENT);
+
 export const hasCurrentTrainingConsent = (choice: AnalyticsChoice): boolean => {
   try {
     return choice.trainingConsented && isCurrentlyGranted(TRAINING_MEASUREMENT);
@@ -147,6 +182,9 @@ export const hasCurrentTrainingConsent = (choice: AnalyticsChoice): boolean => {
 };
 
 export const storeAnalyticsChoice = (consented: boolean): AnalyticsChoice => {
+  forgetSeparateOptInsExcept(
+    consented ? readGrantedMeasurements(readConsent()) : [],
+  );
   localStorage.setItem(analyticsConsentKey, JSON.stringify(consented));
   localStorage.setItem(answeredPolicyVersionKey, PRIVACY_POLICY_VERSION);
   if (consented) {
@@ -158,7 +196,9 @@ export const storeAnalyticsChoice = (consented: boolean): AnalyticsChoice => {
      */
     const declined = readMeasurements(declinedMeasurementsKey);
     recordMeasurementChoices(
-      [...disclosedMeasurementNames].filter((name) => !declined.includes(name)),
+      [...disclosedMeasurementNames].filter(
+        (name) => !declined.includes(name) && !separateOptIns.has(name),
+      ),
       [],
     );
   }
@@ -179,19 +219,20 @@ export const storePolicyUpdateChoice = (accepted: boolean): AnalyticsChoice => {
    * the question for good. The comparison selects what to ask about; the
    * answer is still recorded against each measurement by name.
    */
-  const previouslyAnswered =
-    localStorage.getItem(answeredPolicyVersionKey) ?? "";
+  const unanswered = addedSince(readAnsweredVersion());
+  forgetSeparateOptInsExcept(readGrantedMeasurements(readConsent()));
   localStorage.setItem(answeredPolicyVersionKey, PRIVACY_POLICY_VERSION);
-  const added = disclosedMeasurements
-    .filter(({ introducedIn }) => introducedIn > previouslyAnswered)
-    .map(({ name }) => name);
+  const added = unanswered.filter((name) => !separateOptIns.has(name));
   recordMeasurementChoices(accepted ? added : [], accepted ? [] : added);
   return readAnalyticsChoice();
 };
 
 // Accepting one measurement from Analytics Settings grants that measurement and no other.
 export const storeMeasurementAccepted = (name: string): AnalyticsChoice => {
-  if (disclosedMeasurementNames.has(name)) {
+  if (
+    disclosedMeasurementNames.has(name) &&
+    (!separateOptIns.has(name) || readConsent() === true)
+  ) {
     recordMeasurementChoices([name], []);
   }
   return readAnalyticsChoice();

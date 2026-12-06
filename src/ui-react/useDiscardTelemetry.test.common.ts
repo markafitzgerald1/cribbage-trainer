@@ -33,6 +33,8 @@ export interface SetupOptions {
   readonly wasDeepLinked?: boolean;
 }
 
+const CARDS_DECLINED = { discardCardsConsented: false };
+
 const setupTelemetry = ({
   consented = true,
   dealtCards = handWithDiscards(HAND, null),
@@ -56,6 +58,7 @@ const setupTelemetry = ({
           consented: currentConsent,
           decisionQualityConsented: currentDecisionQuality,
           decisionTimeConsented: false,
+          ...CARDS_DECLINED,
           discardSortOrderConsented: false,
           needsPolicyUpdateChoice: false,
           trainingConsented: false,
