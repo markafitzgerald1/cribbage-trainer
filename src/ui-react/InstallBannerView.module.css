@@ -9,7 +9,7 @@
   box-sizing: border-box;
   color: var(--text-color);
   font-family: var(--text-font-family);
-  font-size: min(1.125rem, 4vw);
+  font-size: min(1.125rem, 4vmin);
   left: 0.5em;
   margin: 0 auto;
   max-width: 32em;

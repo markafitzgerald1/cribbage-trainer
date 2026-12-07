@@ -30,6 +30,12 @@ const ANDROID_SAMSUNG =
   "Mozilla/5.0 (Linux; Android 14; SM-S911B) AppleWebKit/537.36 (KHTML, like Gecko) SamsungBrowser/25.0 Chrome/121.0.0.0 Mobile Safari/537.36";
 const ANDROID_WEBVIEW =
   "Mozilla/5.0 (Linux; Android 14; Pixel 7; wv) AppleWebKit/537.36 (KHTML, like Gecko) Version/4.0 Chrome/130.0.0.0 Mobile Safari/537.36";
+const ANDROID_OREO_CHROME =
+  "Mozilla/5.0 (Linux; Android 8.0.0; Pixel 2 Build/OPR1.170623.027) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/119.0.6045.193 Mobile Safari/537.36";
+const androidChromeWith = (token: string) =>
+  `Mozilla/5.0 (Linux; Android 14; Pixel 7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0.0.0 ${token} Mobile Safari/537.36`;
+const appleHandsetWith = (tokens: string) =>
+  `Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) ${tokens} Mobile/15E148`;
 const ANDROID_FIREFOX =
   "Mozilla/5.0 (Android 14; Mobile; rv:130.0) Gecko/130.0 Firefox/130.0";
 
@@ -129,8 +135,15 @@ const declineAndRevisit = async (
     fireInstallPrompt("accepted");
   }
   await clickButton("Not now");
+  expectNoBanner();
   first.unmount();
   render(<InstallBanner />);
+};
+
+const installApp = () => {
+  act(() => {
+    window.dispatchEvent(new Event("appinstalled"));
+  });
 };
 
 const expectInstallOffered = () => {
@@ -231,16 +244,22 @@ describe("install banner", () => {
     expectNoBanner();
   });
 
-  it.each([
-    { name: "an install offer", userAgent: DESKTOP_SAFARI },
-    { name: "the iOS steps", userAgent: IPHONE_SAFARI },
-  ])("hides $name once the app is installed", ({ userAgent }) => {
-    mount({ userAgent });
+  it("hides an install offer once the app is installed", () => {
+    mount({ userAgent: DESKTOP_SAFARI });
     fireInstallPrompt("accepted");
 
-    act(() => {
-      window.dispatchEvent(new Event("appinstalled"));
-    });
+    installApp();
+
+    expectNoBanner();
+  });
+
+  it.each([
+    { name: "the iOS steps", userAgent: IPHONE_SAFARI },
+    { name: "the menu steps", userAgent: ANDROID_CHROME },
+  ])("hides $name once the app is installed", ({ userAgent }) => {
+    mount({ userAgent });
+
+    installApp();
 
     expectNoBanner();
   });
@@ -270,6 +289,12 @@ describe("install banner", () => {
     expectInstallOffered();
   });
 
+  it("explains the browser menu on Android 8.0 Chrome", () => {
+    mount({ userAgent: ANDROID_OREO_CHROME });
+
+    expectStepsOnly(/Install app/u);
+  });
+
   it("closes the menu hint on Not now and stays closed", async () => {
     await declineAndRevisit({ userAgent: ANDROID_CHROME });
 
@@ -283,6 +308,30 @@ describe("install banner", () => {
     { name: "an Android web view", userAgent: ANDROID_WEBVIEW },
     { name: "Android Firefox", userAgent: ANDROID_FIREFOX },
     { name: "an iOS web view", userAgent: IPHONE_WEBVIEW },
+    {
+      name: "Edge on iOS",
+      userAgent: appleHandsetWith("Version/18.0 EdgiOS/130.0 Safari/604.1"),
+    },
+    {
+      name: "an iOS web view with Version/ alone",
+      userAgent: appleHandsetWith("Version/18.0"),
+    },
+    {
+      name: "an iOS browser with Safari/ alone",
+      userAgent: appleHandsetWith("Focus/130.0 Safari/604.1"),
+    },
+    ...[
+      "OPT/5.0",
+      "Silk/126.3",
+      "HuaweiBrowser/14.0",
+      "MiuiBrowser/13.28",
+      "FBAV/450.0",
+      "Instagram 320.0",
+      "Version/4.0",
+    ].map((token) => ({
+      name: `Android ${token}`,
+      userAgent: androidChromeWith(token),
+    })),
     {
       maxTouchPoints: 5,
       name: "Chrome on a touch Mac",

@@ -5,6 +5,7 @@ export const spellcheckSkipWords = [
   "cancelable",
   "cri",
   "reoffer",
+  "edgi",
   "rv",
   "wv",
   "precut",

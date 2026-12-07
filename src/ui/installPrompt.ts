@@ -25,7 +25,7 @@ export const isIosSafari = (): boolean => {
   const isIosDevice =
     /iPad|iPhone|iPod/u.test(userAgent) ||
     (/Macintosh/u.test(userAgent) && maxTouchPoints > 1);
-  // Safari is the only iOS browser whose user agent carries both tokens; web views lack Safari/ and other browsers add their own name.
+  // Web views lack Safari/, and the other iOS browsers that carry both tokens add their own name.
   const isSafari = /Version\//u.test(userAgent) && /Safari\//u.test(userAgent);
   const isOtherBrowser =
     /CriOS|FxiOS|EdgiOS|OPiOS|OPT\/|GSA\/|DuckDuckGo|YaBrowser|Chrome\//u.test(
@@ -34,13 +34,16 @@ export const isIosSafari = (): boolean => {
   return isIosDevice && isSafari && !isOtherBrowser;
 };
 
+// Real Chrome on Android never carries Version/, which only web views and vendor browsers add.
 // Chrome on Android only fires the install event once the site has a service worker, but its menu offers install regardless.
 export const isAndroidChrome = (): boolean => {
   const { userAgent } = navigator;
   return (
     /Android/u.test(userAgent) &&
     /Chrome\//u.test(userAgent) &&
-    !/SamsungBrowser|OPR|EdgA|YaBrowser|UCBrowser|; wv\)/u.test(userAgent)
+    !/SamsungBrowser|OPR\/|EdgA\/|YaBrowser|UCBrowser|OPT\/|Silk\/|HuaweiBrowser|MiuiBrowser|FBAV|Instagram|Version\/|; wv\)/u.test(
+      userAgent,
+    )
   );
 };
 
