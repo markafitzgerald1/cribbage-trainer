@@ -11,7 +11,7 @@ const installMessage = ({
   }
   return showsIosSteps
     ? "Install Cribbage Trainer: tap the Share button in Safari, then \u201cAdd to Home Screen\u201d."
-    : "Install Cribbage Trainer: open the browser menu (the three dots), then tap \u201cInstall app\u201d or \u201cAdd to Home screen\u201d.";
+    : "Install Cribbage Trainer: open the browser menu (the three dots), then tap \u201cInstall and create shortcut\u201d, \u201cInstall app\u201d or \u201cAdd to Home screen\u201d.";
 };
 
 export function InstallBannerView({
