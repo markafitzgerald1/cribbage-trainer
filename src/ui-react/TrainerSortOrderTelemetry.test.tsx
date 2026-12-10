@@ -190,6 +190,18 @@ describe("sort order at the planned policy version", () => {
         ),
     },
     {
+      name: "completed while only decision quality was withdrawn",
+      reach: () =>
+        completeDuringWithdrawal(
+          () =>
+            withdrawInSameOriginFrame(
+              acceptedMeasurementsKey,
+              DISCARD_SORT_ORDER_MEASUREMENT,
+            ),
+          acceptFullPolicy,
+        ),
+    },
+    {
       name: "when consent is withdrawn before its score",
       reach: () => scoreAfterInteraction(() => withdrawInSameOriginFrame()),
     },
