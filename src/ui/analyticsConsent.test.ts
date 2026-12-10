@@ -396,11 +396,12 @@ describe("a stale answer after consent was cleared", () => {
 
       expect(
         [
+          analyticsConsentKey,
           acceptedMeasurementsKey,
           declinedMeasurementsKey,
           answeredPolicyVersionKey,
         ].map((key) => localStorage.getItem(key)),
-      ).toStrictEqual([null, null, null]);
+      ).toStrictEqual([null, null, null, null]);
     },
   );
 });
