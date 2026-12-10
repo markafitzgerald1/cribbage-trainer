@@ -65,6 +65,17 @@ describe("analytics policy update", () => {
     expect(scoredConsentsAfterDiscard(trainer)).toStrictEqual([true]);
   });
 
+  it("honors Decline on a prompt another tab has since accepted", () => {
+    renderWithEarlierChoice(true);
+    storePolicyUpdateChoice(true);
+
+    clickTrainerButton("Decline");
+
+    expect(localStorage.getItem(declinedMeasurementsKey)).toBe(
+      DECISION_QUALITY_MEASUREMENT,
+    );
+  });
+
   // The events disclosed by the earlier policy keep flowing under the consent already given to it.
   it("keeps analytics running and the new measurement off when declined", () => {
     const { completeDiscard, trackEvent } = renderWithEarlierChoice(true);

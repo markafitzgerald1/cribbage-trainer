@@ -27,6 +27,7 @@ const choiceOf = (
   decisionQualityConsented: boolean,
   needsPolicyUpdateChoice = false,
 ) => ({
+  ...(needsPolicyUpdateChoice ? { answeredPolicyVersion: "" } : {}),
   consented,
   decisionQualityConsented,
   decisionTimeConsented: false,
@@ -118,6 +119,16 @@ describe("analytics choice storage", () => {
     storePolicyUpdateChoice(false);
 
     expect(storePolicyUpdateChoice(true).decisionQualityConsented).toBe(false);
+  });
+
+  it("applies a stale tab's Decline after another tab accepted", () => {
+    startWithEarlierChoice(true);
+    const shown = readAnalyticsChoice();
+    storePolicyUpdateChoice(true);
+
+    expect(storePolicyUpdateChoice(false, shown).decisionQualityConsented).toBe(
+      false,
+    );
   });
 
   /*

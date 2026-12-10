@@ -50,6 +50,8 @@ export interface AnalyticsChoice {
    * an Accept here would silently turn analytics itself back on.
    */
   readonly needsPolicyUpdateChoice: boolean;
+  // The version this tab's prompt was raised against. Present only while the prompt is owed.
+  readonly answeredPolicyVersion?: string;
 }
 
 const readConsent = (): boolean | null => {
@@ -101,16 +103,19 @@ const readGrantedMeasurements = (consented: boolean | null) =>
 export const readAnalyticsChoice = (): AnalyticsChoice => {
   const consented = readConsent();
   const accepted = readGrantedMeasurements(consented);
+  const answeredPolicyVersion =
+    localStorage.getItem(answeredPolicyVersionKey) ?? "";
+  const needsPolicyUpdateChoice =
+    consented === true && answeredPolicyVersion !== PRIVACY_POLICY_VERSION;
   return {
+    ...(needsPolicyUpdateChoice ? { answeredPolicyVersion } : {}),
     consented,
     decisionQualityConsented: accepted.includes(DECISION_QUALITY_MEASUREMENT),
     decisionTimeConsented: accepted.includes(DECISION_TIME_MEASUREMENT),
     discardSortOrderConsented: accepted.includes(
       DISCARD_SORT_ORDER_MEASUREMENT,
     ),
-    needsPolicyUpdateChoice:
-      consented === true &&
-      localStorage.getItem(answeredPolicyVersionKey) !== PRIVACY_POLICY_VERSION,
+    needsPolicyUpdateChoice,
   };
 };
 
@@ -151,17 +156,23 @@ export const storeAnalyticsChoice = (consented: boolean): AnalyticsChoice => {
  * else: analytics consent given under an earlier one keeps its own value, and
  * so does every measurement disclosed by an earlier policy.
  */
-export const storePolicyUpdateChoice = (accepted: boolean): AnalyticsChoice => {
+export const storePolicyUpdateChoice = (
+  accepted: boolean,
+  shown?: AnalyticsChoice,
+): AnalyticsChoice => {
+  const previouslyAnswered =
+    shown?.answeredPolicyVersion ??
+    localStorage.getItem(answeredPolicyVersionKey) ??
+    "";
   /*
-   * Read before the new answer is recorded, and compared against what this
-   * browser last answered rather than against the newest release: a browser
+   * The caller passes the choice its prompt was raised from, because another tab
+   * may have answered since, and this Decline would then cover nothing. It is
+   * compared with that rather than with the newest release: a browser
    * that skipped a release entirely was never asked about what that release
    * introduced, and recording an answer to the current version would bury
    * the question for good. The comparison selects what to ask about; the
    * answer is still recorded against each measurement by name.
    */
-  const previouslyAnswered =
-    localStorage.getItem(answeredPolicyVersionKey) ?? "";
   localStorage.setItem(answeredPolicyVersionKey, PRIVACY_POLICY_VERSION);
   const added = disclosedMeasurements
     .filter(({ introducedIn }) => introducedIn > previouslyAnswered)
