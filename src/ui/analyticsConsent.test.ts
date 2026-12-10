@@ -7,12 +7,13 @@ import {
   answeredPolicyVersionKey,
   clearAnalyticsChoice,
   declinedMeasurementsKey,
+  isQualityGranted,
   readAnalyticsChoice,
   storeAnalyticsChoice,
   storeMeasurementAccepted,
   storePolicyUpdateChoice,
 } from "./analyticsConsent";
-import { describe, expect, it } from "@jest/globals";
+import { describe, expect, it, jest } from "@jest/globals";
 
 const UNANSWERED = {
   consented: null,
@@ -40,6 +41,32 @@ const startWithEarlierChoice = (consent: boolean) => {
   clearAnalyticsChoice();
   localStorage.setItem(analyticsConsentKey, JSON.stringify(consent));
 };
+
+const isQualityGrantedWhileUnreadable = (): boolean => {
+  startWithEarlierChoice(true);
+  const spy = jest
+    .spyOn(Storage.prototype, "getItem")
+    .mockImplementation(() => {
+      throw new Error("blocked");
+    });
+  try {
+    return isQualityGranted({
+      consented: true,
+      decisionQualityConsented: true,
+      decisionTimeConsented: false,
+      discardSortOrderConsented: false,
+      needsPolicyUpdateChoice: false,
+    });
+  } finally {
+    spy.mockRestore();
+  }
+};
+
+describe("an unreadable consent record", () => {
+  it("treats the grant as withheld", () => {
+    expect(isQualityGrantedWhileUnreadable()).toBe(false);
+  });
+});
 
 describe("analytics choice storage", () => {
   it("reads an unanswered browser as owing nothing yet", () => {
@@ -192,11 +219,12 @@ describe("analytics choice storage", () => {
 
       expect(
         [
+          analyticsConsentKey,
           acceptedMeasurementsKey,
           declinedMeasurementsKey,
           answeredPolicyVersionKey,
         ].map((key) => localStorage.getItem(key)),
-      ).toStrictEqual([null, null, null]);
+      ).toStrictEqual([null, null, null, null]);
     },
   );
 
