@@ -87,9 +87,7 @@ const showDealOrder = () => {
   fireEvent.click(screen.getByRole("radio", { name: "DealOrder" }));
 };
 
-const acceptAddition = (): void => {
-  clickTrainerButton(/^Accept$/u);
-};
+const acceptAddition = (): void => clickTrainerButton(/^Accept$/u);
 
 const scoreAfterTableLoads = async () => {
   await screen.findByRole("table", {}, { timeout: 8000 });
