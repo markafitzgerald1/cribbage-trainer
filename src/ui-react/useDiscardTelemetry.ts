@@ -308,7 +308,7 @@ export const useDiscardTelemetry = ({
       // Deep links, history hydration, and pre-consent selections all reveal the answers once they render.
       const isFirstAnalysis =
         state.source === "interactive" && !state.hasRenderedAnalysis;
-      const { decisionQualityConsented } = currentChoice();
+      const qualityConsented = isQualityGranted(currentChoice());
       const reported = emit("analysis_shown", {
         analysisIndex: state.analysisCount,
         dealNonce: state.dealNonce,
@@ -324,7 +324,7 @@ export const useDiscardTelemetry = ({
           state.source === "history" ? null : consent.consentedDecisionTime,
         discardKey,
         isFirstAnalysis,
-        qualityConsented: decisionQualityConsented,
+        qualityConsented,
         qualityReported: false,
         reported,
         source: state.source,
