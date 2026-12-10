@@ -120,7 +120,7 @@ describe("mistake queue dialog", () => {
       const rendered = renderQueueDialog();
 
       expect(rendered.getByRole("heading", { level: 2 }).textContent).toBe(
-        "Mistake queue",
+        "Practice queue",
       );
 
       expect(rendered.getAllByText("Mastered")).toHaveLength(2);
@@ -384,7 +384,7 @@ describe("mistake queue dialog", () => {
       const fallbackView = renderQueueDialog({ useStorageFallback: true });
 
       expect(
-        fallbackView.getByRole("region", { name: "Mistake queue" }),
+        fallbackView.getByRole("region", { name: "Practice queue" }),
       ).toBeInTheDocument();
     });
 
@@ -425,10 +425,10 @@ describe("mistake queue dialog", () => {
       );
 
       expect(
-        nullTallyView.getByRole("region", { name: "Mistake queue" }),
+        nullTallyView.getByRole("region", { name: "Practice queue" }),
       ).toBeInTheDocument();
       expect(
-        nullTallyView.getByRole("heading", { name: "Mistake queue" }),
+        nullTallyView.getByRole("heading", { name: "Practice queue" }),
       ).toBeInTheDocument();
     });
   });
@@ -477,7 +477,7 @@ describe("mistake queue dialog", () => {
         const { findByRole } = renderQueueDialog({
           skipSetAnalysisTables: true,
         });
-        const region = await findByRole("region", { name: "Mistake queue" });
+        const region = await findByRole("region", { name: "Practice queue" });
 
         return within(region);
       } finally {
@@ -499,7 +499,7 @@ describe("mistake queue dialog", () => {
         const { queryByRole, unmount } = renderQueueDialog({
           skipSetAnalysisTables: true,
         });
-        const region = queryByRole("region", { name: "Mistake queue" });
+        const region = queryByRole("region", { name: "Practice queue" });
         unmount();
 
         return region;

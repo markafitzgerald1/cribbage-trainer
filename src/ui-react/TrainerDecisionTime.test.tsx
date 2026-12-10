@@ -149,7 +149,7 @@ describe("discard fluency", () => {
   it("lets the player drill a timed best choice without treating it as a mistake", async () => {
     start(false, recordTimedBestChoice);
 
-    clickTrainerButton(/^Mistake queue$/u);
+    clickTrainerButton(/^Practice queue$/u);
 
     expect(
       screen.getByRole("radio", { checked: true, name: "Longest time" }),
@@ -173,7 +173,7 @@ describe("discard fluency", () => {
   it("keeps timing off the first score of a practice drill", () => {
     const board = start(true, recordTimedBestChoice);
     board.setTime(500);
-    clickTrainerButton(/^Mistake queue$/u);
+    clickTrainerButton(/^Practice queue$/u);
     clickTrainerButton(/^Practice this$/u);
     board.setTime(1750);
     selectFirstTwoCards();

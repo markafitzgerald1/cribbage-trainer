@@ -249,7 +249,7 @@ describe("training telemetry", () => {
     openAndCloseEnterCards();
     clickTrainerButton(/^Quality trend$/u);
     fireEvent.keyDown(window, { key: "Escape" });
-    clickTrainerButton(/^Mistake queue$/u);
+    clickTrainerButton(/^Practice queue$/u);
     clickTrainerButton(/^Practice this$/u);
     selectFirstTwoCards();
     clickTrainerButton(/^Check discard$/u);
@@ -301,7 +301,7 @@ describe("training telemetry", () => {
     renderTraining(true, () =>
       recordDiscardDecision({ ...RECORDED_OPTIMAL, decisionActiveMs: 12600 }),
     );
-    clickTrainerButton(/^Mistake queue$/u);
+    clickTrainerButton(/^Practice queue$/u);
     clickTrainerButton(/^Practice this$/u);
 
     expect(screen.getByText("Earlier decision time: 12.6 s")).toBeTruthy();
