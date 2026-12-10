@@ -60,7 +60,7 @@ export const openRetryMistakeQueue = async (
     },
   );
   await page
-    .getByRole("button", { exact: true, name: "Mistake queue" })
+    .getByRole("button", { exact: true, name: "Practice queue" })
     .click();
   const card = page
     .getByRole("note", { name: "Average over 3 wrong attempts: 3.18 points" })
