@@ -84,7 +84,6 @@ const expectPlayBackButtonStyle = async (back: Locator) => {
 
 const expectReturnedToSeededTrainer = async (page: Page) => {
   const back = backToTrainer(page);
-  await page.keyboard.press("Tab");
   await expect(back).toBeFocused();
   await expectPlayBackButtonStyle(back);
   await back.press("Enter");
@@ -133,6 +132,7 @@ test("allows returning to the trainer while the play chunk is still loading", as
 
     await expect(page.getByRole("status")).toContainText("Loading hand");
     await expect(backToTrainer(page)).toBeVisible();
+    await page.keyboard.press("Tab");
     await expectReturnedToSeededTrainer(page);
   } finally {
     chunk.release?.();
