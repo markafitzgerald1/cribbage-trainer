@@ -3,8 +3,8 @@ import { execFileSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
 
 /*
- * Measures how much reviewable source a pull request changes, so review spend
- * stops scaling with diff size (#831). The thresholds below are derived from
+ * Measures how much reviewable source a pull request changes, to keep each one
+ * small enough to review (#831). The thresholds below are derived from
  * this repository's own review-round data rather than picked: #826 shipped in
  * six bot rounds at 242 gated lines, while #814 at 458 produced 34 review
  * threads across eight. The gate measures its own diff like any other, so a
@@ -186,9 +186,9 @@ function remedyFor(status, sourceLines) {
   return (
     `${sourceLines} gated source lines is ${verdict}. **Split this pull ` +
     "request**: land the separable parts as their own pull requests so each " +
-    "round of review reads a diff it can hold at once. Every round " +
-    "re-reads the whole diff, and larger diffs have drawn more findings, " +
-    "which is the spend this gate exists to recover. If the change genuinely " +
+    "round of review reads a diff it can hold at once. Larger diffs have " +
+    "drawn more review threads, which is the spend this gate exists to " +
+    "recover. If the change genuinely " +
     `cannot be split, apply the \`${EXCEPTION_LABEL}\` label and say in the ` +
     "description why - applying or removing it re-runs this check without a " +
     "push."

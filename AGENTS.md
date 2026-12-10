@@ -971,9 +971,9 @@ they bind any PR that makes a claim about a phone or ships a guard.
 - A separate workflow, `.github/workflows/pull-request-size.yml`, measures
   how much **reviewable source** a pull request changes and fails above 400
   lines, warning above 250. The measurement is `scripts/prSizeGate.mjs`,
-  unit-tested by `npm run test:pr-size-gate`. It exists because every review
-  round re-reads the whole diff and larger diffs draw more findings: #814
-  spent 34 review threads across eight rounds where #826 spent six rounds.
+  unit-tested by `npm run test:pr-size-gate`. It exists because larger diffs
+  have drawn more review threads: #814 spent 34 review threads across eight
+  rounds where #826 needed six rounds.
 - **Do not say review cost grows faster than size; our data does not show
   it.** Measured 2026-12-09 on 81 trainer pull requests merged since the gate,
   those over 400 lines averaged 5.3 review threads against 1.1 for 251-400,
