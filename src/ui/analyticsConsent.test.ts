@@ -10,12 +10,13 @@ import {
   answeredPolicyVersionKey,
   clearAnalyticsChoice,
   declinedMeasurementsKey,
+  isQualityGranted,
   readAnalyticsChoice,
   storeAnalyticsChoice,
   storeMeasurementAccepted,
   storePolicyUpdateChoice,
 } from "./analyticsConsent";
-import { describe, expect, it } from "@jest/globals";
+import { describe, expect, it, jest } from "@jest/globals";
 import { trackEvent } from "./trackEvent";
 
 const UNANSWERED = {
@@ -34,6 +35,7 @@ const choiceOf = (
   decisionQualityConsented: boolean,
   needsPolicyUpdateChoice = false,
 ) => ({
+  ...(needsPolicyUpdateChoice ? { answeredPolicyVersion: "" } : {}),
   analysisSortConsented: false,
   consented,
   decisionQualityConsented,
@@ -58,6 +60,10 @@ const acceptInNewerPreview = (...measurements: readonly string[]) => {
   const layer: unknown[] = [];
   window.dataLayer = layer;
   return { choice: readAnalyticsChoice(), layer };
+};
+
+const refuseStorage = (): never => {
+  throw new Error("denied");
 };
 
 describe("analytics choice storage", () => {
@@ -140,19 +146,64 @@ describe("analytics choice storage", () => {
     expect(storePolicyUpdateChoice(true).decisionQualityConsented).toBe(false);
   });
 
-  /*
-   * The decline is recorded against the measurement, not inferred from a
-   * version. That is what stops a later policy's acceptance — which asks only
-   * about what that policy adds — from granting this one behind the user.
-   */
-  it("records a declined measurement by name", () => {
+  it("applies a stale tab's Decline after another tab accepted", () => {
     startWithEarlierChoice(true);
-    storePolicyUpdateChoice(false);
+    const shown = readAnalyticsChoice();
+    storePolicyUpdateChoice(true);
 
-    expect(localStorage.getItem(declinedMeasurementsKey)).toBe(
-      DECISION_QUALITY_MEASUREMENT,
+    expect(storePolicyUpdateChoice(false, shown).decisionQualityConsented).toBe(
+      false,
     );
   });
+
+  it.each([
+    {
+      accepted: "",
+      change: () => {
+        storePolicyUpdateChoice(false);
+        storeAnalyticsChoice(false);
+      },
+      declined: DECISION_QUALITY_MEASUREMENT,
+      name: "analytics was turned off",
+    },
+    {
+      accepted: "",
+      change: () => {
+        localStorage.setItem(analyticsConsentKey, "false");
+      },
+      declined: "",
+      name: "an older build turned analytics off",
+    },
+    {
+      accepted: "",
+      change: () => {
+        localStorage.setItem(
+          declinedMeasurementsKey,
+          DECISION_QUALITY_MEASUREMENT,
+        );
+      },
+      declined: DECISION_QUALITY_MEASUREMENT,
+      name: "the measurement was declined",
+    },
+    {
+      accepted: null,
+      change: clearAnalyticsChoice,
+      declined: null,
+      name: "consent was cleared",
+    },
+  ])(
+    "does not let a stale Accept undo that $name",
+    ({ accepted, change, declined }) => {
+      startWithEarlierChoice(true);
+      const shown = readAnalyticsChoice();
+      change();
+
+      storePolicyUpdateChoice(true, shown);
+
+      expect(localStorage.getItem(acceptedMeasurementsKey)).toBe(accepted);
+      expect(localStorage.getItem(declinedMeasurementsKey)).toBe(declined);
+    },
+  );
 
   it("keeps a declined measurement declined when analytics is turned on again", () => {
     startWithEarlierChoice(true);
@@ -301,5 +352,40 @@ describe("analytics choice storage", () => {
 
     expect(localStorage.getItem(acceptedMeasurementsKey)).toBeNull();
     expect(readAnalyticsChoice()).toStrictEqual(UNANSWERED);
+  });
+});
+
+describe("analytics grant reads", () => {
+  it("treats a grant it cannot read as absent", () => {
+    clearAnalyticsChoice();
+    const choice = storeAnalyticsChoice(true);
+    const spy = jest
+      .spyOn(Storage.prototype, "getItem")
+      .mockImplementation(refuseStorage);
+    const granted = isQualityGranted(choice);
+    spy.mockRestore();
+
+    expect(granted).toBe(false);
+  });
+
+  it("remembers which policy the prompt was raised against", () => {
+    startWithEarlierChoice(true);
+    localStorage.setItem(answeredPolicyVersionKey, "2026-07-23");
+
+    expect(readAnalyticsChoice().answeredPolicyVersion).toBe("2026-07-23");
+  });
+
+  /*
+   * The decline is recorded against the measurement, not inferred from a
+   * version. That is what stops a later policy's acceptance — which asks only
+   * about what that policy adds — from granting this one behind the user.
+   */
+  it("records a declined measurement by name", () => {
+    startWithEarlierChoice(true);
+    storePolicyUpdateChoice(false);
+
+    expect(localStorage.getItem(declinedMeasurementsKey)).toBe(
+      DECISION_QUALITY_MEASUREMENT,
+    );
   });
 });

@@ -140,6 +140,11 @@ const recordTimedBestChoice = () => {
   recordDiscardDecision({ ...RECORDED_OPTIMAL, decisionActiveMs: 12600 });
 };
 
+const expectDeepLinkScoreWithoutDuration = () => {
+  expect(lastDiscardScorePayload()).toHaveProperty("source", "deeplink");
+  expect(lastDiscardScorePayload()).not.toHaveProperty("decision_active_ms");
+};
+
 describe("discard fluency", () => {
   it("lets the player drill a timed best choice without treating it as a mistake", async () => {
     start(false, recordTimedBestChoice);
@@ -212,8 +217,7 @@ describe("discard fluency", () => {
     window.dataLayer = [];
     renderCurrentTrainerWithTelemetry();
 
-    expect(lastDiscardScorePayload()).toHaveProperty("source", "deeplink");
-    expect(lastDiscardScorePayload()).not.toHaveProperty("decision_active_ms");
+    expectDeepLinkScoreWithoutDuration();
   });
 
   it("leaves an incomplete hand from an external link without a time", () => {
@@ -326,6 +330,21 @@ describe("discard fluency", () => {
     fireEvent.click(keptCard);
 
     expect(window.history.state).toHaveProperty("decisionActiveMs", null);
+  });
+
+  it("sends no time for a history entry that records no timing grant", async () => {
+    const board = start(true);
+    await finishScoringAfter(() => {
+      board.setTime(2500);
+      selectFirstTwoCards();
+      const older = { ...(window.history.state as object) };
+      Reflect.deleteProperty(older, "decisionTimeConsented");
+      window.history.replaceState(older, "");
+      board.view.unmount();
+      renderCurrentTrainerWithTelemetry();
+    });
+
+    expectDeepLinkScoreWithoutDuration();
   });
 
   it.each<{ complete: () => void | Promise<void>; timing?: number }>([
