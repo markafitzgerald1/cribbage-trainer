@@ -1,8 +1,7 @@
-import * as classes from "./PlayBotHand.module.css";
+import { PlayUnavailable, renderPlayNotice } from "./PlayUnavailable";
 import { Suspense, createElement, lazy, useCallback, useState } from "react";
 import { Trainer, type TrainerProps } from "./Trainer";
 import { hasPlayFlag, removePlayFlag } from "../ui/urlAnalysisState";
-import { PlayUnavailable } from "./PlayUnavailable";
 
 const PlayBotHand = lazy(() =>
   import("./PlayBotHand").then(
@@ -32,14 +31,11 @@ export function TrainerEntry(props: Omit<TrainerProps, "headingRef">) {
   if (mode === "play") {
     return (
       <Suspense
-        fallback={
-          <p
-            className={classes.screen}
-            role="status"
-          >
-            Loading hand…
-          </p>
-        }
+        fallback={renderPlayNotice({
+          message: "Loading hand…",
+          onReturn: handleReturn,
+          role: "status",
+        })}
       >
         <PlayBotHand onReturn={handleReturn} />
       </Suspense>

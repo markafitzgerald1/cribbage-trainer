@@ -22,7 +22,8 @@ const selectDiscards = async (page: Page) => {
 
 const PLAY_CHUNK = /\/assets\/PlayBotHand-[^/]+\.js$/u;
 const SHARD_PATH = /\/pegging-policy-shards\//u;
-const SHARD_REQUESTS_WITH_RETRY = 2;
+const SHARD_FAILURES_BEFORE_SUCCESS = 2;
+const SHARD_REQUESTS_WITH_RETRY = SHARD_FAILURES_BEFORE_SUCCESS + 1;
 
 // CPS1 opening row for 7_8_9_T, with all policy mass on seven.
 const OPENING_SHARD = Buffer.from(
@@ -64,7 +65,9 @@ const failPlayChunkAfterLoading = (page: Page) =>
     try {
       await expect(status).toContainText("Loading hand");
       await expect.soft(status).toHaveCSS("color", playTextColor);
-      await expect.soft(status).toHaveCSS("background-color", playBackground);
+      await expect
+        .soft(status.locator(".."))
+        .toHaveCSS("background-color", playBackground);
     } finally {
       await route.abort();
     }
@@ -77,6 +80,17 @@ const expectPlayBackButtonStyle = async (back: Locator) => {
   await expect.soft(back).toHaveCSS("outline-style", "solid");
   await expect.soft(back).toHaveCSS("outline-width", "2px");
   await expect.soft(back).toHaveCSS("outline-offset", "2px");
+};
+
+const expectReturnedToSeededTrainer = async (page: Page) => {
+  const back = backToTrainer(page);
+  await page.keyboard.press("Tab");
+  await expect(back).toBeFocused();
+  await expectPlayBackButtonStyle(back);
+  await back.press("Enter");
+  await expect(trainerHeading(page)).toBeFocused();
+  await expect(page).toHaveURL(/[?&]seed=play-entry(?:&|$)/u);
+  await expect(page).not.toHaveURL(/[?&]play=/u);
 };
 
 test("play loading and chunk failure use the play palette and allow a keyboard return", async ({
@@ -93,14 +107,36 @@ test("play loading and chunk failure use the play palette and allow a keyboard r
     .soft(alert.locator(".."))
     .toHaveCSS("background-color", playBackground);
   expect(requests.some((url) => PLAY_CHUNK.test(url))).toBe(true);
-  const back = backToTrainer(page);
-  await page.keyboard.press("Tab");
-  await expect(back).toBeFocused();
-  await expectPlayBackButtonStyle(back);
-  await back.press("Enter");
-  await expect(trainerHeading(page)).toBeFocused();
-  await expect(page).toHaveURL(/[?&]seed=play-entry(?:&|$)/u);
-  await expect(page).not.toHaveURL(/[?&]play=/u);
+  await expectReturnedToSeededTrainer(page);
+});
+
+test("allows returning to the trainer while the play chunk is still loading", async ({
+  page,
+}) => {
+  const chunk: { notifyRequested?: () => void; release?: () => void } = {};
+  const requested = new Promise<void>((resolve) => {
+    chunk.notifyRequested = resolve;
+  });
+  await page.route(PLAY_CHUNK, async (route) => {
+    chunk.notifyRequested?.();
+    await new Promise<void>((release) => {
+      chunk.release = release;
+    });
+    await route.abort().catch(() => {
+      // Page already returned and closed before route released.
+    });
+  });
+
+  try {
+    await page.goto(playPath, { waitUntil: "commit" });
+    await requested;
+
+    await expect(page.getByRole("status")).toContainText("Loading hand");
+    await expect(backToTrainer(page)).toBeVisible();
+    await expectReturnedToSeededTrainer(page);
+  } finally {
+    chunk.release?.();
+  }
 });
 
 const reloadPlayScreen = async (page: Page) => {
@@ -109,12 +145,19 @@ const reloadPlayScreen = async (page: Page) => {
   await expect(page).toHaveURL(/[?&]play=1(?:&|$)/u);
 };
 
+const retryAfterShardUnavailable = async (page: Page) => {
+  await expect(page.getByRole("alert")).toHaveText(
+    "Bot pegging policy is unavailable.",
+  );
+  await page.getByRole("button", { name: "Try again" }).click();
+};
+
 test("a failed shard can be retried after reloading play", async ({ page }) => {
   const requests = watchPlayRequests(page);
-  let failFirstRequest = true;
+  let remainingFailures = SHARD_FAILURES_BEFORE_SUCCESS;
   await page.route("**/pegging-policy-shards/**/*.bin.gz", async (route) => {
-    if (failFirstRequest) {
-      failFirstRequest = false;
+    if (remainingFailures > 0) {
+      remainingFailures -= 1;
       await route.fulfill({ status: 503 });
       return;
     }
@@ -135,16 +178,15 @@ test("a failed shard can be retried after reloading play", async ({ page }) => {
   expect(requests.some((url) => SHARD_PATH.test(url))).toBe(false);
 
   await selectDiscards(page);
-  await expect(page.getByRole("alert")).toHaveText(
-    "Bot pegging policy is unavailable.",
-  );
-  const retry = page.getByRole("button", { name: "Try again" });
-  await retry.click();
+  await retryAfterShardUnavailable(page);
+  await retryAfterShardUnavailable(page);
   await expect(page.getByText(/^Your play\. Count /u)).toBeVisible();
   const shardRequests = requests.filter((url) => SHARD_PATH.test(url));
-  expect(shardRequests).toHaveLength(SHARD_REQUESTS_WITH_RETRY);
-  expect(shardRequests.at(0)).toMatch(/\/pone\/7_8_9_T\.bin\.gz$/u);
-  expect(shardRequests.at(1)).toBe(shardRequests.at(0));
+  const firstShard = shardRequests.at(0);
+  expect(firstShard).toMatch(/\/pone\/7_8_9_T\.bin\.gz$/u);
+  expect(shardRequests).toStrictEqual(
+    Array.from({ length: SHARD_REQUESTS_WITH_RETRY }, () => firstShard),
+  );
 });
 
 const trainerDeal = (page: Page) => {
@@ -165,9 +207,11 @@ test("reloading and playing before returning to a seeded trainer preserves its f
   await page.goto(playPath);
   await reloadPlayScreen(page);
   await expect(page).toHaveURL(playPath);
-  // Dealing after the reload keeps any draw by Play in the generator under test.
+  // Dealing and cutting after the reload keep any draw by Play in the generator under test.
   await dealButton(page).click();
   await expect(page.getByRole("group", { name: "Your deal" })).toBeVisible();
+  await selectDiscards(page);
+  await expect(page.getByText(/^Starter: /u)).toBeVisible();
   await backToTrainer(page).press("Enter");
   await expect(trainerHeading(page)).toBeFocused();
   expect(trainerDeal(page)).toEqual(first);
