@@ -40,9 +40,12 @@ const start = ({ optedIn = true } = {}) => {
   setAnalysisTables();
   window.dataLayer = [];
   renderTrainerWithInitialProps({
-    generateRandomNumber: createSequenceGenerator(
-      createRoleRandomValues([0.49, 0.5]),
-    ),
+    // The second deal draws different cards, so a payload reused from the first cannot pass for it.
+    generateRandomNumber: createSequenceGenerator([
+      ...createRoleRandomValues([0.49]),
+      ...Array.from({ length: 6 }, () => 0.9),
+      0.5,
+    ]),
     trackEvent,
   });
 };
@@ -65,23 +68,26 @@ const cardsOnScreen = () => {
 
 describe("card telemetry", () => {
   it.each([
-    { hand: "first", reach: () => Promise.resolve() },
+    { hand: "first", reach: () => Promise.resolve({}) },
     {
       hand: "next dealt",
       reach: async () => {
-        await score();
+        const first = await score();
         clickTrainerButton(/^Deal$/u);
         window.dataLayer = [];
+        return first as object;
       },
     },
   ])(
     "sends the cards on screen with the $hand hand's score",
     async ({ reach }) => {
       start();
-      await reach();
+      const earlier: Partial<ReturnType<typeof cardsOnScreen>> = await reach();
       const payload = await score();
 
       expect(payload).toMatchObject(cardsOnScreen());
+      expect(cardsOnScreen().dealt_cards).not.toBe(earlier.dealt_cards);
+      expect(cardsOnScreen().discarded_cards).not.toBe(earlier.discarded_cards);
     },
   );
 
