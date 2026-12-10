@@ -16,8 +16,6 @@ export const ReturnAfterLoadFailure: StoryObj<typeof meta> = {
       name: "Back to trainer",
     });
 
-    await userEvent.tab();
-
     await expect(back).toHaveFocus();
 
     await userEvent.keyboard("{Enter}");
