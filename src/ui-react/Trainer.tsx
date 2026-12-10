@@ -488,6 +488,7 @@ export function Trainer({
         ) : null}
         <TallyWithInstallOffer
           analyticsChoice={choice}
+          isPracticeDrill={drill.isActive}
           onStartAutoDrill={drill.isActive ? null : drill.handleStartAutoDrill}
           onStartDrill={drill.isActive ? null : drill.handleStartDrill}
           sortOrder={sortOrder}

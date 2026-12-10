@@ -1,6 +1,8 @@
 import {
   type InstallPromptEvent,
   findInstalledApps,
+  forgetInstallEvent,
+  heldInstallEvent,
   isAndroidChrome,
   isIosSafari,
   isStandalone,
@@ -46,6 +48,10 @@ const installThrough = (event: InstallPromptEvent, onUsed: () => void) => {
   };
 };
 
+const stillWanted = (
+  event: InstallPromptEvent | null,
+): InstallPromptEvent | null => (canOffer() ? event : null);
+
 export function useInstallPrompt(): InstallPrompt {
   const [showsIosSteps, setShowsIosSteps] = useState(
     () => canOffer() && isIosSafari(),
@@ -55,7 +61,17 @@ export function useInstallPrompt(): InstallPrompt {
   const [showsMenuSteps, setShowsMenuSteps] = useState(
     () => installedApps === null && canOfferMenuSteps(),
   );
-  const [install, setInstall] = useState<(() => void) | null>(null);
+  const [offered, setOffered] = useState(() => stillWanted(heldInstallEvent()));
+  const clear = useCallback(() => {
+    forgetInstallEvent();
+    setOffered(null);
+    setShowsIosSteps(false);
+    setShowsMenuSteps(false);
+  }, []);
+  const install = useMemo(
+    () => (offered === null ? null : installThrough(offered, clear)),
+    [clear, offered],
+  );
 
   useEffect(() => {
     let isStale = false;
@@ -67,37 +83,37 @@ export function useInstallPrompt(): InstallPrompt {
     installedApps?.then(showMenuUnlessInstalled, () => {
       showMenuUnlessInstalled([]);
     });
-    const clear = () => {
+    const handleInstalled = () => {
       isStale = true;
-      setInstall(null);
-      setShowsIosSteps(false);
-      setShowsMenuSteps(false);
+      clear();
     };
     const handleBeforeInstall = (event: Event) => {
-      event.preventDefault();
-      if (canOffer()) {
-        setInstall(() => installThrough(event as InstallPromptEvent, clear));
-        setShowsMenuSteps(false);
+      const next = stillWanted(event as InstallPromptEvent);
+      if (next !== null) {
+        setOffered(next);
       }
     };
     window.addEventListener("beforeinstallprompt", handleBeforeInstall);
-    window.addEventListener("appinstalled", clear);
+    window.addEventListener("appinstalled", handleInstalled);
     return () => {
       isStale = true;
       window.removeEventListener("beforeinstallprompt", handleBeforeInstall);
-      window.removeEventListener("appinstalled", clear);
+      window.removeEventListener("appinstalled", handleInstalled);
     };
-  }, [installedApps]);
+  }, [clear, installedApps]);
 
   const onDismiss = useCallback(() => {
     recordDecline();
-    setInstall(null);
-    setShowsIosSteps(false);
-    setShowsMenuSteps(false);
-  }, []);
+    clear();
+  }, [clear]);
 
   return useMemo(
-    () => ({ onDismiss, onInstall: install, showsIosSteps, showsMenuSteps }),
+    () => ({
+      onDismiss,
+      onInstall: install,
+      showsIosSteps,
+      showsMenuSteps,
+    }),
     [install, onDismiss, showsIosSteps, showsMenuSteps],
   );
 }

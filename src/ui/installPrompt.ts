@@ -10,6 +10,21 @@ const MS_PER_DAY = 86_400_000;
 const REOFFER_AFTER_DAYS = 30;
 export const INSTALL_REOFFER_AFTER_MS = REOFFER_AFTER_DAYS * MS_PER_DAY;
 
+const held: { event: InstallPromptEvent | null } = { event: null };
+
+export const heldInstallEvent = (): InstallPromptEvent | null => held.event;
+
+export const forgetInstallEvent = (): void => {
+  held.event = null;
+};
+
+// The browser can fire this once, before React has mounted a listener, so it is held from the moment the app's code runs.
+window.addEventListener("beforeinstallprompt", (event) => {
+  event.preventDefault();
+  held.event = event as InstallPromptEvent;
+});
+window.addEventListener("appinstalled", forgetInstallEvent);
+
 const matchesStandaloneDisplay = (): boolean =>
   typeof window.matchMedia === "function" &&
   window.matchMedia("(display-mode: standalone)").matches;

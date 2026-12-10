@@ -14,6 +14,8 @@ interface TallyWithInstallOfferProps {
     readonly consented: boolean | null;
     readonly needsPolicyUpdateChoice: boolean;
   };
+  // The drill's analysis needs the height the offer would take.
+  readonly isPracticeDrill: boolean;
   readonly onStartAutoDrill: StartAutoDrillHandler | null;
   readonly onStartDrill: StartDrillHandler | null;
   readonly sortOrder: SortOrder;
@@ -22,6 +24,7 @@ interface TallyWithInstallOfferProps {
 
 export function TallyWithInstallOffer({
   analyticsChoice,
+  isPracticeDrill,
   onStartAutoDrill,
   onStartDrill,
   sortOrder,
@@ -44,7 +47,7 @@ export function TallyWithInstallOffer({
         sortOrder={sortOrder}
         summary={summary}
       />
-      {summary.decisions > 0 && !isAwaitingConsent ? (
+      {summary.decisions > 0 && !isAwaitingConsent && !isPracticeDrill ? (
         <InstallBannerView
           onDismiss={onDismiss}
           onInstall={onInstall}

@@ -10,6 +10,7 @@ import { installDismissedKey } from "../ui/installPrompt";
 const meta = {
   args: {
     analyticsChoice: { consented: false, needsPolicyUpdateChoice: false },
+    isPracticeDrill: false,
     onStartAutoDrill: null,
     onStartDrill: null,
     sortOrder: SortOrder.Descending,

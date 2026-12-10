@@ -10,7 +10,7 @@ const isContinuousIntegration = Boolean(
 );
 const testTimeoutMs = 60_000;
 // Mirrors installDismissedKey, which reads Vite's BASE_URL and so cannot be imported here.
-// Without it Mobile Safari's iOS install banner covers the controls every spec clicks.
+// Until dismissed, the install row takes height from the analysis, so layout and screenshot specs start dismissed. installPrompt.spec.ts starts clean.
 const installDismissedStorageKey =
   "cribbage_trainer_install_dismissed/cribbage-trainer";
 const installDismissedState = {
