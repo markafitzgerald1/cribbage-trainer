@@ -22,6 +22,7 @@ import { useCallback, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { CARDS_PER_DISCARD } from "../game/facts";
 import type { PlayEvent } from "../ui/trackEvent";
 import { createPolicyShardLoader } from "../game/pegPolicyShardLoader";
+import { focusButton } from "./PlayUnavailable";
 import { normalizePlayHandKey } from "../game/expectedPlayPoints";
 
 interface PlayBotHandProps {
@@ -84,10 +85,6 @@ function screenSeat(screen: Screen): Seat | null {
       return null;
   }
 }
-
-const focusButton = (button: HTMLButtonElement | null) => {
-  button?.focus();
-};
 
 function renderHistory({
   pegging,

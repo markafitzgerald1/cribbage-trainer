@@ -13,6 +13,9 @@ describe("private play chunk", () => {
       await expect(screen.findByRole("alert")).resolves.toHaveTextContent(
         "Play is unavailable.",
       );
+      expect(
+        screen.getByRole("button", { name: "Back to trainer" }),
+      ).toHaveFocus();
     });
 
     expect(heading).toHaveFocus();
