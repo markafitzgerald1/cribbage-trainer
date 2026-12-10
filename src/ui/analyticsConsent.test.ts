@@ -59,9 +59,50 @@ const acceptInNewerPreview = (...measurements: readonly string[]) => {
   return { choice: readAnalyticsChoice(), layer };
 };
 
-const refuseStorage = (): never => {
-  throw new Error("denied");
+function whileUnreadable<T>(blockedKey: string, act: () => T): T {
+  const stored = new Map<string, string>(Object.entries(localStorage));
+  const spy = jest
+    .spyOn(Storage.prototype, "getItem")
+    .mockImplementation((key: string) => {
+      if (key === blockedKey) {
+        throw new Error("blocked");
+      }
+      return stored.get(key) ?? null;
+    });
+  try {
+    return act();
+  } finally {
+    spy.mockRestore();
+  }
+}
+
+const isQualityGrantedWithout = (blockedKey: string): boolean => {
+  startWithEarlierChoice(true);
+  localStorage.setItem(acceptedMeasurementsKey, DECISION_QUALITY_MEASUREMENT);
+  return whileUnreadable(blockedKey, () =>
+    isQualityGranted(choiceOf(true, true)),
+  );
 };
+
+const readDeclinedWithout = (blockedKey: string) => {
+  startWithEarlierChoice(false);
+  return whileUnreadable(blockedKey, readAnalyticsChoice);
+};
+
+describe("an unreadable consent record", () => {
+  it.each([analyticsConsentKey, acceptedMeasurementsKey])(
+    "treats the grant as withheld without %s",
+    (blockedKey) => {
+      expect(isQualityGrantedWithout(blockedKey)).toBe(false);
+    },
+  );
+
+  it("leaves a declined browser independent of the policy version", () => {
+    expect(readDeclinedWithout(answeredPolicyVersionKey)).toStrictEqual(
+      choiceOf(false, false),
+    );
+  });
+});
 
 describe("analytics choice storage", () => {
   it("reads an unanswered browser as owing nothing yet", () => {
@@ -334,18 +375,6 @@ describe("analytics choice storage", () => {
 });
 
 describe("analytics grant reads", () => {
-  it("treats a grant it cannot read as absent", () => {
-    clearAnalyticsChoice();
-    const choice = storeAnalyticsChoice(true);
-    const spy = jest
-      .spyOn(Storage.prototype, "getItem")
-      .mockImplementation(refuseStorage);
-    const granted = isQualityGranted(choice);
-    spy.mockRestore();
-
-    expect(granted).toBe(false);
-  });
-
   it("remembers which policy the prompt was raised against", () => {
     startWithEarlierChoice(true);
     localStorage.setItem(answeredPolicyVersionKey, "2026-07-23");
