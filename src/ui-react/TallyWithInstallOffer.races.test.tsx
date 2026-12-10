@@ -27,14 +27,19 @@ type Answer = (apps: readonly unknown[]) => void;
 
 const heldQuestions = () => {
   const answers: Answer[] = [];
+  const refusals: ((reason: Error) => void)[] = [];
   return {
     answers,
+    refusals,
     relatedApps: () =>
-      new Promise<readonly unknown[]>((resolve) => {
+      new Promise<readonly unknown[]>((resolve, reject) => {
         answers.push(resolve);
+        refusals.push(reject);
       }),
   };
 };
+
+type HeldQuestions = ReturnType<typeof heldQuestions>;
 
 const settleWith = async (answer: () => void) => {
   await act(async () => {
@@ -47,6 +52,22 @@ const phoneStillAnswering = () => {
   const { answers, relatedApps } = heldQuestions();
   mount({ relatedApps, userAgent: ANDROID_CHROME });
   return () => settleWith(() => answers.at(0)?.([]));
+};
+
+const mountStrictPhone = (relatedApps: () => Promise<readonly unknown[]>) => {
+  setEnvironment({ relatedApps, userAgent: ANDROID_CHROME });
+  render(<StrictMode>{offer()}</StrictMode>);
+};
+
+// Returns a way to change the stored dismissal under the mounted banner.
+const renderSettledPhone = async () => {
+  setEnvironment(NOT_INSTALLED_PHONE);
+  const view = render(offer());
+  await settle();
+  return (dismissedAt: number) => {
+    localStorage.setItem(installDismissedKey, String(dismissedAt));
+    view.rerender(offer());
+  };
 };
 
 const refuseStorage = (): never => {
@@ -108,28 +129,60 @@ describe("install banner timing", () => {
   });
 
   it("handles a refused installed-app question under strict mode", async () => {
-    setEnvironment({
-      relatedApps: () => Promise.reject(new Error("not allowed")),
-      userAgent: ANDROID_CHROME,
-    });
-
-    render(<StrictMode>{offer()}</StrictMode>);
+    mountStrictPhone(() => Promise.reject(new Error("not allowed")));
     await settle();
 
     expectStepsOnly(/Install app/u);
   });
 
-  it("ignores the answer to a question its effect already abandoned", async () => {
-    const { answers, relatedApps } = heldQuestions();
-    setEnvironment({ relatedApps, userAgent: ANDROID_CHROME });
-    render(<StrictMode>{offer()}</StrictMode>);
+  it.each([
+    {
+      abandoned: "answer",
+      settleFirst: ({ answers }: HeldQuestions) => answers.at(0)?.([]),
+    },
+    {
+      abandoned: "refusal",
+      settleFirst: ({ refusals }: HeldQuestions) =>
+        refusals.at(0)?.(new Error("not allowed")),
+    },
+  ])(
+    "ignores the $abandoned to a question its effect already abandoned",
+    async ({ settleFirst }) => {
+      const questions = heldQuestions();
+      mountStrictPhone(questions.relatedApps);
 
-    await settleWith(() => {
-      answers.at(1)?.([{ platform: "webapp" }]);
-      answers.at(0)?.([]);
-    });
+      await settleWith(() => {
+        questions.answers.at(1)?.([{ platform: "webapp" }]);
+        settleFirst(questions);
+      });
 
-    expectNoBanner();
+      expectNoBanner();
+    },
+  );
+
+  it.each([
+    ["menu hint", jest.fn()],
+    ["install offer", () => fireInstallPrompt("accepted")],
+  ])(
+    "takes down a visible %s once a dismissal is stored elsewhere",
+    async (_shown, arrive) => {
+      const dismissElsewhere = await renderSettledPhone();
+      arrive();
+
+      dismissElsewhere(Date.now());
+
+      expectNoBanner();
+    },
+  );
+
+  it("asks about installed apps once an old dismissal expires", async () => {
+    localStorage.setItem(installDismissedKey, String(Date.now()));
+    const dismissedLongAgo = await renderSettledPhone();
+
+    dismissedLongAgo(0);
+    await settle();
+
+    expectStepsOnly(/Install app/u);
   });
 
   it.each([

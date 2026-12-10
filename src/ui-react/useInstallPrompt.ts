@@ -31,8 +31,6 @@ export interface InstallPrompt {
 const canOffer = (): boolean =>
   !isStandalone() && !wasRecentlyDismissed(Date.now());
 
-const canOfferMenuSteps = (): boolean => canOffer() && isAndroidChrome();
-
 const recordDecline = () => {
   recordDismissal(Date.now());
 };
@@ -74,6 +72,10 @@ export function useInstallPrompt(): InstallPrompt {
     [clear, event],
   );
 
+  // Asked at each render, since another tab can record a dismissal and an old one can expire.
+  const isEligible = canOffer();
+
+  // Keyed on eligibility, so a tab that mounted during a dismissal still asks once it expires.
   useEffect(() => {
     let isStale = false;
     const answer = (isNoneInstalled: boolean) => {
@@ -81,7 +83,7 @@ export function useInstallPrompt(): InstallPrompt {
         setIsAbsent(isNoneInstalled);
       }
     };
-    if (canOfferMenuSteps()) {
+    if (isEligible && isAndroidChrome()) {
       findInstalledApps()?.then(
         (apps) => {
           answer(apps.length === 0);
@@ -94,15 +96,14 @@ export function useInstallPrompt(): InstallPrompt {
     return () => {
       isStale = true;
     };
-  }, []);
+  }, [isEligible]);
 
   const onDismiss = useCallback(() => {
     recordDecline();
     clear();
   }, [clear]);
 
-  // Asked at each render, since another tab can record a dismissal and an old one can expire.
-  const isOpen = !isClosed && !isInstalled && canOffer();
+  const isOpen = !isClosed && !isInstalled && isEligible;
   const onInstall = isOpen ? install : null;
   const showsIosSteps = isOpen && isIosSafari();
   const showsMenuSteps =
