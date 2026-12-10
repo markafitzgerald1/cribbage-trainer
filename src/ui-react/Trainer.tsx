@@ -117,9 +117,9 @@ const useAnalyticsConsent = (
     },
     [analyticsConsented],
   );
-  const choosePolicyUpdate = useCallback((accepted: boolean) => {
-    setChoice((shown) => storePolicyUpdateChoice(accepted, shown));
-  }, []);
+  const choosePolicyUpdate = (accepted: boolean) => {
+    setChoice(storePolicyUpdateChoice(accepted, choice));
+  };
   const allowDecisionQuality = useCallback(() => {
     setChoice(storeMeasurementAccepted(DECISION_QUALITY_MEASUREMENT));
   }, []);

@@ -131,6 +131,54 @@ describe("analytics choice storage", () => {
     );
   });
 
+  it("remembers which policy the prompt was raised against", () => {
+    startWithEarlierChoice(true);
+    localStorage.setItem(answeredPolicyVersionKey, "2026-07-23");
+
+    expect(readAnalyticsChoice().answeredPolicyVersion).toBe("2026-07-23");
+  });
+
+  it.each([
+    {
+      accepted: "",
+      change: () => {
+        storePolicyUpdateChoice(false);
+        storeAnalyticsChoice(false);
+      },
+      declined: DECISION_QUALITY_MEASUREMENT,
+      name: "analytics was turned off",
+    },
+    {
+      accepted: "",
+      change: () => {
+        localStorage.setItem(
+          declinedMeasurementsKey,
+          DECISION_QUALITY_MEASUREMENT,
+        );
+      },
+      declined: DECISION_QUALITY_MEASUREMENT,
+      name: "the measurement was declined",
+    },
+    {
+      accepted: null,
+      change: clearAnalyticsChoice,
+      declined: null,
+      name: "consent was cleared",
+    },
+  ])(
+    "does not let a stale Accept undo that $name",
+    ({ accepted, change, declined }) => {
+      startWithEarlierChoice(true);
+      const shown = readAnalyticsChoice();
+      change();
+
+      storePolicyUpdateChoice(true, shown);
+
+      expect(localStorage.getItem(acceptedMeasurementsKey)).toBe(accepted);
+      expect(localStorage.getItem(declinedMeasurementsKey)).toBe(declined);
+    },
+  );
+
   /*
    * The decline is recorded against the measurement, not inferred from a
    * version. That is what stops a later policy's acceptance — which asks only

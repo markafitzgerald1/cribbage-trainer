@@ -132,6 +132,10 @@ export const hasCurrentDiscardSortOrderConsent = (choice: AnalyticsChoice) =>
 export const hasCurrentDecisionTimeConsent = (choice: AnalyticsChoice) =>
   choice.decisionTimeConsented && isCurrentlyGranted(DECISION_TIME_MEASUREMENT);
 
+export const isQualityGranted = (choice: AnalyticsChoice) =>
+  choice.decisionQualityConsented &&
+  isCurrentlyGranted(DECISION_QUALITY_MEASUREMENT);
+
 export const storeAnalyticsChoice = (consented: boolean): AnalyticsChoice => {
   localStorage.setItem(analyticsConsentKey, JSON.stringify(consented));
   localStorage.setItem(answeredPolicyVersionKey, PRIVACY_POLICY_VERSION);
@@ -160,6 +164,11 @@ export const storePolicyUpdateChoice = (
   accepted: boolean,
   shown?: AnalyticsChoice,
 ): AnalyticsChoice => {
+  // Another tab may have cleared consent or turned analytics off since this prompt was raised.
+  const consented = readConsent();
+  if (consented === null) {
+    return readAnalyticsChoice();
+  }
   const previouslyAnswered =
     shown?.answeredPolicyVersion ??
     localStorage.getItem(answeredPolicyVersionKey) ??
@@ -177,7 +186,14 @@ export const storePolicyUpdateChoice = (
   const added = disclosedMeasurements
     .filter(({ introducedIn }) => introducedIn > previouslyAnswered)
     .map(({ name }) => name);
-  recordMeasurementChoices(accepted ? added : [], accepted ? [] : added);
+  // An Accept never overturns a decline, nor grants anything while analytics is off.
+  const declined = readMeasurements(declinedMeasurementsKey);
+  recordMeasurementChoices(
+    accepted && consented
+      ? added.filter((name) => !declined.includes(name))
+      : [],
+    accepted ? [] : added,
+  );
   return readAnalyticsChoice();
 };
 
