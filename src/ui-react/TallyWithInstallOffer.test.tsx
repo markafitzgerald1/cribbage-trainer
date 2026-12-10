@@ -46,6 +46,7 @@ const ANDROID_FIREFOX =
 interface Environment {
   readonly maxTouchPoints?: number;
   readonly standalone?: boolean;
+  readonly relatedApps?: (() => Promise<readonly unknown[]>) | null;
   readonly standaloneDisplay?: boolean;
   readonly userAgent: string;
 }
@@ -53,6 +54,7 @@ interface Environment {
 const setEnvironment = ({
   maxTouchPoints = 0,
   standalone = false,
+  relatedApps = null,
   standaloneDisplay = false,
   userAgent,
 }: Environment) => {
@@ -66,6 +68,10 @@ const setEnvironment = ({
   Object.defineProperty(navigator, "maxTouchPoints", {
     configurable: true,
     value: maxTouchPoints,
+  });
+  Object.defineProperty(navigator, "getInstalledRelatedApps", {
+    configurable: true,
+    value: relatedApps,
   });
   Object.defineProperty(navigator, "standalone", {
     configurable: true,
@@ -169,6 +175,12 @@ const declineAndRevisit = async (
 const installApp = () => {
   act(() => {
     window.dispatchEvent(new Event("appinstalled"));
+  });
+};
+
+const settle = async () => {
+  await act(async () => {
+    await Promise.resolve();
   });
 };
 
@@ -355,6 +367,56 @@ describe("install banner", () => {
       expectStepsOnly(/Install app/u);
     },
   );
+
+  it.each([
+    {
+      hint: false,
+      name: "the app is installed",
+      relatedApps: () => Promise.resolve([{ platform: "webapp" }]),
+      userAgent: ANDROID_CHROME,
+    },
+    {
+      hint: true,
+      name: "it is not installed",
+      relatedApps: () => Promise.resolve([]),
+      userAgent: ANDROID_CHROME,
+    },
+    {
+      hint: true,
+      name: "the browser cannot answer",
+      relatedApps: () => Promise.reject(new Error("not allowed")),
+      userAgent: ANDROID_CHROME,
+    },
+    {
+      hint: false,
+      name: "the browser is not Android Chrome",
+      relatedApps: () => Promise.resolve([]),
+      userAgent: DESKTOP_SAFARI,
+    },
+  ])(
+    "shows the menu hint ($hint) when $name",
+    async ({ hint, relatedApps, userAgent }) => {
+      mount({ relatedApps, userAgent });
+
+      expectNoBanner();
+
+      await settle();
+
+      expect(screen.queryByText(/Install app/u) !== null).toBe(hint);
+    },
+  );
+
+  it("stays hidden when the app is installed while the browser is still answering", async () => {
+    mount({
+      relatedApps: () => Promise.resolve([]),
+      userAgent: ANDROID_CHROME,
+    });
+
+    installApp();
+    await settle();
+
+    expectNoBanner();
+  });
 
   it("closes the menu hint on Not now and stays closed", async () => {
     await declineAndRevisit({ userAgent: ANDROID_CHROME });

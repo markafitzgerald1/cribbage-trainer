@@ -2,6 +2,9 @@
 
 .install-banner {
   align-items: center;
+  background-color: #10381b;
+  border: 2px solid #43a047;
+  border-radius: 0.5em;
   color: var(--text-color);
   display: flex;
   flex-wrap: wrap;
@@ -9,6 +12,7 @@
   font-size: min(0.9rem, 3.5vmin);
   gap: 0.4em 0.7em;
   margin-top: 0.4em;
+  padding: 0.5em 0.75em;
 }
 
 .install-banner p {

@@ -47,6 +47,14 @@ export const isAndroidChrome = (): boolean => {
   );
 };
 
+type RelatedAppsNavigator = Navigator & {
+  getInstalledRelatedApps?: (() => Promise<readonly unknown[]>) | null;
+};
+
+// Null where the browser cannot say. Chromium answers from the manifest's related_applications, so a browser tab can learn the app is installed.
+export const findInstalledApps = (): Promise<readonly unknown[]> | null =>
+  (navigator as RelatedAppsNavigator).getInstalledRelatedApps?.() ?? null;
+
 export const wasRecentlyDismissed = (now: number): boolean => {
   try {
     const stored = Number(localStorage.getItem(installDismissedKey));

@@ -46,6 +46,19 @@ test("site.webmanifest includes at least one icon of 192px or larger for Android
   );
 });
 
+test("site.webmanifest lists itself so Chrome can say the app is installed", () => {
+  const manifest = JSON.parse(readFileSync(manifestPath, "utf8"));
+  ok(
+    manifest.related_applications?.some(
+      ({ platform, url }) =>
+        platform === "webapp" &&
+        url ===
+          "https://markafitzgerald1.github.io/cribbage-trainer/site.webmanifest",
+    ),
+    "related_applications must name the published manifest",
+  );
+});
+
 test("every icon referenced in site.webmanifest exists in src/public/", () => {
   const manifest = JSON.parse(readFileSync(manifestPath, "utf8"));
   for (const icon of manifest.icons) {
