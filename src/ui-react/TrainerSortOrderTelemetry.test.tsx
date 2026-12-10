@@ -89,6 +89,12 @@ const withdrawInSameOriginFrame = (
   value = "false",
 ) => writeInSameOriginFrame(key, value);
 
+const keepOnlyDecisionQuality = () =>
+  withdrawInSameOriginFrame(
+    acceptedMeasurementsKey,
+    DECISION_QUALITY_MEASUREMENT,
+  );
+
 describe("sort order at the planned policy version", () => {
   it.each([
     { answer: answerUpdate(true), order: "deal-order" },
@@ -174,31 +180,53 @@ describe("sort order at the planned policy version", () => {
     expect(score?.sort_order).toBeUndefined();
   });
 
-  it("withholds sort order after another same-origin context withdraws only that measurement", async () => {
+  const completeDuringWithdrawal = (
+    withdraw: () => Promise<void>,
+    afterwards: () => unknown,
+  ) =>
+    withHeldCribTable(async () => {
+      const view = renderScoredHand("ascending", false);
+      await withdraw();
+      completeDiscard(view);
+      afterwards();
+    }, scoreAfterTableLoads);
+
+  it.each([
+    {
+      name: "after another same-origin context withdraws only that measurement",
+      reach: () => scoreAfterInteraction(() => keepOnlyDecisionQuality()),
+    },
+    {
+      name: "for a discard completed during its withdrawal, even after a new grant",
+      reach: () =>
+        completeDuringWithdrawal(keepOnlyDecisionQuality, acceptFullPolicy),
+    },
+  ])("withholds sort order $name", async ({ reach }) => {
     prepareTelemetry(acceptFullPolicy);
-    const score = await scoreAfterInteraction(() =>
-      withdrawInSameOriginFrame(
-        acceptedMeasurementsKey,
-        DECISION_QUALITY_MEASUREMENT,
-      ),
-    );
+    const score = await reach();
 
     expect(localStorage.getItem(analyticsConsentKey)).toBe("true");
     expect(score).toHaveProperty("schema_version", 1);
     expect(sortFields(score)).toStrictEqual({});
   });
 
-  it("withholds the order of a discard completed during withdrawal even after a new grant", async () => {
+  it.each([
+    {
+      name: "completed during a withdrawal, even after a new grant",
+      reach: () =>
+        completeDuringWithdrawal(
+          () => withdrawInSameOriginFrame(),
+          acceptFullPolicy,
+        ),
+    },
+    {
+      name: "when consent is withdrawn before its score",
+      reach: () => scoreAfterInteraction(() => withdrawInSameOriginFrame()),
+    },
+  ])("sends no score for a discard $name", async ({ reach }) => {
     prepareTelemetry(acceptFullPolicy);
-    const score = await withHeldCribTable(async () => {
-      const view = renderScoredHand("ascending", false);
-      await withdrawInSameOriginFrame();
-      completeDiscard(view);
-      acceptFullPolicy();
-    }, scoreAfterTableLoads);
 
-    expect(score).toHaveProperty("schema_version", 1);
-    expect(score).not.toHaveProperty("sort_order");
+    await expect(reach()).resolves.toBeUndefined();
   });
 
   it.each([
