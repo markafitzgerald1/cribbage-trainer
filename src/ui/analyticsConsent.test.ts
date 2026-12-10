@@ -186,25 +186,6 @@ describe("analytics choice storage", () => {
     },
   );
 
-  it.each([true, false])(
-    "records nothing for a stale answer of %s after consent was cleared",
-    (accepted) => {
-      startWithEarlierChoice(true);
-      const shown = readAnalyticsChoice();
-      clearAnalyticsChoice();
-
-      storePolicyUpdateChoice(accepted, shown);
-
-      expect(
-        [
-          acceptedMeasurementsKey,
-          declinedMeasurementsKey,
-          answeredPolicyVersionKey,
-        ].map((key) => localStorage.getItem(key)),
-      ).toStrictEqual([null, null, null]);
-    },
-  );
-
   /*
    * The decline is recorded against the measurement, not inferred from a
    * version. That is what stops a later policy's acceptance — which asks only
@@ -335,4 +316,25 @@ describe("analytics grant reads", () => {
 
     expect(granted).toBe(false);
   });
+});
+
+describe("a stale answer after consent was cleared", () => {
+  it.each([true, false])(
+    "records nothing for a stale answer of %s after consent was cleared",
+    (accepted) => {
+      startWithEarlierChoice(true);
+      const shown = readAnalyticsChoice();
+      clearAnalyticsChoice();
+
+      storePolicyUpdateChoice(accepted, shown);
+
+      expect(
+        [
+          acceptedMeasurementsKey,
+          declinedMeasurementsKey,
+          answeredPolicyVersionKey,
+        ].map((key) => localStorage.getItem(key)),
+      ).toStrictEqual([null, null, null]);
+    },
+  );
 });
