@@ -32,7 +32,7 @@ describe("install offer on the trainer", () => {
     renderTrainerWithInitialProps({});
     const before = installRegion() !== null;
 
-    clickTrainerButton(/^Mistake queue$/u);
+    clickTrainerButton(/^Practice queue$/u);
     clickTrainerButton(/^Practice this$/u);
 
     expect([before, installRegion() !== null]).toStrictEqual([true, false]);
