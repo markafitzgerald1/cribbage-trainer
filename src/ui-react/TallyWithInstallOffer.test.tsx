@@ -1,3 +1,4 @@
+/* jscpd:ignore-start */
 import {
   INSTALL_REOFFER_AFTER_MS,
   type InstallPromptEvent,
@@ -11,7 +12,10 @@ import {
   screen,
 } from "@testing-library/react";
 import { describe, expect, it, jest } from "@jest/globals";
-import { InstallBanner } from "./InstallBanner";
+import { SortOrder } from "../ui/SortOrder";
+import { TallyWithInstallOffer } from "./TallyWithInstallOffer";
+import { discardTallySummary } from "./discardTally.test.common";
+/* jscpd:ignore-end */
 
 const IPHONE_SAFARI =
   "Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Mobile/15E148 Safari/604.1";
@@ -112,9 +116,31 @@ const clickButton = async (name: string, clicks = 1) => {
   });
 };
 
+interface OfferOverrides {
+  readonly consented?: boolean | null;
+  readonly decisions?: number;
+  readonly needsPolicyUpdateChoice?: boolean;
+  readonly skippedHands?: number;
+}
+
+const offer = ({
+  decisions = 1,
+  skippedHands = 0,
+  consented = false,
+  needsPolicyUpdateChoice = false,
+}: OfferOverrides = {}) => (
+  <TallyWithInstallOffer
+    analyticsChoice={{ consented, needsPolicyUpdateChoice }}
+    onStartAutoDrill={null}
+    onStartDrill={null}
+    sortOrder={SortOrder.Descending}
+    summary={discardTallySummary({ decisions, skippedHands })}
+  />
+);
+
 const mount = (environment: Environment) => {
   setEnvironment(environment);
-  return render(<InstallBanner />);
+  return render(offer());
 };
 
 const expectNoBanner = () => {
@@ -137,7 +163,7 @@ const declineAndRevisit = async (
   await clickButton("Not now");
   expectNoBanner();
   first.unmount();
-  render(<InstallBanner />);
+  render(offer());
 };
 
 const installApp = () => {
@@ -294,6 +320,41 @@ describe("install banner", () => {
 
     expectStepsOnly(/Install app/u);
   });
+
+  it.each([
+    { name: "no tally", skippedHands: 0 },
+    { name: "a tally of skipped hands only", skippedHands: 2 },
+  ])(
+    "keeps the install event until the first discard, with $name",
+    ({ skippedHands }) => {
+      setEnvironment({ userAgent: DESKTOP_SAFARI });
+      const view = render(offer({ decisions: 0, skippedHands }));
+      fireInstallPrompt("accepted");
+
+      expectNoBanner();
+
+      view.rerender(offer());
+
+      expectInstallOffered();
+    },
+  );
+
+  it.each([
+    { consented: null, name: "a first answer", needsPolicyUpdateChoice: false },
+    { consented: true, name: "a policy update", needsPolicyUpdateChoice: true },
+  ])(
+    "waits for $name before offering install",
+    ({ consented, needsPolicyUpdateChoice }) => {
+      setEnvironment({ userAgent: ANDROID_CHROME });
+      const view = render(offer({ consented, needsPolicyUpdateChoice }));
+
+      expectNoBanner();
+
+      view.rerender(offer());
+
+      expectStepsOnly(/Install app/u);
+    },
+  );
 
   it("closes the menu hint on Not now and stays closed", async () => {
     await declineAndRevisit({ userAgent: ANDROID_CHROME });

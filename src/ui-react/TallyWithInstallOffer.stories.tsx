@@ -1,14 +1,25 @@
+/* jscpd:ignore-start */
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { expect, userEvent, waitFor, within } from "storybook/test";
-import { InstallBanner } from "./InstallBanner";
+import { expect, userEvent, waitFor } from "storybook/test";
+import { SortOrder } from "../ui/SortOrder";
+import { TallyWithInstallOffer } from "./TallyWithInstallOffer";
+import { discardTallySummary } from "./discardTally.test.common";
 import { installDismissedKey } from "../ui/installPrompt";
+/* jscpd:ignore-end */
 
 const meta = {
-  component: InstallBanner,
-  parameters: { layout: "fullscreen" },
+  args: {
+    analyticsChoice: { consented: false, needsPolicyUpdateChoice: false },
+    onStartAutoDrill: null,
+    onStartDrill: null,
+    sortOrder: SortOrder.Descending,
+    summary: discardTallySummary(),
+  },
+  component: TallyWithInstallOffer,
+  parameters: { layout: "centered" },
   tags: ["autodocs"],
-  title: "InstallBanner",
-} satisfies Meta<typeof InstallBanner>;
+  title: "TallyWithInstallOffer",
+} satisfies Meta<typeof TallyWithInstallOffer>;
 
 export default meta;
 type Story = StoryObj<typeof meta>;
@@ -18,8 +29,7 @@ export const OffersInstallWhenTheBrowserAllowsIt: Story = {
     localStorage.removeItem(installDismissedKey);
     return () => localStorage.removeItem(installDismissedKey);
   },
-  play: async ({ canvasElement }) => {
-    const canvas = within(canvasElement.ownerDocument.body);
+  play: async ({ canvas }) => {
     const event = Object.assign(new Event("beforeinstallprompt"), {
       prompt: () => Promise.resolve(),
       userChoice: Promise.resolve({ outcome: "dismissed" as const }),

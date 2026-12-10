@@ -4,7 +4,7 @@ import { InstallBannerView } from "./InstallBannerView";
 const meta = {
   component: InstallBannerView,
   parameters: {
-    layout: "fullscreen",
+    layout: "centered",
   },
   tags: ["autodocs"],
   title: "InstallBannerView",

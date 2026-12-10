@@ -1,17 +1,16 @@
 import * as classes from "./InstallBannerView.module.css";
 import type { InstallPrompt } from "./useInstallPrompt";
-import { createPortal } from "react-dom";
 
 const installMessage = ({
   onInstall,
   showsIosSteps,
 }: Pick<InstallPrompt, "onInstall" | "showsIosSteps">): string => {
   if (onInstall !== null) {
-    return "Install Cribbage Trainer to play it like an app.";
+    return "Play Cribbage Trainer like an app.";
   }
   return showsIosSteps
-    ? "Install Cribbage Trainer: tap the Share button in Safari, then \u201cAdd to Home Screen\u201d."
-    : "Install Cribbage Trainer: open the browser menu (the three dots), then tap \u201cInstall and create shortcut\u201d, \u201cInstall app\u201d or \u201cAdd to Home screen\u201d.";
+    ? "Install as an app: tap Share in Safari, then \u201cAdd to Home Screen\u201d."
+    : "Install as an app: in the browser menu, tap \u201cInstall and create shortcut\u201d, \u201cInstall app\u201d or \u201cAdd to Home screen\u201d.";
 };
 
 export function InstallBannerView({
@@ -23,7 +22,7 @@ export function InstallBannerView({
   if (onInstall === null && !showsIosSteps && !showsMenuSteps) {
     return null;
   }
-  return createPortal(
+  return (
     <section
       aria-label="Install Cribbage Trainer"
       className={classes.installBanner}
@@ -47,7 +46,6 @@ export function InstallBannerView({
           Not now
         </button>
       </div>
-    </section>,
-    document.body,
+    </section>
   );
 }
