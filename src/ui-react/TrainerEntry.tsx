@@ -1,4 +1,3 @@
-import * as classes from "./PlayBotHand.module.css";
 import {
   type ComponentType,
   Suspense,
@@ -7,6 +6,7 @@ import {
   useCallback,
   useState,
 } from "react";
+import { PlayUnavailable, renderPlayNotice } from "./PlayUnavailable";
 import { Trainer, type TrainerProps } from "./Trainer";
 import { hasPlayFlag, removePlayFlag } from "../ui/urlAnalysisState";
 import {
@@ -14,7 +14,6 @@ import {
   readPlayEventsConsent,
 } from "../ui/analyticsConsent";
 import type { PlayEvent } from "../ui/trackEvent";
-import { PlayUnavailable } from "./PlayUnavailable";
 
 const PlayBotHand = lazy<
   ComponentType<{
@@ -60,14 +59,11 @@ export function TrainerEntry(props: Omit<TrainerProps, "headingRef">) {
   if (mode === "play") {
     return (
       <Suspense
-        fallback={
-          <p
-            className={classes.screen}
-            role="status"
-          >
-            Loading hand…
-          </p>
-        }
+        fallback={renderPlayNotice({
+          message: "Loading hand…",
+          onReturn: handleReturn,
+          role: "status",
+        })}
       >
         <PlayBotHand
           onReturn={handleReturn}

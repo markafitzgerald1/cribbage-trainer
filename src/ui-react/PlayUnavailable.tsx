@@ -1,13 +1,17 @@
 import * as classes from "./PlayBotHand.module.css";
 
-export function PlayUnavailable({
+export function renderPlayNotice({
+  message,
   onReturn,
+  role,
 }: {
+  readonly message: string;
   readonly onReturn: () => void;
+  readonly role: "alert" | "status";
 }) {
   return (
     <div className={classes.screen}>
-      <p role="alert">Play is unavailable.</p>
+      <p role={role}>{message}</p>
       <button
         onClick={onReturn}
         type="button"
@@ -16,4 +20,16 @@ export function PlayUnavailable({
       </button>
     </div>
   );
+}
+
+export function PlayUnavailable({
+  onReturn,
+}: {
+  readonly onReturn: () => void;
+}) {
+  return renderPlayNotice({
+    message: "Play is unavailable.",
+    onReturn,
+    role: "alert",
+  });
 }

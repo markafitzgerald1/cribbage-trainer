@@ -159,6 +159,16 @@ export const renderTrainerWithInitialProps = ({
     />,
   );
 
+export const returnFromPlayAfter = (
+  waitForReady: () => Promise<void>,
+): Promise<HTMLElement> =>
+  withPlayFlag(async () => {
+    renderTrainerWithInitialProps({ isSeededSession: true });
+    await waitForReady();
+    fireEvent.click(screen.getByRole("button", { name: "Back to trainer" }));
+    return screen.getByRole("heading", { name: "Cribbage Trainer" });
+  }, "?play=1");
+
 export const createSequenceGenerator = (values: number[]) =>
   jest.fn(() => values.shift() ?? 0);
 
