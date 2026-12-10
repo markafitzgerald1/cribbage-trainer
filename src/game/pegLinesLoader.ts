@@ -1,5 +1,6 @@
 import { type PegLines, parsePegLines } from "./pegLines";
 import linesUrl from "./expectedPlayPointsLines.json?url";
+import { subscribeTo } from "../ui/subscribeTo";
 
 type LinesListener = (lines: PegLines) => void;
 
@@ -49,12 +50,8 @@ export const createPegLinesLoader = (
     return pending;
   };
 
-  const subscribe = (listener: LinesListener) => {
-    listeners.add(listener);
-    return () => {
-      listeners.delete(listener);
-    };
-  };
+  const subscribe = (listener: LinesListener) =>
+    subscribeTo(listeners, listener);
 
   return { getPegLinesSync: () => lines, loadPegLines, subscribe };
 };

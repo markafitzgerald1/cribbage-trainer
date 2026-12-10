@@ -1,15 +1,23 @@
 import {
   type InstallPromptEvent,
+  canFindInstalledApps,
   findInstalledApps,
   forgetInstallEvent,
-  heldInstallEvent,
   isAndroidChrome,
   isIosSafari,
   isStandalone,
+  readInstallState,
   recordDismissal,
+  subscribeToInstallState,
   wasRecentlyDismissed,
 } from "../ui/installPrompt";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import {
+  useCallback,
+  useEffect,
+  useMemo,
+  useState,
+  useSyncExternalStore,
+} from "react";
 
 export interface InstallPrompt {
   readonly onDismiss: () => void;
@@ -53,20 +61,18 @@ const stillWanted = (
 ): InstallPromptEvent | null => (canOffer() ? event : null);
 
 export function useInstallPrompt(): InstallPrompt {
-  const [showsIosSteps, setShowsIosSteps] = useState(
-    () => canOffer() && isIosSafari(),
+  const { event, isInstalled } = useSyncExternalStore(
+    subscribeToInstallState,
+    readInstallState,
   );
-  const installedApps = useMemo(() => findInstalledApps(), []);
-  // Where the browser can be asked, the hint waits for its answer rather than flashing and vanishing.
-  const [showsMenuSteps, setShowsMenuSteps] = useState(
-    () => installedApps === null && canOfferMenuSteps(),
-  );
-  const [offered, setOffered] = useState(() => stillWanted(heldInstallEvent()));
+  // Once an offer is used or declined, nothing that arrives later brings one back.
+  const [isClosed, setIsClosed] = useState(() => !canOffer());
+  // Where the browser can be asked, the menu hint waits for its answer rather than flashing and vanishing.
+  const [isAbsent, setIsAbsent] = useState(() => !canFindInstalledApps());
+  const offered = useMemo(() => stillWanted(event), [event]);
   const clear = useCallback(() => {
     forgetInstallEvent();
-    setOffered(null);
-    setShowsIosSteps(false);
-    setShowsMenuSteps(false);
+    setIsClosed(true);
   }, []);
   const install = useMemo(
     () => (offered === null ? null : installThrough(offered, clear)),
@@ -74,46 +80,31 @@ export function useInstallPrompt(): InstallPrompt {
   );
 
   useEffect(() => {
-    let isStale = false;
-    const showMenuUnlessInstalled = (apps: readonly unknown[]) => {
-      if (!isStale && apps.length === 0 && canOfferMenuSteps()) {
-        setShowsMenuSteps(true);
-      }
-    };
-    installedApps?.then(showMenuUnlessInstalled, () => {
-      showMenuUnlessInstalled([]);
-    });
-    const handleInstalled = () => {
-      isStale = true;
-      clear();
-    };
-    const handleBeforeInstall = (event: Event) => {
-      const next = stillWanted(event as InstallPromptEvent);
-      if (next !== null) {
-        setOffered(next);
-      }
-    };
-    window.addEventListener("beforeinstallprompt", handleBeforeInstall);
-    window.addEventListener("appinstalled", handleInstalled);
-    return () => {
-      isStale = true;
-      window.removeEventListener("beforeinstallprompt", handleBeforeInstall);
-      window.removeEventListener("appinstalled", handleInstalled);
-    };
-  }, [clear, installedApps]);
+    if (canOfferMenuSteps()) {
+      findInstalledApps()?.then(
+        (apps) => {
+          setIsAbsent(apps.length === 0);
+        },
+        () => {
+          setIsAbsent(true);
+        },
+      );
+    }
+  }, []);
 
   const onDismiss = useCallback(() => {
     recordDecline();
     clear();
   }, [clear]);
 
+  const isOpen = !isClosed && !isInstalled;
+  const onInstall = isOpen ? install : null;
+  const showsIosSteps = isOpen && isIosSafari();
+  const showsMenuSteps =
+    isOpen && isAbsent && offered === null && isAndroidChrome();
+
   return useMemo(
-    () => ({
-      onDismiss,
-      onInstall: install,
-      showsIosSteps,
-      showsMenuSteps,
-    }),
-    [install, onDismiss, showsIosSteps, showsMenuSteps],
+    () => ({ onDismiss, onInstall, showsIosSteps, showsMenuSteps }),
+    [onDismiss, onInstall, showsIosSteps, showsMenuSteps],
   );
 }

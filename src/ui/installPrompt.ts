@@ -1,3 +1,5 @@
+import { subscribeTo } from "./subscribeTo";
+
 export interface InstallPromptEvent extends Event {
   readonly prompt: () => Promise<void>;
   readonly userChoice: Promise<{ readonly outcome: "accepted" | "dismissed" }>;
@@ -10,20 +12,44 @@ const MS_PER_DAY = 86_400_000;
 const REOFFER_AFTER_DAYS = 30;
 export const INSTALL_REOFFER_AFTER_MS = REOFFER_AFTER_DAYS * MS_PER_DAY;
 
-const held: { event: InstallPromptEvent | null } = { event: null };
+export interface BrowserInstallState {
+  readonly event: InstallPromptEvent | null;
+  readonly isInstalled: boolean;
+}
 
-export const heldInstallEvent = (): InstallPromptEvent | null => held.event;
+const NOTHING_HEARD: BrowserInstallState = { event: null, isInstalled: false };
 
-export const forgetInstallEvent = (): void => {
-  held.event = null;
+const held = { state: NOTHING_HEARD };
+const listeners = new Set<() => void>();
+
+const publish = (state: BrowserInstallState): void => {
+  held.state = state;
+  listeners.forEach((listener) => {
+    listener();
+  });
 };
 
-// The browser can fire this once, before React has mounted a listener, so it is held from the moment the app's code runs.
+export const readInstallState = (): BrowserInstallState => held.state;
+
+export const subscribeToInstallState = (listener: () => void) =>
+  subscribeTo(listeners, listener);
+
+export const forgetInstallEvent = (): void => {
+  publish({ ...held.state, event: null });
+};
+
+export const resetInstallState = (): void => {
+  publish(NOTHING_HEARD);
+};
+
+// The browser can fire either of these once, before React has mounted, so both are held from the moment the app's code runs.
 window.addEventListener("beforeinstallprompt", (event) => {
   event.preventDefault();
-  held.event = event as InstallPromptEvent;
+  publish({ event: event as InstallPromptEvent, isInstalled: false });
 });
-window.addEventListener("appinstalled", forgetInstallEvent);
+window.addEventListener("appinstalled", () => {
+  publish({ event: null, isInstalled: true });
+});
 
 const matchesStandaloneDisplay = (): boolean =>
   typeof window.matchMedia === "function" &&
@@ -65,6 +91,10 @@ export const isAndroidChrome = (): boolean => {
 type RelatedAppsNavigator = Navigator & {
   getInstalledRelatedApps?: (() => Promise<readonly unknown[]>) | null;
 };
+
+export const canFindInstalledApps = (): boolean =>
+  typeof (navigator as RelatedAppsNavigator).getInstalledRelatedApps ===
+  "function";
 
 // Null where the browser cannot say. Chromium answers from the manifest's related_applications, so a browser tab can learn the app is installed.
 export const findInstalledApps = (): Promise<readonly unknown[]> | null =>

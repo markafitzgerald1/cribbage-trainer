@@ -1,7 +1,7 @@
 /* jscpd:ignore-start */
 import {
   type InstallPromptEvent,
-  forgetInstallEvent,
+  resetInstallState,
 } from "../ui/installPrompt";
 import {
   act,
@@ -60,7 +60,7 @@ export const setEnvironment = ({
   cleanup();
   jest.restoreAllMocks();
   localStorage.clear();
-  forgetInstallEvent();
+  resetInstallState();
   Object.defineProperty(navigator, "userAgent", {
     configurable: true,
     value: userAgent,
