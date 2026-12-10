@@ -291,7 +291,7 @@ export function DiscardTallyView({
             onClick={handleOpenQueue}
             type="button"
           >
-            Mistake queue
+            Practice queue
           </button>
         ) : null}
       </div>
