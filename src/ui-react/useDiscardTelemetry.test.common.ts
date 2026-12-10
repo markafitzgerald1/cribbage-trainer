@@ -1,5 +1,11 @@
 /* jscpd:ignore-start */
 import {
+  type AnalyticsChoice,
+  acceptedMeasurementsKey,
+  clearAnalyticsChoice,
+  storeAnalyticsChoice,
+} from "../ui/analyticsConsent";
+import {
   type HistoryHandScope,
   useDiscardTelemetry,
 } from "./useDiscardTelemetry";
@@ -9,7 +15,6 @@ import type {
   TrainerEventParams,
 } from "../ui/trackEvent";
 import { expect, jest } from "@jest/globals";
-import type { AnalyticsChoice } from "../ui/analyticsConsent";
 import { CribRole } from "../game/expectedCribPoints";
 import type { DealtCard } from "../game/DealtCard";
 import type { DiscardQuality } from "../analysis/discardQuality";
@@ -33,6 +38,20 @@ export interface SetupOptions {
   readonly wasDeepLinked?: boolean;
 }
 
+// Telemetry asks storage as well as the document, so a test's answer has to be in both.
+export const storeConsent = (
+  consented: boolean | null,
+  decisionQuality = consented === true,
+) => {
+  clearAnalyticsChoice();
+  if (consented !== null) {
+    storeAnalyticsChoice(consented);
+  }
+  if (!decisionQuality) {
+    localStorage.removeItem(acceptedMeasurementsKey);
+  }
+};
+
 const setupTelemetry = ({
   consented = true,
   dealtCards = handWithDiscards(HAND, null),
@@ -41,6 +60,7 @@ const setupTelemetry = ({
   isSeededSession = false,
   wasDeepLinked = false,
 }: SetupOptions = {}) => {
+  storeConsent(consented, decisionQualityConsented);
   const trackEvent = jest.fn<TrackEvent>();
   const hook = renderHook(
     ({
@@ -75,6 +95,7 @@ const setupTelemetry = ({
   return {
     // Accepting analytics grants what the current policy describes, so the two move together here as they do in the trainer.
     rerenderConsent: (currentConsent: boolean | null) => {
+      storeConsent(currentConsent);
       hook.rerender({
         currentConsent,
         currentDecisionQuality: currentConsent === true,
