@@ -182,12 +182,6 @@ describe("analytics choice storage", () => {
       declined: DECISION_QUALITY_MEASUREMENT,
       name: "the measurement was declined",
     },
-    {
-      accepted: null,
-      change: clearAnalyticsChoice,
-      declined: null,
-      name: "consent was cleared",
-    },
   ])(
     "does not let a stale Accept undo that $name",
     ({ accepted, change, declined }) => {
@@ -358,4 +352,25 @@ describe("analytics grant reads", () => {
 
     expect(readAnalyticsChoice().answeredPolicyVersion).toBe("2026-07-23");
   });
+});
+
+describe("a stale answer after consent was cleared", () => {
+  it.each([true, false])(
+    "records nothing for a stale answer of %s after consent was cleared",
+    (accepted) => {
+      startWithEarlierChoice(true);
+      const shown = readAnalyticsChoice();
+      clearAnalyticsChoice();
+
+      storePolicyUpdateChoice(accepted, shown);
+
+      expect(
+        [
+          acceptedMeasurementsKey,
+          declinedMeasurementsKey,
+          answeredPolicyVersionKey,
+        ].map((key) => localStorage.getItem(key)),
+      ).toStrictEqual([null, null, null]);
+    },
+  );
 });
