@@ -418,7 +418,7 @@ describe("training telemetry", () => {
         const drill = committedHarness();
         const quality = analysisOf(false, 1.5);
         drill.renderPending(quality, () => exactAdmission(false));
-        storeAnalyticsChoice(!acceptedAtCommit);
+        bindDrillHarness(!acceptedAtCommit);
         drill.render(quality);
       });
       unbind();
@@ -438,6 +438,24 @@ describe("training telemetry", () => {
     expect(eventPayloads("drill_attempt_scored")).toMatchObject([
       { consecutive_successes: 1, is_optimal: false, outcome: "success" },
     ]);
+  });
+
+  it("reports no retry the browser could not save", () => {
+    const unbind = bindDrillHarness();
+    const drill = committedHarness();
+    const refuse = jest
+      .spyOn(Storage.prototype, "setItem")
+      .mockImplementation(() => {
+        throw new Error("full");
+      });
+    try {
+      drill.render(analysisOf(true, 0));
+    } finally {
+      refuse.mockRestore();
+      unbind();
+    }
+
+    expect(eventPayloads("drill_attempt_scored")).toStrictEqual([]);
   });
 
   it("uses the ordinal from its own write when storage already holds a later retry", () => {
