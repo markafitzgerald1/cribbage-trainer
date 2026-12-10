@@ -56,40 +56,44 @@ const installThrough = (event: InstallPromptEvent, onUsed: () => void) => {
   };
 };
 
-const stillWanted = (
-  event: InstallPromptEvent | null,
-): InstallPromptEvent | null => (canOffer() ? event : null);
-
 export function useInstallPrompt(): InstallPrompt {
   const { event, isInstalled } = useSyncExternalStore(
     subscribeToInstallState,
     readInstallState,
   );
   // Once an offer is used or declined, nothing that arrives later brings one back.
-  const [isClosed, setIsClosed] = useState(() => !canOffer());
+  const [isClosed, setIsClosed] = useState(false);
   // Where the browser can be asked, the menu hint waits for its answer rather than flashing and vanishing.
   const [isAbsent, setIsAbsent] = useState(() => !canFindInstalledApps());
-  const offered = useMemo(() => stillWanted(event), [event]);
   const clear = useCallback(() => {
     forgetInstallEvent();
     setIsClosed(true);
   }, []);
   const install = useMemo(
-    () => (offered === null ? null : installThrough(offered, clear)),
-    [clear, offered],
+    () => (event === null ? null : installThrough(event, clear)),
+    [clear, event],
   );
 
   useEffect(() => {
+    let isStale = false;
+    const answer = (isNoneInstalled: boolean) => {
+      if (!isStale) {
+        setIsAbsent(isNoneInstalled);
+      }
+    };
     if (canOfferMenuSteps()) {
       findInstalledApps()?.then(
         (apps) => {
-          setIsAbsent(apps.length === 0);
+          answer(apps.length === 0);
         },
         () => {
-          setIsAbsent(true);
+          answer(true);
         },
       );
     }
+    return () => {
+      isStale = true;
+    };
   }, []);
 
   const onDismiss = useCallback(() => {
@@ -97,11 +101,12 @@ export function useInstallPrompt(): InstallPrompt {
     clear();
   }, [clear]);
 
-  const isOpen = !isClosed && !isInstalled;
+  // Asked at each render, since another tab can record a dismissal and an old one can expire.
+  const isOpen = !isClosed && !isInstalled && canOffer();
   const onInstall = isOpen ? install : null;
   const showsIosSteps = isOpen && isIosSafari();
   const showsMenuSteps =
-    isOpen && isAbsent && offered === null && isAndroidChrome();
+    isOpen && isAbsent && event === null && isAndroidChrome();
 
   return useMemo(
     () => ({ onDismiss, onInstall, showsIosSteps, showsMenuSteps }),

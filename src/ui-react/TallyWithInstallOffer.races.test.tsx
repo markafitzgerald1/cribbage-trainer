@@ -17,26 +17,36 @@ import {
 import { StrictMode, useLayoutEffect } from "react";
 import { act, render } from "@testing-library/react";
 import { describe, expect, it, jest } from "@jest/globals";
-import { subscribeToInstallState } from "../ui/installPrompt";
+import {
+  installDismissedKey,
+  subscribeToInstallState,
+} from "../ui/installPrompt";
 /* jscpd:ignore-end */
 
-const phoneStillAnswering = () => {
-  const answer: { resolve: (apps: readonly unknown[]) => void } = {
-    resolve: jest.fn(),
-  };
-  mount({
+type Answer = (apps: readonly unknown[]) => void;
+
+const heldQuestions = () => {
+  const answers: Answer[] = [];
+  return {
+    answers,
     relatedApps: () =>
       new Promise<readonly unknown[]>((resolve) => {
-        answer.resolve = resolve;
+        answers.push(resolve);
       }),
-    userAgent: ANDROID_CHROME,
-  });
-  return async () => {
-    await act(async () => {
-      answer.resolve([]);
-      await Promise.resolve();
-    });
   };
+};
+
+const settleWith = async (answer: () => void) => {
+  await act(async () => {
+    answer();
+    await Promise.resolve();
+  });
+};
+
+const phoneStillAnswering = () => {
+  const { answers, relatedApps } = heldQuestions();
+  mount({ relatedApps, userAgent: ANDROID_CHROME });
+  return () => settleWith(() => answers.at(0)?.([]));
 };
 
 const refuseStorage = (): never => {
@@ -62,9 +72,12 @@ describe("install banner timing", () => {
         .mockImplementation(refuseStorage);
       fireInstallPrompt("accepted");
 
-      await clickButton(button);
-      await answerNone();
-      spy.mockRestore();
+      try {
+        await clickButton(button);
+        await answerNone();
+      } finally {
+        spy.mockRestore();
+      }
 
       expectNoBanner();
     },
@@ -106,15 +119,50 @@ describe("install banner timing", () => {
     expectStepsOnly(/Install app/u);
   });
 
+  it("ignores the answer to a question its effect already abandoned", async () => {
+    const { answers, relatedApps } = heldQuestions();
+    setEnvironment({ relatedApps, userAgent: ANDROID_CHROME });
+    render(<StrictMode>{offer()}</StrictMode>);
+
+    await settleWith(() => {
+      answers.at(1)?.([{ platform: "webapp" }]);
+      answers.at(0)?.([]);
+    });
+
+    expectNoBanner();
+  });
+
   it.each([
-    { calls: 1, userAgent: NOT_INSTALLED_PHONE.userAgent },
-    { calls: 0, userAgent: DESKTOP_SAFARI },
+    { afterAnswer: jest.fn(), shown: "menu hint" },
+    {
+      afterAnswer: () => fireInstallPrompt("accepted"),
+      shown: "install offer",
+    },
   ])(
-    "asks about installed apps $calls times when a hint could show",
-    async ({ calls, userAgent }) => {
+    "drops the $shown once a dismissal is stored elsewhere",
+    async ({ afterAnswer }) => {
+      const answerNone = phoneStillAnswering();
+
+      localStorage.setItem(installDismissedKey, String(Date.now()));
+      await answerNone();
+      afterAnswer();
+
+      expectNoBanner();
+    },
+  );
+
+  it.each([
+    { calls: 1, dismissedAt: 0, userAgent: ANDROID_CHROME },
+    { calls: 0, dismissedAt: 0, userAgent: DESKTOP_SAFARI },
+    { calls: 0, dismissedAt: Date.now(), userAgent: ANDROID_CHROME },
+  ])(
+    "asks about installed apps $calls times on $userAgent (dismissed at $dismissedAt)",
+    async ({ calls, dismissedAt, userAgent }) => {
       const relatedApps = jest.fn(NOT_INSTALLED_PHONE.relatedApps);
 
-      mount({ relatedApps, userAgent });
+      setEnvironment({ relatedApps, userAgent });
+      localStorage.setItem(installDismissedKey, String(dismissedAt));
+      render(offer());
       await settle();
 
       expect(relatedApps).toHaveBeenCalledTimes(calls);
