@@ -108,7 +108,7 @@ describe("training telemetry", () => {
     openAndCloseEnterCards();
     clickTrainerButton(/^Quality trend$/u);
     fireEvent.keyDown(window, { key: "Escape" });
-    clickTrainerButton(/^Mistake queue$/u);
+    clickTrainerButton(/^Practice queue$/u);
 
     expect(eventPayloads("feature_opened")).toStrictEqual(
       ["enter_cards", "quality_trend", "mistake_queue"].map((feature) => ({
@@ -146,7 +146,7 @@ describe("training telemetry", () => {
 
   it("sizes the queue to what the dialog lists when nothing was a mistake", () => {
     renderTraining(true, seedTimedOptimal);
-    clickTrainerButton(/^Mistake queue$/u);
+    clickTrainerButton(/^Practice queue$/u);
 
     expect(eventPayloads("mistake_queue_opened")).toStrictEqual([
       { mastered_count: 0, queue_size: 1 },

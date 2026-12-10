@@ -148,10 +148,10 @@ for (const consent of ["unanswered", "declined", "current policy"] as const) {
     ).toBeVisible();
     await page.keyboard.press("Escape");
     await page
-      .getByRole("button", { exact: true, name: "Mistake queue" })
+      .getByRole("button", { exact: true, name: "Practice queue" })
       .click();
     await expect(
-      page.getByRole("heading", { name: "Mistake queue" }),
+      page.getByRole("heading", { name: "Practice queue" }),
     ).toBeVisible();
 
     if (consent === "current policy") {
