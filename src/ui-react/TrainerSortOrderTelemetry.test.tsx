@@ -14,17 +14,24 @@ import {
 } from "../ui/analyticsConsent";
 import {
   SIX_HEARTS_HAND,
+  clickDeal,
   clickTrainerButton,
+  dealNonce,
   eventPayloads,
   lastDiscardScorePayload,
   renderCurrentTrainerWithTelemetry,
   setAnalysisTables,
+  sortButton,
+  sortHeader,
+  sortPayloads,
+  tapCrib,
+  tapHand,
   withHeldCribTable,
   writeInSameOriginFrame,
 } from "./Trainer.test.common";
 import { describe, expect, it, jest } from "@jest/globals";
 import { fireEvent, screen, waitFor } from "@testing-library/react";
-import userEvent, { type UserEvent } from "@testing-library/user-event";
+import userEvent from "@testing-library/user-event";
 /* jscpd:ignore-end */
 
 // Stand in for the batch release while exercising the real consent stores and sender.
@@ -355,20 +362,6 @@ const renderAtPlannedPolicy = (answer: () => unknown) => {
   return { user: userEvent.setup(), view: renderCurrentTrainerWithTelemetry() };
 };
 
-const sortPayloads = () => eventPayloads("analysis_sorted");
-
-const sortButton = (name: RegExp) => screen.getByRole("button", { name });
-
-const sortHeader = (name: RegExp) => sortButton(name).parentElement;
-
-const tapHand = (user: UserEvent) => user.click(sortButton(/^Hand:/u));
-
-const tapCrib = async (user: UserEvent) => {
-  const crib = sortButton(/^Crib:/u);
-  await user.click(crib);
-  return [crib.parentElement?.getAttribute("aria-sort"), sortPayloads().length];
-};
-
 describe("analysis sort telemetry at the planned policy version", () => {
   it("sends the resulting column and direction once per tap and stays silent on restore", async () => {
     const { user } = renderAtPlannedPolicy(answerUpdate(true));
@@ -409,6 +402,18 @@ describe("analysis sort telemetry at the planned policy version", () => {
         analysis_sort: analysisSort,
         deal_nonce: handStart.deal_nonce,
       })),
+    );
+  });
+
+  it("attributes a sort to the hand it was tapped on", async () => {
+    const { user, view } = renderAtPlannedPolicy(acceptFullPolicy);
+    await clickDeal(user);
+    completeDiscard(view);
+    await screen.findByRole("table", {}, { timeout: 8000 });
+    await tapHand(user);
+
+    expect(sortPayloads().map(dealNonce)).toStrictEqual(
+      eventPayloads("hand_started").slice(-1).map(dealNonce),
     );
   });
 

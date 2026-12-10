@@ -13,6 +13,7 @@ import {
   type AnalyticsChoice,
   hasCurrentDecisionTimeConsent,
   hasCurrentTrainingConsent,
+  isQualityGranted,
 } from "../ui/analyticsConsent";
 import {
   type CompletionConsent,
@@ -246,15 +247,14 @@ export const useDiscardTelemetry = ({
       }
       shown.qualityReported = true;
       /*
-       * Both the stamp and the answer standing now. The stamp keeps a grant
-       * given after the decision from reaching back to it; the live read
-       * makes a withdrawal take effect at once, which matters because
-       * disabling analytics cannot unload the Google runtime already on the
-       * page — only the reload it triggers does, and a score rendered before
-       * that reload commits would still transmit.
+       * Both the stamp and the answer standing now, as storage has it. The
+       * stamp keeps a later grant from reaching back; the live read makes a
+       * withdrawal, here or in another tab, take effect at once: disabling
+       * analytics cannot unload the Google runtime, only the reload does, and
+       * a score rendered before that reload commits would still transmit.
        */
       emitAs(
-        shown.qualityConsented && currentChoice().decisionQualityConsented,
+        shown.qualityConsented && isQualityGranted(currentChoice()),
         "discard_scored",
         {
           analysisIndex: shown.analysisIndex,
