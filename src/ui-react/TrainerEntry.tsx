@@ -32,7 +32,6 @@ export function TrainerEntry(props: Omit<TrainerProps, "headingRef">) {
     return (
       <Suspense
         fallback={renderPlayNotice({
-          buttonRef: null,
           message: "Loading hand…",
           onReturn: handleReturn,
           role: "status",
