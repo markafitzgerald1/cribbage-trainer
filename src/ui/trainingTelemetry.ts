@@ -17,7 +17,30 @@ export const reportTraining = (...event: TrainerEvent) => {
 
 export const reportArtifactFailure = (target: LoadTarget) =>
   reportTraining("load_failed", { target });
+const attempts = new Map<LoadTarget, { pending: number; reported: boolean }>();
+
+// A target can be two files fetched side by side, so one outage must not count twice.
+export const watchArtifactLoad = (target: LoadTarget) => {
+  const attempt = attempts.get(target) ?? { pending: 0, reported: false };
+  attempts.set(target, attempt);
+  attempt.pending += 1;
+  return (failed: boolean) => {
+    attempt.pending -= 1;
+    if (failed && !attempt.reported) {
+      attempt.reported = true;
+      reportArtifactFailure(target);
+    }
+    if (attempt.pending === 0) {
+      attempts.delete(target);
+    }
+  };
+};
+
 export function watchTableLoad<Value>(load: Promise<Value>) {
-  load.catch(() => reportArtifactFailure("tables"));
+  const settle = watchArtifactLoad("tables");
+  load.then(
+    () => settle(false),
+    () => settle(true),
+  );
   return load;
 }

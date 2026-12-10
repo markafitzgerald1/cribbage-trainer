@@ -7,6 +7,7 @@ import {
   clearAnalyticsChoice,
   storeAnalyticsChoice,
 } from "../ui/analyticsConsent";
+import { clearDiscardTally, recordDiscardDecision } from "../ui/discardTally";
 import {
   clickTrainerButton,
   eventPayloads,
@@ -18,8 +19,8 @@ import {
 } from "./Trainer.test.common";
 import { describe, expect, it, jest } from "@jest/globals";
 import { fireEvent, screen } from "@testing-library/react";
+import { CribRole } from "../game/expectedCribPoints";
 import { SortOrder } from "../ui/SortOrder";
-import { clearDiscardTally } from "../ui/discardTally";
 import { parseHand } from "../game/Card";
 import { seedMistake } from "./usePracticeDrill.test.common";
 import { trackEvent } from "../ui/trackEvent";
@@ -56,6 +57,18 @@ jest.mock<typeof import("../ui/privacyPolicyVersion")>(
   "../ui/privacyPolicyVersion",
   () => Object.freeze({ PRIVACY_POLICY_VERSION: "9999-12-31" }),
 );
+
+const seedTimedOptimal = () =>
+  recordDiscardDecision({
+    at: Date.now(),
+    cribRole: CribRole.Dealer,
+    decisionActiveMs: 2500,
+    discardKey: "5H,6H",
+    expectedPointsLoss: 0,
+    handKey: "AH,2H,3H,4H,5H,6H|Dealer",
+    isOptimal: true,
+    isPractice: false,
+  });
 
 const changeSharedTrainingGrant = (granted: boolean) =>
   writeInSameOriginFrame(
@@ -130,6 +143,15 @@ describe("training telemetry", () => {
       });
     },
   );
+
+  it("sizes the queue to what the dialog lists when nothing was a mistake", () => {
+    renderTraining(true, seedTimedOptimal);
+    clickTrainerButton(/^Mistake queue$/u);
+
+    expect(eventPayloads("mistake_queue_opened")).toStrictEqual([
+      { mastered_count: 0, queue_size: 1 },
+    ]);
+  });
 
   it("reports the tally only when it first becomes visible", async () => {
     renderTraining();

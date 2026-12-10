@@ -43,6 +43,8 @@ const withConsentedLayer = async (load: () => Promise<void>) => {
 
 const rejectRequest = () => Promise.reject(new Error("Offline"));
 
+const tablesFailed = ["event", "load_failed", { target: "tables" }];
+
 describe("artifact load telemetry", () => {
   it.each([
     { load: loadCribTable, name: "crib" },
@@ -57,11 +59,42 @@ describe("artifact load telemetry", () => {
         await expect(request).rejects.toThrow("Offline");
       });
 
-      expect(events).toStrictEqual([
-        ["event", "load_failed", { target: "tables" }],
-      ]);
+      expect(events).toStrictEqual([tablesFailed]);
     },
   );
+
+  it("counts one outage once for both means files, and again on a retry", async () => {
+    const events = await withConsentedLayer(async () => {
+      await Promise.allSettled([loadCribTable(), loadPlayTable()]);
+      await Promise.allSettled([loadCribTable(), loadPlayTable()]);
+    });
+
+    expect(events).toStrictEqual(Array.from({ length: 2 }, () => tablesFailed));
+  });
+
+  it("counts one outage once for both uncertainty files", async () => {
+    const events = await withConsentedLayer(async () => {
+      await Promise.all(
+        [rejectRequest, rejectRequest].map((request) =>
+          createUncertaintyLoader(
+            request,
+            CRIB_UNCERTAINTY_CONTRACT,
+          ).loadUncertainty(),
+        ),
+      );
+    });
+
+    expect(events).toStrictEqual([
+      ["event", "load_failed", { target: "uncertainty" }],
+    ]);
+  });
+
+  it("reports nothing once the trainer has let go of its choice", async () => {
+    const layer = await withConsentedLayer(() => Promise.resolve());
+    await Promise.allSettled([loadCribTable()]);
+
+    expect([layer, window.dataLayer]).toStrictEqual([[], []]);
+  });
 
   it.each([
     {

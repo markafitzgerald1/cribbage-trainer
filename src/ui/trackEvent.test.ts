@@ -149,8 +149,9 @@ describe("trackEvent", () => {
     ["feature_opened", { feature: "AH" }],
     ["load_failed", { target: "fetch failed: AH" }],
   ])("rejects unlisted values from %s", (...event) => {
+    const choice = storeAnalyticsChoice(true);
     const layer = setupDataLayer();
-    trackEvent(consentingChoice, ...(event as unknown as TrainerEvent));
+    trackEvent(choice, ...(event as unknown as TrainerEvent));
 
     expect(layer).toHaveLength(0);
   });

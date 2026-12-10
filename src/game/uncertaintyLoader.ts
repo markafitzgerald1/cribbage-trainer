@@ -4,7 +4,7 @@ import {
   parseUncertaintySidecar,
 } from "./uncertaintySidecar";
 import { createExpectedPointsTableLoader } from "./expectedPointsTableLoader";
-import { reportArtifactFailure } from "../ui/trainingTelemetry";
+import { watchArtifactLoad } from "../ui/trainingTelemetry";
 
 interface ImportedDocument {
   readonly default: unknown;
@@ -57,13 +57,16 @@ export const createUncertaintyLoader = (
      * sidecar is an unavailable capability, and the recommendation it
      * accompanies is complete without it.
      */
-    parsed ??= loader
-      .loadTable()
-      .then(parse, () => null)
-      .then((value) => {
-        if (value === null) reportArtifactFailure("uncertainty");
-        return remember(value);
-      });
+    if (parsed === null) {
+      const settle = watchArtifactLoad("uncertainty");
+      parsed = loader
+        .loadTable()
+        .then(parse, () => null)
+        .then((value) => {
+          settle(value === null);
+          return remember(value);
+        });
+    }
     return parsed;
   };
 
