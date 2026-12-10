@@ -42,29 +42,48 @@ const startWithEarlierChoice = (consent: boolean) => {
   localStorage.setItem(analyticsConsentKey, JSON.stringify(consent));
 };
 
-const isQualityGrantedWhileUnreadable = (): boolean => {
-  startWithEarlierChoice(true);
+function whileUnreadable<T>(blockedKey: string, act: () => T): T {
+  const stored = new Map<string, string>(Object.entries(localStorage));
   const spy = jest
     .spyOn(Storage.prototype, "getItem")
-    .mockImplementation(() => {
-      throw new Error("blocked");
+    .mockImplementation((key: string) => {
+      if (key === blockedKey) {
+        throw new Error("blocked");
+      }
+      return stored.get(key) ?? null;
     });
   try {
-    return isQualityGranted({
-      consented: true,
-      decisionQualityConsented: true,
-      decisionTimeConsented: false,
-      discardSortOrderConsented: false,
-      needsPolicyUpdateChoice: false,
-    });
+    return act();
   } finally {
     spy.mockRestore();
   }
+}
+
+const isQualityGrantedWithout = (blockedKey: string): boolean => {
+  startWithEarlierChoice(true);
+  localStorage.setItem(acceptedMeasurementsKey, DECISION_QUALITY_MEASUREMENT);
+  return whileUnreadable(blockedKey, () =>
+    isQualityGranted(choiceOf(true, true)),
+  );
+};
+
+const readDeclinedWithout = (blockedKey: string) => {
+  startWithEarlierChoice(false);
+  return whileUnreadable(blockedKey, readAnalyticsChoice);
 };
 
 describe("an unreadable consent record", () => {
-  it("treats the grant as withheld", () => {
-    expect(isQualityGrantedWhileUnreadable()).toBe(false);
+  it.each([analyticsConsentKey, acceptedMeasurementsKey])(
+    "treats the grant as withheld without %s",
+    (blockedKey) => {
+      expect(isQualityGrantedWithout(blockedKey)).toBe(false);
+    },
+  );
+
+  it("leaves a declined browser independent of the policy version", () => {
+    expect(readDeclinedWithout(answeredPolicyVersionKey)).toStrictEqual(
+      choiceOf(false, false),
+    );
   });
 });
 
