@@ -151,6 +151,14 @@ describe("analytics choice storage", () => {
     {
       accepted: "",
       change: () => {
+        localStorage.setItem(analyticsConsentKey, "false");
+      },
+      declined: "",
+      name: "an older build turned analytics off",
+    },
+    {
+      accepted: "",
+      change: () => {
         localStorage.setItem(
           declinedMeasurementsKey,
           DECISION_QUALITY_MEASUREMENT,
