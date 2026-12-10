@@ -124,10 +124,16 @@ export const readAnalyticsChoice = (): AnalyticsChoice => {
 };
 
 // Another same-origin document can withdraw the grant while this document is open.
-const isCurrentlyGranted = (measurement: string) =>
-  readGrantedMeasurements(
-    localStorage.getItem(analyticsConsentKey) === "true",
-  ).includes(measurement);
+// A grant that cannot be read counts as absent, so telemetry never interrupts what the player is doing.
+const isCurrentlyGranted = (measurement: string) => {
+  try {
+    return readGrantedMeasurements(
+      localStorage.getItem(analyticsConsentKey) === "true",
+    ).includes(measurement);
+  } catch {
+    return false;
+  }
+};
 
 export const hasCurrentAnalysisSortConsent = (choice: AnalyticsChoice) =>
   choice.analysisSortConsented && isCurrentlyGranted(ANALYSIS_SORT_MEASUREMENT);

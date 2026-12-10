@@ -8,12 +8,13 @@ import {
   answeredPolicyVersionKey,
   clearAnalyticsChoice,
   declinedMeasurementsKey,
+  isQualityGranted,
   readAnalyticsChoice,
   storeAnalyticsChoice,
   storeMeasurementAccepted,
   storePolicyUpdateChoice,
 } from "./analyticsConsent";
-import { describe, expect, it } from "@jest/globals";
+import { describe, expect, it, jest } from "@jest/globals";
 import { trackEvent } from "./trackEvent";
 
 const UNANSWERED = {
@@ -304,5 +305,21 @@ describe("analytics choice storage", () => {
 
     expect(localStorage.getItem(acceptedMeasurementsKey)).toBeNull();
     expect(readAnalyticsChoice()).toStrictEqual(UNANSWERED);
+  });
+});
+
+describe("analytics grant reads", () => {
+  it("treats a grant it cannot read as absent", () => {
+    clearAnalyticsChoice();
+    const choice = storeAnalyticsChoice(true);
+    const spy = jest
+      .spyOn(Storage.prototype, "getItem")
+      .mockImplementation(() => {
+        throw new Error("denied");
+      });
+    const granted = isQualityGranted(choice);
+    spy.mockRestore();
+
+    expect(granted).toBe(false);
   });
 });
