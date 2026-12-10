@@ -391,7 +391,7 @@ export interface DiscardDecisionOutcome {
   readonly summary: DiscardTallySummary;
 }
 
-type TallyObserver = (before: StoredTally, after: StoredTally) => void;
+type TallyObserver = (was: StoredTally, now: StoredTally, ok: boolean) => void;
 const extendStoredTally = (
   at: number,
   extend: (tally: StoredTally) => StoredTally,
@@ -436,7 +436,7 @@ const extendStoredTally = (
     // The first failure's basis is kept through a run of them, so a later success still compares against what storage held before any of this.
     unsavedBase ??= persisted;
   }
-  onRecorded?.(stored, next);
+  onRecorded?.(stored, next, unsavedTally === null);
   return { recorded: true, summary: summarize(next, at) };
 };
 
