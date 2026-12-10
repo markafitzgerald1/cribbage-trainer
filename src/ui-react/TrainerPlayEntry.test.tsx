@@ -139,12 +139,13 @@ const capturePlayFunnel = async (allowPlay: boolean) => {
 const pegWithUnreadableConsent = async () => {
   storePlayConsent(true);
   const spy = blockPolicyVersionRead();
+  const loadTag = jest.fn();
   try {
     return await withPlayFlag(async () => {
-      const { play } = await openPlayEntry();
+      const { play } = await openPlayEntry({ loadGoogleAnalytics: loadTag });
       await cutPlay(playClicker(play));
       const prompt = await play.findByText(/^Your play\. Count 10\./u);
-      return prompt.textContent;
+      return { loads: loadTag.mock.calls.length, shown: prompt.textContent };
     });
   } finally {
     spy.mockRestore();
@@ -296,7 +297,10 @@ describe("trainer play entry", () => {
   });
 
   it("keeps the hand going when the consent record cannot be read", async () => {
-    await expect(pegWithUnreadableConsent()).resolves.toMatch(/Count 10/u);
+    await expect(pegWithUnreadableConsent()).resolves.toStrictEqual({
+      loads: 0,
+      shown: expect.stringMatching(/Count 10/u),
+    });
   });
 
   it("checks consent again after the attempt starts", async () => {
