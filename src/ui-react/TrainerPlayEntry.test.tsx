@@ -3,6 +3,7 @@ import {
   DECISION_QUALITY_MEASUREMENT,
   PLAY_EVENTS_MEASUREMENT,
   acceptedMeasurementsKey,
+  answeredPolicyVersionKey,
   clearAnalyticsChoice,
   readAnalyticsChoice,
   storeAnalyticsChoice,
@@ -45,6 +46,18 @@ const storePlayConsent = (allowPlay: boolean) => {
     : [DECISION_QUALITY_MEASUREMENT];
   localStorage.setItem(acceptedMeasurementsKey, grants.join(","));
   return readAnalyticsChoice();
+};
+
+const blockPolicyVersionRead = () => {
+  const read = Reflect.get<Storage, "getItem">(Storage.prototype, "getItem");
+  return jest
+    .spyOn(Storage.prototype, "getItem")
+    .mockImplementation(function blocked(this: Storage, key: string) {
+      if (key === answeredPolicyVersionKey) {
+        throw new Error("blocked");
+      }
+      return read.call(this, key);
+    });
 };
 
 const openPlayEntry = async (
@@ -119,6 +132,22 @@ const capturePlayFunnel = async (allowPlay: boolean) => {
 
     return { choice, loadGoogleAnalytics, trackEvent };
   } finally {
+    clearAnalyticsChoice();
+  }
+};
+
+const pegWithUnreadableConsent = async () => {
+  storePlayConsent(true);
+  const spy = blockPolicyVersionRead();
+  try {
+    return await withPlayFlag(async () => {
+      const { play } = await openPlayEntry();
+      await cutPlay(playClicker(play));
+      const prompt = await play.findByText(/^Your play\. Count 10\./u);
+      return prompt.textContent;
+    });
+  } finally {
+    spy.mockRestore();
     clearAnalyticsChoice();
   }
 };
@@ -264,6 +293,10 @@ describe("trainer play entry", () => {
         },
       ],
     ]);
+  });
+
+  it("keeps the hand going when the consent record cannot be read", async () => {
+    await expect(pegWithUnreadableConsent()).resolves.toMatch(/Count 10/u);
   });
 
   it("checks consent again after the attempt starts", async () => {

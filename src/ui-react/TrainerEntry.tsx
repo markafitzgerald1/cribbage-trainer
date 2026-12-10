@@ -48,9 +48,13 @@ export function TrainerEntry(props: Omit<TrainerProps, "headingRef">) {
   const reportPlayEvent = useCallback(
     (...event: PlayEvent) => {
       if (readPlayEventsConsent()) {
-        // Play can open directly before Trainer has mounted and loaded the tag.
-        loadGoogleAnalytics(true);
-        trackEvent(readAnalyticsChoice(), ...event);
+        try {
+          // Play can open directly before Trainer has mounted and loaded the tag.
+          loadGoogleAnalytics(true);
+          trackEvent(readAnalyticsChoice(), ...event);
+        } catch {
+          // Storage that fails part way costs the event, never the hand.
+        }
       }
     },
     [loadGoogleAnalytics, trackEvent],
