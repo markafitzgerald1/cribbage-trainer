@@ -100,19 +100,33 @@ describe("trackEvent", () => {
     ["play_error", { stage: "bot_policy", tryId: "t" }],
   ] as const satisfies readonly TrainerEvent[];
 
-  const sentParams = (dataLayer: readonly unknown[]) =>
-    Array.from(dataLayer[0] as IArguments)[2] as Record<string, unknown>;
+  const sentCommand = (dataLayer: readonly unknown[]): unknown[] =>
+    Array.from(dataLayer[0] as IArguments);
 
-  const sendAndCapture = (event: TrainerEvent) => {
+  const sentParams = (dataLayer: readonly unknown[]) =>
+    sentCommand(dataLayer)[2] as Record<string, unknown>;
+
+  const queueEvent = (event: TrainerEvent) => {
     const dataLayer = setupDataLayer();
     trackEvent(storeAnalyticsChoice(true), ...event);
-    return sentParams(dataLayer);
+    return dataLayer;
   };
+
+  const sendAndCapture = (event: TrainerEvent) => sentParams(queueEvent(event));
+
+  const queuedName = (event: TrainerEvent) =>
+    sentCommand(queueEvent(event)).slice(0, 2);
 
   // Spread rather than taken apart, because splitting the pair widens the name and the payload independently, which the event type exists to prevent.
   it("covers every event this module can send", () => {
     expect(FULL_PAYLOADS.map(([eventName]) => eventName)).toStrictEqual(
       trainerEventNames,
+    );
+  });
+
+  it("queues each event under its own name", () => {
+    expect(FULL_PAYLOADS.map(queuedName)).toStrictEqual(
+      trainerEventNames.map((eventName) => ["event", eventName]),
     );
   });
 

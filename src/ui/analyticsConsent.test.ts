@@ -13,7 +13,7 @@ import {
   storeMeasurementAccepted,
   storePolicyUpdateChoice,
 } from "./analyticsConsent";
-import { describe, expect, it } from "@jest/globals";
+import { describe, expect, it, jest } from "@jest/globals";
 
 const UNANSWERED = {
   consented: null,
@@ -37,6 +37,10 @@ const choiceOf = (
 const startWithEarlierChoice = (consent: boolean) => {
   clearAnalyticsChoice();
   localStorage.setItem(analyticsConsentKey, JSON.stringify(consent));
+};
+
+const refuseStorage = (): never => {
+  throw new Error("denied");
 };
 
 describe("analytics choice storage", () => {
@@ -226,5 +230,17 @@ describe("analytics choice storage", () => {
 
     expect(localStorage.getItem(acceptedMeasurementsKey)).toBeNull();
     expect(readAnalyticsChoice()).toStrictEqual(UNANSWERED);
+  });
+});
+
+describe("play events grant", () => {
+  it("counts as absent when storage cannot be read", () => {
+    const spy = jest
+      .spyOn(Storage.prototype, "getItem")
+      .mockImplementation(refuseStorage);
+    const granted = readPlayEventsConsent();
+    spy.mockRestore();
+
+    expect(granted).toBe(false);
   });
 });

@@ -122,8 +122,14 @@ export const hasCurrentDiscardSortOrderConsent = (choice: AnalyticsChoice) =>
   choice.discardSortOrderConsented &&
   hasCurrentMeasurementConsent(DISCARD_SORT_ORDER_MEASUREMENT);
 
-export const readPlayEventsConsent = () =>
-  hasCurrentMeasurementConsent(PLAY_EVENTS_MEASUREMENT);
+export const readPlayEventsConsent = () => {
+  try {
+    return hasCurrentMeasurementConsent(PLAY_EVENTS_MEASUREMENT);
+  } catch {
+    // A grant that cannot be read counts as absent, so telemetry never interrupts play.
+    return false;
+  }
+};
 
 export const storeAnalyticsChoice = (consented: boolean): AnalyticsChoice => {
   localStorage.setItem(analyticsConsentKey, JSON.stringify(consented));
