@@ -186,8 +186,8 @@ function remedyFor(status, sourceLines) {
   return (
     `${sourceLines} gated source lines is ${verdict}. **Split this pull ` +
     "request**: land the separable parts as their own pull requests so each " +
-    "round of review reads a diff it can hold at once. Review cost is " +
-    "superlinear in diff size because every round re-reads the whole diff, " +
+    "round of review reads a diff it can hold at once. Every round " +
+    "re-reads the whole diff, and larger diffs have drawn more findings, " +
     "which is the spend this gate exists to recover. If the change genuinely " +
     `cannot be split, apply the \`${EXCEPTION_LABEL}\` label and say in the ` +
     "description why - applying or removing it re-runs this check without a " +
