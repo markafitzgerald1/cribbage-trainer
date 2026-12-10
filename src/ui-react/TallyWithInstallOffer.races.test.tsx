@@ -60,8 +60,10 @@ const mountStrictPhone = (relatedApps: () => Promise<readonly unknown[]>) => {
 };
 
 // Returns a way to change the stored dismissal under the mounted banner.
-const renderSettledPhone = async () => {
+const renderSettledPhone = async (dismissedAtMount = 0) => {
+  // Stored after the environment, which starts each test with empty storage.
   setEnvironment(NOT_INSTALLED_PHONE);
+  localStorage.setItem(installDismissedKey, String(dismissedAtMount));
   const view = render(offer());
   await settle();
   return (dismissedAt: number) => {
@@ -176,8 +178,8 @@ describe("install banner timing", () => {
   );
 
   it("asks about installed apps once an old dismissal expires", async () => {
-    localStorage.setItem(installDismissedKey, String(Date.now()));
-    const dismissedLongAgo = await renderSettledPhone();
+    const dismissedLongAgo = await renderSettledPhone(Date.now());
+    expectNoBanner();
 
     dismissedLongAgo(0);
     await settle();
