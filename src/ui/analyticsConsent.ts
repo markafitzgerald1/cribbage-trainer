@@ -140,10 +140,13 @@ const forgetSeparateOptInsExcept = (inEffect: readonly string[]) => {
 export const readAnalyticsChoice = (): AnalyticsChoice => {
   const consented = readConsent();
   const accepted = readGrantedMeasurements(consented);
+  // Read only for an accepted browser, so no other answer depends on this key.
   const answeredPolicyVersion =
-    localStorage.getItem(answeredPolicyVersionKey) ?? "";
+    consented === true
+      ? (localStorage.getItem(answeredPolicyVersionKey) ?? "")
+      : PRIVACY_POLICY_VERSION;
   const needsPolicyUpdateChoice =
-    consented === true && answeredPolicyVersion !== PRIVACY_POLICY_VERSION;
+    answeredPolicyVersion !== PRIVACY_POLICY_VERSION;
   return {
     ...(needsPolicyUpdateChoice ? { answeredPolicyVersion } : {}),
     analysisSortConsented: accepted.includes(ANALYSIS_SORT_MEASUREMENT),
