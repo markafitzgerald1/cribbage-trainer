@@ -170,7 +170,7 @@
      * in column 2 as `grid-row: span 2` items (both are "middle" children),
      * so the tally auto-places into an implicit row that runs past the
      * bottom of this box — on a short phone landscape its "Quality trend" /
-     * "Mistake queue" buttons then sit off screen and out of reach. Base
+     * "Practice queue" buttons then sit off screen and out of reach. Base
      * .dynamic-ui's `overflow-y: auto` keeps them reachable without
      * disturbing the default-scale layout, which does not overflow.
      */

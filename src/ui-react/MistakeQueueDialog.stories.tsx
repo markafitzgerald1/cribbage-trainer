@@ -41,7 +41,7 @@ type QueueStory = StoryObj<typeof meta>;
 
 export const DefaultOpen: QueueStory = {
   play: async ({ canvasElement }) => {
-    await expectStoryTextVisible(canvasElement, "Mistake queue");
+    await expectStoryTextVisible(canvasElement, "Practice queue");
     await selectStoryRadioOption(canvasElement, "Highest loss");
     await selectStoryRadioOption(canvasElement, "Priority");
   },

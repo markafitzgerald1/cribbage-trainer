@@ -109,7 +109,7 @@ test.describe("mistake queue layout", () => {
 
   const openMistakeQueueAtLargeFont = async (page: Page) => {
     await applyViewportSize(page, phonePortraitViewport);
-    await page.getByRole("button", { name: "Mistake queue" }).click();
+    await page.getByRole("button", { name: "Practice queue" }).click();
     await page.addStyleTag({ content: LARGE_ROOT_FONT });
   };
 
@@ -117,7 +117,7 @@ test.describe("mistake queue layout", () => {
     page,
   }) => {
     await applyViewportSize(page, phonePortraitViewport);
-    await page.getByRole("button", { name: "Mistake queue" }).click();
+    await page.getByRole("button", { name: "Practice queue" }).click();
 
     await expectActionWithinViewport(
       page,
@@ -180,7 +180,7 @@ test.describe("mistake queue layout", () => {
       height: shortHeight,
       width: phoneLandscapeViewport.width,
     });
-    await page.getByRole("button", { name: "Mistake queue" }).click();
+    await page.getByRole("button", { name: "Practice queue" }).click();
 
     const lossBadge = page.getByText(/Recorded cost:/u).first();
     await expect(lossBadge).toBeVisible();
@@ -198,7 +198,7 @@ test.describe("mistake queue layout", () => {
     page,
   }) => {
     await applyViewportSize(page, phoneLandscapeViewport);
-    await page.getByRole("button", { name: "Mistake queue" }).click();
+    await page.getByRole("button", { name: "Practice queue" }).click();
 
     /*
      * On a real phone a second sticky row of four filter groups below the
