@@ -38,6 +38,8 @@ export interface SetupOptions {
   readonly wasDeepLinked?: boolean;
 }
 
+const CARDS_DECLINED = { discardCardsConsented: false };
+
 // Telemetry asks storage as well as the document, so a test's answer has to be in both.
 export const storeConsent = (
   consented: boolean | null,
@@ -76,6 +78,7 @@ const setupTelemetry = ({
           consented: currentConsent,
           decisionQualityConsented: currentDecisionQuality,
           decisionTimeConsented: false,
+          ...CARDS_DECLINED,
           discardSortOrderConsented: false,
           needsPolicyUpdateChoice: false,
           trainingConsented: false,

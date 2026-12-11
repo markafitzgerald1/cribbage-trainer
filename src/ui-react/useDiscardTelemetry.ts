@@ -28,6 +28,7 @@ import { type DealtCard } from "../game/DealtCard";
 import type { DiscardQuality } from "../analysis/discardQuality";
 import type { ScoredKeepDiscardSortKey } from "../analysis/compareByExpectedScoreDescending";
 import type { SortOrder } from "../ui/SortOrder";
+import { captureExposureCards } from "./discardCardsExposure";
 import { discardIsComplete } from "../game/discardIsComplete";
 import { serializeHand } from "../game/Card";
 import { useEventEmitter } from "./useEventEmitter";
@@ -47,6 +48,7 @@ const createDealNonce = () => crypto.randomUUID();
 
 interface ShownAnalysis {
   readonly analysisIndex: number;
+  readonly cards: ReturnType<typeof captureExposureCards>;
   readonly consentedSortOrder: SortOrder | null;
   readonly decisionActiveMs: number | null;
   readonly discardKey: string;
@@ -258,6 +260,7 @@ export const useDiscardTelemetry = ({
         "discard_scored",
         {
           analysisIndex: shown.analysisIndex,
+          ...shown.cards,
           cribRole,
           dealNonce: state.dealNonce,
           ...(shown.decisionActiveMs !== null &&
@@ -315,6 +318,7 @@ export const useDiscardTelemetry = ({
       });
       const shown = {
         analysisIndex: state.analysisCount,
+        cards: captureExposureCards(currentChoice(), state, isFirstAnalysis),
         consentedSortOrder: consent.consentedSortOrder,
         decisionActiveMs:
           state.source === "history" ? null : consent.consentedDecisionTime,
