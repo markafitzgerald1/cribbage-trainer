@@ -48,7 +48,7 @@ test("leaves a decision recorded as within noise out of Best choice and the queu
 
   await expect(tallyOf(page).getByText(/^1\/1 \(/u)).toBeVisible();
   await expect(
-    page.getByRole("button", { name: "Mistake queue" }),
+    page.getByRole("button", { name: "Practice queue" }),
   ).toBeHidden();
 });
 
@@ -73,6 +73,6 @@ test("keeps a recorded mistake that today's tables would call noise", async ({
 
   await expect(tallyOf(page).getByText(/^1\/2 \(/u)).toBeVisible();
   await expect(
-    page.getByRole("button", { name: "Mistake queue" }),
+    page.getByRole("button", { name: "Practice queue" }),
   ).toBeVisible();
 });

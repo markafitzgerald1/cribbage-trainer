@@ -198,7 +198,7 @@ const expectFooterActionsReachable = async (page: Page) => {
       return { overflowY: getComputedStyle(element).overflowY, overflows };
     });
   if (grid.overflows) expect(["auto", "scroll"]).toContain(grid.overflowY);
-  await ["Quality trend", "Mistake queue"].reduce(async (previous, name) => {
+  await ["Quality trend", "Practice queue"].reduce(async (previous, name) => {
     await previous;
     const action = page.getByRole("button", { exact: true, name });
     await expect(action).toBeEnabled();
