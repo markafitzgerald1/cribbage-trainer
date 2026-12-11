@@ -177,7 +177,7 @@ baselines so CI agrees with what was generated locally.
     the limit, so a change under it leaves the old image in place with no
     message. At a limit of 800, one regeneration after #986 rewrote four
     landscape cards (883 pixels) and left their four portrait twins (about
-    420). A change smaller than the limit can still slip through; assert text
+    420). A change of no more than the limit can still slip through; assert text
     that matters in the spec, or pass the `all` mode and keep only the images
     you meant to change: on `main` it rewrote 42 of 60 files where the
     comparator found differences in 8.

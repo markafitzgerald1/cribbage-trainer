@@ -13,7 +13,7 @@ const testTimeoutMs = 60_000;
 export default defineConfig({
   expect: {
     toHaveScreenshot: {
-      // A change under this limit passes CI, and a plain update keeps the file.
+      // A change at or below this limit passes CI, and a plain update keeps the file.
       // One changed digit can move as few as six pixels.
       maxDiffPixels: 5,
     },
