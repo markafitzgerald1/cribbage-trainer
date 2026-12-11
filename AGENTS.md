@@ -533,8 +533,9 @@
   `scripts/artifactJson.mjs`). It then imports the published bytes as JSON
   and `pegLines.ts` itself, both through Vite's `runnerImport`, so it cannot
   write a file the app would refuse and there is no second copy of the
-  contract to drift. Vite's JSON parser is not Node's: it refuses a lone
-  surrogate escape that `JSON.parse` accepts. Last, counts, ranks and the
+  contract to drift. The app decodes the fetched file with `Response.json()`,
+  not Vite: Vite 8.3.5 refused a lone surrogate escape that 8.4.1 and
+  `Response.json()` keep. Last, counts, ranks and the
   seed must be JSON integer lexemes, as `decode_lines` requires (it accepts
   `3.0` for precision, so the updater does too). Negative zero is the one
   rounding the reader can see; the contract publishes rounded mean zeros
