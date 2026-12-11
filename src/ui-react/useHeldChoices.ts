@@ -12,6 +12,7 @@ import type { CribRole } from "../game/expectedCribPoints";
 import type { DealtCard } from "../game/DealtCard";
 import type { ScoredAnalysisArgs } from "./useScoredDiscard";
 import type { SortOrder } from "../ui/SortOrder";
+import { claimSkip } from "../ui/skippedHandKeys";
 import { discardIsComplete } from "../game/discardIsComplete";
 import { readSynchronousExpectedTables } from "./expectedTables";
 import type { useAdmissionRecording } from "./useAdmissionRecording";
@@ -100,6 +101,8 @@ export const useHeldChoices = ({
       ) {
         return;
       }
+      // Another tab on this hand must not charge it a skip while the choice waits to be scored.
+      claimSkip(handKey);
       update([
         ...held.current,
         {

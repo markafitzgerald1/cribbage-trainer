@@ -12,6 +12,7 @@ import { readDiscardTally, readTallyForDisplay } from "../ui/discardTally";
 import { CribRole } from "../game/expectedCribPoints";
 import { SortOrder } from "../ui/SortOrder";
 import type { Uncertainty } from "../game/uncertaintySidecar";
+import { claimSkip } from "../ui/skippedHandKeys";
 import { parseHand } from "../game/Card";
 import { shippedCribUncertainty } from "../game/cribUncertaintyLoader";
 import { storeAnalyticsChoice } from "../ui/analyticsConsent";
@@ -102,7 +103,10 @@ const decideWhileLoading = async (
 };
 
 // Completes a discard on the dealt hand whose load fails, then deals on.
-const dealOnAfterFailedLoad = async () => {
+const dealOnAfterFailedLoad = async (
+  // Done on the next hand while loading still fails.
+  onNextHand: () => Promise<unknown> = () => Promise.resolve(),
+) => {
   startOnDealtHand();
   const spy = jest
     .spyOn(cribLoader, "loadTable")
@@ -115,6 +119,7 @@ const dealOnAfterFailedLoad = async () => {
 
     await screen.findByText("Failed to load analysis.", {}, patiently);
     clickTrainerButton(/^Deal$/u);
+    await onNextHand();
     return first;
   } finally {
     spy.mockRestore();
@@ -151,6 +156,17 @@ describe("a discard completed while the analysis is still loading", () => {
         patiently,
       ),
     ).resolves.toBeInTheDocument();
+  });
+
+  // A duplicated tab shares the hand, and could deal it away before this one scores it.
+  it("leaves another tab no skip to charge while it waits", async () => {
+    let isChargeable = true;
+    await decideWhileLoading(() => {
+      isChargeable = claimSkip("3D,AC,2C,3C,4C,5C|Dealer");
+    });
+
+    expect(recordedChoices()).toStrictEqual([authentic(discardParam())]);
+    expect(isChargeable).toBe(false);
   });
 
   it("is not held on a hand opened from its web address", async () => {
@@ -258,10 +274,13 @@ describe("a discard completed while the analysis is still loading", () => {
   });
 
   it("is recorded once the means load on a later hand's retry", async () => {
-    const first = await dealOnAfterFailedLoad();
+    const first = await dealOnAfterFailedLoad(() => {
+      toggleCard(0);
+      toggleCard(1);
+      return screen.findByText("Failed to load analysis.", {}, patiently);
+    });
 
-    toggleCard(0);
-    toggleCard(1);
+    clickTrainerButton(/^Retry$/u);
     await awaitRecordsToContain(first);
 
     expect(recordedChoices()).toHaveLength(2);
