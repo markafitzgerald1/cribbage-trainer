@@ -102,6 +102,8 @@ export const spellcheckSkipWords = [
   "Serializable",
   "ssl",
   "svg",
+  "tabindex",
+  "tabpanel",
   "tagline",
   "tbody",
   "thead",

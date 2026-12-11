@@ -306,6 +306,7 @@ export function MistakeQueueDialog({
 
   return (
     <Modal
+      label="Practice queue"
       onClose={onClose}
       show={show}
     >

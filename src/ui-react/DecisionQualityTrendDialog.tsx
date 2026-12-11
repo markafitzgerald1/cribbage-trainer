@@ -140,7 +140,13 @@ function renderBreakdownTable(
   showSkippedHands: boolean,
 ): React.JSX.Element {
   return (
-    <div className={classes.tableWrapper}>
+    // A scrolling box with no control inside needs its own tab stop.
+    <div
+      aria-label="History table rows"
+      className={classes.tableWrapper}
+      role="region"
+      tabIndex={0}
+    >
       <table
         aria-label="Recorded decision history"
         className={classes.table}
@@ -258,6 +264,7 @@ export function DecisionQualityTrendDialog({
 
   return (
     <Modal
+      label="Decision quality over time"
       onClose={onClose}
       show={show}
     >
