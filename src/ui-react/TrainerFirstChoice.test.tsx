@@ -9,8 +9,10 @@ import {
 } from "./Trainer.test.common";
 import { describe, expect, it, jest } from "@jest/globals";
 import { readDiscardTally, readTallyForDisplay } from "../ui/discardTally";
+import { CribRole } from "../game/expectedCribPoints";
 import { SortOrder } from "../ui/SortOrder";
 import type { Uncertainty } from "../game/uncertaintySidecar";
+import { parseHand } from "../game/Card";
 import { shippedCribUncertainty } from "../game/cribUncertaintyLoader";
 import { storeAnalyticsChoice } from "../ui/analyticsConsent";
 import { validCribDocument } from "../game/uncertaintySidecar.test.common";
@@ -142,6 +144,57 @@ describe("a discard completed while the analysis is still loading", () => {
 
     expect(recordedChoices()).toStrictEqual([authentic(first)]);
     expect(discardParam()).not.toBe(first);
+    await expect(
+      screen.findByText(
+        "Your first discard counted. Changes now are practice.",
+        {},
+        patiently,
+      ),
+    ).resolves.toBeInTheDocument();
+  });
+
+  it("is not held on a hand opened from its web address", async () => {
+    storeAnalyticsChoice(false);
+    startTrainerWithEmptyTally({
+      initialCards: parseHand("AH,2C,3D,4S,5H,6C"),
+      initialCribRole: CribRole.Dealer,
+    });
+    await withHeldCribTable(() => {
+      completeDiscard();
+      changeDiscard();
+    }, awaitAnalysis);
+
+    expect(recordedChoices()).toStrictEqual([
+      { discardKey: discardParam(), isPractice: true },
+    ]);
+  });
+
+  // Shown again when it scores, the choice is written by the board rather than its own scorer.
+  it("keeps its decision time and sort order when chosen again", async () => {
+    const elapsed = jest.spyOn(performance, "now").mockReturnValue(1000);
+    try {
+      startOnDealtHand();
+      const [one, other, third] = screen.getAllByRole("checkbox");
+      const toggle = (...cards: readonly (HTMLElement | undefined)[]) =>
+        cards.forEach((card) => fireEvent.click(card!));
+      await withHeldCribTable(() => {
+        elapsed.mockReturnValue(4000);
+        toggle(one, other);
+        elapsed.mockReturnValue(90_000);
+        toggle(other, third);
+        fireEvent.click(screen.getByRole("radio", { name: "Descending" }));
+        toggle(third, other);
+      }, awaitAnalysis);
+    } finally {
+      elapsed.mockRestore();
+    }
+
+    expect(readTallyForDisplay().records).toStrictEqual([
+      expect.objectContaining({
+        decisionActiveMs: 3000,
+        sortOrder: "deal-order",
+      }),
+    ]);
   });
 
   it("stays authentic through Deal then Back before it is scored", async () => {
