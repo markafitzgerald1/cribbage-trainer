@@ -86,7 +86,7 @@ function stepScript(file, stepName) {
 }
 
 // Runs a workflow step's real script with one command replaced by a stub.
-function runStep(script, command, stub) {
+function runStep({ command, script, shellFlags, stub }) {
   const directory = mkdtempSync(path.join(tmpdir(), "pages-step-"));
   try {
     const log = path.join(directory, "log");
@@ -96,7 +96,7 @@ function runStep(script, command, stub) {
     const stubPath = path.join(directory, command);
     writeFileSync(stubPath, `#!/bin/sh\necho "$@" >> "${log}"\n${stub}\n`);
     chmodSync(stubPath, 0o755);
-    const { status } = spawnSync("bash", ["-eo", "pipefail", "-c", script], {
+    const { status } = spawnSync("bash", [...shellFlags, "-c", script], {
       cwd: directory,
       env: {
         ...process.env,
@@ -122,14 +122,16 @@ const gitStub = (lookupStatus, fetchStatus) => `case "$1" in
 esac`;
 
 const checkOutStore = (lookupStatus, fetchStatus = lookupStatus) =>
-  runStep(
-    stepScript(
+  runStep({
+    command: "git",
+    script: stepScript(
       "actions/publish-pages-content/action.yml",
       "Check out persistent Pages content store",
     ),
-    "git",
-    gitStub(lookupStatus, fetchStatus),
-  );
+    // What a composite step's `shell: bash` runs.
+    shellFlags: ["-eo", "pipefail"],
+    stub: gitStub(lookupStatus, fetchStatus),
+  });
 
 test("an unreachable content store stops the publish", () => {
   const { calls, status } = checkOutStore(128);
@@ -163,14 +165,16 @@ test("an existing content store is checked out", () => {
 });
 
 const listOpenPullRequests = (stub) =>
-  runStep(
-    stepScript(
+  runStep({
+    command: "gh",
+    script: stepScript(
       "workflows/npm-build-test-upload-artifact-and-deploy.yml",
       "List open pull request numbers",
     ),
-    "gh",
+    // A workflow step naming no shell gets no pipefail.
+    shellFlags: ["-e"],
     stub,
-  );
+  });
 
 test("a failed pull request listing stops the pruning publish", () => {
   const { output, status } = listOpenPullRequests("exit 1");
