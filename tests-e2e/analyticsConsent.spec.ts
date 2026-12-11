@@ -3,6 +3,7 @@ import {
   blockGoogleAnalytics,
 } from "./blockGoogleAnalytics";
 import { type Page, expect, test } from "@playwright/test";
+import { SEED_TALLY, openSeededTrainer } from "./practiceDrillSetup";
 import { analyticsConsentKey } from "../src/ui/analyticsConsent";
 import { waitForAnalysis } from "./renderThenSelectTwoDiscards";
 
@@ -121,3 +122,61 @@ test("asks about the policy update without disturbing the consent already given"
     ),
   ).toBe("true");
 });
+
+const expectHandWithoutTraining = (hand: unknown) => {
+  expect(hand).toHaveProperty("deal_nonce", expect.any(String));
+  expect(hand).not.toHaveProperty("is_installed");
+};
+
+for (const consent of ["unanswered", "declined", "current policy"] as const) {
+  test(`the trend and queue work with ${consent} consent and stages training telemetry`, async ({
+    page,
+  }) => {
+    const requests = await openSeededTrainer(
+      page,
+      SEED_TALLY,
+      consent === "declined",
+    );
+    if (consent === "current policy") {
+      await page.getByRole("button", { exact: true, name: "Accept" }).click();
+    }
+    await page
+      .getByRole("button", { exact: true, name: "Quality trend" })
+      .click();
+    await expect(
+      page.getByRole("heading", { name: "Decision quality over time" }),
+    ).toBeVisible();
+    await page.keyboard.press("Escape");
+    await page
+      .getByRole("button", { exact: true, name: "Practice queue" })
+      .click();
+    await expect(
+      page.getByRole("heading", { name: "Practice queue" }),
+    ).toBeVisible();
+
+    if (consent === "current policy") {
+      const events = await page.evaluate(() =>
+        window.dataLayer
+          ?.map((entry) => Array.from(entry as ArrayLike<unknown>))
+          .filter(([kind]) => kind === "event"),
+      );
+      const [, , latestHand] =
+        events?.filter(([, name]) => name === "hand_started").pop() ?? [];
+      expectHandWithoutTraining(latestHand);
+      expect(
+        events
+          ?.map(([, name]) => name)
+          .filter((name) =>
+            [
+              "feature_opened",
+              "tally_shown",
+              "trend_opened",
+              "mistake_queue_opened",
+            ].includes(String(name)),
+          ),
+      ).toStrictEqual([]);
+    } else {
+      await expectNothingSentToGoogle(page, requests);
+    }
+  });
+}
