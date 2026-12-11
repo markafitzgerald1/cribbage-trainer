@@ -149,6 +149,38 @@ describe("modal component", () => {
     expect(handleClick).toHaveBeenCalledTimes(1);
   });
 
+  // The privacy policy keeps its dialog mounted and only flips `show`.
+  it("takes, keeps and hands back focus when shown after mounting", async () => {
+    const view = (show: boolean) => (
+      <>
+        <button type="button">Opener</button>
+        <Modal
+          label="Sample"
+          onClose={jest.fn()}
+          show={show}
+        >
+          <p>Sample content</p>
+        </Modal>
+      </>
+    );
+    const { getByLabelText, getByRole, rerender } = render(view(false));
+    const opener = getByRole("button", { name: "Opener" });
+    opener.focus();
+
+    rerender(view(true));
+
+    expect(getByRole("dialog")).toHaveFocus();
+    expect(getByRole("dialog")).toHaveAttribute("aria-modal", "true");
+
+    await userEvent.setup().tab({ shift: true });
+
+    expect(getByLabelText("Close modal")).toHaveFocus();
+
+    rerender(view(false));
+
+    expect(opener).toHaveFocus();
+  });
+
   it("calls onClose when the close button is clicked", () => {
     const onClose = jest.fn();
     const { getByLabelText } = renderModal(true, onClose);

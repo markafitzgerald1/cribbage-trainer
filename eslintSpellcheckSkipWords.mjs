@@ -58,6 +58,7 @@ export const spellcheckSkipWords = [
   "jsdom",
   "JSX",
   "keydown",
+  "keyup",
   "lang",
   "li",
   "listitem",

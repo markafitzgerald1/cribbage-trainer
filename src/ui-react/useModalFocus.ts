@@ -14,7 +14,7 @@ const tabStops = (panel: HTMLElement): HTMLElement[] =>
       !control.matches(":disabled, [type=radio]:not(:checked)"),
   );
 
-// Tab from either end of the dialog, or from outside it, wraps instead of leaving.
+// Tab wraps at either end of the dialog, and focus carried outside it comes back.
 const keepTabInside = (panel: HTMLElement, event: KeyboardEvent) => {
   if (event.key !== "Tab") {
     return;
@@ -24,7 +24,13 @@ const keepTabInside = (panel: HTMLElement, event: KeyboardEvent) => {
   const last = stops.at(LAST_INDEX) as HTMLElement;
   const [from, to] = event.shiftKey ? [[first, panel], last] : [[last], first];
   const focused = document.activeElement as HTMLElement;
-  if (from.includes(focused) || !panel.contains(focused)) {
+  // A control that disables or removes itself leaves focus on the body while the browser keeps its place.
+  // So only on keyup, once the browser has moved, is focus outside the dialog known to have left it.
+  const isLeaving =
+    event.type === "keydown"
+      ? from.includes(focused)
+      : !panel.contains(focused);
+  if (isLeaving) {
     event.preventDefault();
     to.focus();
   }
@@ -44,13 +50,15 @@ export const useModalFocus = (
       return () => null;
     }
     const opener = document.activeElement as HTMLElement;
-    const handleKeyDown = (event: KeyboardEvent) => {
+    const handleKey = (event: KeyboardEvent) => {
       keepTabInside(panel, event);
     };
-    document.addEventListener("keydown", handleKeyDown);
+    document.addEventListener("keydown", handleKey);
+    document.addEventListener("keyup", handleKey);
     panel.focus();
     return () => {
-      document.removeEventListener("keydown", handleKeyDown);
+      document.removeEventListener("keydown", handleKey);
+      document.removeEventListener("keyup", handleKey);
       // Whatever closed the dialog may have put focus somewhere on purpose, as a starting drill does.
       const focused = document.activeElement;
       if (focused === document.body || panel.contains(focused)) {
