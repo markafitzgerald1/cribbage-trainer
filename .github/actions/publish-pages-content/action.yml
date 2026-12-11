@@ -23,8 +23,7 @@ inputs:
       When set to "none" or a space-separated list of open PR numbers,
       preview directories for any other PR are removed before deploying.
       Used by production publishes, since merged PRs get no close-event
-      cleanup (it would race the merge's own deploy in the pages-deploy
-      concurrency group). Empty (the default) skips pruning.
+      cleanup. Empty (the default) skips pruning.
     required: false
     default: ""
 outputs:

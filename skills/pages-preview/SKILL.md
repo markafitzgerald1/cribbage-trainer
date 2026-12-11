@@ -56,17 +56,20 @@ and deploy-rerun rules that any PR can trip live in "CI workflow notes" in
   does not exist. If the guard ever fires, seed production first (deploy
   `main` through the new workflow, or apply the `prod` mutation to the
   branch manually).
-- A GitHub Actions concurrency group holds one running job plus **one**
-  waiting job; a newer arrival cancels the older waiting one ("higher
-  priority waiting request"), even with `cancel-in-progress: false`.
-  Merging a PR fires `push` and `pull_request: closed` simultaneously, so
-  the close-cleanup job could cancel the merge's own production deploy
-  (this hit the #656 merge and left production one commit stale). Hence
-  cleanup skips merged PRs entirely and the production publish prunes
-  previews for non-open PRs instead (`pagesContentMerge.mjs prune`). Because
-  that prune is destructive, its open-PR allowlist must use a paginated API
-  query; a finite `gh pr list --limit` can omit a still-open PR and delete its
-  preview.
+- By default a GitHub Actions concurrency group holds one running job plus
+  **one** waiting job; a newer arrival cancels the older waiting one ("higher
+  priority waiting request"), even with `cancel-in-progress: false`. A
+  cancelled job is not a failed check, so the PR looked green while
+  `/pr/<n>/` returned 404 (#1070), and a close cleanup once cancelled a
+  merge's production deploy (#656). Every job in `pages-deploy` therefore sets
+  `queue: max`, which keeps up to 100 waiting, first in first out.
+  `scripts/pagesPublishQueue.test.mjs` fails if a publishing job lacks it.
+  `actionlint` does not know the key, so `lint:actionlint` ignores that one
+  message; drop the ignore once a pinned release accepts `queue`.
+- Cleanup still skips merged PRs, and the production publish prunes previews
+  for non-open PRs (`pagesContentMerge.mjs prune`). Because that prune is
+  destructive, its open-PR allowlist must use a paginated API query; a finite
+  `gh pr list --limit` can omit a still-open PR and delete its preview.
 - Bot logins are spelled differently per GitHub API surface: Dependabot is
   `app/dependabot` in `gh` CLI/GraphQL author fields but `dependabot[bot]`
   in REST/webhook event payloads. Never compare a single literal — the
