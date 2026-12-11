@@ -2,6 +2,7 @@
 import type {
   DeadlineJudgment,
   RecordedAdmission,
+  SettledAdmission,
 } from "../ui/recordedAdmission";
 import {
   type PracticeDrill,
@@ -29,6 +30,7 @@ import type { DealtCard } from "../game/DealtCard";
 import type { DisplayedHandRelabeling } from "./useDiscardTally";
 import type { MistakeQueueItem } from "../ui/mistakeQueue";
 import type { RenderedAnalysis } from "./useDiscardTelemetry";
+import { SIDECAR_SETTLE_TIMEOUT_MS } from "./useUncertainty";
 import type { TableIdentity } from "../game/tableIdentity";
 import { parseHand } from "../game/Card";
 import { toDealtCards } from "../game/toDealtCards";
@@ -330,3 +332,44 @@ export const elapse = (milliseconds: number) =>
   act(() => {
     jest.advanceTimersByTime(milliseconds);
   });
+
+export const DEADLINE_MS = SIDECAR_SETTLE_TIMEOUT_MS + 1000;
+export const elapseDeadline = () => elapse(DEADLINE_MS);
+
+export const PENDING_LOSS = 1.5;
+export const WITHIN_NOISE: SettledAdmission = {
+  basis: "sampling-noise-v1",
+  eligible: false,
+};
+export const WORSE: SettledAdmission = {
+  basis: "sampling-noise-v1",
+  eligible: true,
+};
+
+export const pendingRetry = (judge: () => SettledAdmission): Harness => {
+  const harness = committedHarness();
+  harness.renderPending(analysisOf(false, PENDING_LOSS), judge);
+  return harness;
+};
+
+// Basis and outcome of every logged retry, in the order logged.
+export const storedGrades = (): (readonly [string, string])[] =>
+  (readTallyForDisplay().attemptLog ?? []).map(
+    ({ basis, outcome }) => [basis, outcome] as const,
+  );
+
+export const renderVerdict = (
+  harness: Harness,
+  admission: RecordedAdmission,
+) => {
+  harness.render(analysisOf(false, PENDING_LOSS), null, admission);
+};
+
+// The document is gone with its timers; only storage reaches the next one.
+export const reload = (): Harness => {
+  const now = Date.now();
+  jest.clearAllTimers();
+  // Clearing also rewinds the fake clock, which a reload does not.
+  jest.setSystemTime(now);
+  return setupHarness({ followLoadedHand: true });
+};

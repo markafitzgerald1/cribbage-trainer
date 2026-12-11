@@ -724,6 +724,10 @@ once you are already editing layout or interaction code.
   without navigation. Keep the bounded timer alive across navigation and
   unmount, carrying the original choice and loaded pair; a stale report for
   another choice must neither settle that record nor cancel its timer.
+  A pending drill retry follows the same rule across Exit, reopening the hand
+  and a reload, which also needs it stored until recorded: record one hand's
+  retries in the order they were made, and never grade one early to make room
+  for the next.
 - Check a capped drill panel's actions against its own clipping box, as well
   as the viewport. A button can have an on-screen rectangle and still sit
   below the panel's visible edge. Check the adjacent analysis rows before

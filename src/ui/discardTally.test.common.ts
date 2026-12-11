@@ -1,6 +1,5 @@
 import {
   type DiscardDecisionRecord,
-  type DiscardTallySummary,
   type PracticeAttempt,
   clearDiscardTally,
   discardTallyKey,
@@ -90,9 +89,9 @@ export const withToday = (
 export const EMPTY = summaryOf(0, null, 0);
 
 // The spy is restored by this wrapper rather than by the test, so the test can still end on its assertion.
-export const withFailingWrite = (
-  run: () => DiscardTallySummary,
-): DiscardTallySummary => {
+export const withFailingWrite = function withFailingWrite<Result>(
+  run: () => Result,
+): Result {
   const setItem = jest
     .spyOn(Storage.prototype, "setItem")
     .mockImplementation(() => {
