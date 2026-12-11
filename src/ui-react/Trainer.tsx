@@ -253,6 +253,7 @@ export function Trainer({
     currentDiscardSortOrderConsent,
     currentHandScope,
     decisionActiveMs,
+    heldChoiceScorers,
     reportAnalysisRendered,
     reportCardToggled,
     reportHandReplaced,
@@ -501,6 +502,7 @@ export function Trainer({
           onPolicyUpdateChoice={choosePolicyUpdate}
           wasInitiallyConsented={wasAnsweredOnFirstRender}
         />
+        {heldChoiceScorers}
       </div>
     </div>
   );

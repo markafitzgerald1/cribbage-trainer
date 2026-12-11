@@ -7,14 +7,15 @@ import {
   restoreConsentedSortOrder,
   useDiscardTelemetry,
 } from "./useDiscardTelemetry";
+import { type ReactNode, createElement, useCallback, useState } from "react";
 import {
   type ReportAnalysisRendered,
   useDiscardTally,
 } from "./useDiscardTally";
-import { useCallback, useState } from "react";
 import type { CribRole } from "../game/expectedCribPoints";
 import type { DealtCard } from "../game/DealtCard";
 import type { DiscardTallySummary } from "../ui/discardTally";
+import { HeldDiscardScorer } from "./HeldDiscardScorer";
 import type { SortOrder } from "../ui/SortOrder";
 import type { UncountedReason } from "./uncountedReason";
 import { discardIsComplete } from "../game/discardIsComplete";
@@ -75,6 +76,7 @@ export interface AnalysisReporting extends Omit<
 > {
   readonly completionSortOrder: SortOrder | null;
   readonly decisionActiveMs: number | null;
+  readonly heldChoiceScorers: ReactNode;
   readonly reportAnalysisRendered: ReportAnalysisRendered;
   readonly reportHandReplaced: ReportHandReplaced;
   readonly reportHistoryNavigation: ReportHistoryNavigation;
@@ -131,6 +133,9 @@ export const useAnalysisReporting = (
   } = telemetry;
   const {
     completionSortOrder,
+    heldChoices,
+    holdFirstChoice,
+    reportHeldChoiceScored,
     reportAnalysisRendered: addAnalysisToTally,
     reportHandOrigin,
     reportHandRestored,
@@ -154,9 +159,10 @@ export const useAnalysisReporting = (
         setTimedHandId(null);
       }
       setDecisionActiveMs(elapsed);
+      holdFirstChoice(cards, elapsed);
       reportToggleToTelemetry(cards, kept);
     },
-    [reportToggleToTelemetry, stopDecisionTime],
+    [holdFirstChoice, reportToggleToTelemetry, stopDecisionTime],
   );
 
   // Both reports hand the tally telemetry's scope as it stands after telemetry has handled the transition, since that fresh scope is what Trainer stamps onto the history entry.
@@ -210,6 +216,13 @@ export const useAnalysisReporting = (
     ...telemetry,
     completionSortOrder,
     decisionActiveMs,
+    heldChoiceScorers: heldChoices.map((choice) =>
+      createElement(HeldDiscardScorer, {
+        choice,
+        key: `${choice.handKey}|${choice.attempt}`,
+        onScored: reportHeldChoiceScored,
+      }),
+    ),
     reportAnalysisRendered,
     reportCardToggled,
     reportHandReplaced,
