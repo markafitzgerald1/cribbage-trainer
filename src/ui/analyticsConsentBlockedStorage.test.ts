@@ -26,9 +26,10 @@ describe("analytics choice with storage blocked", () => {
 
   // A grant loaded before storage was blocked would come back once it is unblocked.
   it("does not report a withdrawal as saved", async () => {
+    // CI's jsdom reports the throwing getter as "not defined" instead of passing its error on.
     await expect(
       withBlockedStorage(() => storeAnalyticsChoice(false)),
-    ).rejects.toThrow("denied");
+    ).rejects.toThrow(/denied|not defined/u);
   });
 });
 
