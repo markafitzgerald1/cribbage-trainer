@@ -68,6 +68,15 @@ const secondRetryBehindFirst = (): Harness => {
   return harness;
 };
 
+// A second retry whose own verdict settles on screen while the first still waits.
+const secondRetrySettledOnScreen = () => {
+  const harness = pendingFirstRetry();
+  harness.exit();
+  retryAgain(harness);
+  awaitVerdict(harness);
+  renderVerdict(harness, WITHIN_NOISE);
+};
+
 describe("a later retry of a hand whose earlier one is still waiting", () => {
   it("waits for it, and both are recorded in the order they were made", () => {
     withFakeTimers(() => {
@@ -88,18 +97,25 @@ describe("a later retry of a hand whose earlier one is still waiting", () => {
     expect(storedGrades()).toStrictEqual([NOISE_SUCCESS, EXACT_SUCCESS]);
   });
 
-  it("keeps the verdict it already had across a reload", () => {
+  it.each([
+    {
+      choose: secondRetryBehindFirst,
+      grade: EXACT_SUCCESS,
+      name: "is kept across a reload even with its own verdict in",
+    },
+    {
+      choose: secondRetrySettledOnScreen,
+      grade: NOISE_SUCCESS,
+      name: "keeps the verdict it already had across a reload",
+    },
+  ])("$name", ({ choose, grade }) => {
     withFakeTimers(() => {
-      const harness = pendingFirstRetry();
-      harness.exit();
-      retryAgain(harness);
-      awaitVerdict(harness);
-      renderVerdict(harness, WITHIN_NOISE);
+      choose();
       reload();
       elapseDeadline();
     });
 
-    expect(storedGrades()).toStrictEqual([EXACT_FAILURE, NOISE_SUCCESS]);
+    expect(storedGrades()).toStrictEqual([EXACT_FAILURE, grade]);
   });
 });
 
@@ -155,6 +171,22 @@ describe("a retry still waiting when the page reloads", () => {
     });
 
     expect(storedGrades()).toStrictEqual([EXACT_FAILURE, EXACT_SUCCESS]);
+  });
+});
+
+describe("a retry whose verdict arrives on screen", () => {
+  it("is recorded under the time it was made", () => {
+    let madeAt = 0;
+    withFakeTimers(() => {
+      const harness = pendingFirstRetry();
+      madeAt = Date.now();
+      elapse(100);
+      renderVerdict(harness, WITHIN_NOISE);
+    });
+
+    expect(
+      readTallyForDisplay().attemptLog?.map(({ at, basis }) => [at, basis]),
+    ).toStrictEqual([[madeAt, NOISE_SUCCESS[0]]]);
   });
 });
 

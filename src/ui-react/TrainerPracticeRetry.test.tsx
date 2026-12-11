@@ -1,3 +1,4 @@
+/* jscpd:ignore-start */
 import "@testing-library/jest-dom";
 import {
   type RenderResult,
@@ -22,6 +23,7 @@ import { setPlayUncertaintySync } from "../game/playUncertaintyLoader";
 import { shippedCribUncertainty } from "../game/cribUncertaintyLoader";
 import { storeAnalyticsChoice } from "../ui/analyticsConsent";
 import { storedGrades } from "./usePracticeDrill.test.common";
+/* jscpd:ignore-end */
 
 // Keeps the crib sidecar from arriving until the test says so, so a verdict stays pending.
 const holdSidecar = () => {

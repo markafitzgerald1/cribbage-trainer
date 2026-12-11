@@ -68,6 +68,14 @@ describe("retries not yet in the tally", () => {
     expect(storedTimes()).toStrictEqual([2]);
   });
 
+  // Recording a retry that stays stored would record it again on the next load.
+  it("hands none out while storage will not let it go", () => {
+    clearDiscardTally();
+    savePendingRetry(retryAt(1));
+
+    expect(withFailingWrite(() => claimPendingRetry(retryAt(1)))).toBe(false);
+  });
+
   it("says when storage refuses to keep one", () => {
     clearDiscardTally();
 
