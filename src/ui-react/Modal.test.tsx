@@ -113,12 +113,42 @@ describe("modal component", () => {
       name: "a collapsed section",
     },
   ])("wraps from $name to the close button", async ({ children }) => {
-    const { getByLabelText, user } = renderControls(children);
+    const { getByLabelText, getByRole, user } = renderControls(children);
+    // Focus that slips out is pulled back to the same button, so watch that it never arrives behind.
+    const handleFocusBehind = jest.fn();
+    getByRole("button", { name: "Behind the dialog" }).addEventListener(
+      "focus",
+      handleFocusBehind,
+    );
 
     getByLabelText("Last").focus();
     await user.tab();
 
     expect(getByLabelText("Close modal")).toHaveFocus();
+    expect(handleFocusBehind).not.toHaveBeenCalled();
+  });
+
+  it("leaves focus in a second dialog opened over the first", () => {
+    const { getByRole } = render(
+      <>
+        <Modal
+          label="First"
+          onClose={jest.fn()}
+          show
+        >
+          <p>First content</p>
+        </Modal>
+        <Modal
+          label="Second"
+          onClose={jest.fn()}
+          show
+        >
+          <p>Second content</p>
+        </Modal>
+      </>,
+    );
+
+    expect(getByRole("dialog", { name: "Second" })).toHaveFocus();
   });
 
   it("tabs on from one control to the next", async () => {
@@ -159,11 +189,11 @@ describe("modal component", () => {
           onClose={jest.fn()}
           show={show}
         >
-          <p>Sample content</p>
+          <button type="button">Sample content</button>
         </Modal>
       </>
     );
-    const { getByLabelText, getByRole, rerender } = render(view(false));
+    const { getByRole, rerender } = render(view(false));
     const opener = getByRole("button", { name: "Opener" });
     opener.focus();
 
@@ -174,7 +204,8 @@ describe("modal component", () => {
 
     await userEvent.setup().tab({ shift: true });
 
-    expect(getByLabelText("Close modal")).toHaveFocus();
+    // The last control, not the first that stray focus is pulled back to.
+    expect(getByRole("button", { name: "Sample content" })).toHaveFocus();
 
     rerender(view(false));
 

@@ -260,8 +260,9 @@ once you are already editing layout or interaction code.
   queue moves focus to a card on purpose.
 - Do not treat focus on `body` as strayed on `keydown`: a button that disables
   itself leaves it there while the browser keeps its place in the tab order.
-  The trap checks for escaped focus when the key is released. A browser test
-  of this has to wait a frame, or Tab arrives before focus has left the button.
+  The trap lets that Tab run and pulls focus back as it arrives if it landed
+  outside every dialog. A browser test of this has to wait a frame, or Tab
+  arrives before focus has left the button.
 - A box that scrolls and holds no control needs its own tab stop, a named
   `role="region"` with `tabIndex={0}`: some browsers Tab into it natively, so
   the wrap would otherwise treat the control before it as the last one.

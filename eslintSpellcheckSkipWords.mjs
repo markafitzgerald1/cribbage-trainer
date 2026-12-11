@@ -1,4 +1,5 @@
 export const spellcheckSkipWords = [
+  "focusin",
   "rng",
   "precut",
   "amd64",
@@ -58,7 +59,6 @@ export const spellcheckSkipWords = [
   "jsdom",
   "JSX",
   "keydown",
-  "keyup",
   "lang",
   "li",
   "listitem",

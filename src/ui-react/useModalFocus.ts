@@ -14,7 +14,7 @@ const tabStops = (panel: HTMLElement): HTMLElement[] =>
       !control.matches(":disabled, [type=radio]:not(:checked)"),
   );
 
-// Tab wraps at either end of the dialog, and focus carried outside it comes back.
+// Tab from either end of the dialog wraps instead of leaving.
 const keepTabInside = (panel: HTMLElement, event: KeyboardEvent) => {
   if (event.key !== "Tab") {
     return;
@@ -23,16 +23,19 @@ const keepTabInside = (panel: HTMLElement, event: KeyboardEvent) => {
   const first = stops.at(0) as HTMLElement;
   const last = stops.at(LAST_INDEX) as HTMLElement;
   const [from, to] = event.shiftKey ? [[first, panel], last] : [[last], first];
-  const focused = document.activeElement as HTMLElement;
-  // A control that disables or removes itself leaves focus on the body while the browser keeps its place.
-  // So only on keyup, once the browser has moved, is focus outside the dialog known to have left it.
-  const isLeaving =
-    event.type === "keydown"
-      ? from.includes(focused)
-      : !panel.contains(focused);
-  if (isLeaving) {
+  if (from.includes(document.activeElement as HTMLElement)) {
     event.preventDefault();
     to.focus();
+  }
+};
+
+/*
+ * A control that disables or removes itself leaves focus on the body while the browser keeps its place, so Tab goes on from there and may carry focus out.
+ * Focus landing in any dialog is left alone, so two open at once cannot pull it back and forth.
+ */
+const bringFocusBack = (panel: HTMLElement, event: FocusEvent) => {
+  if ((event.target as Element).closest("[role=dialog]") === null) {
+    (tabStops(panel).at(0) as HTMLElement).focus();
   }
 };
 
@@ -50,15 +53,18 @@ export const useModalFocus = (
       return () => null;
     }
     const opener = document.activeElement as HTMLElement;
-    const handleKey = (event: KeyboardEvent) => {
+    const handleKeyDown = (event: KeyboardEvent) => {
       keepTabInside(panel, event);
     };
-    document.addEventListener("keydown", handleKey);
-    document.addEventListener("keyup", handleKey);
+    const handleFocusIn = (event: FocusEvent) => {
+      bringFocusBack(panel, event);
+    };
+    document.addEventListener("keydown", handleKeyDown);
+    document.addEventListener("focusin", handleFocusIn);
     panel.focus();
     return () => {
-      document.removeEventListener("keydown", handleKey);
-      document.removeEventListener("keyup", handleKey);
+      document.removeEventListener("keydown", handleKeyDown);
+      document.removeEventListener("focusin", handleFocusIn);
       // Whatever closed the dialog may have put focus somewhere on purpose, as a starting drill does.
       const focused = document.activeElement;
       if (focused === document.body || panel.contains(focused)) {
