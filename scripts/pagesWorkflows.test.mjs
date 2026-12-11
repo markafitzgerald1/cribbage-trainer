@@ -17,14 +17,15 @@ const workflowsDirectory = fileURLToPath(
   new URL("../.github/workflows", import.meta.url),
 );
 
+const readWorkflow = (fileName) =>
+  readFileSync(path.join(workflowsDirectory, fileName), "utf8").replace(
+    /^\s*#.*\n/gmu,
+    "",
+  );
+
 function readJobs(fileName) {
-  const [, jobs = ""] = readFileSync(
-    path.join(workflowsDirectory, fileName),
-    "utf8",
-  )
-    .replace(/^\s*#.*\n/gmu, "")
-    .split(/^jobs:$/mu);
-  return jobs.split(/^(?= {2}[\w-]+:$)/mu).map((body) => ({
+  const [, jobs = ""] = readWorkflow(fileName).split(/^jobs:$/mu);
+  return jobs.split(/^(?= {2}[\w-]+:)/mu).map((body) => ({
     body,
     name: `${fileName} ${body.split(":")[0].trim()}`,
   }));
@@ -60,6 +61,12 @@ test("every job that publishes Pages waits its turn instead of being replaced", 
       .map(({ name }) => name),
     [],
   );
+  // A member outside a job, or spelled in another case, joins the same group.
+  const mentions = readdirSync(workflowsDirectory)
+    .map(readWorkflow)
+    .join("")
+    .match(/pages-deploy/giu);
+  deepStrictEqual(mentions.length, publishers.length);
 });
 
 function stepScript(file, stepName) {
