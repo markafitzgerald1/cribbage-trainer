@@ -151,6 +151,15 @@ const forgetSeparateOptInsExcept = (inEffect: readonly string[]) => {
   }
 };
 
+// The withdrawal is already saved, and a failure here must not keep the page from acting on it.
+const forgetSeparateOptInsAfterWithdrawal = () => {
+  try {
+    forgetSeparateOptInsExcept([]);
+  } catch {
+    // The next grant clears these again, because it starts from a withdrawn answer.
+  }
+};
+
 export const readAnalyticsChoice = (): AnalyticsChoice => {
   const consented = readConsent();
   const accepted = readGrantedMeasurements(consented);
@@ -213,9 +222,10 @@ export const storeAnalyticsChoice = (consented: boolean): AnalyticsChoice => {
   if (consented && isStorageBlocked()) {
     return readAnalyticsChoice();
   }
-  forgetSeparateOptInsExcept(
-    consented ? readGrantedMeasurements(readConsent()) : [],
-  );
+  // A grant clears lapsed opt-ins first, so a failed clear grants nothing.
+  if (consented) {
+    forgetSeparateOptInsExcept(readGrantedMeasurements(readConsent()));
+  }
   localStorage.setItem(analyticsConsentKey, JSON.stringify(consented));
   localStorage.setItem(answeredPolicyVersionKey, PRIVACY_POLICY_VERSION);
   if (consented) {
@@ -232,6 +242,8 @@ export const storeAnalyticsChoice = (consented: boolean): AnalyticsChoice => {
       ),
       [],
     );
+  } else {
+    forgetSeparateOptInsAfterWithdrawal();
   }
   return readAnalyticsChoice();
 };

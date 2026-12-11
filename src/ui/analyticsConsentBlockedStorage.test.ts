@@ -43,4 +43,14 @@ describe("analytics choice with storage that is full", () => {
 
     expect(() => storeAnalyticsChoice(false)).toThrow("quota");
   });
+
+  it("saves a withdrawal when clearing the card opt-in fails", () => {
+    storeAnalyticsChoice(true);
+    // The first read a withdrawal makes is the one that clears the card opt-in.
+    jest.spyOn(Storage.prototype, "getItem").mockImplementationOnce(() => {
+      throw new DOMException("denied", "SecurityError");
+    });
+
+    expect(storeAnalyticsChoice(false).consented).toBe(false);
+  });
 });
