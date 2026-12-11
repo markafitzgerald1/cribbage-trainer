@@ -115,21 +115,20 @@ function runStep(script, command, stub) {
   }
 }
 
-// A git that cannot reach the remote, or whose remote lacks the store.
-const gitStub = (remoteStatus) => `case "$1" in
-  ls-remote) exit ${remoteStatus} ;;
-  fetch) exit ${remoteStatus} ;;
-  show-ref) [ ${remoteStatus} = 0 ] ;;
+// A git whose lookup and fetch end with the given statuses.
+const gitStub = (lookupStatus, fetchStatus) => `case "$1" in
+  ls-remote) exit ${lookupStatus} ;;
+  fetch) exit ${fetchStatus} ;;
 esac`;
 
-const checkOutStore = (remoteStatus) =>
+const checkOutStore = (lookupStatus, fetchStatus = lookupStatus) =>
   runStep(
     stepScript(
       "actions/publish-pages-content/action.yml",
       "Check out persistent Pages content store",
     ),
     "git",
-    gitStub(remoteStatus),
+    gitStub(lookupStatus, fetchStatus),
   );
 
 test("an unreachable content store stops the publish", () => {
@@ -139,10 +138,19 @@ test("an unreachable content store stops the publish", () => {
   deepStrictEqual(calls.includes("--orphan"), false);
 });
 
+test("a failed fetch of an existing content store stops the publish", () => {
+  const { calls, status } = checkOutStore(0, 128);
+
+  notStrictEqual(status, 0);
+  deepStrictEqual(calls.includes("worktree add"), false);
+});
+
 test("a content store that does not exist yet is created", () => {
   const { calls, status } = checkOutStore(2);
 
   deepStrictEqual(status, 0);
+  // A bare branch name would also match feature/pages-content.
+  match(calls, /^ls-remote --exit-code origin refs\/heads\/pages-content$/mu);
   match(calls, /checkout --orphan pages-content/u);
 });
 

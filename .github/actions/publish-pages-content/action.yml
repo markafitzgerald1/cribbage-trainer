@@ -39,7 +39,7 @@ runs:
         # Only "no such branch" (2) may start an empty store: a publish from
         # one force-pushes over every preview.
         status=0
-        git ls-remote --exit-code --heads origin pages-content || status=$?
+        git ls-remote --exit-code origin refs/heads/pages-content || status=$?
         if [ "$status" = 0 ]; then
           git fetch origin pages-content
           git worktree add pages-content-checkout pages-content
