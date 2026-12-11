@@ -8,6 +8,7 @@ import {
 import {
   SIX_SPADES_HAND,
   clickDeal,
+  clickTrainerButton,
   completeDiscardsAndWait,
   mathRandom,
   mockThrowingRemoval,
@@ -122,10 +123,23 @@ const goBack = async () => {
   await waitFor(() => expect(window.location.search).not.toBe(leftUrl));
 };
 
-const visitALinkToAPendingHand = () => {
+const leaveAPendingHandElsewhere = () => {
   startWithNoHistory();
   localStorage.setItem(ownHandKey, formatOwnHand("mine", SPADES_DEALER_KEY));
+};
+
+const visitALinkToAPendingHand = () => {
+  leaveAPendingHandElsewhere();
   openSharedLink().unmount();
+};
+
+const typeInAPendingHand = () => {
+  leaveAPendingHandElsewhere();
+  const view = renderTrainerWithGenerator(() => 0);
+  ["Enter cards", "Clear", "A♠", "2♠", "3♠", "4♠", "5♠", "6♠", "Use hand"]
+    // Only the name is passed on, so the array index is not read as an option.
+    .forEach((name) => clickTrainerButton(name));
+  view.unmount();
 };
 
 describe("trainer deep-linked and reloaded hands", () => {
@@ -154,6 +168,10 @@ describe("trainer deep-linked and reloaded hands", () => {
     {
       arrange: visitALinkToAPendingHand,
       description: "a link to a hand still undecided elsewhere",
+    },
+    {
+      arrange: typeInAPendingHand,
+      description: "a hand undecided elsewhere that was typed in here",
     },
   ])(
     "does not treat $description as the player's own on reload",
