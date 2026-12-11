@@ -287,6 +287,11 @@ baselines so CI agrees with what was generated locally.
   strip satisfied while cropping a label — the row assertion was what the
   cropping mechanism existed to satisfy.
 
+- **Blocked site data takes the full browser to reproduce.** Chromium's
+  "block site data" preference makes `window.localStorage` itself throw, but
+  the default headless shell ignores it and runs on ordinary storage.
+  `blockedStorage.spec.ts` launches `channel: "chromium"` and first asserts
+  that the read throws.
 - Normalize ancestor scroll positions before paired layout measurements.
   Trial clicks can scroll the outer layout even when the measured panel has
   `scrollTop === 0`, changing how many analysis rows fit in the viewport
