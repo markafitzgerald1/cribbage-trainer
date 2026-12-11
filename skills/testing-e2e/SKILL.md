@@ -154,20 +154,32 @@ baselines so CI agrees with what was generated locally.
     baselines are silently NOT rewritten. Confirm the build passed (or that
     `git status` actually shows changed `tests-e2e` images) before assuming the
     regeneration took effect.
-  - `maxDiffPixels` (`playwright.config.ts`) is 100. On a CI run at a limit of
+  - `maxDiffPixels` (`playwright.config.ts`) is 5. On a CI run at a limit of
     zero (trainer #1047, 2026-12-05), Playwright's comparator counted no
     differing pixels on CI's amd64 for 52 of 60 baselines generated on arm64,
     and 2 and 3 pixels for two more; the other six held outdated content. That
-    is one run, not a bound on the noise. Do not raise the limit to make a
-    shot pass without reading its diff: at 800, a reworded badge (about 420
-    pixels) passed CI for ten days.
+    is one run, not a bound on the noise. One changed digit on the live app
+    (2026-12-10, desktop Chromium in the Docker test image, `Mobile Chrome`
+    not measured) differed by these pixel counts:
+
+    | change | 393x727 | 1280x720 |
+    | ------ | ------: | -------: |
+    | 8 to 3 |       6 |       16 |
+    | 6 to 5 |      11 |       25 |
+    | 1 to 7 |      23 |       58 |
+    | 4 to 9 |      37 |      125 |
+
+    A limit of 100 would therefore pass every one of those changes at the phone
+    width. Do not raise the limit to make a shot pass without reading its
+    diff: at 800, a reworded badge (about 420 pixels) passed CI for ten days.
+
   - A plain `--update-snapshots` rewrites only baselines that differ beyond
     the limit, so a change under it leaves the old image in place with no
-    message. One regeneration after #986 rewrote four landscape cards (883
-    pixels) and left their four portrait twins (about 420). A change smaller
-    than the limit, such as perhaps a single digit, can still slip through;
-    assert such text in the spec, or pass the `all` mode and keep only the
-    images you meant to change: on `main` it rewrote 42 of 60 files where the
+    message. At a limit of 800, one regeneration after #986 rewrote four
+    landscape cards (883 pixels) and left their four portrait twins (about
+    420). A change smaller than the limit can still slip through; assert text
+    that matters in the spec, or pass the `all` mode and keep only the images
+    you meant to change: on `main` it rewrote 42 of 60 files where the
     comparator found differences in 8.
   - `Modal`'s overlay is translucent (`rgb(0 0 0 / 50%)`), so the dimmed page
     behind the panel shows through the margins. Screenshot the opaque panel

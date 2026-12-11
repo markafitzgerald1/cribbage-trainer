@@ -14,8 +14,8 @@ export default defineConfig({
   expect: {
     toHaveScreenshot: {
       // A change under this limit passes CI, and a plain update keeps the file.
-      // A reworded badge changes only a few hundred pixels.
-      maxDiffPixels: 100,
+      // One changed digit can move as few as six pixels.
+      maxDiffPixels: 5,
     },
   },
   forbidOnly: isContinuousIntegration,
