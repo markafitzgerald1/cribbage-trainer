@@ -1,13 +1,13 @@
 /* jscpd:ignore-start */
 import "@testing-library/jest-dom";
 import * as cribLoader from "../game/expectedCribPointsTableLoader";
+import { act, screen, waitFor } from "@testing-library/react";
 import {
   clickIndices,
   setAnalysisTables,
   startTrainerWithEmptyTally,
 } from "./Trainer.test.common";
 import { describe, expect, it, jest } from "@jest/globals";
-import { screen, waitFor } from "@testing-library/react";
 import type { ExpectedCribPointsTable } from "../game/expectedCribPoints";
 import expectedCribPointsTable from "../game/expectedCribPointsTable.json";
 /* jscpd:ignore-end */
@@ -50,6 +50,19 @@ const discardThenRetry = async (retried: typeof cribLoader.loadTable) => {
   );
   await rendered.user.click(await findRetry());
   return rendered;
+};
+
+const discardThenSlowRetry = async () => {
+  const held: { reject?: () => void } = {};
+  const rendered = await discardThenRetry(
+    () =>
+      new Promise((_resolve, reject) => {
+        held.reject = () => {
+          reject(new Error("offline"));
+        };
+      }),
+  );
+  return { ...rendered, held };
 };
 
 const restore = (spy: { readonly mockRestore: () => void }) => {
@@ -118,15 +131,7 @@ describe("announcing the analysis load to a screen reader", () => {
   });
 
   it("leaves focus alone when it has moved on before a slow Retry fails", async () => {
-    const held: { reject?: () => void } = {};
-    const { spy, view } = await discardThenRetry(
-      () =>
-        new Promise((_resolve, reject) => {
-          held.reject = () => {
-            reject(new Error("offline"));
-          };
-        }),
-    );
+    const { held, spy, view } = await discardThenSlowRetry();
     const card = view.getAllByRole("checkbox")[0]!;
     card.focus();
 
@@ -135,5 +140,18 @@ describe("announcing the analysis load to a screen reader", () => {
     restore(spy);
 
     expect(card).toHaveFocus();
+  });
+
+  it("leaves focus alone after Back or Forward overtakes a slow Retry", async () => {
+    const { held, spy } = await discardThenSlowRetry();
+
+    act(() => {
+      window.dispatchEvent(new PopStateEvent("popstate"));
+    });
+    held.reject!();
+    await findRetry();
+    restore(spy);
+
+    expect(document.body).toHaveFocus();
   });
 });

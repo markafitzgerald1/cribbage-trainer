@@ -25,6 +25,17 @@ export const useRetryFocus = (
   }, [retry]);
 
   useEffect(() => {
+    // Back or Forward swaps the hand under a pending Retry, which then has no claim on focus.
+    const forgetRetry = () => {
+      hasRetried.current = false;
+    };
+    window.addEventListener("popstate", forgetRetry);
+    return () => {
+      window.removeEventListener("popstate", forgetRetry);
+    };
+  }, []);
+
+  useEffect(() => {
     // Anywhere but the body means that the reader has moved on, and stays there.
     if (!hasRetried.current || document.activeElement !== document.body) {
       return;

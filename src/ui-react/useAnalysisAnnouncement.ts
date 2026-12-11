@@ -20,10 +20,10 @@ export interface AnalysisAnnouncement {
 }
 
 /*
- * The rendered analysis is a dependency even though nothing reads it: Back and
- * Forward can swap in a hand whose verdict reads identically, and only clearing
- * and re-setting the live region makes a screen reader announce the new hand's
- * verdict.
+ * Known gap, also on main: Back or Forward onto a hand whose verdict reads
+ * identically is not announced. The rendered analysis dependency was meant to
+ * cover that, but React batches the cleanup's clear with the re-set, so the
+ * region's text never changes.
  */
 export const useAnalysisAnnouncement = ({
   captionAriaLabel,
