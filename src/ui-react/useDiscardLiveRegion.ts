@@ -14,14 +14,14 @@ export const useDiscardLiveRegion = (
   isDrillActive: boolean,
   drillPhase: PracticeDrillPhase,
 ): DiscardLiveRegion => {
-  const [verdictStatus, setVerdictStatus] = useState("");
+  const [analysisStatus, setAnalysisStatus] = useState("");
   const isAnalysisVisible =
     discardIsComplete(dealtCards) &&
     (!isDrillActive || drillPhase === "revealed");
 
   return {
-    handleStatusChange: setVerdictStatus,
+    handleStatusChange: setAnalysisStatus,
     isAnalysisVisible,
-    liveRegionStatus: isAnalysisVisible ? verdictStatus : "",
+    liveRegionStatus: isAnalysisVisible ? analysisStatus : "",
   };
 };

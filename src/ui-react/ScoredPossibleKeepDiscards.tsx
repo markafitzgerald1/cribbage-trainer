@@ -131,6 +131,18 @@ const scoreColumnClass = (key: ScoredKeepDiscardSortKey): string => {
   return classes.scoreColumn;
 };
 
+// Worded apart from the visible text, so that a search for either finds one element.
+const LOADING_STATUS = "Loading the analysis";
+const LOAD_FAILED_STATUS = "The analysis failed to load. Retry is available.";
+
+// Null once the tables are in, when the verdict is what there is to say.
+const toLoadStatus = (hasFailed: boolean, isLoaded: boolean): string | null => {
+  if (hasFailed) {
+    return LOAD_FAILED_STATUS;
+  }
+  return isLoaded ? null : LOADING_STATUS;
+};
+
 export function ScoredPossibleKeepDiscards({
   analysisOrder = "descending",
   cribRole,
@@ -219,13 +231,14 @@ export function ScoredPossibleKeepDiscards({
    * live region makes a screen reader announce the new hand's verdict.
    */
   useEffect(() => {
-    if (captionAriaLabel !== null) {
-      onStatusChange?.(captionAriaLabel);
+    const status = toLoadStatus(loadError, tables !== null) ?? captionAriaLabel;
+    if (status !== null) {
+      onStatusChange?.(status);
     }
     return () => {
       onStatusChange?.("");
     };
-  }, [captionAriaLabel, onStatusChange, renderedAnalysis]);
+  }, [captionAriaLabel, loadError, onStatusChange, renderedAnalysis, tables]);
 
   const scoredKeepDiscards = useMemo(
     () =>
