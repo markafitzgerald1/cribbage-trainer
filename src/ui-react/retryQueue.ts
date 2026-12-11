@@ -11,9 +11,9 @@ import {
   type SettledAdmission,
   exactAdmission,
 } from "../ui/recordedAdmission";
+import { readTallyForDisplay, recordPracticeAttempt } from "../ui/discardTally";
 import { RECOVERY_GRACE_MS } from "./useAdmissionRecording";
 import { SIDECAR_SETTLE_TIMEOUT_MS } from "./useUncertainty";
-import { recordPracticeAttempt } from "../ui/discardTally";
 
 const PENDING_GRACE_MS = 250;
 
@@ -27,6 +27,15 @@ export const isRetryWithinNoise = (
   admission !== "pending" &&
   admission.basis === "sampling-noise-v1" &&
   !admission.eligible;
+
+// A stored retry outlives its record when storage keeps the tally write and refuses the removal.
+const isLogged = ({ at, discardKey, handKey }: PendingRetry): boolean =>
+  (readTallyForDisplay().attemptLog ?? []).some(
+    (attempt) =>
+      attempt.at === at &&
+      attempt.handKey === handKey &&
+      attempt.discardKey === discardKey,
+  );
 
 const recordRetry = ({
   admission,
@@ -97,7 +106,10 @@ export const createRetryQueue = () => {
       }
       queue.delete(entry);
       stopTimer(entry);
-      if (!entry.isStored || claimPendingRetry(entry.retry)) {
+      if (
+        !entry.isStored ||
+        (claimPendingRetry(entry.retry) && !isLogged(entry.retry))
+      ) {
         recordRetry(entry.retry);
       }
       if (entry.onGraded !== null && entry.drillId === currentDrillId) {

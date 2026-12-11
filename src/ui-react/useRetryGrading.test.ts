@@ -1,6 +1,7 @@
 import {
   type PendingRetry,
   claimPendingRetry,
+  pendingRetriesKey,
   savePendingRetry,
   updatePendingRetry,
 } from "../ui/pendingRetries";
@@ -45,6 +46,23 @@ const grading = (...left: readonly PendingRetry[]) => {
   clearDiscardTally();
   left.forEach(savePendingRetry);
   return renderHook(() => useRetryGrading()).result.current;
+};
+
+const withRefusedKey = (key: string, run: () => void) => {
+  const write = localStorage.setItem.bind(localStorage);
+  const setItem = jest
+    .spyOn(Storage.prototype, "setItem")
+    .mockImplementation((name, value) => {
+      if (name === key) {
+        throw new Error("quota");
+      }
+      write(name, value);
+    });
+  try {
+    run();
+  } finally {
+    setItem.mockRestore();
+  }
 };
 
 // Two of one hand's retries, made just now, so a recovering page waits out their owner.
@@ -141,6 +159,29 @@ describe("useRetryGrading", () => {
         const [first] = retriesJustMade();
         grading(first);
         claimPendingRetry(first);
+      },
+    },
+    {
+      grades: [EXACT_FAILURE, EXACT_FAILURE],
+      name: "records another discard of the hand logged in the same millisecond",
+      page: () => {
+        const miss = { ...dealerRetry, admission: EXACT_MISS };
+        grading(miss);
+        elapse(AFTER_GRACE_MS);
+        savePendingRetry({ ...miss, discardKey: "7H,8H" });
+        renderHook(() => useRetryGrading());
+      },
+    },
+    // The tally write lands and the removal does not, so it is still waiting.
+    {
+      grades: [EXACT_FAILURE],
+      name: "records a retry once when storage would not let go of it",
+      page: () => {
+        grading({ ...dealerRetry, admission: EXACT_MISS });
+        withRefusedKey(pendingRetriesKey, () => {
+          elapse(AFTER_GRACE_MS);
+        });
+        renderHook(() => useRetryGrading());
       },
     },
   ])("$name", ({ grades, page }) => {

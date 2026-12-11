@@ -74,11 +74,12 @@ export const updatePendingRetry = (retry: PendingRetry): void => {
   );
 };
 
-// Whether the caller is the one to record it: another tab may have done so already, and one that storage will not let go is left for a later page.
+// Whether the caller is the one to record it: another tab may have done so already.
 export const claimPendingRetry = (retry: PendingRetry): boolean => {
   const stored = readPendingRetries();
   const others = stored.filter((other) => !isSameRetry(other, retry));
-  return others.length < stored.length && writePendingRetries(others);
+  writePendingRetries(others);
+  return others.length < stored.length;
 };
 
 export const forgetPendingRetries = () => {
