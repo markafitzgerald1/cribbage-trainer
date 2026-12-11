@@ -581,6 +581,10 @@ be inferred from repository changes.
   verify there is no tag, data layer, Google request, or analytics cookie.
   After accepting, verify the consent update precedes `/g/collect` trainer
   events and an analytics cookie may be created.
+- A browser blocking site data throws from `window.localStorage` itself, and
+  the first render reads consent. Storage that cannot be read counts as
+  analytics declined, with nothing to ask. Only a grant is skipped there: a
+  withdrawal that cannot be saved still throws, so it never looks saved.
 - Discard fluency (#735) measures visible time from a fresh hand's committed
   render to its first completed selection. It uses the monotonic clock and
   visibility changes, so table loading after selection adds no time. Raw
