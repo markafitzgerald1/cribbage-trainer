@@ -25,7 +25,7 @@ export const useRetryFocus = (
   }, [retry]);
 
   useEffect(() => {
-    // Back or Forward swaps the hand under a pending Retry, which then has no claim on focus.
+    // Back or Forward can swap the hand under a pending Retry, so either one ends its claim on focus.
     const forgetRetry = () => {
       hasRetried.current = false;
     };
