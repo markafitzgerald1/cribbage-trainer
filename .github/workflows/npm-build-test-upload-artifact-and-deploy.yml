@@ -394,16 +394,15 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          mapfile -t OPEN_PR_NUMBERS < <(
+          # An assignment, so a failed listing stops the job instead of
+          # reading as "no open pull requests" and pruning every preview.
+          NUMBERS=$(
             gh api --paginate \
               "repos/$GITHUB_REPOSITORY/pulls?state=open&per_page=100" \
               --jq '.[].number'
           )
-          if ((${#OPEN_PR_NUMBERS[@]} == 0)); then
-            echo "list=none" >> "$GITHUB_OUTPUT"
-          else
-            echo "list=${OPEN_PR_NUMBERS[*]}" >> "$GITHUB_OUTPUT"
-          fi
+          NUMBERS=${NUMBERS//$'\n'/ }
+          echo "list=${NUMBERS:-none}" >> "$GITHUB_OUTPUT"
 
       - id: publish
         name: Publish production content and deploy

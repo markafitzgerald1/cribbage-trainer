@@ -45,6 +45,11 @@ and deploy-rerun rules that any PR can trip live in "CI workflow notes" in
   directory per currently-open preview; the merge/replace/remove logic lives
   in `scripts/pagesContentMerge.mjs` (tested via `node --test`, not Jest, so
   it stays outside `src/**` and the 100% Jest coverage threshold).
+- A publish must stop when it cannot read shared state. A failed fetch could
+  fall through to an empty store, and a failed open-PR listing read as "none";
+  either would have let a production deploy remove every preview.
+  `scripts/pagesWorkflows.test.mjs` runs both steps' real scripts against
+  stubbed `git` and `gh`.
 - Every publish deploys the **whole** merged tree, so a `pages-content`
   checkout lacking a root `index.html` must never reach `deploy-pages`: the
   very first preview publish did exactly that (the branch bootstraps empty
@@ -63,7 +68,9 @@ and deploy-rerun rules that any PR can trip live in "CI workflow notes" in
   `/pr/<n>/` returned 404 (#1070), and a close cleanup once cancelled a
   merge's production deploy (#656). Every job in `pages-deploy` therefore sets
   `queue: max`, which keeps up to 100 waiting, first in first out.
-  `scripts/pagesPublishQueue.test.mjs` fails if a publishing job lacks it.
+  `scripts/pagesWorkflows.test.mjs` fails if a publishing job lacks it. One
+  arrival without it still cancels every waiting job (measured on #1070), so
+  never rerun a run whose workflow predates the setting.
   `actionlint` does not know the key, so `lint:actionlint` ignores that one
   message; drop the ignore once a pinned release accepts `queue`.
 - Cleanup still skips merged PRs, and the production publish prunes previews

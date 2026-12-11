@@ -44,7 +44,7 @@
     "policy:clean": "rimraf --glob src/public/pegging-policy-shards 'src/.pegging-policy-shards-*' 'src/public/.pegging-policy-shards-*'",
     "table:update:play": "node scripts/updateExpectedPlayPointsTable.mjs",
     "test:lint-audit": "node --test scripts/lintAudit.test.mjs",
-    "test:pages-content-merge": "node --test scripts/pagesContentMerge.test.mjs scripts/pagesPublishQueue.test.mjs",
+    "test:pages-content-merge": "node --test scripts/pagesContentMerge.test.mjs scripts/pagesWorkflows.test.mjs",
     "test:policy-shards": "python3 -B scripts/updatePolicyShards.test.py && node --test scripts/policyShardUrls.test.mjs",
     "test:pr-size-gate": "node --test scripts/prSizeGate.test.mjs",
     "test:pwa-manifest": "node --test scripts/pwaManifest.test.mjs",

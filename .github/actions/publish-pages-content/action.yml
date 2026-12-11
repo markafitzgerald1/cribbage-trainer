@@ -36,9 +36,16 @@ runs:
     - name: Check out persistent Pages content store
       shell: bash
       run: |
-        git fetch origin pages-content || true
-        if git show-ref --verify --quiet refs/remotes/origin/pages-content; then
+        # Only "no such branch" (2) may start an empty store: a publish from
+        # one force-pushes over every preview.
+        status=0
+        git ls-remote --exit-code --heads origin pages-content || status=$?
+        if [ "$status" = 0 ]; then
+          git fetch origin pages-content
           git worktree add pages-content-checkout pages-content
+        elif [ "$status" != 2 ]; then
+          echo "::error::Could not look up the pages-content branch."
+          exit "$status"
         else
           git worktree add --detach pages-content-checkout
           git -C pages-content-checkout checkout --orphan pages-content
