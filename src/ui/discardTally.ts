@@ -43,10 +43,10 @@ export const discardTallyKey = `${DISCARD_TALLY_KEY_PREFIX}${import.meta.env.BAS
  * reader treats absent as unknown rather than as zero.
  *
  * 7 adds DiscardDecisionRecord.sortOrder (#872). No rewrite of existing
- * rows; absent means unknown, never a default order.
- * 8 interns decision means identities; absent provenance remains unknown.
+ * rows; absent means unknown, never a default order. 8 interns means
+ * identities; absent provenance stays unknown. 9 dates practice mastery.
  */
-const CURRENT_VERSION = 8;
+const CURRENT_VERSION = 9;
 /*
  * Records are what #719 draws a trend from, so they cannot be replaced by the
  * counters below. They cannot grow without limit either: this shares an origin
@@ -386,20 +386,16 @@ export const readDiscardTally = (now: number): DiscardTallySummary =>
  * quietly change at that moment; keeping counters means trimming costs the
  * trend its oldest detail and never costs the headline its meaning.
  */
-/*
- * Every write goes through here: read what is there, refuse if a newer build
- * wrote it, extend it, and persist. Returning the tally unchanged means there
- * was nothing to record, and skips the write rather than rewriting identical
- * bytes.
- */
 export interface DiscardDecisionOutcome {
   readonly recorded: boolean;
   readonly summary: DiscardTallySummary;
 }
 
+type TallyObserver = (was: StoredTally, now: StoredTally, ok: boolean) => void;
 const extendStoredTally = (
   at: number,
   extend: (tally: StoredTally) => StoredTally,
+  onRecorded?: TallyObserver,
 ): DiscardDecisionOutcome => {
   /*
    * Storage is consulted even when a write failed earlier, because the
@@ -440,6 +436,7 @@ const extendStoredTally = (
     // The first failure's basis is kept through a run of them, so a later success still compares against what storage held before any of this.
     unsavedBase ??= persisted;
   }
+  onRecorded?.(stored, next, unsavedTally === null);
   return { recorded: true, summary: summarize(next, at) };
 };
 
@@ -475,6 +472,7 @@ export const recordDiscardDecision = (
 
 export const recordPracticeAttempt = (
   attempt: PracticeAttempt,
+  onRecorded?: TallyObserver,
 ): DiscardTallySummary => {
   if (
     typeof attempt?.at !== "number" ||
@@ -483,8 +481,10 @@ export const recordPracticeAttempt = (
   ) {
     return readDiscardTally(Date.now());
   }
-  return extendStoredTally(attempt.at, (tally) =>
-    extendPracticeTally(tally, attempt, MAX_RECORDS),
+  return extendStoredTally(
+    attempt.at,
+    (tally) => extendPracticeTally(tally, attempt, MAX_RECORDS),
+    onRecorded,
   ).summary;
 };
 

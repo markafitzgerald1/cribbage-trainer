@@ -49,6 +49,7 @@ const discardScore = {
   handStartSource: "deal",
   isFirstAnalysis: true,
   isOptimal: false,
+  oppositeRoleExpectedPointsLoss: 0,
   schemaVersion: 1,
   sortOrder: "deal-order",
   source: "interactive",
@@ -120,29 +121,66 @@ describe("trackEvent", () => {
         source: "deal",
       },
     ],
+    [
+      "drill_attempt_scored",
+      {
+        consecutiveSuccesses: 1,
+        expectedPointsLoss: 0,
+        handAttemptIndex: 1,
+        isOptimal: true,
+        outcome: "success",
+        practiceNonce: "n",
+      },
+    ],
+    ["drill_started", { queueSize: 1, source: "queue" }],
     ["feature_opened", { feature: "quality_trend" }],
+    [
+      "hand_mastered",
+      {
+        attemptsToMastery: 2,
+        initialExpectedPointsLoss: 1,
+        practiceNonce: "n",
+        secondsToMastery: 0,
+        totalWrongLoss: 0,
+      },
+    ],
     ["load_failed", { target: "tables" }],
     ["mistake_queue_opened", { masteredCount: 1, queueSize: 2 }],
+    ["practice_hand_requested", { source: "chart" }],
     ["tally_shown", { decisions: 2, skippedHands: 1 }],
     ["trend_opened", { cribRoleFilter: "all", decisions: 2 }],
   ] as const satisfies readonly TrainerEvent[];
 
-  it("preserves the earlier hand payload when training is declined", () => {
+  it("preserves the earlier hand and score contracts when training is declined", () => {
     const layer = setupDataLayer();
     const choice = { ...consentingChoice, trainingConsented: false };
     trackEvent(choice, "hand_started", {
       dealNonce: "n",
       generatedFromSeed: false,
       isInstalled: false,
-      source: "initial",
+      source: "drill",
     });
+    trackEvent(choice, "discard_scored", {
+      ...discardScore,
+      handStartSource: "drill",
+    });
+    trackEvent(choice, "feature_opened", { feature: "drill" });
 
-    expect(layer).toHaveLength(1);
+    expect(
+      layer.map((entry) => Array.from(entry as ArrayLike<unknown>).at(1)),
+    ).toStrictEqual(["hand_started", "discard_scored"]);
     expect(sentParams(layer)).toStrictEqual({
       deal_nonce: "n",
       generated_from_seed: false,
-      source: "initial",
+      source: "manual",
     });
+    expect(sentParams(layer.slice(1))).toMatchObject({
+      expected_points_loss: 1.25,
+      hand_start_source: "manual",
+    });
+    expect(sentParams(layer.slice(1))).not.toHaveProperty(
+      "opposite_role_expected_points_loss",
+    );
   });
 
   it.each([
@@ -220,7 +258,9 @@ describe("trackEvent", () => {
       analysisIndex: 9,
       analysisOrder: "ascending",
       analysisSort: "show",
+      attemptsToMastery: 2,
       cards: "AH,2H",
+      consecutiveSuccesses: 2,
       cribRole: "Pone",
       cribRoleFilter: "all",
       dealNonce: "n",
@@ -229,17 +269,24 @@ describe("trackEvent", () => {
       expectedPointsLoss: 0.5,
       feature: "quality_trend",
       generatedFromSeed: true,
+      handAttemptIndex: 2,
       handStartSource: "manual",
+      initialExpectedPointsLoss: 1,
       isFirstAnalysis: true,
       isInstalled: true,
       isOptimal: true,
       masteredCount: 1,
+      oppositeRoleExpectedPointsLoss: 0,
+      outcome: "failure",
+      practiceNonce: "n",
       queueSize: 3,
       schemaVersion: 1,
+      secondsToMastery: 2,
       skippedHands: 1,
       sortOrder: "descending",
       source: "deal",
       target: "tables",
+      totalWrongLoss: 0,
       url: "?hand=AH,2H",
     };
     const sent = FULL_PAYLOADS.map((event) =>
@@ -342,16 +389,20 @@ describe("independent training parameters", () => {
     {
       accepted: TRAINING_MEASUREMENT,
       installed: { is_installed: true },
+      source: "drill",
+      trainingGranted: true,
     },
     {
       accepted: DECISION_TIME_MEASUREMENT,
       installed: {},
+      source: "manual",
+      trainingGranted: false,
     },
   ];
 
   it.each(independentTrainingGrants)(
     "filters the installed flag when only $accepted is granted",
-    ({ accepted, installed }) => {
+    ({ accepted, installed, source }) => {
       const params = sendAndCapture(
         [
           "hand_started",
@@ -359,7 +410,7 @@ describe("independent training parameters", () => {
             dealNonce: "n",
             generatedFromSeed: false,
             isInstalled: true,
-            source: "initial",
+            source: "drill",
           },
         ],
         choiceForOnlyMeasurement(accepted),
@@ -369,8 +420,23 @@ describe("independent training parameters", () => {
         deal_nonce: "n",
         generated_from_seed: false,
         ...installed,
-        source: "initial",
+        source,
       });
+    },
+  );
+
+  it.each(independentTrainingGrants)(
+    "filters drill attribution and opposite-role loss when only $accepted is granted",
+    ({ accepted, source, trainingGranted }) => {
+      const params = sendAndCapture(
+        ["discard_scored", { ...discardScore, handStartSource: "drill" }],
+        choiceForOnlyMeasurement(accepted),
+      );
+
+      expect(params).toHaveProperty("hand_start_source", source);
+      expect(Object.hasOwn(params, "opposite_role_expected_points_loss")).toBe(
+        trainingGranted,
+      );
     },
   );
 });

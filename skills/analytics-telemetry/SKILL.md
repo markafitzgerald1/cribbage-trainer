@@ -608,6 +608,22 @@ be inferred from repository changes.
   schema-version bump.
   Register the field as an event-scoped metric and read it through both
   numeric slots in the warehouse.
+- Drill attempts join on the random `practice_nonce` stored with the
+  local practice record, with `hand_attempt_index` as the order. The nonce
+  comes from browser crypto independently of the cards and the seeded deal
+  stream. Keep it out of GA4 custom dimensions. Missing attempt events can
+  reflect consent or ledger retention, so a series can have gaps. The local
+  hand key and discard remain on the device.
+- Grade the attempt through the existing retry path and read the ordinal and
+  mastery transition from that write's actual ledger basis. A second storage
+  read can describe a different retry, so the writer supplies its own result.
+  A record saved before mastery was dated reports no mastery when its counts
+  allow an earlier one, since that would not be a first mastery.
+  The score carries both exact optimality and the recorded success or failure.
+  Keep raw commit times separate from recency, which can advance to preserve
+  order after clock rollback. Omit elapsed time when either endpoint is
+  unknown or the clock moved behind the first attempt. Capture the grant at
+  commit, including for a deferred grade, and check it again when sending.
 - Report artifact failures from the promise the loader caches. A consumer
   effect may subscribe again to the same failed promise, including when
   the visible verdict begins waiting, and multiple rows can share one
@@ -619,6 +635,20 @@ be inferred from repository changes.
   predates it, and a same-origin withdrawal takes effect at send time. Test
   the training grant with the other staged measurements declined and with
   each of them accepted on its own.
-- Report installed status from standalone display mode or Safari's standalone
-  flag. Test Safari with the display-mode query returning false so either
-  observation can independently establish the installed state.
+- The opposite-role loss also needs the training grant captured on its exposure.
+  Reload and history restore use the completed entry's grant, so accepting
+  later cannot attach the field to an earlier decision. Entries written
+  before the training stamp have no capture-time grant. Same-hand Back can
+  preserve the exposure while changing its completion. Test both directions
+  of a grant mismatch with the same discard and the tables held until Back.
+- A queue card starts a drill with the dialog's candidate count before
+  filters and pagination. Longest time can include timed best choices. The
+  automatic sampler and Draw another still draw from mistakes only, and Draw
+  another continues the session without emitting a new drill start.
+- Validate persisted practice times and the random nonce before reading the
+  ledger. Exercise the validator with an otherwise valid row so an earlier
+  field cannot mask a missing check.
+- A drill reports as `manual` under the earlier policy. Keep that attribution
+  on the hand's score if the player grants training consent after its
+  `hand_started` event. Report installed status from standalone display mode
+  or Safari's standalone flag.

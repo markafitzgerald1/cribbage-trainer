@@ -437,6 +437,10 @@ export const PracticeDrillFromMistakeQueue = {
       await canvas.findByRole("button", { name: "Draw another" }),
     ).toBeVisible();
 
+    await expect(
+      readTallyForDisplay().practice.at(-1)?.firstAttemptAt,
+    ).toBeGreaterThan(0);
+
     await fireEvent.click(getButton(canvasElement, "Draw another"));
 
     await expect(canvas.getByLabelText("Practice drill")).toBeVisible();
@@ -453,7 +457,6 @@ export const PracticeDrillFromMistakeQueue = {
 };
 
 /*
- * The #809 sweep, end to end in a real browser rather than only in Jest.
  * Nothing on screen changes for this fixture, so the assertion is against
  * storage. That is a property of the fixture and not of the sweep: at the
  * record cap, dropping a stray takes `tally.records.length` back under
