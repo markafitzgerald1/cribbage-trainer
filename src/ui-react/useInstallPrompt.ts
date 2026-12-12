@@ -75,6 +75,11 @@ export function useInstallPrompt(): InstallPrompt {
   // Asked at each render, since another tab can record a dismissal and an old one can expire.
   const isEligible = canOffer();
 
+  // An answer from before a dismissal is out of date by the time the offer returns.
+  if (!isEligible && isAbsent && canFindInstalledApps()) {
+    setIsAbsent(false);
+  }
+
   // Keyed on eligibility, so a tab that mounted during a dismissal still asks once it expires.
   useEffect(() => {
     let isStale = false;
