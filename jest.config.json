@@ -13,6 +13,7 @@
     "!src/ui/discardTally.test.common.ts",
     "!src/ui/blockedStorage.test.common.ts",
     "!src/ui-react/DecisionQualityChart.test.common.tsx",
+    "!src/ui-react/TallyWithInstallOffer.test.common.tsx",
     "!src/ui-react/DecisionQualityTrendDialog.test.common.ts",
     "!src/ui-react/MistakeQueueDialog.test.common.ts",
     "!src/ui-react/PracticeDrillPanel.test.common.ts",

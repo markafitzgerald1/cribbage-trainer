@@ -24,13 +24,13 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
 import { AnalyticsConsentDialog } from "./AnalyticsConsentDialog";
 import type { DealtCard } from "../game/DealtCard";
-import { DiscardTallyView } from "./DiscardTallyView";
 import { EnterCardsDialog } from "./EnterCardsDialog";
 import { InteractiveHand } from "./InteractiveHand";
 import { LiveRegions } from "./LiveRegions";
 import type { ScoredKeepDiscardSortKey } from "../analysis/compareByExpectedScoreDescending";
 import { ScoredPossibleKeepDiscards } from "./ScoredPossibleKeepDiscards";
 import { SortOrder } from "../ui/SortOrder";
+import { TallyWithInstallOffer } from "./TallyWithInstallOffer";
 import type { TrackEvent } from "../ui/trackEvent";
 import { clearGoogleAnalyticsCookies } from "../ui/clearGoogleAnalyticsCookies";
 import { dealHand } from "../game/dealHand";
@@ -484,7 +484,9 @@ export function Trainer({
             sortOrder={sortOrder}
           />
         ) : null}
-        <DiscardTallyView
+        <TallyWithInstallOffer
+          analyticsChoice={choice}
+          isPracticeDrill={drill.isActive}
           onStartAutoDrill={drill.isActive ? null : drill.handleStartAutoDrill}
           onStartDrill={drill.isActive ? null : drill.handleStartDrill}
           sortOrder={sortOrder}
