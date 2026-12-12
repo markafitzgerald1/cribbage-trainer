@@ -12,6 +12,7 @@ jest.mock<typeof import("./PlayBotHand")>("./PlayBotHand", () => ({
       lookupShard: null,
       onReturn: null,
       playerSeat: null,
+      reportEvent: () => null,
     },
   }),
 }));

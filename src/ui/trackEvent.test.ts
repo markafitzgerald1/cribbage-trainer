@@ -1,11 +1,15 @@
 import {
+  DECISION_QUALITY_MEASUREMENT,
+  acceptedMeasurementsKey,
+  storeAnalyticsChoice,
+} from "./analyticsConsent";
+import {
   type TrainerEvent,
   toGoogleAnalyticsKey,
   trackEvent,
   trainerEventNames,
 } from "./trackEvent";
 import { describe, expect, it, jest } from "@jest/globals";
-import { storeAnalyticsChoice } from "./analyticsConsent";
 
 jest.mock<typeof import("./privacyPolicyVersion")>(
   "./privacyPolicyVersion",
@@ -82,21 +86,48 @@ describe("trackEvent", () => {
       "hand_started",
       { dealNonce: "n", generatedFromSeed: true, source: "deal" },
     ],
+    ["play_opened", { source: "url", tryId: "t" }],
+    ["play_hand_started", { seat: "dealer", tryId: "t" }],
+    ["play_discarded", { seat: "dealer", tryId: "t" }],
+    [
+      "play_hand_completed",
+      {
+        botPeggingPoints: 1,
+        playerPeggingPoints: 3,
+        seat: "dealer",
+        tryId: "t",
+      },
+    ],
+    ["play_error", { stage: "bot_policy", tryId: "t" }],
   ] as const satisfies readonly TrainerEvent[];
 
-  const sentParams = (dataLayer: readonly unknown[]) =>
-    Array.from(dataLayer[0] as IArguments)[2] as Record<string, unknown>;
+  const sentCommand = (dataLayer: readonly unknown[]): unknown[] =>
+    Array.from(dataLayer[0] as IArguments);
 
-  const sendAndCapture = (event: TrainerEvent) => {
+  const sentParams = (dataLayer: readonly unknown[]) =>
+    sentCommand(dataLayer)[2] as Record<string, unknown>;
+
+  const queueEvent = (event: TrainerEvent) => {
     const dataLayer = setupDataLayer();
     trackEvent(storeAnalyticsChoice(true), ...event);
-    return sentParams(dataLayer);
+    return dataLayer;
   };
+
+  const sendAndCapture = (event: TrainerEvent) => sentParams(queueEvent(event));
+
+  const queuedName = (event: TrainerEvent) =>
+    sentCommand(queueEvent(event)).slice(0, 2);
 
   // Spread rather than taken apart, because splitting the pair widens the name and the payload independently, which the event type exists to prevent.
   it("covers every event this module can send", () => {
     expect(FULL_PAYLOADS.map(([eventName]) => eventName)).toStrictEqual(
       trainerEventNames,
+    );
+  });
+
+  it("queues each event under its own name", () => {
+    expect(FULL_PAYLOADS.map(queuedName)).toStrictEqual(
+      trainerEventNames.map((eventName) => ["event", eventName]),
     );
   });
 
@@ -114,18 +145,25 @@ describe("trackEvent", () => {
   it("sends an event only the parameters it declares", () => {
     const everyParam = {
       analysisIndex: 9,
+      botPeggingPoints: 1,
       cards: "AH,2H",
       cribRole: "Pone",
+      cribTotal: 12,
       dealNonce: "n",
       discardCount: 4,
       expectedPointsLoss: 0.5,
       generatedFromSeed: true,
       handStartSource: "manual",
+      handTotal: 29,
       isFirstAnalysis: true,
       isOptimal: true,
+      playerPeggingPoints: 3,
       schemaVersion: 1,
+      seat: "dealer",
       sortOrder: "descending",
       source: "deal",
+      stage: "bot_policy",
+      tryId: "t",
       url: "?hand=AH,2H",
     };
     const sent = FULL_PAYLOADS.map((event) =>
@@ -167,6 +205,33 @@ describe("trackEvent", () => {
       },
     ]);
   });
+
+  it.each([
+    {
+      setConsent: () =>
+        localStorage.setItem(
+          acceptedMeasurementsKey,
+          DECISION_QUALITY_MEASUREMENT,
+        ),
+      state: "base only",
+    },
+    { setConsent: () => storeAnalyticsChoice(false), state: "withdrawn" },
+  ])(
+    "blocks a play event at the sender with a stale choice and $state consent",
+    ({ setConsent }) => {
+      const dataLayer = setupDataLayer();
+      const choice = storeAnalyticsChoice(true);
+      setConsent();
+
+      FULL_PAYLOADS.filter(([name]) => name.startsWith("play_")).forEach(
+        (event) => {
+          trackEvent(choice, ...(event as unknown as TrainerEvent));
+        },
+      );
+
+      expect(dataLayer).toHaveLength(0);
+    },
+  );
 
   it.each([
     { decisionTimeConsented: false, expected: {} },

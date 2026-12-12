@@ -1,9 +1,26 @@
+import {
+  type ComponentType,
+  Suspense,
+  createElement,
+  lazy,
+  useCallback,
+  useState,
+} from "react";
 import { PlayUnavailable, renderPlayNotice } from "./PlayUnavailable";
-import { Suspense, createElement, lazy, useCallback, useState } from "react";
 import { Trainer, type TrainerProps } from "./Trainer";
 import { hasPlayFlag, removePlayFlag } from "../ui/urlAnalysisState";
+import {
+  readAnalyticsChoice,
+  readPlayEventsConsent,
+} from "../ui/analyticsConsent";
+import type { PlayEvent } from "../ui/trackEvent";
 
-const PlayBotHand = lazy(() =>
+const PlayBotHand = lazy<
+  ComponentType<{
+    readonly onReturn: () => void;
+    readonly reportEvent: (...event: PlayEvent) => void;
+  }>
+>(() =>
   import("./PlayBotHand").then(
     (module) => ({ default: module.PlayBotHand }),
     () => ({ default: PlayUnavailable }),
@@ -27,6 +44,22 @@ export function TrainerEntry(props: Omit<TrainerProps, "headingRef">) {
     );
     setMode("returned");
   }, []);
+  const { loadGoogleAnalytics, trackEvent } = props;
+  const reportPlayEvent = useCallback(
+    (...event: PlayEvent) => {
+      if (readPlayEventsConsent()) {
+        try {
+          // Play can open directly before Trainer has mounted and loaded the tag.
+          const choice = readAnalyticsChoice();
+          loadGoogleAnalytics(true);
+          trackEvent(choice, ...event);
+        } catch {
+          // Storage that fails part way costs the event, never the hand.
+        }
+      }
+    },
+    [loadGoogleAnalytics, trackEvent],
+  );
 
   if (mode === "play") {
     return (
@@ -37,7 +70,10 @@ export function TrainerEntry(props: Omit<TrainerProps, "headingRef">) {
           role: "status",
         })}
       >
-        <PlayBotHand onReturn={handleReturn} />
+        <PlayBotHand
+          onReturn={handleReturn}
+          reportEvent={reportPlayEvent}
+        />
       </Suspense>
     );
   }

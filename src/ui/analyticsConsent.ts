@@ -5,6 +5,7 @@ export { PRIVACY_POLICY_VERSION };
 export const DECISION_QUALITY_MEASUREMENT = "decisionQuality";
 export const DECISION_TIME_MEASUREMENT = "decisionTime";
 export const DISCARD_SORT_ORDER_MEASUREMENT = "discardSortOrder";
+export const PLAY_EVENTS_MEASUREMENT = "playEvents";
 
 /*
  * Every measurement disclosed on its own, with the policy version that
@@ -18,6 +19,7 @@ const gatedMeasurements = [
   { introducedIn: "2026-08-22", name: DECISION_QUALITY_MEASUREMENT },
   { introducedIn: "9999-12-31", name: DISCARD_SORT_ORDER_MEASUREMENT },
   { introducedIn: "9999-12-31", name: DECISION_TIME_MEASUREMENT },
+  { introducedIn: "9999-12-31", name: PLAY_EVENTS_MEASUREMENT },
 ] as const;
 
 const disclosedMeasurements = gatedMeasurements.filter(
@@ -158,6 +160,9 @@ export const hasCurrentDecisionTimeConsent = (choice: AnalyticsChoice) =>
 export const isQualityGranted = (choice: AnalyticsChoice) =>
   choice.decisionQualityConsented &&
   isCurrentlyGranted(DECISION_QUALITY_MEASUREMENT);
+
+export const readPlayEventsConsent = () =>
+  isCurrentlyGranted(PLAY_EVENTS_MEASUREMENT);
 
 export const storeAnalyticsChoice = (consented: boolean): AnalyticsChoice => {
   // Only a grant is skipped: a withdrawal that cannot be saved has to throw rather than look saved.
