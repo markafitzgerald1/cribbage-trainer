@@ -7,23 +7,22 @@ import {
   sampleMistakeQueueByPriority,
 } from "../ui/mistakeQueue";
 import {
-  type RecordedAdmission,
-  exactAdmission,
-} from "../ui/recordedAdmission";
-import {
   invertSuitPermutation,
   permuteCardSuits,
   suitPermutationForView,
 } from "../game/suitPermutation";
-import { readTallyForDisplay, recordPracticeAttempt } from "../ui/discardTally";
 import { useCallback, useRef, useState } from "react";
 import type { AnalysisRenderedHandler } from "./ScoredPossibleKeepDiscards";
 import type { CribRole } from "../game/expectedCribPoints";
 import type { DealtCard } from "../game/DealtCard";
 import type { DisplayedHandRelabeling } from "./useDiscardTally";
+import type { PendingRetry } from "../ui/pendingRetries";
 import type { ReportAnalysisRendered } from "./useAnalysisReporting";
 import type { TableIdentity } from "../game/tableIdentity";
 import { discardIsComplete } from "../game/discardIsComplete";
+import { exactAdmission } from "../ui/recordedAdmission";
+import { isRetryWithinNoise } from "./retryQueue";
+import { readTallyForDisplay } from "../ui/discardTally";
 import { toDealtCards } from "../game/toDealtCards";
 import { useRetryGrading } from "./useRetryGrading";
 /* jscpd:ignore-end */
@@ -57,17 +56,6 @@ export interface PracticeVerdict {
   readonly previousDiscard: string | null;
   readonly previousLoss: number;
 }
-
-// The caption's own verdict, as the analysis recorded it; no admission, or one this build cannot read, grades exactly.
-const isRetryWithinNoise = (
-  isOptimal: boolean,
-  admission: RecordedAdmission | null,
-): boolean =>
-  !isOptimal &&
-  admission !== null &&
-  admission !== "pending" &&
-  admission.basis === "sampling-noise-v1" &&
-  !admission.eligible;
 
 export type PracticeDrillPhase = "choosing" | "revealed";
 
@@ -160,53 +148,23 @@ const permutedPreviousDiscard = (
         ),
       );
 
-interface GradeRetryInput {
-  readonly at: number;
+interface VerdictInput {
   readonly activeItem: MistakeQueueItem;
   readonly activeViewIndex: number;
   readonly dealtCards: readonly DealtCard[];
-  readonly quality: {
-    readonly expectedPointsLoss: number;
-    readonly isOptimal: boolean;
-  };
-  readonly settled: RecordedAdmission | null;
-  readonly tableIdentity: TableIdentity | null;
+  readonly retry: PendingRetry;
 }
 
-// Writes the attempt and returns the verdict read back from the record just written.
-const gradeRetry = ({
+// The verdict for a retry just recorded.
+const toVerdict = ({
   activeItem,
-  at,
   activeViewIndex,
   dealtCards,
-  quality,
-  settled,
-  tableIdentity,
-}: GradeRetryInput): PracticeVerdict => {
-  const { expectedPointsLoss, isOptimal } = quality;
-  const isWithinNoise = isRetryWithinNoise(isOptimal, settled);
+  retry,
+}: VerdictInput): PracticeVerdict => {
+  const { admission, expectedPointsLoss, isOptimal, tableIdentity } = retry;
+  const isWithinNoise = isRetryWithinNoise(isOptimal, admission);
   const isSuccess = isOptimal || isWithinNoise;
-  const detail = {
-    basis: isWithinNoise
-      ? ("sampling-noise-v1" as const)
-      : ("exact-v1" as const),
-    discardKey: serializeHand(
-      permuteCardSuits(
-        dealtCards.filter((card) => !card.kept),
-        invertSuitPermutation(drillRelabeling(activeItem, activeViewIndex)),
-      ),
-    ),
-    expectedPointsLoss,
-    isOptimal,
-    outcome: isSuccess ? ("success" as const) : ("failure" as const),
-    tableIdentity,
-  };
-  const attempt = { at, detail, handKey: activeItem.handKey };
-  recordPracticeAttempt(
-    isOptimal
-      ? { ...attempt, isOptimal: true }
-      : { ...attempt, expectedPointsLoss, isOptimal: false },
-  );
   /*
    * Read the streak back from the record just written, not from the
    * activeItem snapshot taken when the drill started: recordPracticeAttempt
@@ -325,7 +283,7 @@ export const usePracticeDrill = ({
 
   const beginWith = useCallback(
     (item: MistakeQueueItem) => {
-      pendingGrade.start(item.handKey);
+      pendingGrade.reset();
       const viewIndex = viewCounts.current.get(item.handKey) ?? 0;
       viewCounts.current.set(item.handKey, viewIndex + 1);
       setActiveItem(item);
@@ -417,44 +375,36 @@ export const usePracticeDrill = ({
         return;
       }
       const { quality } = analysis;
-      const startedAt = Date.now();
-      const grade = (
-        settled: RecordedAdmission | null,
-        at: number,
-      ): PracticeVerdict =>
-        gradeRetry({
-          activeItem,
-          activeViewIndex,
-          at,
-          dealtCards,
-          quality,
-          settled,
+      pendingGrade.submit(
+        {
+          admission,
+          at: Date.now(),
+          discardKey: serializeHand(
+            permuteCardSuits(
+              dealtCards.filter((card) => !card.kept),
+              invertSuitPermutation(
+                drillRelabeling(activeItem, activeViewIndex),
+              ),
+            ),
+          ),
+          expectedPointsLoss: quality.expectedPointsLoss,
+          handKey: activeItem.handKey,
+          isOptimal: quality.isOptimal,
           tableIdentity,
-        });
-      const announce = (settled: RecordedAdmission | null) => {
-        const graded = grade(settled, startedAt);
-        setHasNextHand(activeHandsExist());
-        setVerdict(graded);
-      };
-      if (admission === "pending") {
-        pendingGrade.defer(
-          activeItem.handKey,
-          () =>
-            judgeAtDeadline === null
-              ? exactAdmission(false)
-              : judgeAtDeadline(),
-          (settled, isSameDrill) => {
-            if (isSameDrill) {
-              pendingGrade.markRecorded();
-            }
-            grade(settled, startedAt);
-          },
-        );
-        return;
-      }
-      pendingGrade.settle();
-      pendingGrade.markRecorded();
-      announce(admission);
+        },
+        () =>
+          judgeAtDeadline === null ? exactAdmission(false) : judgeAtDeadline(),
+        (retry) => {
+          const graded = toVerdict({
+            activeItem,
+            activeViewIndex,
+            dealtCards,
+            retry,
+          });
+          setHasNextHand(activeHandsExist());
+          setVerdict(graded);
+        },
+      );
     },
     [
       activeItem,

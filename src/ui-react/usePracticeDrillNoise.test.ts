@@ -1,20 +1,22 @@
 /* jscpd:ignore-start */
 import {
+  DEADLINE_MS,
   HAND_KEY,
   type Harness,
+  WITHIN_NOISE,
+  WORSE,
   analysisOf,
   committedHarness,
   elapse,
+  elapseDeadline,
   expectNoDrillStarted,
   expectNoVerdictRecorded,
   freshHarness,
+  pendingRetry,
   refuseWrites,
+  renderVerdict,
   withFakeTimers,
 } from "./usePracticeDrill.test.common";
-import type {
-  RecordedAdmission,
-  SettledAdmission,
-} from "../ui/recordedAdmission";
 import { describe, expect, it, jest } from "@jest/globals";
 import { mockItemA, mockItemB } from "../ui/mistakeQueue.test.common";
 import {
@@ -23,15 +25,10 @@ import {
   recordPracticeAttempt,
 } from "../ui/discardTally";
 import { CribRole } from "../game/expectedCribPoints";
-import { SIDECAR_SETTLE_TIMEOUT_MS } from "./useUncertainty";
+import type { RecordedAdmission } from "../ui/recordedAdmission";
 /* jscpd:ignore-end */
 
-const WITHIN_NOISE: SettledAdmission = {
-  basis: "sampling-noise-v1",
-  eligible: false,
-};
 const NOISE_LOSS = 0.06;
-const DEADLINE_MS = SIDECAR_SETTLE_TIMEOUT_MS + 1000;
 
 const retry = (
   harness: Harness,
@@ -170,19 +167,9 @@ describe("grading a drill retry by the caption's verdict", () => {
   );
 });
 
-const elapseDeadline = () => elapse(DEADLINE_MS);
-
-const PENDING_LOSS = 1.5;
-const WORSE: SettledAdmission = { basis: "sampling-noise-v1", eligible: true };
-
-const pendingRetry = (judge: () => SettledAdmission): Harness => {
-  const harness = committedHarness();
-  harness.renderPending(analysisOf(false, PENDING_LOSS), judge);
-  return harness;
+const renderSettled = (harness: Harness) => {
+  renderVerdict(harness, WORSE);
 };
-
-const renderSettled = (harness: Harness) =>
-  harness.render(analysisOf(false, PENDING_LOSS), null, WORSE);
 
 describe("a retry whose verdict is still pending", () => {
   it.each([
@@ -203,8 +190,8 @@ describe("a retry whose verdict is still pending", () => {
   it("falls back to an exact grade, once, when it was re-reported without a judge", () => {
     withFakeTimers(() => {
       const harness = committedHarness();
-      harness.render(analysisOf(false, PENDING_LOSS), null, "pending");
-      harness.render(analysisOf(false, PENDING_LOSS), null, "pending");
+      renderVerdict(harness, "pending");
+      renderVerdict(harness, "pending");
       harness.exit();
       elapseDeadline();
     });
@@ -213,17 +200,22 @@ describe("a retry whose verdict is still pending", () => {
     expectStoredAttempt("exact-v1", "failure");
   });
 
-  it("records a left retry the moment its hand starts again, under the time it was made", () => {
+  it("keeps a left retry's own deadline when its hand starts again, then records it under the time it was made", () => {
     const startedAt = 1_800_000_000_000;
     withFakeTimers(() => {
       jest.setSystemTime(startedAt);
-      const harness = pendingRetry(() => WORSE);
+      const harness = pendingRetry(() => WITHIN_NOISE);
       harness.exit();
       elapse(1000);
       harness.start(mockItemA);
+
+      expect(readTallyForDisplay().practice).toHaveLength(0);
+
+      elapseDeadline();
     });
 
     expectOneAttempt();
+    expectStoredAttempt("sampling-noise-v1", "success");
 
     expect(readTallyForDisplay().attemptLog?.at(-1)?.at).toBe(startedAt);
   });
