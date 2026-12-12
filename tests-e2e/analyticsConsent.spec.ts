@@ -129,7 +129,7 @@ const expectHandWithoutTraining = (hand: unknown) => {
 };
 
 for (const consent of ["unanswered", "declined", "current policy"] as const) {
-  test(`the trend and queue work with ${consent} consent and stages training telemetry`, async ({
+  test(`the trend, queue and Enter cards work with ${consent} consent and stages training telemetry`, async ({
     page,
   }) => {
     const requests = await openSeededTrainer(
@@ -152,6 +152,13 @@ for (const consent of ["unanswered", "declined", "current policy"] as const) {
       .click();
     await expect(
       page.getByRole("heading", { name: "Practice queue" }),
+    ).toBeVisible();
+    await page.keyboard.press("Escape");
+    await page
+      .getByRole("button", { exact: true, name: "Enter cards" })
+      .click();
+    await expect(
+      page.getByRole("heading", { name: "Enter cards" }),
     ).toBeVisible();
 
     if (consent === "current policy") {
