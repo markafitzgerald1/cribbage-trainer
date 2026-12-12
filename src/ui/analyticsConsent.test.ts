@@ -4,20 +4,31 @@ import {
   DECISION_TIME_MEASUREMENT,
   DISCARD_CARDS_MEASUREMENT,
   DISCARD_SORT_ORDER_MEASUREMENT,
+  PRIVACY_POLICY_VERSION,
   TRAINING_MEASUREMENT,
   acceptedMeasurementsKey,
   analyticsConsentKey,
   answeredPolicyVersionKey,
   clearAnalyticsChoice,
   declinedMeasurementsKey,
+  gatedMeasurements,
   isQualityGranted,
   readAnalyticsChoice,
+  storeAdditionsAccepted,
   storeAnalyticsChoice,
   storeMeasurementAccepted,
   storePolicyUpdateChoice,
 } from "./analyticsConsent";
+import { DISCARD_SCORED_SCHEMA_VERSION, trackEvent } from "./trackEvent";
 import { describe, expect, it, jest } from "@jest/globals";
-import { trackEvent } from "./trackEvent";
+
+const additions = [
+  DISCARD_SORT_ORDER_MEASUREMENT,
+  DECISION_TIME_MEASUREMENT,
+  ANALYSIS_SORT_MEASUREMENT,
+  TRAINING_MEASUREMENT,
+];
+const allGrants = [DECISION_QUALITY_MEASUREMENT, ...additions].join(",");
 
 const UNANSWERED = {
   analysisSortConsented: false,
@@ -33,18 +44,20 @@ const UNANSWERED = {
 const choiceOf = (
   consented: boolean,
   decisionQualityConsented: boolean,
-  needsPolicyUpdateChoice = false,
+  { needsPolicyUpdateChoice = false, updated = false } = {},
 ) => ({
   ...(needsPolicyUpdateChoice ? { answeredPolicyVersion: "" } : {}),
-  analysisSortConsented: false,
+  analysisSortConsented: updated,
   consented,
   decisionQualityConsented,
-  decisionTimeConsented: false,
+  decisionTimeConsented: updated,
   discardCardsConsented: false,
-  discardSortOrderConsented: false,
+  discardSortOrderConsented: updated,
   needsPolicyUpdateChoice,
-  trainingConsented: false,
+  trainingConsented: updated,
 });
+
+const fullChoice = choiceOf(true, true, { updated: true });
 
 // A browser that answered the policy in force before decision-quality collection existed.
 const startWithEarlierChoice = (consent: boolean) => {
@@ -80,11 +93,9 @@ function whileUnreadable<T>(blockedKey: string, act: () => T): T {
 }
 
 const isQualityGrantedWithout = (blockedKey: string): boolean => {
-  startWithEarlierChoice(true);
-  localStorage.setItem(acceptedMeasurementsKey, DECISION_QUALITY_MEASUREMENT);
-  return whileUnreadable(blockedKey, () =>
-    isQualityGranted(choiceOf(true, true)),
-  );
+  clearAnalyticsChoice();
+  storeAnalyticsChoice(true);
+  return whileUnreadable(blockedKey, () => isQualityGranted(fullChoice));
 };
 
 const readDeclinedWithout = (blockedKey: string) => {
@@ -117,10 +128,8 @@ describe("analytics choice storage", () => {
   it("grants what this policy describes when analytics is accepted", () => {
     clearAnalyticsChoice();
 
-    expect(storeAnalyticsChoice(true)).toStrictEqual(choiceOf(true, true));
-    expect(localStorage.getItem(acceptedMeasurementsKey)).toBe(
-      DECISION_QUALITY_MEASUREMENT,
-    );
+    expect(storeAnalyticsChoice(true)).toStrictEqual(fullChoice);
+    expect(localStorage.getItem(acceptedMeasurementsKey)).toBe(allGrants);
     expect(localStorage.getItem(answeredPolicyVersionKey)).not.toBeNull();
   });
 
@@ -141,7 +150,7 @@ describe("analytics choice storage", () => {
       startWithEarlierChoice(consent);
 
       expect(readAnalyticsChoice()).toStrictEqual(
-        choiceOf(consent, false, expected),
+        choiceOf(consent, false, { needsPolicyUpdateChoice: expected }),
       );
     },
   );
@@ -150,27 +159,20 @@ describe("analytics choice storage", () => {
   it.each([
     {
       accepted: true,
-      name: "grants the measurement this policy added",
-      storedGrant: DECISION_QUALITY_MEASUREMENT,
+      name: "grants all additions since July",
+      storedGrant: allGrants,
     },
     { accepted: false, name: "grants nothing", storedGrant: "" },
   ])("answering the update $name", ({ accepted, storedGrant }) => {
     startWithEarlierChoice(true);
 
     expect(storePolicyUpdateChoice(accepted)).toStrictEqual(
-      choiceOf(true, accepted),
+      choiceOf(true, accepted, { updated: accepted }),
     );
     expect(localStorage.getItem(acceptedMeasurementsKey)).toBe(storedGrant);
     expect(localStorage.getItem(analyticsConsentKey)).toBe("true");
   });
 
-  /*
-   * The update covers everything added since the version this browser last
-   * answered, so a browser returning from any earlier policy is asked about
-   * the current addition. With one gated measurement, introduced by the
-   * current policy, this case cannot yet distinguish that rule from one
-   * keyed to the newest release — the test below is what does.
-   */
   it("asks a browser returning from an earlier policy", () => {
     clearAnalyticsChoice();
     localStorage.setItem(analyticsConsentKey, "true");
@@ -204,7 +206,7 @@ describe("analytics choice storage", () => {
         storePolicyUpdateChoice(false);
         storeAnalyticsChoice(false);
       },
-      declined: DECISION_QUALITY_MEASUREMENT,
+      declined: allGrants,
       name: "analytics was turned off",
     },
     {
@@ -216,7 +218,7 @@ describe("analytics choice storage", () => {
       name: "an older build turned analytics off",
     },
     {
-      accepted: "",
+      accepted: additions.join(","),
       change: () => {
         localStorage.setItem(
           declinedMeasurementsKey,
@@ -256,22 +258,18 @@ describe("analytics choice storage", () => {
       storeMeasurementAccepted(DECISION_QUALITY_MEASUREMENT)
         .decisionQualityConsented,
     ).toBe(true);
-    expect(localStorage.getItem(declinedMeasurementsKey)).toBe("");
+    expect(localStorage.getItem(declinedMeasurementsKey)).toBe(
+      additions.join(","),
+    );
   });
 
   it("cannot grant an undisclosed measurement from analytics settings", () => {
     clearAnalyticsChoice();
     storeAnalyticsChoice(true);
 
-    storeMeasurementAccepted(ANALYSIS_SORT_MEASUREMENT);
-    storeMeasurementAccepted(DISCARD_SORT_ORDER_MEASUREMENT);
-    storeMeasurementAccepted(DECISION_TIME_MEASUREMENT);
-    storeMeasurementAccepted(TRAINING_MEASUREMENT);
     storeMeasurementAccepted(DISCARD_CARDS_MEASUREMENT);
 
-    expect(localStorage.getItem(acceptedMeasurementsKey)).toBe(
-      DECISION_QUALITY_MEASUREMENT,
-    );
+    expect(localStorage.getItem(acceptedMeasurementsKey)).toBe(allGrants);
   });
 
   it("ignores stored grants for measurements this policy has not disclosed", () => {
@@ -289,7 +287,7 @@ describe("analytics choice storage", () => {
       ].join(","),
     );
 
-    expect(readAnalyticsChoice()).toStrictEqual(choiceOf(true, true));
+    expect(readAnalyticsChoice()).toStrictEqual(fullChoice);
   });
 
   it("keeps cards dormant with a newer preview grant in shared storage", () => {
@@ -303,59 +301,21 @@ describe("analytics choice storage", () => {
       cribRole: "Dealer",
       dealNonce: "n",
       dealtCards: "AH,2H,3H,4H,5H,6H",
+      discardedCards: "AH,2H",
       expectedPointsLoss: 0,
       generatedFromSeed: false,
       handStartSource: "deal",
       isFirstAnalysis: true,
       isOptimal: true,
-      schemaVersion: 1,
+      schemaVersion: DISCARD_SCORED_SCHEMA_VERSION,
       source: "interactive",
     });
 
-    expect(JSON.stringify(Array.from(layer[0] as IArguments))).not.toContain(
-      "dealt_cards",
-    );
-  });
+    const params = Array.from(layer[0] as IArguments).at(2) as unknown;
 
-  it("keeps analysis sort dormant with a newer preview grant in shared storage", () => {
-    const { choice, layer } = acceptInNewerPreview(
-      DECISION_QUALITY_MEASUREMENT,
-      ANALYSIS_SORT_MEASUREMENT,
-    );
-
-    trackEvent(choice, "deal_clicked", { dealNonce: "n" });
-    trackEvent(choice, "analysis_sorted", {
-      analysisOrder: "descending",
-      analysisSort: "hand",
-      dealNonce: "n",
-    });
-
-    expect(choice.analysisSortConsented).toBe(false);
-    expect(layer).toHaveLength(1);
-  });
-
-  it("keeps training dormant with a newer preview grant in shared storage", () => {
-    const { choice, layer } = acceptInNewerPreview(TRAINING_MEASUREMENT);
-    const staleChoice = { ...choice, trainingConsented: true };
-    trackEvent(staleChoice, "load_failed", { target: "tables" });
-    trackEvent(staleChoice, "hand_started", {
-      dealNonce: "n",
-      generatedFromSeed: false,
-      isInstalled: true,
-      source: "drill",
-    });
-
-    expect(choice.trainingConsented).toBe(false);
-    expect(layer).toHaveLength(1);
-    expect(Array.from(layer.at(0) as ArrayLike<unknown>)).toStrictEqual([
-      "event",
-      "hand_started",
-      {
-        deal_nonce: "n",
-        generated_from_seed: false,
-        source: "manual",
-      },
-    ]);
+    expect(params).toHaveProperty("schema_version", 2);
+    expect(params).not.toHaveProperty("dealt_cards");
+    expect(params).not.toHaveProperty("discarded_cards");
   });
 
   it("withholds a granted measurement once analytics itself is withdrawn", () => {
@@ -407,9 +367,7 @@ describe("analytics grant reads", () => {
     startWithEarlierChoice(true);
     storePolicyUpdateChoice(false);
 
-    expect(localStorage.getItem(declinedMeasurementsKey)).toBe(
-      DECISION_QUALITY_MEASUREMENT,
-    );
+    expect(localStorage.getItem(declinedMeasurementsKey)).toBe(allGrants);
   });
 });
 
@@ -433,4 +391,59 @@ describe("a stale answer after consent was cleared", () => {
       ).toStrictEqual([null, null, null, null]);
     },
   );
+});
+
+describe("the training policy release", () => {
+  it("dates only the four additions to the new policy and leaves cards dormant", () => {
+    expect(PRIVACY_POLICY_VERSION > "2026-08-22").toBe(true);
+    expect(PRIVACY_POLICY_VERSION < "9999-12-31").toBe(true);
+    expect(gatedMeasurements).toStrictEqual([
+      { introducedIn: "2026-08-22", name: DECISION_QUALITY_MEASUREMENT },
+      ...additions.map((name) => ({
+        introducedIn: PRIVACY_POLICY_VERSION,
+        name,
+      })),
+      { introducedIn: "9999-12-31", name: DISCARD_CARDS_MEASUREMENT },
+    ]);
+  });
+
+  it.each([true, false])(
+    "keeps the previous quality choice on update (accept = %s)",
+    (accept) => {
+      startWithEarlierChoice(true);
+      localStorage.setItem(answeredPolicyVersionKey, "2026-08-22");
+      localStorage.setItem(
+        declinedMeasurementsKey,
+        DECISION_QUALITY_MEASUREMENT,
+      );
+
+      expect(storePolicyUpdateChoice(accept)).toStrictEqual(
+        choiceOf(true, false, { updated: accept }),
+      );
+      expect(readAnalyticsChoice().needsPolicyUpdateChoice).toBe(false);
+    },
+  );
+
+  it.each([true, false])(
+    "ignores a stale Settings grant after switching to an earlier policy (analytics = %s)",
+    (consented) => {
+      startWithEarlierChoice(consented);
+      storeAdditionsAccepted();
+
+      expect(localStorage.getItem(acceptedMeasurementsKey)).toBeNull();
+    },
+  );
+
+  it("asks an August opt-in once and withholds even stored additions until answered", () => {
+    clearAnalyticsChoice();
+    const current = storeAnalyticsChoice(true);
+    localStorage.setItem(answeredPolicyVersionKey, "2026-08-22");
+
+    expect(readAnalyticsChoice()).toStrictEqual({
+      ...choiceOf(true, true, { needsPolicyUpdateChoice: true }),
+      answeredPolicyVersion: "2026-08-22",
+    });
+    expect(storePolicyUpdateChoice(true)).toStrictEqual(current);
+    expect(readAnalyticsChoice().needsPolicyUpdateChoice).toBe(false);
+  });
 });

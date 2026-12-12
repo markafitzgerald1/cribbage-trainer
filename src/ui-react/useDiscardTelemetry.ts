@@ -321,7 +321,7 @@ export const useDiscardTelemetry = ({
         cards: captureExposureCards(currentChoice(), state, isFirstAnalysis),
         consentedSortOrder: consent.consentedSortOrder,
         decisionActiveMs:
-          state.source === "history" ? null : consent.consentedDecisionTime,
+          state.source === "interactive" ? consent.consentedDecisionTime : null,
         discardKey,
         isFirstAnalysis,
         qualityConsented,

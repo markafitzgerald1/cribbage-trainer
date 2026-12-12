@@ -169,14 +169,20 @@ export const LegacyRetryReachesMastery = {
     ).toBeVisible();
 
     const [record] = readTallyForDisplay().practice;
-    const names = window.dataLayer?.map((entry) =>
-      Array.from(entry as ArrayLike<unknown>).at(1),
+    const events = window.dataLayer?.map((entry) =>
+      Array.from(entry as ArrayLike<unknown>),
     );
+    const mastery = events?.filter(([, name]) => name === "hand_mastered");
 
     await expect(record?.masteredAt).toBeGreaterThan(0);
     await expect(record).not.toHaveProperty("firstAttemptAt");
-    await expect(names).toContain("discard_scored");
-    await expect(names).not.toContain("hand_mastered");
+    await expect(events?.map(([, name]) => name)).toContain("discard_scored");
+    await expect(mastery).toHaveLength(1);
+    await expect(mastery?.[0]?.[2]).toMatchObject({
+      attempts_to_mastery: 2,
+      practice_nonce: record?.practiceNonce,
+    });
+    await expect(mastery?.[0]?.[2]).not.toHaveProperty("seconds_to_mastery");
   },
 };
 

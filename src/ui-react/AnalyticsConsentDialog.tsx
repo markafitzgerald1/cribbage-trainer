@@ -9,6 +9,7 @@ import {
 } from "react";
 import Modal from "./Modal";
 import { PrivacyPolicy } from "./PrivacyPolicy";
+import { consentCopy } from "../ui/analyticsRelease";
 
 const FADE_DELAY_MS = 5000;
 
@@ -23,6 +24,7 @@ type AnalyticsConsentDialogProps = {
   // Required rather than defaulted: a no-op default would swallow an answer to the update and ask again on the next load.
   readonly onPolicyUpdateChoice: (accepted: boolean) => void;
   // Separate from onChange, so accepting one named measurement cannot grant another the user has not been asked about.
+  readonly onAllowAdditions: (() => void) | null;
   readonly onAllowDecisionQuality: () => void;
   // eslint-disable-next-line react/require-default-props
   readonly wasInitiallyConsented?: boolean;
@@ -107,24 +109,6 @@ const getDialogClassName = (
   return classes.analyticsConsentDialog;
 };
 
-const renderDecisionQualityOffer = (
-  privacyPolicyLink: ReactNode,
-  onAllow: () => void,
-) => (
-  <>
-    <p>
-      Discard decision-quality measurement is off. It stays off until you accept
-      the updated {privacyPolicyLink}.
-    </p>
-    <button
-      onClick={onAllow}
-      type="button"
-    >
-      Allow decision-quality measurements
-    </button>
-  </>
-);
-
 const renderPolicyUpdate = (
   privacyPolicyLink: ReactNode,
   actions: {
@@ -136,9 +120,7 @@ const renderPolicyUpdate = (
     <h2>Analytics Consent Update</h2>
     {/* Kept to roughly the first-run message's length: both land in the same height-tight side-by-side grid cell, where the extra lines push these buttons off a phone-landscape screen. */}
     <p>
-      Our {privacyPolicyLink} now also covers card-free discard quality: dealer
-      or pone, the expected points the discard gave up, and whether it was the
-      top choice. No card is ever sent, and declining leaves analytics as it is.
+      {consentCopy.update} {privacyPolicyLink}
     </p>
     <button
       onClick={actions.handlePolicyAccept}
@@ -159,6 +141,7 @@ export function AnalyticsConsentDialog({
   consent = null,
   decisionQualityConsented = false,
   isPolicyUpdate = false,
+  onAllowAdditions,
   onAllowDecisionQuality,
   onChange,
   onPolicyUpdateChoice,
@@ -288,15 +271,27 @@ export function AnalyticsConsentDialog({
         <>
           <h2>Analytics Settings</h2>
           <p>
-            Analytics is currently {consent ? "enabled" : "disabled"}. You can
-            change that choice at any time.
+            Analytics is currently {consent ? "enabled" : "disabled"}.{" "}
+            {!consent && consentCopy.enable}{" "}
+            {consent && onAllowAdditions ? consentCopy.additions : null}{" "}
+            {PrivacyPolicyLink}
           </p>
-          {consent === true &&
-            !decisionQualityConsented &&
-            renderDecisionQualityOffer(
-              PrivacyPolicyLink,
-              onAllowDecisionQuality,
-            )}
+          {consent && onAllowAdditions ? (
+            <button
+              onClick={onAllowAdditions}
+              type="button"
+            >
+              Allow these additions
+            </button>
+          ) : null}
+          {consent && !decisionQualityConsented ? (
+            <button
+              onClick={onAllowDecisionQuality}
+              type="button"
+            >
+              Allow decision-quality measurements
+            </button>
+          ) : null}
           {consent ? (
             <button
               onClick={handleDecline}
@@ -338,8 +333,7 @@ export function AnalyticsConsentDialog({
       case false:
         return (
           <>
-            Analytics is disabled. Nothing is sent to Google Analytics. You can
-            find more information in our {PrivacyPolicyLink}.
+            {consentCopy.disabled} {PrivacyPolicyLink}
           </>
         );
       case null:
@@ -348,9 +342,7 @@ export function AnalyticsConsentDialog({
           <>
             <h2>Analytics Consent</h2>
             <p>
-              Google Analytics remains off unless you accept. Accepting permits
-              analytics cookies and card-free interaction measurements that help
-              us improve the site. See our {PrivacyPolicyLink} for more details.
+              {consentCopy.firstVisit} {PrivacyPolicyLink}
             </p>
             <button
               onClick={handleAccept}

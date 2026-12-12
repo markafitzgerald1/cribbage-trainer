@@ -1,4 +1,6 @@
 import * as classes from "./PrivacyPolicy.module.css";
+import { PRIVACY_POLICY_VERSION } from "../ui/privacyPolicyVersion";
+import { analyticsCopy } from "../ui/analyticsRelease";
 import { forwardRef } from "react";
 
 export const PrivacyPolicy = forwardRef<HTMLDivElement>((_, ref) => (
@@ -7,7 +9,7 @@ export const PrivacyPolicy = forwardRef<HTMLDivElement>((_, ref) => (
     ref={ref}
   >
     <h1>Privacy Policy for Cribbage Trainer</h1>
-    <p>Effective date: August 22, 2026</p>
+    <p>Effective date: {PRIVACY_POLICY_VERSION}</p>
 
     <h2>Who is responsible</h2>
     <p>
@@ -24,12 +26,7 @@ export const PrivacyPolicy = forwardRef<HTMLDivElement>((_, ref) => (
     </p>
 
     <h2>Analytics is optional</h2>
-    <p>
-      Cribbage Trainer does not load Google Analytics, set or read Google
-      Analytics cookies, or send information to Google Analytics unless you
-      select Accept. Declining analytics or leaving the choice unanswered does
-      not affect your ability to use the trainer.
-    </p>
+    <p>{analyticsCopy.choice}</p>
     <p>
       If you accept, Google Analytics uses analytics cookies and receives the
       card-free measurements described below. Advertising storage, advertising
@@ -41,8 +38,8 @@ export const PrivacyPolicy = forwardRef<HTMLDivElement>((_, ref) => (
     <ul>
       <li>
         The site origin and path, without URL query parameters or fragments, and
-        the referring site’s origin. This prevents hands, discards, roles,
-        seeds, and analysis settings stored in the URL from being sent.
+        the referring site’s origin. We leave game details out of these page
+        addresses. We report some choices separately as described below.
       </li>
       <li>
         The page title, timestamp, browser, operating system, device type,
@@ -53,24 +50,14 @@ export const PrivacyPolicy = forwardRef<HTMLDivElement>((_, ref) => (
         necessarily receives the IP address during transmission but states that
         Google Analytics does not log or store it.
       </li>
-      <li>
-        Card-free trainer interactions, including when a hand begins, cards are
-        selected or unselected, analysis is shown or hidden, and the Deal button
-        is used.
-      </li>
-      <li>
-        A random identifier for one dealt hand, counts, sequence indices, and
-        low-cardinality sources such as interactive, deep link, or history.
-      </li>
-      <li>
-        For each completed discard, and only if your analytics choice was made
-        under this version of the policy: whether the hand was played as dealer
-        or pone, how many expected points the discard gave up against the
-        best-scoring option, whether the choice was the top-ranked one, and a
-        version number for this list of measurements. These are derived from the
-        trainer’s own analysis of your hand. The hand itself is not sent, and
-        the figures cannot be used to reconstruct it.
-      </li>
+      <li>{analyticsCopy.interactions}</li>
+      <li>{analyticsCopy.quality}</li>
+    </ul>
+    <p>{analyticsCopy.scope}</p>
+    <ul>
+      {analyticsCopy.measurements.map((measurement) => (
+        <li key={measurement}>{measurement}</li>
+      ))}
     </ul>
     <p>
       Cribbage Trainer does not send card identities, hand contents, discard
@@ -131,14 +118,10 @@ export const PrivacyPolicy = forwardRef<HTMLDivElement>((_, ref) => (
       update requires a new choice.
     </p>
 
+    <p>{analyticsCopy.storage}</p>
+
     <h2>Changing or withdrawing your choice</h2>
-    <p>
-      Use the always-available Analytics Settings link in the trainer to enable
-      or disable analytics. Disabling analytics removes the Google Analytics
-      cookies visible to Cribbage Trainer and reloads the page without loading
-      Google Analytics. It does not retroactively delete information already
-      received by Google Analytics.
-    </p>
+    <p>{analyticsCopy.withdrawal}</p>
     <p>
       You may also block analytics with browser privacy settings or extensions.
       You can use the{" "}
@@ -172,21 +155,15 @@ export const PrivacyPolicy = forwardRef<HTMLDivElement>((_, ref) => (
     </p>
 
     <h2>Changes to this policy</h2>
+    <p>We describe material changes here.</p>
     <p>
-      Material changes will be described here and, when appropriate, will
-      require a new analytics choice before further analytics collection. A
-      change that widens what is collected asks only about the addition: what
-      you already chose keeps its own value, and the added measurement stays off
-      until you accept it.
+      {PRIVACY_POLICY_VERSION} &mdash; {analyticsCopy.changes}
     </p>
+    <p>{analyticsCopy.updateChoice}</p>
     <p>
-      The August 22, 2026 update added the card-free discard decision-quality
-      measurements listed above, so that aggregate skill statistics can be
-      reported back to players later. It is asked for separately: analytics
-      accepted under the July 23, 2026 policy continues unchanged whether you
-      accept or decline, and declining sends none of the new measurements.
-      Analytics Settings shows the current state and can turn the new
-      measurement on later.
+      The August 22, 2026 update added discard quality measurements to help
+      report aggregate skill statistics. You can still allow these separately in
+      Analytics Settings.
     </p>
     <p>
       The August 21, 2026 update disclosed that analytics events are also copied

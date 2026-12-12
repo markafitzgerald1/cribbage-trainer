@@ -790,9 +790,10 @@ GROUP BY schema_version
 ORDER BY schema_version;
 ```
 
-Success is schema version `1`, a nonzero eligible count after eligible traffic
-exists, equal optimal and zero-loss counts, and no missing expected fields in a
-raw-row inspection. The population filter is exactly:
+Expect schema version `1` from older builds and `2` from the #869 release.
+Check for a nonzero eligible count after eligible traffic exists, equal optimal
+and zero-loss counts, and no missing required fields in a raw-row inspection.
+The population filter is exactly:
 
 ```sql
 is_first_analysis = TRUE
@@ -833,6 +834,54 @@ awk '/^### 9\./,/^### 10\./' \
   skills/analytics-telemetry/references/bigquery-export.md |
   grep -oE "param\.key = '[a-z_]+'" | grep -oE "'[a-z_]+'" | tr -d "'" | sort -u
 ```
+
+**Verify the #869 additions on one daily table.** Compare the results with
+known consented activity on that date. Check both numeric slots even for
+times and counts. The version alone says nothing about optional grants.
+A missing field is different from a recorded zero. The query reports only
+observed keys, so check for absent events too.
+
+```sql
+SELECT
+  event_name,
+  param.key,
+  COUNT(*) AS occurrences,
+  COUNT(param.value.string_value) AS strings,
+  COUNTIF(SAFE_CAST(param.value.string_value AS BOOL) IS NOT NULL) AS flags,
+  COUNT(COALESCE(
+    param.value.double_value,
+    CAST(param.value.int_value AS FLOAT64)
+  )) AS numbers,
+  COUNTIF(COALESCE(
+    param.value.double_value,
+    CAST(param.value.int_value AS FLOAT64)
+  ) = 0) AS zeros
+FROM `PROJECT_ID.analytics_PROPERTY_ID.events_YYYYMMDD`
+CROSS JOIN UNNEST(event_params) AS param
+WHERE event_name IN (
+  'discard_scored', 'hand_started', 'analysis_sorted', 'feature_opened',
+  'load_failed', 'tally_shown', 'trend_opened', 'mistake_queue_opened',
+  'drill_started', 'practice_hand_requested', 'drill_attempt_scored',
+  'hand_mastered'
+)
+AND param.key IN (
+  'schema_version', 'sort_order', 'opposite_role_expected_points_loss',
+  'decision_active_ms', 'analysis_sort', 'analysis_order', 'deal_nonce',
+  'is_installed', 'hand_start_source', 'source', 'target', 'feature',
+  'decisions', 'skipped_hands', 'crib_role_filter', 'queue_size',
+  'mastered_count', 'hand_attempt_index', 'practice_nonce', 'outcome',
+  'consecutive_successes', 'expected_points_loss', 'is_optimal',
+  'attempts_to_mastery', 'seconds_to_mastery', 'initial_expected_points_loss',
+  'total_wrong_loss', 'dealt_cards', 'discarded_cards'
+)
+GROUP BY event_name, param.key
+ORDER BY event_name, param.key;
+```
+
+Neither card key should appear. Compare practice events with the actions
+taken. A chart request, a load failure and first mastery need their own
+triggers. Elapsed seconds can be absent when the first attempt is unknown.
+Keep both `practice_nonce` and `deal_nonce` out of GA4 custom definitions.
 
 ### 10. Create a daily canary and alert on its absence
 

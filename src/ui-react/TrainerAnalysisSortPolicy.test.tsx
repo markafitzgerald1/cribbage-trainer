@@ -6,6 +6,7 @@ import {
   DISCARD_SORT_ORDER_MEASUREMENT,
   acceptedMeasurementsKey,
   analyticsConsentKey,
+  answeredPolicyVersionKey,
   storeMeasurementAccepted,
 } from "../ui/analyticsConsent";
 import {
@@ -28,29 +29,24 @@ import {
   tapHand,
   writeInSameOriginFrame,
 } from "./Trainer.test.common";
-import { describe, expect, it, jest } from "@jest/globals";
+import { describe, expect, it } from "@jest/globals";
 import { screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 
-// Stand in for the batch release while exercising the real consent stores and sender.
-jest.mock<typeof import("../ui/privacyPolicyVersion")>(
-  "../ui/privacyPolicyVersion",
-  () => ({ PRIVACY_POLICY_VERSION: "9999-12-31" }),
-);
 /* jscpd:ignore-end */
 
 const completeLink =
   "?hand=AD,10C,5D,9H,KC,AS&role=dealer&discard=AD,AS&analysis-sort=hand&analysis-order=ascending";
 
-const renderAtPlannedPolicy = (answer: () => unknown) => {
+const renderWithPolicy = (answer: () => unknown) => {
   prepareTelemetry(answer);
   window.history.replaceState(null, "", completeLink);
   return { user: userEvent.setup(), view: renderCurrentTrainerWithTelemetry() };
 };
 
-describe("analysis sort telemetry at the planned policy version", () => {
+describe("analysis sort telemetry under the updated policy", () => {
   it("sends the resulting column and direction once per tap and stays silent on restore", async () => {
-    const { user } = renderAtPlannedPolicy(answerUpdate(true));
+    const { user } = renderWithPolicy(answerUpdate(true));
 
     expect(sortHeader(/^Hand:/u)).toHaveAttribute("aria-sort", "ascending");
     expect(sortPayloads()).toStrictEqual([]);
@@ -92,7 +88,7 @@ describe("analysis sort telemetry at the planned policy version", () => {
   });
 
   it("attributes a sort to the hand it was tapped on", async () => {
-    const { user, view } = renderAtPlannedPolicy(acceptFullPolicy);
+    const { user, view } = renderWithPolicy(acceptFullPolicy);
     await clickDeal(user);
     completeDiscard(view);
     await screen.findByRole("table", {}, { timeout: 8000 });
@@ -104,7 +100,7 @@ describe("analysis sort telemetry at the planned policy version", () => {
   });
 
   it("restores the sort on reload and measures only the next tap", async () => {
-    const { user, view } = renderAtPlannedPolicy(answerUpdate(true));
+    const { user, view } = renderWithPolicy(answerUpdate(true));
     await tapHand(user);
 
     view.unmount();
@@ -125,6 +121,11 @@ describe("analysis sort telemetry at the planned policy version", () => {
   it.each([
     { grant: "analytics", key: analyticsConsentKey, value: "false" },
     {
+      grant: "the current policy answer",
+      key: answeredPolicyVersionKey,
+      value: "2026-08-22",
+    },
+    {
       grant: "analysis sort",
       key: acceptedMeasurementsKey,
       value: DECISION_QUALITY_MEASUREMENT,
@@ -132,7 +133,7 @@ describe("analysis sort telemetry at the planned policy version", () => {
   ])(
     "keeps sorting without queuing events when another tab withdraws $grant",
     async ({ key, value }) => {
-      const { user } = renderAtPlannedPolicy(answerUpdate(true));
+      const { user } = renderWithPolicy(answerUpdate(true));
       await tapHand(user);
 
       expect(sortPayloads()).toHaveLength(1);
@@ -144,7 +145,7 @@ describe("analysis sort telemetry at the planned policy version", () => {
   );
 
   it("does not use another tab's grant before this document receives consent", async () => {
-    const { user } = renderAtPlannedPolicy(answerUpdate(false));
+    const { user } = renderWithPolicy(answerUpdate(false));
     await writeInSameOriginFrame(
       acceptedMeasurementsKey,
       [DECISION_QUALITY_MEASUREMENT, ANALYSIS_SORT_MEASUREMENT].join(","),
@@ -154,13 +155,13 @@ describe("analysis sort telemetry at the planned policy version", () => {
   });
 
   it("still sorts and reports decision quality after the addition is declined", async () => {
-    const { user } = renderAtPlannedPolicy(answerUpdate(false));
+    const { user } = renderWithPolicy(answerUpdate(false));
     const [direction, events] = await tapCrib(user);
 
     expect({ direction, events, scored: lastScore() }).toMatchObject({
       direction: "descending",
       events: 0,
-      scored: { schema_version: 1 },
+      scored: { schema_version: 2 },
     });
   });
 
@@ -170,7 +171,7 @@ describe("analysis sort telemetry at the planned policy version", () => {
   ])(
     "checks the independent analysis sort grant when only $measurement is added",
     async ({ measurement, sentCount }) => {
-      const { user } = renderAtPlannedPolicy(() => {
+      const { user } = renderWithPolicy(() => {
         answerUpdate(false)();
         storeMeasurementAccepted(measurement);
       });
@@ -183,7 +184,7 @@ describe("analysis sort telemetry at the planned policy version", () => {
   );
 
   it("uses the live sort grant without replaying taps or requiring a quality grant", async () => {
-    const { user } = renderAtPlannedPolicy(() => {
+    const { user } = renderWithPolicy(() => {
       startWithDecisionQuality();
       localStorage.removeItem(acceptedMeasurementsKey);
     });

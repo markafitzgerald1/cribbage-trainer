@@ -17,12 +17,15 @@ const createMockOnChange = () => jest.fn();
 const createDialog = (
   consent: boolean | null,
   onChange: ReturnType<typeof createMockOnChange>,
+  update?: ReturnType<typeof createMockOnChange>,
 ) => (
   <AnalyticsConsentDialog
     consent={consent}
+    isPolicyUpdate={Boolean(update)}
+    onAllowAdditions={null}
     onAllowDecisionQuality={jest.fn()}
     onChange={onChange}
-    onPolicyUpdateChoice={jest.fn()}
+    onPolicyUpdateChoice={update ?? jest.fn()}
   />
 );
 
@@ -90,6 +93,7 @@ describe("analytics consent dialog", () => {
     expect(
       render(
         <AnalyticsConsentDialog
+          onAllowAdditions={null}
           onAllowDecisionQuality={jest.fn()}
           onChange={jest.fn()}
           onPolicyUpdateChoice={jest.fn()}
@@ -111,7 +115,7 @@ describe("analytics consent dialog", () => {
   );
 
   it.each<[boolean | null, string]>([
-    [null, "Google Analytics remains off unless you accept"],
+    [null, "Google Analytics stays off unless you accept"],
   ])(
     "shows the correct message when consent is %s",
     (consent: boolean | null, expectedMessage: string) => {
@@ -337,15 +341,7 @@ describe("analytics consent dialog fade-out behavior", () => {
   const renderPolicyUpdate = () => {
     const onChange = createMockOnChange();
     const onPolicyUpdateChoice = jest.fn();
-    const rendered = render(
-      <AnalyticsConsentDialog
-        consent
-        isPolicyUpdate
-        onAllowDecisionQuality={jest.fn()}
-        onChange={onChange}
-        onPolicyUpdateChoice={onPolicyUpdateChoice}
-      />,
-    );
+    const rendered = render(createDialog(true, onChange, onPolicyUpdateChoice));
     return { onChange, onPolicyUpdateChoice, rendered };
   };
 
@@ -355,7 +351,9 @@ describe("analytics consent dialog fade-out behavior", () => {
 
     expect(rendered.getByText("Analytics Consent Update")).toBeTruthy();
     expect(
-      rendered.getByText("expected points", { exact: false }),
+      rendered.getByText("Declining keeps your earlier choices", {
+        exact: false,
+      }),
     ).toBeTruthy();
   });
 
@@ -385,6 +383,7 @@ describe("analytics consent dialog fade-out behavior", () => {
       <AnalyticsConsentDialog
         consent
         decisionQualityConsented={decisionQualityConsented}
+        onAllowAdditions={null}
         onAllowDecisionQuality={onAllowDecisionQuality}
         onChange={onChange}
         onPolicyUpdateChoice={jest.fn()}

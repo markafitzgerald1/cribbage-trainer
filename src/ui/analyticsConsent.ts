@@ -1,3 +1,4 @@
+import { ANALYTICS_RELEASE_DATE } from "./analyticsRelease";
 import { PRIVACY_POLICY_VERSION } from "./privacyPolicyVersion";
 
 export { PRIVACY_POLICY_VERSION };
@@ -17,12 +18,15 @@ export const TRAINING_MEASUREMENT = "training";
  * next additive update would revoke a measurement accepted earlier, or grant
  * one declined earlier, depending on which way the comparison ran.
  */
-const gatedMeasurements = [
+export const gatedMeasurements = [
   { introducedIn: "2026-08-22", name: DECISION_QUALITY_MEASUREMENT },
-  { introducedIn: "9999-12-31", name: DISCARD_SORT_ORDER_MEASUREMENT },
-  { introducedIn: "9999-12-31", name: DECISION_TIME_MEASUREMENT },
-  { introducedIn: "9999-12-31", name: ANALYSIS_SORT_MEASUREMENT },
-  { introducedIn: "9999-12-31", name: TRAINING_MEASUREMENT },
+  {
+    introducedIn: ANALYTICS_RELEASE_DATE,
+    name: DISCARD_SORT_ORDER_MEASUREMENT,
+  },
+  { introducedIn: ANALYTICS_RELEASE_DATE, name: DECISION_TIME_MEASUREMENT },
+  { introducedIn: ANALYTICS_RELEASE_DATE, name: ANALYSIS_SORT_MEASUREMENT },
+  { introducedIn: ANALYTICS_RELEASE_DATE, name: TRAINING_MEASUREMENT },
   { introducedIn: "9999-12-31", name: DISCARD_CARDS_MEASUREMENT },
 ] as const;
 
@@ -47,7 +51,6 @@ export interface AnalyticsChoice {
   readonly analysisSortConsented: boolean;
   // Consent to analytics itself, which every event from #250 follows.
   readonly consented: boolean | null;
-  // Consent to the decision-quality collection this policy version adds.
   readonly decisionQualityConsented: boolean;
   readonly decisionTimeConsented: boolean;
   readonly discardCardsConsented: boolean;
@@ -124,19 +127,22 @@ const addedSince = (answeredVersion: string) =>
     .filter(({ introducedIn }) => introducedIn > answeredVersion)
     .map(({ name }): string => name);
 
-const readAnsweredVersion = () =>
-  localStorage.getItem(answeredPolicyVersionKey) ?? "";
+const readAnsweredVersion = () => {
+  const version = localStorage.getItem(answeredPolicyVersionKey) ?? "";
+  // A preview shares production storage, but its placeholder sorts after the real release.
+  return version >= "9999-12-30" && version > PRIVACY_POLICY_VERSION
+    ? "2026-08-22"
+    : version;
+};
 
-// An older build that answered last may have turned analytics off and on, so a separate opt-in waits for an answer at least as new as itself.
+// An older build can leave newer grants in storage without an answer to their disclosure.
 const readGrantedMeasurements = (consented: boolean | null) => {
   if (consented !== true) {
     return [];
   }
   const unanswered = addedSince(readAnsweredVersion());
   return readMeasurements(acceptedMeasurementsKey).filter(
-    (name) =>
-      disclosedMeasurementNames.has(name) &&
-      !(separateOptIns.has(name) && unanswered.includes(name)),
+    (name) => disclosedMeasurementNames.has(name) && !unanswered.includes(name),
   );
 };
 
@@ -165,9 +171,7 @@ export const readAnalyticsChoice = (): AnalyticsChoice => {
   const accepted = readGrantedMeasurements(consented);
   // Read only for an accepted browser, so no other answer depends on this key.
   const answeredPolicyVersion =
-    consented === true
-      ? (localStorage.getItem(answeredPolicyVersionKey) ?? "")
-      : PRIVACY_POLICY_VERSION;
+    consented === true ? readAnsweredVersion() : PRIVACY_POLICY_VERSION;
   const needsPolicyUpdateChoice =
     answeredPolicyVersion !== PRIVACY_POLICY_VERSION;
   return {
@@ -263,9 +267,7 @@ export const storePolicyUpdateChoice = (
     return readAnalyticsChoice();
   }
   const previouslyAnswered =
-    shown?.answeredPolicyVersion ??
-    localStorage.getItem(answeredPolicyVersionKey) ??
-    "";
+    shown?.answeredPolicyVersion ?? readAnsweredVersion();
   /*
    * The caller passes the choice its prompt was raised from, because another tab
    * may have answered since, and this Decline would then cover nothing. It is
@@ -277,7 +279,6 @@ export const storePolicyUpdateChoice = (
    */
   const unanswered = addedSince(previouslyAnswered);
   forgetSeparateOptInsExcept(readGrantedMeasurements(consented));
-  localStorage.setItem(answeredPolicyVersionKey, PRIVACY_POLICY_VERSION);
   const added = unanswered.filter((name) => !separateOptIns.has(name));
   // An Accept never overturns a decline, nor grants anything while analytics is off.
   const declined = readMeasurements(declinedMeasurementsKey);
@@ -287,6 +288,19 @@ export const storePolicyUpdateChoice = (
       : [],
     accepted ? [] : added,
   );
+  // Publishing the date first would revive preview grants if saving Decline then failed.
+  localStorage.setItem(answeredPolicyVersionKey, PRIVACY_POLICY_VERSION);
+  return readAnalyticsChoice();
+};
+
+export const storeAdditionsAccepted = (): AnalyticsChoice => {
+  const choice = readAnalyticsChoice();
+  if (choice.consented === true && !choice.needsPolicyUpdateChoice) {
+    const additions = disclosedMeasurements
+      .filter(({ introducedIn }) => introducedIn === ANALYTICS_RELEASE_DATE)
+      .map(({ name }) => name);
+    recordMeasurementChoices(additions, []);
+  }
   return readAnalyticsChoice();
 };
 
