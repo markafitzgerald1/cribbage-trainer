@@ -27,6 +27,7 @@ import type { DealtCard } from "../game/DealtCard";
 import { DiscardTallyView } from "./DiscardTallyView";
 import { EnterCardsDialog } from "./EnterCardsDialog";
 import { InteractiveHand } from "./InteractiveHand";
+import { LiveRegions } from "./LiveRegions";
 import type { ScoredKeepDiscardSortKey } from "../analysis/compareByExpectedScoreDescending";
 import { ScoredPossibleKeepDiscards } from "./ScoredPossibleKeepDiscards";
 import { SortOrder } from "../ui/SortOrder";
@@ -301,8 +302,7 @@ export function Trainer({
   });
   const { endDrillForNavigation, showRestoredHandNotice } =
     usePracticeNavigation(dealtCards, drill.isActive, drill.clearDrill);
-  const { handleStatusChange, isAnalysisVisible, liveRegionStatus } =
-    useDiscardLiveRegion(dealtCards, drill.isActive, drill.phase);
+  const live = useDiscardLiveRegion(dealtCards, drill.isActive, drill.phase);
 
   useEffect(() => {
     const url = serializeUrlAnalysisState(window.location.search, {
@@ -421,14 +421,10 @@ export function Trainer({
           Sharpen your cribbage discards with expected-score analysis.
         </p>
       </header>
-      <div
-        aria-atomic="true"
-        aria-live="polite"
-        className={classes.visuallyHidden}
-        role="status"
-      >
-        {liveRegionStatus}
-      </div>
+      <LiveRegions
+        alertText={live.liveRegionAlert}
+        statusText={live.liveRegionStatus}
+      />
       <div
         className={`${classes.dynamicUi} ${hasTallyToShow(tallySummary) ? classes.withTally : ""}`}
       >
@@ -469,7 +465,7 @@ export function Trainer({
           show={enterCardsDialog.show}
           sortOrder={sortOrder}
         />
-        {isAnalysisVisible ? (
+        {live.isAnalysisVisible ? (
           <ScoredPossibleKeepDiscards
             analysisOrder={analysisOrder}
             cribRole={cribRole}
@@ -481,8 +477,9 @@ export function Trainer({
             }
             isPracticeDrill={drill.isActive}
             onAnalysisRendered={drill.handleAnalysisRendered}
+            onFailureChange={live.handleFailureChange}
             onScoreSortKeyChange={changeScoreSortKey}
-            onStatusChange={handleStatusChange}
+            onStatusChange={live.handleStatusChange}
             scoreSortKey={scoreSortKey}
             sortOrder={sortOrder}
           />
