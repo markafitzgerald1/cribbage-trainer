@@ -1,5 +1,6 @@
 export const spellcheckSkipWords = [
   "rng",
+  "subtree",
   "precut",
   "amd64",
   "antialiasing",

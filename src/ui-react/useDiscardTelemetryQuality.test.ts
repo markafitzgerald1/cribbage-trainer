@@ -10,9 +10,10 @@ import {
   replaceHandWith,
   scoredEvents,
   scoredParams,
+  storeConsent,
   toggleTo,
 } from "./useDiscardTelemetry.test.common";
-import { describe, expect, it } from "@jest/globals";
+import { describe, expect, it, jest } from "@jest/globals";
 /* jscpd:ignore-end */
 
 const scoredConsents = (scene: Scene) =>
@@ -29,12 +30,15 @@ const lastScore = (scene: Scene) => scoredEvents(scene).at(-1);
 
 const FIRST_INTERACTIVE_SCORE = scoredParams(1, true, "interactive");
 
+const UNANSWERED_UPDATE = { consented: true, decisionQualityConsented: false };
+
 describe("useDiscardTelemetry decision quality", () => {
   it("scores the discard the exposure that revealed it belongs to", () => {
     expectTelemetryScene({}, (scene) => {
       scoreFirstDiscard(scene);
 
       expect(scoredEvents(scene)).toStrictEqual([FIRST_INTERACTIVE_SCORE]);
+      expect(scoredConsents(scene)).toStrictEqual([true]);
     });
   });
 
@@ -83,19 +87,27 @@ describe("useDiscardTelemetry decision quality", () => {
   });
 
   // Analytics consent given under an earlier policy keeps its own events flowing while the collection that policy never described stays off the wire.
-  it("withholds the score while only the policy update is unanswered", () => {
-    expectTelemetryScene(
-      { consented: true, decisionQualityConsented: false },
-      (scene) => {
+  it.each([
+    { beforeScoring: jest.fn(), name: "is unanswered" },
+    // Another tab can grant what this document has not been told about yet.
+    {
+      beforeScoring: () => storeConsent(true),
+      name: "was accepted only in another tab",
+    },
+  ])(
+    "withholds the score while the policy update $name",
+    ({ beforeScoring }) => {
+      expectTelemetryScene(UNANSWERED_UPDATE, (scene) => {
+        beforeScoring();
         scoreFirstDiscard(scene);
 
         expect(scoredConsents(scene)).toStrictEqual([false]);
         expect(
           scene.trackEvent.mock.calls.map(([choice]) => choice.consented),
         ).toContain(true);
-      },
-    );
-  });
+      });
+    },
+  );
 
   /*
    * A typed-in hand reaches its first discard looking exactly like a dealt
