@@ -14,11 +14,11 @@ RUN npm clean-install
 COPY __mocks__/ ./__mocks__/
 COPY babel.config.json jest.config.json styles.d.ts tsconfig.json vite.config.mjs ./
 COPY src/ ./src/
+COPY .storybook/ ./.storybook/
 COPY scripts/artifactJson.mjs scripts/expectedTableIdentity.mjs scripts/uncertaintySidecar.mjs scripts/tableIdentityBabel.mjs scripts/tableIdentityCacheKey.mjs scripts/tableIdentityJest.mjs scripts/tableIdentityJest.test.mjs ./scripts/
 
 RUN npm test
 
-COPY .storybook/ ./.storybook/
 # Running `build` prior to `lint` as some TypeScript ESLint issues are only
 # found by ESLint when a `dist/` directory containing build output exists for
 # some unknown reason.
