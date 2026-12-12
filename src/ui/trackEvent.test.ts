@@ -15,6 +15,7 @@ jest.mock<typeof import("./privacyPolicyVersion")>(
 const consentingChoice = {
   consented: true,
   decisionQualityConsented: true,
+  decisionTimeConsented: false,
   discardSortOrderConsented: true,
   needsPolicyUpdateChoice: false,
 };
@@ -166,6 +167,27 @@ describe("trackEvent", () => {
       },
     ]);
   });
+
+  it.each([
+    { decisionTimeConsented: false, expected: {} },
+    { decisionTimeConsented: true, expected: { decision_active_ms: 0 } },
+  ])(
+    "checks timing consent at send time ($decisionTimeConsented)",
+    ({ decisionTimeConsented, expected }) => {
+      const dataLayer = setupDataLayer();
+      trackEvent(
+        { ...storeAnalyticsChoice(true), decisionTimeConsented },
+        "discard_scored",
+        { ...discardScore, decisionActiveMs: 0 },
+      );
+
+      expect(sentParams(dataLayer)).toHaveProperty("schema_version", 1);
+      expect(Object.hasOwn(sentParams(dataLayer), "decision_active_ms")).toBe(
+        decisionTimeConsented,
+      );
+      expect(sentParams(dataLayer)).toMatchObject(expected);
+    },
+  );
 
   it("withholds the sort field when its grant is absent at send time", () => {
     const dataLayer = setupDataLayer();

@@ -4,7 +4,6 @@ import {
   type HandReplacementCause,
   type HistoryHandScope,
   type RestoredCompletion,
-  restoreConsentedSortOrder,
   useDiscardTelemetry,
 } from "./useDiscardTelemetry";
 import {
@@ -154,7 +153,7 @@ export const useAnalysisReporting = (
         setTimedHandId(null);
       }
       setDecisionActiveMs(elapsed);
-      reportToggleToTelemetry(cards, kept);
+      reportToggleToTelemetry(cards, kept, elapsed);
     },
     [reportToggleToTelemetry, stopDecisionTime],
   );
@@ -191,11 +190,7 @@ export const useAnalysisReporting = (
       setDecisionActiveMs(
         discardIsComplete(cards) ? entry.decisionActiveMs : null,
       );
-      reportHistoryNavigationToTelemetry(
-        cards,
-        entry.handScope,
-        restoreConsentedSortOrder(entry),
-      );
+      reportHistoryNavigationToTelemetry(cards, entry.handScope, entry);
       const { handId } = currentHandScope();
       reportHandRestored(cards, {
         completionSortOrder: entry.completionSortOrder,

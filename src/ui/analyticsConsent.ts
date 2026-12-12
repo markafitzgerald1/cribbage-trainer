@@ -3,6 +3,7 @@ import { PRIVACY_POLICY_VERSION } from "./privacyPolicyVersion";
 export { PRIVACY_POLICY_VERSION };
 
 export const DECISION_QUALITY_MEASUREMENT = "decisionQuality";
+export const DECISION_TIME_MEASUREMENT = "decisionTime";
 export const DISCARD_SORT_ORDER_MEASUREMENT = "discardSortOrder";
 
 /*
@@ -16,6 +17,7 @@ export const DISCARD_SORT_ORDER_MEASUREMENT = "discardSortOrder";
 const gatedMeasurements = [
   { introducedIn: "2026-08-22", name: DECISION_QUALITY_MEASUREMENT },
   { introducedIn: "9999-12-31", name: DISCARD_SORT_ORDER_MEASUREMENT },
+  { introducedIn: "9999-12-31", name: DECISION_TIME_MEASUREMENT },
 ] as const;
 
 const disclosedMeasurements = gatedMeasurements.filter(
@@ -37,6 +39,7 @@ export interface AnalyticsChoice {
   readonly consented: boolean | null;
   // Consent to the decision-quality collection this policy version adds.
   readonly decisionQualityConsented: boolean;
+  readonly decisionTimeConsented: boolean;
   readonly discardSortOrderConsented: boolean;
   /*
    * True only when analytics is on under an answer given to an earlier
@@ -47,6 +50,8 @@ export interface AnalyticsChoice {
    * an Accept here would silently turn analytics itself back on.
    */
   readonly needsPolicyUpdateChoice: boolean;
+  // The version this tab's prompt was raised against. Present only while the prompt is owed.
+  readonly answeredPolicyVersion?: string;
 }
 
 const isStorageBlocked = () => {
@@ -112,24 +117,47 @@ const readGrantedMeasurements = (consented: boolean | null) =>
 export const readAnalyticsChoice = (): AnalyticsChoice => {
   const consented = readConsent();
   const accepted = readGrantedMeasurements(consented);
+  // Read only for an accepted browser, so no other answer depends on this key.
+  const answeredPolicyVersion =
+    consented === true
+      ? (localStorage.getItem(answeredPolicyVersionKey) ?? "")
+      : PRIVACY_POLICY_VERSION;
+  const needsPolicyUpdateChoice =
+    answeredPolicyVersion !== PRIVACY_POLICY_VERSION;
   return {
+    ...(needsPolicyUpdateChoice ? { answeredPolicyVersion } : {}),
     consented,
     decisionQualityConsented: accepted.includes(DECISION_QUALITY_MEASUREMENT),
+    decisionTimeConsented: accepted.includes(DECISION_TIME_MEASUREMENT),
     discardSortOrderConsented: accepted.includes(
       DISCARD_SORT_ORDER_MEASUREMENT,
     ),
-    needsPolicyUpdateChoice:
-      consented === true &&
-      localStorage.getItem(answeredPolicyVersionKey) !== PRIVACY_POLICY_VERSION,
+    needsPolicyUpdateChoice,
   };
 };
 
 // Another same-origin document can withdraw the grant while this document is open.
+const isCurrentlyGranted = (measurement: string) => {
+  try {
+    return readGrantedMeasurements(
+      localStorage.getItem(analyticsConsentKey) === "true",
+    ).includes(measurement);
+  } catch {
+    // A grant that cannot be read counts as withheld, so telemetry never interrupts the trainer.
+    return false;
+  }
+};
+
 export const hasCurrentDiscardSortOrderConsent = (choice: AnalyticsChoice) =>
   choice.discardSortOrderConsented &&
-  readGrantedMeasurements(
-    localStorage.getItem(analyticsConsentKey) === "true",
-  ).includes(DISCARD_SORT_ORDER_MEASUREMENT);
+  isCurrentlyGranted(DISCARD_SORT_ORDER_MEASUREMENT);
+
+export const hasCurrentDecisionTimeConsent = (choice: AnalyticsChoice) =>
+  choice.decisionTimeConsented && isCurrentlyGranted(DECISION_TIME_MEASUREMENT);
+
+export const isQualityGranted = (choice: AnalyticsChoice) =>
+  choice.decisionQualityConsented &&
+  isCurrentlyGranted(DECISION_QUALITY_MEASUREMENT);
 
 export const storeAnalyticsChoice = (consented: boolean): AnalyticsChoice => {
   // Only a grant is skipped: a withdrawal that cannot be saved has to throw rather than look saved.
@@ -159,22 +187,40 @@ export const storeAnalyticsChoice = (consented: boolean): AnalyticsChoice => {
  * else: analytics consent given under an earlier one keeps its own value, and
  * so does every measurement disclosed by an earlier policy.
  */
-export const storePolicyUpdateChoice = (accepted: boolean): AnalyticsChoice => {
+export const storePolicyUpdateChoice = (
+  accepted: boolean,
+  shown?: AnalyticsChoice,
+): AnalyticsChoice => {
+  // Another tab may have cleared consent or turned analytics off since this prompt was raised.
+  const consented = readConsent();
+  if (consented === null) {
+    return readAnalyticsChoice();
+  }
+  const previouslyAnswered =
+    shown?.answeredPolicyVersion ??
+    localStorage.getItem(answeredPolicyVersionKey) ??
+    "";
   /*
-   * Read before the new answer is recorded, and compared against what this
-   * browser last answered rather than against the newest release: a browser
+   * The caller passes the choice its prompt was raised from, because another tab
+   * may have answered since, and this Decline would then cover nothing. It is
+   * compared with that rather than with the newest release: a browser
    * that skipped a release entirely was never asked about what that release
    * introduced, and recording an answer to the current version would bury
    * the question for good. The comparison selects what to ask about; the
    * answer is still recorded against each measurement by name.
    */
-  const previouslyAnswered =
-    localStorage.getItem(answeredPolicyVersionKey) ?? "";
   localStorage.setItem(answeredPolicyVersionKey, PRIVACY_POLICY_VERSION);
   const added = disclosedMeasurements
     .filter(({ introducedIn }) => introducedIn > previouslyAnswered)
     .map(({ name }) => name);
-  recordMeasurementChoices(accepted ? added : [], accepted ? [] : added);
+  // An Accept never overturns a decline, nor grants anything while analytics is off.
+  const declined = readMeasurements(declinedMeasurementsKey);
+  recordMeasurementChoices(
+    accepted && consented
+      ? added.filter((name) => !declined.includes(name))
+      : [],
+    accepted ? [] : added,
+  );
   return readAnalyticsChoice();
 };
 
