@@ -62,6 +62,9 @@
   position: relative;
   font-family: var(--text-font-family);
 
+  /* Focus rests here on opening; a ring around the whole panel marks nothing. */
+  outline: none;
+
   /*
    * The modal mounts inside the consent banner, which side-by-side mode
    * shrinks to 0.8rem; pin an explicit size so the reading document never
