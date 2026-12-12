@@ -21,7 +21,6 @@ import type {
   RestoredCompletion,
 } from "./useDiscardTelemetry";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-
 import { AnalyticsConsentDialog } from "./AnalyticsConsentDialog";
 import type { DealtCard } from "../game/DealtCard";
 import { DiscardTallyView } from "./DiscardTallyView";
@@ -232,16 +231,6 @@ export function Trainer({
   const markHistoryUpdate = useCallback(() => {
     historyFlags.current.shouldPush = isStableDiscardState(dealtCards);
   }, [dealtCards]);
-  const {
-    analysisOrder,
-    changeScoreSortKey,
-    restoreAnalysisSort,
-    scoreSortKey,
-  } = useAnalysisSort(
-    initialScoreSortKey,
-    initialAnalysisOrder,
-    markHistoryUpdate,
-  );
   const { changeSortOrder, setSortOrder, sortOrder } = useSortOrder(
     initialSortOrder,
     markHistoryUpdate,
@@ -256,6 +245,7 @@ export function Trainer({
     currentHandScope,
     decisionActiveMs,
     reportAnalysisRendered,
+    reportAnalysisSorted,
     reportCardToggled,
     reportHandReplaced,
     reportHistoryNavigation,
@@ -273,6 +263,16 @@ export function Trainer({
     trackEvent,
     wasDeepLinked: initialCards !== null,
   });
+  const {
+    analysisOrder,
+    changeScoreSortKey,
+    restoreAnalysisSort,
+    scoreSortKey,
+  } = useAnalysisSort(
+    { key: initialScoreSortKey, order: initialAnalysisOrder },
+    markHistoryUpdate,
+    reportAnalysisSorted,
+  );
   const applyManualHand = useCallback(
     (state: DealState, cause: "drill" | "manual" = "manual") => {
       markHistoryUpdate();
