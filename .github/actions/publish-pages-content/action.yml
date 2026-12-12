@@ -23,8 +23,7 @@ inputs:
       When set to "none" or a space-separated list of open PR numbers,
       preview directories for any other PR are removed before deploying.
       Used by production publishes, since merged PRs get no close-event
-      cleanup (it would race the merge's own deploy in the pages-deploy
-      concurrency group). Empty (the default) skips pruning.
+      cleanup. Empty (the default) skips pruning.
     required: false
     default: ""
 outputs:
@@ -37,9 +36,16 @@ runs:
     - name: Check out persistent Pages content store
       shell: bash
       run: |
-        git fetch origin pages-content || true
-        if git show-ref --verify --quiet refs/remotes/origin/pages-content; then
+        # Only "no such branch" (2) may start an empty store: a publish from
+        # one force-pushes over every preview.
+        status=0
+        git ls-remote --exit-code origin refs/heads/pages-content || status=$?
+        if [ "$status" = 0 ]; then
+          git fetch origin pages-content
           git worktree add pages-content-checkout pages-content
+        elif [ "$status" != 2 ]; then
+          echo "::error::Could not look up the pages-content branch."
+          exit "$status"
         else
           git worktree add --detach pages-content-checkout
           git -C pages-content-checkout checkout --orphan pages-content
