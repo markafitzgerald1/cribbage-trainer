@@ -28,6 +28,7 @@ import type { DealtCard } from "../game/DealtCard";
 import { DiscardTallyView } from "./DiscardTallyView";
 import { EnterCardsDialog } from "./EnterCardsDialog";
 import { InteractiveHand } from "./InteractiveHand";
+import { LiveRegions } from "./LiveRegions";
 import type { ScoredKeepDiscardSortKey } from "../analysis/compareByExpectedScoreDescending";
 import { ScoredPossibleKeepDiscards } from "./ScoredPossibleKeepDiscards";
 import { SortOrder } from "../ui/SortOrder";
@@ -81,6 +82,7 @@ const getRestoredHistoryEntry = () => {
   return {
     completionSortOrder: typeof tag === "string" ? parseSortParam(tag) : null,
     decisionActiveMs: isFiniteNonNegative(elapsed) ? elapsed : null,
+    decisionTimeConsented: entry?.decisionTimeConsented === true,
     discardSortOrderConsented: entry?.discardSortOrderConsented === true,
     handScope: entry?.handScope ?? null,
   } satisfies RestoredCompletion & { handScope: HistoryHandScope | null };
@@ -104,9 +106,9 @@ const useAnalyticsConsent = (
     },
     [analyticsConsented],
   );
-  const choosePolicyUpdate = useCallback((accepted: boolean) => {
-    setChoice(storePolicyUpdateChoice(accepted));
-  }, []);
+  const choosePolicyUpdate = (accepted: boolean) => {
+    setChoice(storePolicyUpdateChoice(accepted, choice));
+  };
   const allowDecisionQuality = useCallback(() => {
     setChoice(storeMeasurementAccepted(DECISION_QUALITY_MEASUREMENT));
   }, []);
@@ -224,7 +226,7 @@ export function Trainer({
   }, [initialDiscards]);
   const {
     completionSortOrder,
-    currentDiscardSortOrderConsent,
+    currentCompletionConsent,
     currentHandScope,
     decisionActiveMs,
     reportAnalysisRendered,
@@ -274,8 +276,7 @@ export function Trainer({
   });
   const { endDrillForNavigation, showRestoredHandNotice } =
     usePracticeNavigation(dealtCards, drill.isActive, drill.clearDrill);
-  const { handleStatusChange, isAnalysisVisible, liveRegionStatus } =
-    useDiscardLiveRegion(dealtCards, drill.isActive, drill.phase);
+  const live = useDiscardLiveRegion(dealtCards, drill.isActive, drill.phase);
 
   useEffect(() => {
     const url = serializeUrlAnalysisState(window.location.search, {
@@ -290,7 +291,7 @@ export function Trainer({
       completionSortOrder:
         completionSortOrder === null ? null : sortUrlValue(completionSortOrder),
       decisionActiveMs,
-      discardSortOrderConsented: currentDiscardSortOrderConsent(),
+      ...currentCompletionConsent(),
       handScope: currentHandScope(),
     };
     if (historyFlags.current.shouldPush) {
@@ -317,7 +318,7 @@ export function Trainer({
     analysisOrder,
     completionSortOrder,
     cribRole,
-    currentDiscardSortOrderConsent,
+    currentCompletionConsent,
     currentHandScope,
     decisionActiveMs,
     dealtCards,
@@ -400,14 +401,10 @@ export function Trainer({
           Sharpen your cribbage discards with expected-score analysis.
         </p>
       </header>
-      <div
-        aria-atomic="true"
-        aria-live="polite"
-        className={classes.visuallyHidden}
-        role="status"
-      >
-        {liveRegionStatus}
-      </div>
+      <LiveRegions
+        alertText={live.liveRegionAlert}
+        statusText={live.liveRegionStatus}
+      />
       <div
         className={`${classes.dynamicUi} ${hasTallyToShow(tallySummary) ? classes.withTally : ""}`}
       >
@@ -434,7 +431,7 @@ export function Trainer({
           show={enterCardsDialog.show}
           sortOrder={sortOrder}
         />
-        {isAnalysisVisible ? (
+        {live.isAnalysisVisible ? (
           <ScoredPossibleKeepDiscards
             analysisOrder={analysisOrder}
             cribRole={cribRole}
@@ -446,8 +443,9 @@ export function Trainer({
             }
             isPracticeDrill={drill.isActive}
             onAnalysisRendered={drill.handleAnalysisRendered}
+            onFailureChange={live.handleFailureChange}
             onScoreSortKeyChange={changeScoreSortKey}
-            onStatusChange={handleStatusChange}
+            onStatusChange={live.handleStatusChange}
             scoreSortKey={scoreSortKey}
             sortOrder={sortOrder}
           />

@@ -441,7 +441,7 @@ once you are already editing layout or interaction code.
   hover highlights apply consistently to all rows rather than being masked on
   even rows.
 - Action buttons resting directly on the felt table ground (such as "Quality
-  trend" and "Mistake queue" in `DiscardTallyView`) use the high-contrast
+  trend" and "Practice queue" in `DiscardTallyView`) use the high-contrast
   primary button palette (#197536 fill with 2px solid #72d572 border,
   transitioning to #218838 fill with #8cee8c border on hover/focus) so their
   boundaries exceed 3:1 contrast against both their fill and the #1f6536 table
@@ -697,6 +697,16 @@ once you are already editing layout or interaction code.
   and the reason sits below it at a desktop and a phone-portrait width. The
   `practiceDrill.spec.ts` caption-height budget (65px) held unchanged.
 
+- **A live region that holds the right text has not necessarily been
+  heard.** #1068 wrote a load failure to the polite status region 2-20ms
+  after the card toggle that started the load, and a screen reader on the
+  preview said nothing about it; every jsdom test passed. The likely cause
+  is that the toggle's own speech displaced it, which is not confirmed. What
+  ships is a persistent `role="alert"` region written half a second late
+  (`useAnalysisAnnouncement`), a Retry button that `aria-describedby`s the
+  failure, and focus returned after Retry (`useRetryFocus`). Before changing
+  an announcement, record in a real browser when the region changes against
+  focus and control changes, and have someone listen: no test here can.
 - **History stays as recorded across a table change.** Tally, trend and
   chart figures use recorded results; show the visible average as
   "Avg recorded loss" (accessible names say "Recorded loss … per discard")

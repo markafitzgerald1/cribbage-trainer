@@ -58,9 +58,11 @@ export const WholeHand: Story = {
       ),
   ],
   play: async ({ args, canvasElement }) => {
-    await expect(
-      within(canvasElement).getByRole("button", { name: "Deal" }),
-    ).toHaveStyle({
+    const dealButton = within(canvasElement).getByRole("button", {
+      name: "Deal",
+    });
+
+    await expect(dealButton).toHaveStyle({
       backgroundColor: "rgb(15, 85, 39)",
       borderColor: "rgb(114, 213, 114)",
     });

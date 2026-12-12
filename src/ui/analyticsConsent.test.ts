@@ -1,5 +1,6 @@
 import {
   DECISION_QUALITY_MEASUREMENT,
+  DECISION_TIME_MEASUREMENT,
   DISCARD_SORT_ORDER_MEASUREMENT,
   PLAY_EVENTS_MEASUREMENT,
   acceptedMeasurementsKey,
@@ -7,6 +8,7 @@ import {
   answeredPolicyVersionKey,
   clearAnalyticsChoice,
   declinedMeasurementsKey,
+  isQualityGranted,
   readAnalyticsChoice,
   readPlayEventsConsent,
   storeAnalyticsChoice,
@@ -18,6 +20,7 @@ import { describe, expect, it, jest } from "@jest/globals";
 const UNANSWERED = {
   consented: null,
   decisionQualityConsented: false,
+  decisionTimeConsented: false,
   discardSortOrderConsented: false,
   needsPolicyUpdateChoice: false,
 };
@@ -27,8 +30,10 @@ const choiceOf = (
   decisionQualityConsented: boolean,
   needsPolicyUpdateChoice = false,
 ) => ({
+  ...(needsPolicyUpdateChoice ? { answeredPolicyVersion: "" } : {}),
   consented,
   decisionQualityConsented,
+  decisionTimeConsented: false,
   discardSortOrderConsented: false,
   needsPolicyUpdateChoice,
 });
@@ -43,30 +48,52 @@ const refuseStorage = (): never => {
   throw new Error("denied");
 };
 
+function whileUnreadable<T>(blockedKey: string, act: () => T): T {
+  const stored = new Map<string, string>(Object.entries(localStorage));
+  const spy = jest
+    .spyOn(Storage.prototype, "getItem")
+    .mockImplementation((key: string) => {
+      if (key === blockedKey) {
+        throw new Error("blocked");
+      }
+      return stored.get(key) ?? null;
+    });
+  try {
+    return act();
+  } finally {
+    spy.mockRestore();
+  }
+}
+
+const isQualityGrantedWithout = (blockedKey: string): boolean => {
+  startWithEarlierChoice(true);
+  localStorage.setItem(acceptedMeasurementsKey, DECISION_QUALITY_MEASUREMENT);
+  return whileUnreadable(blockedKey, () =>
+    isQualityGranted(choiceOf(true, true)),
+  );
+};
+
+const readDeclinedWithout = (blockedKey: string) => {
+  startWithEarlierChoice(false);
+  return whileUnreadable(blockedKey, readAnalyticsChoice);
+};
+
+describe("an unreadable consent record", () => {
+  it.each([analyticsConsentKey, acceptedMeasurementsKey])(
+    "treats the grant as withheld without %s",
+    (blockedKey) => {
+      expect(isQualityGrantedWithout(blockedKey)).toBe(false);
+    },
+  );
+
+  it("leaves a declined browser independent of the policy version", () => {
+    expect(readDeclinedWithout(answeredPolicyVersionKey)).toStrictEqual(
+      choiceOf(false, false),
+    );
+  });
+});
+
 describe("analytics choice storage", () => {
-  it("does not grant the future measurement through any current consent action", () => {
-    startWithEarlierChoice(true);
-    storePolicyUpdateChoice(true);
-    storeAnalyticsChoice(true);
-    storeMeasurementAccepted(PLAY_EVENTS_MEASUREMENT);
-
-    expect({
-      accepted: localStorage.getItem(acceptedMeasurementsKey),
-      declined: localStorage.getItem(declinedMeasurementsKey),
-    }).toStrictEqual({ accepted: DECISION_QUALITY_MEASUREMENT, declined: "" });
-  });
-
-  it("withholds play even with a future grant already in storage", () => {
-    clearAnalyticsChoice();
-
-    expect(readPlayEventsConsent()).toBe(false);
-
-    storeAnalyticsChoice(true);
-    localStorage.setItem(acceptedMeasurementsKey, PLAY_EVENTS_MEASUREMENT);
-
-    expect(readPlayEventsConsent()).toBe(false);
-  });
-
   it("reads an unanswered browser as owing nothing yet", () => {
     clearAnalyticsChoice();
 
@@ -146,6 +173,86 @@ describe("analytics choice storage", () => {
     expect(storePolicyUpdateChoice(true).decisionQualityConsented).toBe(false);
   });
 
+  it("applies a stale tab's Decline after another tab accepted", () => {
+    startWithEarlierChoice(true);
+    const shown = readAnalyticsChoice();
+    storePolicyUpdateChoice(true);
+
+    expect(storePolicyUpdateChoice(false, shown).decisionQualityConsented).toBe(
+      false,
+    );
+  });
+
+  it("remembers which policy the prompt was raised against", () => {
+    startWithEarlierChoice(true);
+    localStorage.setItem(answeredPolicyVersionKey, "2026-07-23");
+
+    expect(readAnalyticsChoice().answeredPolicyVersion).toBe("2026-07-23");
+  });
+
+  it.each([
+    {
+      accepted: "",
+      change: () => {
+        storePolicyUpdateChoice(false);
+        storeAnalyticsChoice(false);
+      },
+      declined: DECISION_QUALITY_MEASUREMENT,
+      name: "analytics was turned off",
+    },
+    {
+      accepted: "",
+      change: () => {
+        localStorage.setItem(analyticsConsentKey, "false");
+      },
+      declined: "",
+      name: "an older build turned analytics off",
+    },
+    {
+      accepted: "",
+      change: () => {
+        localStorage.setItem(
+          declinedMeasurementsKey,
+          DECISION_QUALITY_MEASUREMENT,
+        );
+      },
+      declined: DECISION_QUALITY_MEASUREMENT,
+      name: "the measurement was declined",
+    },
+  ])(
+    "does not let a stale Accept undo that $name",
+    ({ accepted, change, declined }) => {
+      startWithEarlierChoice(true);
+      const shown = readAnalyticsChoice();
+      change();
+
+      storePolicyUpdateChoice(true, shown);
+
+      expect(localStorage.getItem(acceptedMeasurementsKey)).toBe(accepted);
+      expect(localStorage.getItem(declinedMeasurementsKey)).toBe(declined);
+    },
+  );
+
+  it.each([true, false])(
+    "records nothing for a stale answer of %s after consent was cleared",
+    (accepted) => {
+      startWithEarlierChoice(true);
+      const shown = readAnalyticsChoice();
+      clearAnalyticsChoice();
+
+      storePolicyUpdateChoice(accepted, shown);
+
+      expect(
+        [
+          analyticsConsentKey,
+          acceptedMeasurementsKey,
+          declinedMeasurementsKey,
+          answeredPolicyVersionKey,
+        ].map((key) => localStorage.getItem(key)),
+      ).toStrictEqual([null, null, null, null]);
+    },
+  );
+
   /*
    * The decline is recorded against the measurement, not inferred from a
    * version. That is what stops a later policy's acceptance — which asks only
@@ -184,18 +291,23 @@ describe("analytics choice storage", () => {
     storeAnalyticsChoice(true);
 
     storeMeasurementAccepted(DISCARD_SORT_ORDER_MEASUREMENT);
+    storeMeasurementAccepted(DECISION_TIME_MEASUREMENT);
 
     expect(localStorage.getItem(acceptedMeasurementsKey)).toBe(
       DECISION_QUALITY_MEASUREMENT,
     );
   });
 
-  it("ignores a stored grant for a measurement this policy has not disclosed", () => {
+  it("ignores stored grants for measurements this policy has not disclosed", () => {
     clearAnalyticsChoice();
     storeAnalyticsChoice(true);
     localStorage.setItem(
       acceptedMeasurementsKey,
-      [DECISION_QUALITY_MEASUREMENT, DISCARD_SORT_ORDER_MEASUREMENT].join(","),
+      [
+        DECISION_QUALITY_MEASUREMENT,
+        DECISION_TIME_MEASUREMENT,
+        DISCARD_SORT_ORDER_MEASUREMENT,
+      ].join(","),
     );
 
     expect(readAnalyticsChoice()).toStrictEqual(choiceOf(true, true));
@@ -234,6 +346,29 @@ describe("analytics choice storage", () => {
 });
 
 describe("play events grant", () => {
+  it("does not grant the future measurement through any current consent action", () => {
+    startWithEarlierChoice(true);
+    storePolicyUpdateChoice(true);
+    storeAnalyticsChoice(true);
+    storeMeasurementAccepted(PLAY_EVENTS_MEASUREMENT);
+
+    expect({
+      accepted: localStorage.getItem(acceptedMeasurementsKey),
+      declined: localStorage.getItem(declinedMeasurementsKey),
+    }).toStrictEqual({ accepted: DECISION_QUALITY_MEASUREMENT, declined: "" });
+  });
+
+  it("withholds play even with a future grant already in storage", () => {
+    clearAnalyticsChoice();
+
+    expect(readPlayEventsConsent()).toBe(false);
+
+    storeAnalyticsChoice(true);
+    localStorage.setItem(acceptedMeasurementsKey, PLAY_EVENTS_MEASUREMENT);
+
+    expect(readPlayEventsConsent()).toBe(false);
+  });
+
   it("counts as absent when storage cannot be read", () => {
     const spy = jest
       .spyOn(Storage.prototype, "getItem")
