@@ -85,6 +85,7 @@ const getRestoredHistoryEntry = () => {
   return {
     completionSortOrder: typeof tag === "string" ? parseSortParam(tag) : null,
     decisionActiveMs: isFiniteNonNegative(elapsed) ? elapsed : null,
+    decisionTimeConsented: entry?.decisionTimeConsented === true,
     discardSortOrderConsented: entry?.discardSortOrderConsented === true,
     handScope: entry?.handScope ?? null,
   } satisfies RestoredCompletion & { handScope: HistoryHandScope | null };
@@ -117,9 +118,9 @@ const useAnalyticsConsent = (
     },
     [analyticsConsented],
   );
-  const choosePolicyUpdate = useCallback((accepted: boolean) => {
-    setChoice(storePolicyUpdateChoice(accepted));
-  }, []);
+  const choosePolicyUpdate = (accepted: boolean) => {
+    setChoice(storePolicyUpdateChoice(accepted, choice));
+  };
   const allowDecisionQuality = useCallback(() => {
     setChoice(storeMeasurementAccepted(DECISION_QUALITY_MEASUREMENT));
   }, []);
@@ -251,7 +252,7 @@ export function Trainer({
   }, [initialDiscards]);
   const {
     completionSortOrder,
-    currentDiscardSortOrderConsent,
+    currentCompletionConsent,
     currentHandScope,
     decisionActiveMs,
     reportAnalysisRendered,
@@ -316,7 +317,7 @@ export function Trainer({
       completionSortOrder:
         completionSortOrder === null ? null : sortUrlValue(completionSortOrder),
       decisionActiveMs,
-      discardSortOrderConsented: currentDiscardSortOrderConsent(),
+      ...currentCompletionConsent(),
       handScope: currentHandScope(),
     };
     if (historyFlags.current.shouldPush) {
@@ -343,7 +344,7 @@ export function Trainer({
     analysisOrder,
     completionSortOrder,
     cribRole,
-    currentDiscardSortOrderConsent,
+    currentCompletionConsent,
     currentHandScope,
     decisionActiveMs,
     dealtCards,
