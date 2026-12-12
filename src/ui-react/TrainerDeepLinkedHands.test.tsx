@@ -1,8 +1,16 @@
 import "@testing-library/jest-dom";
 import {
+  type RenderResult,
+  act,
+  screen,
+  waitFor,
+} from "@testing-library/react";
+import {
   SIX_SPADES_HAND,
   clickDeal,
+  clickTrainerButton,
   completeDiscardsAndWait,
+  mathRandom,
   mockThrowingRemoval,
   mockThrowingStorage,
   renderTrainerWithGenerator,
@@ -11,7 +19,6 @@ import {
 } from "./Trainer.test.common";
 import { describe, expect, it } from "@jest/globals";
 import { formatOwnHand, ownHandKey } from "../ui/ownHandKey";
-import { screen, waitFor } from "@testing-library/react";
 import { CribRole } from "../game/expectedCribPoints";
 import { getInitialProps } from "../ui/getInitialProps";
 import { parseHand } from "../game/Card";
@@ -74,7 +81,132 @@ const SPADES_DEALER_KEY = toHandKey(
   CribRole.Dealer,
 );
 
+const decideOnReload = async () => {
+  const reloaded = reloadFromUrl();
+  await completeDiscardsAndWait(reloaded.getAllByRole, userEvent.setup());
+  return readDiscardTally(Date.now());
+};
+
+// Deals in one tab, lets another tab do something with the same storage, then returns to the first tab's address.
+const reloadAfterAnotherTab = (anotherTab: () => RenderResult) => {
+  startWithNoHistory();
+  renderTrainerWithGenerator(() => 0).unmount();
+  const firstTabUrl = window.location.search;
+
+  window.history.replaceState(null, "", "/");
+  anotherTab().unmount();
+
+  window.history.replaceState(null, "", `/${firstTabUrl}`);
+};
+
+const openSharedLink = () =>
+  renderTrainerWithInitialProps({
+    generateRandomNumber: () => 0,
+    initialCards: parseHand(SIX_SPADES_HAND),
+    initialCribRole: CribRole.Dealer,
+  });
+
+const dealInANewTab = () => renderTrainerWithGenerator(() => 0.5);
+
+const dealAwayThenReturn = async () => {
+  startWithNoHistory();
+  const view = renderTrainerWithGenerator(mathRandom);
+  const abandonedUrl = window.location.search;
+  await clickDeal(userEvent.setup());
+  view.unmount();
+  window.history.replaceState(null, "", `/${abandonedUrl}`);
+};
+
+const goBack = async () => {
+  const leftUrl = window.location.search;
+  act(() => window.history.back());
+  await waitFor(() => expect(window.location.search).not.toBe(leftUrl));
+};
+
+const leaveAPendingHandElsewhere = () => {
+  startWithNoHistory();
+  localStorage.setItem(ownHandKey, formatOwnHand("mine", SPADES_DEALER_KEY));
+};
+
+const visitALinkToAPendingHand = () => {
+  leaveAPendingHandElsewhere();
+  openSharedLink().unmount();
+};
+
+const typeInAPendingHand = () => {
+  leaveAPendingHandElsewhere();
+  const view = renderTrainerWithGenerator(() => 0);
+  ["Enter cards", "Clear", "A♠", "2♠", "3♠", "4♠", "5♠", "6♠", "Use hand"]
+    // Only the name is passed on, so the array index is not read as an option.
+    .forEach((name) => clickTrainerButton(name));
+  view.unmount();
+};
+
 describe("trainer deep-linked and reloaded hands", () => {
+  it.each([
+    { anotherTab: openSharedLink, description: "opens a shared link" },
+    { anotherTab: dealInANewTab, description: "deals its own hand" },
+  ])(
+    "counts a reloaded own hand after another tab $description",
+    async ({ anotherTab }) => {
+      reloadAfterAnotherTab(anotherTab);
+
+      await expect(decideOnReload()).resolves.toHaveProperty("decisions", 1);
+    },
+  );
+
+  it("records a skip for a reloaded own hand dealt away after a shared-link visit", async () => {
+    reloadAfterAnotherTab(openSharedLink);
+    reloadFromUrl();
+    const tally = await dealAwayAndCount(userEvent.setup());
+
+    expect(tally.skippedHands).toBe(1);
+  });
+
+  it.each<{ arrange: () => unknown; description: string }>([
+    { arrange: dealAwayThenReturn, description: "a hand dealt away" },
+    {
+      arrange: visitALinkToAPendingHand,
+      description: "a link to a hand still undecided elsewhere",
+    },
+    {
+      arrange: typeInAPendingHand,
+      description: "a hand undecided elsewhere that was typed in here",
+    },
+  ])(
+    "does not treat $description as the player's own on reload",
+    async ({ arrange }) => {
+      await arrange();
+
+      await expect(decideOnReload()).resolves.toHaveProperty("decisions", 0);
+    },
+  );
+
+  it("does not treat a hand left by Back as the player's own on reload", async () => {
+    startWithNoHistory();
+    const view = renderTrainerWithGenerator(mathRandom);
+    await clickDeal(userEvent.setup());
+    const secondUrl = window.location.search;
+    await goBack();
+    view.unmount();
+    window.history.replaceState(null, "", `/${secondUrl}`);
+
+    await expect(decideOnReload()).resolves.toHaveProperty("decisions", 0);
+  });
+
+  it("keeps a hand the player's own after a sort change, a reload and Back", async () => {
+    startWithNoHistory();
+    const view = renderTrainerWithGenerator(() => 0);
+    await userEvent.setup().click(screen.getByLabelText("Ascending"));
+    view.unmount();
+
+    const reloaded = reloadFromUrl();
+    await goBack();
+    reloaded.unmount();
+
+    await expect(decideOnReload()).resolves.toHaveProperty("decisions", 1);
+  });
+
   it("counts a reloaded own hand as an authentic decision, not practice", async () => {
     startWithNoHistory();
 
