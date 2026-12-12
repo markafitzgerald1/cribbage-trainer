@@ -141,7 +141,6 @@ export function DiscardTallyView({
   const hasMistakes = judged > summary.optimalDecisions;
   const handleOpenTrend = useCallback(() => {
     setShowTrend(true);
-    reportTraining("feature_opened", { feature: "quality_trend" });
     reportTraining("trend_opened", {
       cribRoleFilter: "all",
       decisions: summary.decisions,
@@ -153,7 +152,6 @@ export function DiscardTallyView({
 
   const handleOpenQueue = useCallback(() => {
     setShowQueue(true);
-    reportTraining("feature_opened", { feature: "mistake_queue" });
     const queue = buildMistakeQueue(
       injectedTally ?? readTallyForDisplay(),
       !hasMistakes,

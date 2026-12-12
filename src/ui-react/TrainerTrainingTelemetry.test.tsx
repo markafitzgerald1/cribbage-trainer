@@ -95,7 +95,7 @@ describe("training telemetry", () => {
       openAndCloseEnterCards();
       clickTrainerButton(/^Deal$/u);
 
-      expect(eventPayloads("feature_opened")).toStrictEqual([]);
+      expect(eventPayloads("enter_cards_opened")).toStrictEqual([]);
       expect(eventPayloads("hand_started")).toHaveLength(1);
       expect(eventPayloads("hand_started").at(0)).not.toHaveProperty(
         "is_installed",
@@ -110,16 +110,15 @@ describe("training telemetry", () => {
     fireEvent.keyDown(window, { key: "Escape" });
     clickTrainerButton(/^Practice queue$/u);
 
-    expect(eventPayloads("feature_opened")).toStrictEqual(
-      ["enter_cards", "quality_trend", "mistake_queue"].map((feature) => ({
-        feature,
-      })),
-    );
     expect(
-      ["tally_shown", "trend_opened", "mistake_queue_opened"].map(
-        eventPayloads,
-      ),
+      [
+        "enter_cards_opened",
+        "tally_shown",
+        "trend_opened",
+        "mistake_queue_opened",
+      ].map(eventPayloads),
     ).toStrictEqual([
+      [{}],
       [{ decisions: 1, skipped_hands: 0 }],
       [{ crib_role_filter: "all", decisions: 1 }],
       [{ mastered_count: 0, queue_size: 1 }],

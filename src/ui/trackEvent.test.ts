@@ -120,7 +120,7 @@ describe("trackEvent", () => {
         source: "deal",
       },
     ],
-    ["feature_opened", { feature: "quality_trend" }],
+    ["enter_cards_opened", {}],
     ["load_failed", { target: "tables" }],
     ["mistake_queue_opened", { masteredCount: 1, queueSize: 2 }],
     ["tally_shown", { decisions: 2, skippedHands: 1 }],
@@ -145,16 +145,16 @@ describe("trackEvent", () => {
     });
   });
 
-  it.each([
-    ["feature_opened", { feature: "AH" }],
-    ["load_failed", { target: "fetch failed: AH" }],
-  ])("rejects unlisted values from %s", (...event) => {
-    const choice = storeAnalyticsChoice(true);
-    const layer = setupDataLayer();
-    trackEvent(choice, ...(event as unknown as TrainerEvent));
+  it.each([["load_failed", { target: "fetch failed: AH" }]])(
+    "rejects unlisted values from %s",
+    (...event) => {
+      const choice = storeAnalyticsChoice(true);
+      const layer = setupDataLayer();
+      trackEvent(choice, ...(event as unknown as TrainerEvent));
 
-    expect(layer).toHaveLength(0);
-  });
+      expect(layer).toHaveLength(0);
+    },
+  );
 
   const captureTrainingFailure = (choice: AnalyticsChoice) => {
     const layer = setupDataLayer();
@@ -227,7 +227,6 @@ describe("trackEvent", () => {
       decisions: 1,
       discardCount: 4,
       expectedPointsLoss: 0.5,
-      feature: "quality_trend",
       generatedFromSeed: true,
       handStartSource: "manual",
       isFirstAnalysis: true,

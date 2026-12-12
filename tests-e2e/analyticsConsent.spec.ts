@@ -168,7 +168,7 @@ for (const consent of ["unanswered", "declined", "current policy"] as const) {
           ?.map(([, name]) => name)
           .filter((name) =>
             [
-              "feature_opened",
+              "enter_cards_opened",
               "tally_shown",
               "trend_opened",
               "mistake_queue_opened",

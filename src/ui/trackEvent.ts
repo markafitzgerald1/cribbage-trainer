@@ -20,14 +20,12 @@ export type AnalysisSource = "deeplink" | "history" | "interactive";
 export type HandStartSource =
   "deal" | "deeplink" | "history" | "initial" | "manual";
 
-const features = ["mistake_queue", "quality_trend", "enter_cards"] as const;
 const loadTargets = ["tables", "uncertainty", "opening_plays"] as const;
 export type LoadTarget = (typeof loadTargets)[number];
 
 interface TrainingParams {
   readonly cribRoleFilter: CribRoleFilter;
   readonly decisions: number;
-  readonly feature: (typeof features)[number];
   readonly masteredCount: number;
   readonly queueSize: number;
   readonly skippedHands: number;
@@ -130,7 +128,7 @@ type EventParamKeyEntry = {
 }[TrainerEventName];
 
 const trainingParamKeys = [
-  ["feature_opened", ["feature"]],
+  ["enter_cards_opened", []],
   ["load_failed", ["target"]],
   ["mistake_queue_opened", ["masteredCount", "queueSize"]],
   ["tally_shown", ["decisions", "skippedHands"]],
@@ -225,7 +223,6 @@ export const trackEvent: TrackEvent = (choice, ...event) => {
   if (
     (trainingParamKeys.some(([name]) => name === eventName) &&
       !hasCurrentTrainingConsent(choice)) ||
-    (eventName === "feature_opened" && !features.includes(params.feature)) ||
     (eventName === "load_failed" && !loadTargets.includes(params.target)) ||
     gatedEvents.some(
       ([name, permitted]) => name === eventName && !permitted(choice),
