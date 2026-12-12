@@ -133,7 +133,7 @@ describe("trackEvent", () => {
       },
     ],
     ["drill_started", { queueSize: 1, source: "queue" }],
-    ["feature_opened", { feature: "quality_trend" }],
+    ["enter_cards_opened", {}],
     [
       "hand_mastered",
       {
@@ -164,7 +164,7 @@ describe("trackEvent", () => {
       ...discardScore,
       handStartSource: "drill",
     });
-    trackEvent(choice, "feature_opened", { feature: "drill" });
+    trackEvent(choice, "enter_cards_opened", {});
 
     expect(
       layer.map((entry) => Array.from(entry as ArrayLike<unknown>).at(1)),
@@ -183,16 +183,16 @@ describe("trackEvent", () => {
     );
   });
 
-  it.each([
-    ["feature_opened", { feature: "AH" }],
-    ["load_failed", { target: "fetch failed: AH" }],
-  ])("rejects unlisted values from %s", (...event) => {
-    const choice = storeAnalyticsChoice(true);
-    const layer = setupDataLayer();
-    trackEvent(choice, ...(event as unknown as TrainerEvent));
+  it.each([["load_failed", { target: "fetch failed: AH" }]])(
+    "rejects unlisted values from %s",
+    (...event) => {
+      const choice = storeAnalyticsChoice(true);
+      const layer = setupDataLayer();
+      trackEvent(choice, ...(event as unknown as TrainerEvent));
 
-    expect(layer).toHaveLength(0);
-  });
+      expect(layer).toHaveLength(0);
+    },
+  );
 
   const captureTrainingFailure = (choice: AnalyticsChoice) => {
     const layer = setupDataLayer();
@@ -267,7 +267,6 @@ describe("trackEvent", () => {
       decisions: 1,
       discardCount: 4,
       expectedPointsLoss: 0.5,
-      feature: "quality_trend",
       generatedFromSeed: true,
       handAttemptIndex: 2,
       handStartSource: "manual",

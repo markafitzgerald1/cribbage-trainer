@@ -351,7 +351,6 @@ export const usePracticeDrill = ({
       setHasNextHand(queue.some((candidate) => !candidate.isMastered));
       loadHand(toDrillHand(item, viewIndex), "drill");
       if (source !== null) {
-        reportTraining("feature_opened", { feature: "drill" });
         reportTraining("drill_started", {
           queueSize: queueSize ?? queue.length,
           source,

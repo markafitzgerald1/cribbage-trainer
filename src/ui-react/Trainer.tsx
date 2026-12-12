@@ -151,7 +151,7 @@ const useEnterCardsDialog = (
   }
   const handleOpen = useCallback(() => {
     setShow(true);
-    reportTraining("feature_opened", { feature: "enter_cards" });
+    reportTraining("enter_cards_opened", {});
   }, []);
   const handleClose = useCallback(() => {
     setShow(false);
