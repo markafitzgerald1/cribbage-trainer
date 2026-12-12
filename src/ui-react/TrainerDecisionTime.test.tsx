@@ -93,6 +93,22 @@ const selectDiscard = () => {
     });
 };
 
+const decidedNote = () =>
+  screen.queryByText(/^Decided in/u)?.textContent ?? null;
+
+const openTimedDrill = () => {
+  clickTrainerButton(/^Practice queue$/u);
+  clickTrainerButton(/^Practice this$/u);
+};
+
+const toggleCard = (index: number) =>
+  fireEvent.click(screen.getAllByRole("checkbox")[index]!);
+
+const reviseDiscard = () => {
+  toggleCard(1);
+  toggleCard(2);
+};
+
 const selectBeforeScoring = () => {
   selectDiscard();
 
@@ -178,11 +194,53 @@ describe("discard fluency", () => {
     expect(verdict).toBeTruthy();
   });
 
+  it("shows how long this hand's first discard took until it is revised", () => {
+    const board = start(false);
+    const beforeChoosing = decidedNote();
+    // A region mounted together with its text is often not announced.
+    const alreadyLive = [...document.querySelectorAll("[aria-live='polite']")];
+    board.setTime(4200);
+    selectDiscard();
+    const decidedText = decidedNote();
+    const announced = screen
+      .getByText(/^Decided in/u)
+      .closest("[aria-live='polite']");
+    toggleCard(1);
+    const whileRevising = decidedNote();
+    toggleCard(2);
+
+    expect(alreadyLive).toContain(announced);
+    expect([
+      beforeChoosing,
+      decidedText,
+      whileRevising,
+      decidedNote(),
+    ]).toStrictEqual([null, "Decided in 4.2 s", null, null]);
+  });
+
+  it("drops the time when another hand is dealt", () => {
+    const board = start(false);
+    board.setTime(4200);
+    selectDiscard();
+    const decided = decidedNote();
+    clickTrainerButton(/^Deal$/u);
+
+    expect([decided, decidedNote()]).toStrictEqual(["Decided in 4.2 s", null]);
+  });
+
+  it("keeps this hand's time off the board during a practice drill", () => {
+    start(false, recordTimedBestChoice);
+    openTimedDrill();
+    selectDiscard();
+
+    expect(window.history.state).toHaveProperty("decisionActiveMs", 0);
+    expect(decidedNote()).toBeNull();
+  });
+
   it("keeps timing off the first score of a practice drill", () => {
     const board = start(true, recordTimedBestChoice);
     board.setTime(500);
-    clickTrainerButton(/^Practice queue$/u);
-    clickTrainerButton(/^Practice this$/u);
+    openTimedDrill();
     board.setTime(1750);
     selectDiscard();
     clickTrainerButton(/^Check discard$/u);
@@ -205,8 +263,7 @@ describe("discard fluency", () => {
     const board = start(true);
     board.setTime(4);
     selectDiscard();
-    fireEvent.click(screen.getAllByRole("checkbox")[1]!);
-    fireEvent.click(screen.getAllByRole("checkbox")[2]!);
+    reviseDiscard();
 
     expect(lastDiscardScorePayload()).toHaveProperty("analysis_index", 2);
     expect(lastDiscardScorePayload()).not.toHaveProperty("decision_active_ms");

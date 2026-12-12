@@ -431,6 +431,7 @@ export function Trainer({
         <InteractiveHand
           cribRole={cribRole}
           dealtCards={dealtCards}
+          decisionActiveMs={decisionActiveMs}
           handId={currentHandScope().handId}
           onCardChange={toggleKept}
           onDeal={dealNewHand}

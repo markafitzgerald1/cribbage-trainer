@@ -14,6 +14,7 @@ import { Hand } from "./Hand";
 import { SortOrder } from "../ui/SortOrder";
 import { SortOrderInput } from "./SortOrderInput";
 import type { UncountedReason } from "./uncountedReason";
+import { formatDecisionTime } from "../ui/decisionTime";
 
 export type InteractiveHandDrill = Omit<PracticeDrillPanelProps, "sortOrder">;
 
@@ -60,6 +61,8 @@ const renderDrillPanel = (
 
 interface InteractiveHandProps {
   readonly cribRole: CribRoleType;
+  // Visible time to this hand's first completed discard; null when it was not timed.
+  readonly decisionActiveMs?: number | null;
   readonly dealtCards: readonly DealtCard[];
   readonly handId?: string | null | undefined;
   readonly onCardChange: (dealOrderIndex: number) => void;
@@ -108,6 +111,7 @@ const renderDealActions = (
 export function InteractiveHand({
   cribRole,
   dealtCards,
+  decisionActiveMs = null,
   handId = null,
   onCardChange,
   sortOrder,
@@ -168,6 +172,11 @@ export function InteractiveHand({
             {uncountedNoteText(uncountedReason)}
           </p>
         ) : null}
+        {decisionActiveMs !== null && !practiceDrill ? (
+          <p className={classes.decisionTimeNote}>
+            Decided in {formatDecisionTime(decisionActiveMs)}
+          </p>
+        ) : null}
       </div>
       {practiceDrill ? renderDrillPanel(practiceDrill, sortOrder) : null}
       {(showFreshHandNotice || showRestoredHandNotice) && !practiceDrill ? (
@@ -185,6 +194,7 @@ export function InteractiveHand({
 }
 
 InteractiveHand.defaultProps = {
+  decisionActiveMs: null,
   handId: null,
   practiceDrill: null,
   showFreshHandNotice: false,
