@@ -10,6 +10,8 @@ const preview: Preview = {
         date: /Date$/iu,
       },
     },
+    // Some of the panel's snippets name story-only helpers and cannot be run.
+    docs: { codePanel: false },
   },
 };
 
