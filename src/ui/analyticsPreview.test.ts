@@ -1,4 +1,5 @@
 import {
+  acceptedMeasurementsKey,
   answeredPolicyVersionKey,
   clearAnalyticsChoice,
   readAnalyticsChoice,
@@ -19,6 +20,8 @@ const withoutAdditions = {
   trainingConsented: false,
 };
 
+const pending = { ...withoutAdditions, needsPolicyUpdateChoice: true };
+
 const returnFromPreview = () => {
   clearAnalyticsChoice();
   storeAnalyticsChoice(true);
@@ -26,12 +29,39 @@ const returnFromPreview = () => {
   return readAnalyticsChoice();
 };
 
+const blockGrantWrite = () => {
+  const write = localStorage.setItem.bind(localStorage);
+  return jest
+    .spyOn(Storage.prototype, "setItem")
+    .mockImplementation((key, value) => {
+      if (key === acceptedMeasurementsKey) throw new Error("storage blocked");
+      write(key, value);
+    });
+};
+
 describe("a release after accepting the preview policy", () => {
   it("withholds the preview grants while asking about the release", () => {
-    expect(returnFromPreview()).toMatchObject({
-      ...withoutAdditions,
-      needsPolicyUpdateChoice: true,
-    });
+    expect(returnFromPreview()).toMatchObject(pending);
+  });
+
+  it("keeps the release unanswered when saving Decline fails", () => {
+    const shown = returnFromPreview();
+    const blocked = blockGrantWrite();
+    try {
+      expect(() => storePolicyUpdateChoice(false, shown)).toThrow(
+        "storage blocked",
+      );
+    } finally {
+      blocked.mockRestore();
+    }
+
+    expect(readAnalyticsChoice()).toMatchObject(pending);
+  });
+
+  it("honors a direct Decline without a prompt snapshot", () => {
+    returnFromPreview();
+
+    expect(storePolicyUpdateChoice(false)).toMatchObject(withoutAdditions);
   });
 
   it("honors Decline even though the preview date sorts after release", () => {

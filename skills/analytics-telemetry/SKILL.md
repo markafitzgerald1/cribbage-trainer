@@ -424,6 +424,10 @@ be inferred from repository changes.
   incomplete state is strictly smaller than one, and test completeness
   explicitly where they are not. It is a shared module because #19/#24 must
   agree with analytics about what a decision cost.
+- For startup event tests, mount with no `window.dataLayer` and let the real
+  loader create it under stored consent. Seeding an empty array masked a
+  dropped `tally_shown` for returning players. The tally child reported
+  before the parent initialized analytics in a passive effect.
 - The hook's latest-value ref is synced in a **layout** effect, not a
   passive one. Its reader that matters is a child's passive effect —
   `ScoredPossibleKeepDiscards` reports itself rendered from one — and child

@@ -279,7 +279,6 @@ export const storePolicyUpdateChoice = (
    */
   const unanswered = addedSince(previouslyAnswered);
   forgetSeparateOptInsExcept(readGrantedMeasurements(consented));
-  localStorage.setItem(answeredPolicyVersionKey, PRIVACY_POLICY_VERSION);
   const added = unanswered.filter((name) => !separateOptIns.has(name));
   // An Accept never overturns a decline, nor grants anything while analytics is off.
   const declined = readMeasurements(declinedMeasurementsKey);
@@ -289,6 +288,8 @@ export const storePolicyUpdateChoice = (
       : [],
     accepted ? [] : added,
   );
+  // Publishing the date first would revive preview grants if saving Decline then failed.
+  localStorage.setItem(answeredPolicyVersionKey, PRIVACY_POLICY_VERSION);
   return readAnalyticsChoice();
 };
 

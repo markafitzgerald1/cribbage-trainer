@@ -7,7 +7,13 @@ import {
   storeMeasurementAccepted,
   storePolicyUpdateChoice,
 } from "../ui/analyticsConsent";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import {
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useState,
+} from "react";
 import { clearGoogleAnalyticsCookies } from "../ui/clearGoogleAnalyticsCookies";
 
 export const useAnalyticsConsent = (
@@ -42,7 +48,8 @@ export const useAnalyticsConsent = (
       clearGoogleAnalyticsCookies();
     }
   }, [analyticsConsented]);
-  useEffect(() => {
+  // A returning player can have a visible tally whose child effect reports before parent passive effects.
+  useLayoutEffect(() => {
     loadGoogleAnalytics(analyticsConsented);
   }, [analyticsConsented, loadGoogleAnalytics]);
   return {
