@@ -4,8 +4,10 @@ import { discardIsComplete } from "../game/discardIsComplete";
 import { useState } from "react";
 
 export interface DiscardLiveRegion {
+  readonly handleFailureChange: (failure: string) => void;
   readonly handleStatusChange: (status: string) => void;
   readonly isAnalysisVisible: boolean;
+  readonly liveRegionAlert: string;
   readonly liveRegionStatus: string;
 }
 
@@ -14,14 +16,17 @@ export const useDiscardLiveRegion = (
   isDrillActive: boolean,
   drillPhase: PracticeDrillPhase,
 ): DiscardLiveRegion => {
-  const [verdictStatus, setVerdictStatus] = useState("");
+  const [analysisStatus, setAnalysisStatus] = useState("");
+  const [loadFailure, setLoadFailure] = useState("");
   const isAnalysisVisible =
     discardIsComplete(dealtCards) &&
     (!isDrillActive || drillPhase === "revealed");
 
   return {
-    handleStatusChange: setVerdictStatus,
+    handleFailureChange: setLoadFailure,
+    handleStatusChange: setAnalysisStatus,
     isAnalysisVisible,
-    liveRegionStatus: isAnalysisVisible ? verdictStatus : "",
+    liveRegionAlert: isAnalysisVisible ? loadFailure : "",
+    liveRegionStatus: isAnalysisVisible ? analysisStatus : "",
   };
 };
