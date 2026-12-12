@@ -1,23 +1,26 @@
+import "@testing-library/jest-dom";
 /* jscpd:ignore-start */
 import {
   DECISION_QUALITY_MEASUREMENT,
   DISCARD_SORT_ORDER_MEASUREMENT,
   acceptedMeasurementsKey,
   analyticsConsentKey,
-  answeredPolicyVersionKey,
-  clearAnalyticsChoice,
-  storeAnalyticsChoice,
-  storePolicyUpdateChoice,
 } from "../ui/analyticsConsent";
 import {
   SIX_HEARTS_HAND,
   clickTrainerButton,
-  lastDiscardScorePayload,
   renderCurrentTrainerWithTelemetry,
-  setAnalysisTables,
   withHeldCribTable,
   writeInSameOriginFrame,
 } from "./Trainer.test.common";
+import {
+  acceptFullPolicy,
+  answerUpdate,
+  completeDiscard,
+  lastScore,
+  prepareTelemetry,
+  startWithDecisionQuality,
+} from "./TrainerSortOrderTelemetry.test.common";
 import { describe, expect, it, jest } from "@jest/globals";
 import { fireEvent, screen, waitFor } from "@testing-library/react";
 /* jscpd:ignore-end */
@@ -28,48 +31,16 @@ jest.mock<typeof import("../ui/privacyPolicyVersion")>(
   () => ({ PRIVACY_POLICY_VERSION: "9999-12-31" }),
 );
 
-const startWithDecisionQuality = () => {
-  localStorage.setItem(analyticsConsentKey, "true");
-  localStorage.setItem(answeredPolicyVersionKey, "2026-08-22");
-  localStorage.setItem(acceptedMeasurementsKey, DECISION_QUALITY_MEASUREMENT);
-};
-
-const answerUpdate = (accepted: boolean) => () => {
-  startWithDecisionQuality();
-  storePolicyUpdateChoice(accepted);
-};
-
-const acceptFullPolicy = () => storeAnalyticsChoice(true);
-
-const prepareTelemetry = (answer: () => unknown) => {
-  clearAnalyticsChoice();
-  answer();
-  setAnalysisTables();
-  window.dataLayer = [];
-};
-
 const renderScoredHand = (sort: string, complete = true) => {
   const query = `?hand=${SIX_HEARTS_HAND}&role=dealer&sort=${sort}${complete ? "&discard=AH,2H" : ""}`;
   window.history.replaceState(null, "", query);
   return renderCurrentTrainerWithTelemetry();
 };
 
-const lastScore = () =>
-  lastDiscardScorePayload() as { readonly sort_order?: string } | undefined;
-
 const sortFields = (score: ReturnType<typeof lastScore>) =>
   Object.fromEntries(
     Object.entries(score ?? {}).filter(([key]) => key === "sort_order"),
   );
-
-const completeDiscard = (view: ReturnType<typeof renderScoredHand>) => {
-  view
-    .getAllByRole("checkbox")
-    .slice(0, 2)
-    .forEach((checkbox) => {
-      fireEvent.click(checkbox);
-    });
-};
 
 const showDealOrder = () => {
   fireEvent.click(screen.getByRole("radio", { name: "DealOrder" }));

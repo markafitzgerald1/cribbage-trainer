@@ -344,6 +344,24 @@ be inferred from repository changes.
   storage stops collection of this field in an already-open document. The
   #869 policy release must register
   `sort_order` as a GA4 event-scoped custom dimension before reporting on it.
+- `analysis_sorted` (#963) records a header activation with the resulting
+  `analysis_sort`, `analysis_order`, and the current `deal_nonce`. Report from
+  the handler that computes the new direction. Watching sort state would
+  also count deep links and Back or Forward restores as player choices. Reuse
+  the URL column serializer and send the direction explicitly, since the URL
+  omits the default `descending` order. At send time the whole event requires
+  both the document's `analysisSort` grant and the grant in shared storage.
+  A newer preview can write to the same storage as production. The running
+  build still filters those stored grants against its own policy version,
+  so a staged build leaves the event dormant. Register `analysis_sort` and
+  `analysis_order` as GA4 event-scoped custom dimensions with the #869 policy
+  release, and disclose both as choices made in the trainer.
+- For measurements staged with the same policy date, test each grant in
+  isolation at the sender and through the consent store. Accepting or
+  declining the whole update changes both sort grants together, so swapping
+  them can pass those tests even with full branch coverage. At the planned
+  policy version, use `storeMeasurementAccepted` to grant one after declining
+  the update and verify which event reaches the data layer.
 - The loss is measured at full precision, not at the two decimals the
   trainer displays, because `is_optimal` has to mean the model's top choice
   for "played the top choice N% of the time" to be true. A choice trailing by

@@ -67,7 +67,7 @@ test("loads the tag once analytics is accepted", async ({ page }) => {
   expect(await page.evaluate(() => "dataLayer" in window)).toBe(true);
 });
 
-test("current policy acceptance sends a score without sort order", async ({
+test("current policy acceptance sends a score while withholding the new sort measurements", async ({
   page,
 }) => {
   await startTrainer(page);
@@ -75,16 +75,24 @@ test("current policy acceptance sends a score without sort order", async ({
   await chooseDiscard(page);
   await waitForAnalysis(page);
 
-  const readScore = () =>
-    page.evaluate(() => {
-      const event = window.dataLayer
-        ?.map((entry) => Array.from(entry as ArrayLike<unknown>))
-        .find(([, name]) => name === "discard_scored");
-      const [, , score] = event ?? [];
-      return score;
-    });
+  const readEvents = (eventName: string) =>
+    page.evaluate(
+      (wanted) =>
+        window.dataLayer
+          ?.map((entry) => Array.from(entry as ArrayLike<unknown>))
+          .filter(([, name]) => name === wanted)
+          .map(([, , params]) => params),
+      eventName,
+    );
+  const readScore = async () => (await readEvents("discard_scored"))?.at(0);
   await expect.poll(readScore).toHaveProperty("schema_version", 1);
   expect(await readScore()).not.toHaveProperty("sort_order");
+
+  await page.getByRole("button", { name: /^H\+C:/u }).click();
+  await expect(
+    page.getByRole("columnheader", { name: "Expected hand plus crib points" }),
+  ).toHaveAttribute("aria-sort", "descending");
+  expect(await readEvents("analysis_sorted")).toStrictEqual([]);
 });
 
 const policyUpdateHeading = (page: Page) =>

@@ -1,11 +1,17 @@
 import {
+  ANALYSIS_SORT_MEASUREMENT,
+  DISCARD_SORT_ORDER_MEASUREMENT,
+  acceptedMeasurementsKey,
+  readAnalyticsChoice,
+  storeAnalyticsChoice,
+} from "./analyticsConsent";
+import {
   type TrainerEvent,
   toGoogleAnalyticsKey,
   trackEvent,
   trainerEventNames,
 } from "./trackEvent";
 import { describe, expect, it, jest } from "@jest/globals";
-import { storeAnalyticsChoice } from "./analyticsConsent";
 
 jest.mock<typeof import("./privacyPolicyVersion")>(
   "./privacyPolicyVersion",
@@ -13,12 +19,18 @@ jest.mock<typeof import("./privacyPolicyVersion")>(
 );
 
 const consentingChoice = {
+  analysisSortConsented: true,
   consented: true,
   decisionQualityConsented: true,
   decisionTimeConsented: false,
   discardSortOrderConsented: true,
   needsPolicyUpdateChoice: false,
 };
+
+const analysisSortEvent = [
+  "analysis_sorted",
+  { analysisOrder: "ascending", analysisSort: "show", dealNonce: "n" },
+] as const satisfies TrainerEvent;
 
 const discardScore = {
   analysisIndex: 1,
@@ -73,6 +85,7 @@ describe("trackEvent", () => {
         source: "interactive",
       },
     ],
+    analysisSortEvent,
     ["analysis_unshown", { analysisIndex: 2, dealNonce: "n" }],
     ["card_selected", { dealNonce: "n", discardCount: 1 }],
     ["card_unselected", { dealNonce: "n", discardCount: 0 }],
@@ -114,6 +127,8 @@ describe("trackEvent", () => {
   it("sends an event only the parameters it declares", () => {
     const everyParam = {
       analysisIndex: 9,
+      analysisOrder: "ascending",
+      analysisSort: "show",
       cards: "AH,2H",
       cribRole: "Pone",
       dealNonce: "n",
@@ -200,4 +215,19 @@ describe("trackEvent", () => {
     expect(sentParams(dataLayer)).toHaveProperty("schema_version", 1);
     expect(sentParams(dataLayer)).not.toHaveProperty("sort_order");
   });
+
+  it.each([
+    { measurement: DISCARD_SORT_ORDER_MEASUREMENT, sentCount: 0 },
+    { measurement: ANALYSIS_SORT_MEASUREMENT, sentCount: 1 },
+  ])(
+    "uses analysis sort consent independently at send time ($measurement)",
+    ({ measurement, sentCount }) => {
+      const dataLayer = setupDataLayer();
+      storeAnalyticsChoice(true);
+      localStorage.setItem(acceptedMeasurementsKey, measurement);
+      trackEvent(readAnalyticsChoice(), ...analysisSortEvent);
+
+      expect(dataLayer).toHaveLength(sentCount);
+    },
+  );
 });

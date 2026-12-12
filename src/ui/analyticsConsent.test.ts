@@ -1,4 +1,5 @@
 import {
+  ANALYSIS_SORT_MEASUREMENT,
   DECISION_QUALITY_MEASUREMENT,
   DECISION_TIME_MEASUREMENT,
   DISCARD_SORT_ORDER_MEASUREMENT,
@@ -14,8 +15,10 @@ import {
   storePolicyUpdateChoice,
 } from "./analyticsConsent";
 import { describe, expect, it, jest } from "@jest/globals";
+import { trackEvent } from "./trackEvent";
 
 const UNANSWERED = {
+  analysisSortConsented: false,
   consented: null,
   decisionQualityConsented: false,
   decisionTimeConsented: false,
@@ -29,6 +32,7 @@ const choiceOf = (
   needsPolicyUpdateChoice = false,
 ) => ({
   ...(needsPolicyUpdateChoice ? { answeredPolicyVersion: "" } : {}),
+  analysisSortConsented: false,
   consented,
   decisionQualityConsented,
   decisionTimeConsented: false,
@@ -227,26 +231,6 @@ describe("analytics choice storage", () => {
     },
   );
 
-  it.each([true, false])(
-    "records nothing for a stale answer of %s after consent was cleared",
-    (accepted) => {
-      startWithEarlierChoice(true);
-      const shown = readAnalyticsChoice();
-      clearAnalyticsChoice();
-
-      storePolicyUpdateChoice(accepted, shown);
-
-      expect(
-        [
-          analyticsConsentKey,
-          acceptedMeasurementsKey,
-          declinedMeasurementsKey,
-          answeredPolicyVersionKey,
-        ].map((key) => localStorage.getItem(key)),
-      ).toStrictEqual([null, null, null, null]);
-    },
-  );
-
   /*
    * The decline is recorded against the measurement, not inferred from a
    * version. That is what stops a later policy's acceptance — which asks only
@@ -284,6 +268,7 @@ describe("analytics choice storage", () => {
     clearAnalyticsChoice();
     storeAnalyticsChoice(true);
 
+    storeMeasurementAccepted(ANALYSIS_SORT_MEASUREMENT);
     storeMeasurementAccepted(DISCARD_SORT_ORDER_MEASUREMENT);
     storeMeasurementAccepted(DECISION_TIME_MEASUREMENT);
 
@@ -301,10 +286,33 @@ describe("analytics choice storage", () => {
         DECISION_QUALITY_MEASUREMENT,
         DECISION_TIME_MEASUREMENT,
         DISCARD_SORT_ORDER_MEASUREMENT,
+        ANALYSIS_SORT_MEASUREMENT,
       ].join(","),
     );
 
     expect(readAnalyticsChoice()).toStrictEqual(choiceOf(true, true));
+  });
+
+  it("keeps analysis sort dormant with a newer preview grant in shared storage", () => {
+    clearAnalyticsChoice();
+    storeAnalyticsChoice(true);
+    localStorage.setItem(answeredPolicyVersionKey, "9999-12-31");
+    localStorage.setItem(
+      acceptedMeasurementsKey,
+      [DECISION_QUALITY_MEASUREMENT, ANALYSIS_SORT_MEASUREMENT].join(","),
+    );
+    window.dataLayer = [];
+
+    const choice = readAnalyticsChoice();
+    trackEvent(choice, "deal_clicked", { dealNonce: "n" });
+    trackEvent(choice, "analysis_sorted", {
+      analysisOrder: "descending",
+      analysisSort: "hand",
+      dealNonce: "n",
+    });
+
+    expect(choice.analysisSortConsented).toBe(false);
+    expect(window.dataLayer).toHaveLength(1);
   });
 
   it("withholds a granted measurement once analytics itself is withdrawn", () => {
@@ -337,4 +345,26 @@ describe("analytics choice storage", () => {
     expect(localStorage.getItem(acceptedMeasurementsKey)).toBeNull();
     expect(readAnalyticsChoice()).toStrictEqual(UNANSWERED);
   });
+});
+
+describe("a stale answer after consent was cleared", () => {
+  it.each([true, false])(
+    "records nothing for a stale answer of %s after consent was cleared",
+    (accepted) => {
+      startWithEarlierChoice(true);
+      const shown = readAnalyticsChoice();
+      clearAnalyticsChoice();
+
+      storePolicyUpdateChoice(accepted, shown);
+
+      expect(
+        [
+          analyticsConsentKey,
+          acceptedMeasurementsKey,
+          declinedMeasurementsKey,
+          answeredPolicyVersionKey,
+        ].map((key) => localStorage.getItem(key)),
+      ).toStrictEqual([null, null, null, null]);
+    },
+  );
 });

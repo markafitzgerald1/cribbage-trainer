@@ -32,6 +32,7 @@ function WithdrawalHarness({
   const [renderCount, setRenderCount] = useState(0);
   const telemetry = useDiscardTelemetry({
     choice: {
+      analysisSortConsented: false,
       consented,
       decisionQualityConsented: consented,
       decisionTimeConsented: false,
