@@ -10,6 +10,10 @@ import {
 } from "@testing-library/react";
 import { Trainer, type TrainerProps } from "./Trainer";
 import {
+  type TrainerEventName,
+  trackEvent as sendTrainerEvent,
+} from "../ui/trackEvent";
+import {
   clearAnalyticsChoice,
   storeAnalyticsChoice,
 } from "../ui/analyticsConsent";
@@ -23,10 +27,10 @@ import { CARDS_PER_DEALT_HAND } from "../game/facts";
 import { type ExpectedCribPointsTable } from "../game/expectedCribPoints";
 import { type ExpectedPlayPointsTable } from "../game/expectedPlayPoints";
 import { TrainerEntry } from "./TrainerEntry";
-import type { TrainerEventName } from "../ui/trackEvent";
 import { clearDiscardTally } from "../ui/discardTally";
 import expectedCribPointsTableData from "../game/expectedCribPointsTable.json";
 import expectedPlayPointsTableData from "../game/expectedPlayPointsTable.json";
+import { getInitialProps } from "../ui/getInitialProps";
 import { setCribUncertaintySync } from "../game/cribUncertaintyLoader";
 import { setTableSync as setPlayTableSync } from "../game/expectedPlayPointsTableLoader";
 import { setPlayUncertaintySync } from "../game/playUncertaintyLoader";
@@ -279,3 +283,29 @@ const throwingStorageSpy =
 export const mockThrowingStorage = throwingStorageSpy("getItem");
 
 export const mockThrowingRemoval = throwingStorageSpy("removeItem");
+
+export const lastDiscardScorePayload = (): unknown =>
+  window.dataLayer
+    ?.map((entry) => Array.from(entry as ArrayLike<unknown>))
+    .findLast(([, name]) => name === "discard_scored")
+    ?.at(2);
+
+export const renderCurrentTrainerWithTelemetry = () =>
+  renderTrainerWithInitialProps({
+    ...getInitialProps(window.location.search),
+    trackEvent: sendTrainerEvent,
+  });
+
+export const writeInSameOriginFrame = async (key: string, value: string) => {
+  const frame = document.createElement("iframe");
+  document.body.append(frame);
+  try {
+    const withdrawal = new Promise<void>((resolve) => {
+      window.addEventListener("storage", () => resolve(), { once: true });
+    });
+    frame.contentWindow!.localStorage.setItem(key, value);
+    await withdrawal;
+  } finally {
+    frame.remove();
+  }
+};

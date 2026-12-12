@@ -563,6 +563,10 @@ be inferred from repository changes.
   verify there is no tag, data layer, Google request, or analytics cookie.
   After accepting, verify the consent update precedes `/g/collect` trainer
   events and an analytics cookie may be created.
+- A browser blocking site data throws from `window.localStorage` itself, and
+  the first render reads consent. Storage that cannot be read counts as
+  analytics declined, with nothing to ask. Only a grant is skipped there: a
+  withdrawal that cannot be saved still throws, so it never looks saved.
 - Discard fluency (#735) measures visible time from a fresh hand's committed
   render to its first completed selection. It uses the monotonic clock and
   visibility changes, so table loading after selection adds no time. Raw
@@ -570,3 +574,19 @@ be inferred from repository changes.
   as unknown. The tally averages only timed authentic decisions. The queue's
   Longest time sort also admits timed best choices for manual drills.
   Accuracy, timing and the practice mastery rule remain independent.
+- The optional `decision_active_ms` is stamped with its own consent on the
+  same `discard_scored` exposure as the loss. Measure unaided, unseeded
+  `initial` or `deal` decisions. Capture and send both check the stored timing
+  grant alongside the document's choice, including a withdrawal visible
+  from another same-origin document. A completed history entry carries the
+  duration and its capture-time grant separately. Reload can restore both,
+  including a measured zero, while the score stays in the deep-link segment.
+  Back can keep the original exposure when the discard matches. Its timer
+  still belongs to that exposure and needs the same consented duration on
+  the restored entry. Back onto another hand cancels the clock for the hand
+  being left. Earlier entries can restore local time without a grant. The
+  policy release must disclose timing and
+  enable the staged `decisionTime` measurement along with the batch
+  schema-version bump.
+  Register the field as an event-scoped metric and read it through both
+  numeric slots in the warehouse.
