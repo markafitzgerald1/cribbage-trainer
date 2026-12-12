@@ -8,6 +8,7 @@ export const spellcheckSkipWords = [
   "edgi",
   "rv",
   "wv",
+  "subtree",
   "precut",
   "amd64",
   "antialiasing",

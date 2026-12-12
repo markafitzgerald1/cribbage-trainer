@@ -49,17 +49,31 @@ export interface AnalyticsChoice {
   readonly needsPolicyUpdateChoice: boolean;
 }
 
-const readConsent = (): boolean | null => {
-  localStorage.removeItem(legacyAnalyticsConsentKey);
-  const storedConsent = localStorage.getItem(analyticsConsentKey);
-  if (storedConsent === "true") {
+const isStorageBlocked = () => {
+  try {
+    localStorage.getItem(analyticsConsentKey);
+    return false;
+  } catch {
     return true;
   }
-  if (storedConsent === "false") {
+};
+
+const readConsent = (): boolean | null => {
+  try {
+    localStorage.removeItem(legacyAnalyticsConsentKey);
+    const storedConsent = localStorage.getItem(analyticsConsentKey);
+    if (storedConsent === "true") {
+      return true;
+    }
+    if (storedConsent === "false") {
+      return false;
+    }
+    localStorage.removeItem(analyticsConsentKey);
+    return null;
+  } catch {
+    // The browser blocks storage and no answer could be kept, so analytics is off with nothing to ask.
     return false;
   }
-  localStorage.removeItem(analyticsConsentKey);
-  return null;
 };
 
 const readMeasurements = (key: string): readonly string[] =>
@@ -118,6 +132,10 @@ export const hasCurrentDiscardSortOrderConsent = (choice: AnalyticsChoice) =>
   ).includes(DISCARD_SORT_ORDER_MEASUREMENT);
 
 export const storeAnalyticsChoice = (consented: boolean): AnalyticsChoice => {
+  // Only a grant is skipped: a withdrawal that cannot be saved has to throw rather than look saved.
+  if (consented && isStorageBlocked()) {
+    return readAnalyticsChoice();
+  }
   localStorage.setItem(analyticsConsentKey, JSON.stringify(consented));
   localStorage.setItem(answeredPolicyVersionKey, PRIVACY_POLICY_VERSION);
   if (consented) {

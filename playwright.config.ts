@@ -28,9 +28,9 @@ const installDismissedState = {
 export default defineConfig({
   expect: {
     toHaveScreenshot: {
-      // This threshold sits above the arm64-dev/amd64-CI antialiasing floor.
-      // Text ghosting through a translucent modal set that floor near 635px.
-      maxDiffPixels: 800,
+      // A change at or below this limit passes CI, and a plain update keeps the file.
+      // One changed digit can move as few as six pixels.
+      maxDiffPixels: 5,
     },
   },
   forbidOnly: isContinuousIntegration,
