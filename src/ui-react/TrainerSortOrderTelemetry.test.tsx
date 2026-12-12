@@ -16,6 +16,7 @@ import {
   renderCurrentTrainerWithTelemetry,
   setAnalysisTables,
   withHeldCribTable,
+  withPlayFlag,
   writeInSameOriginFrame,
 } from "./Trainer.test.common";
 import { describe, expect, it, jest } from "@jest/globals";
@@ -96,6 +97,37 @@ const keepOnlyDecisionQuality = () =>
   );
 
 describe("sort order at the planned policy version", () => {
+  it.each([
+    { entry: null, order: "deal-order" },
+    {
+      entry: {
+        completionSortOrder: "ascending",
+        discardSortOrderConsented: true,
+        handScope: { generatedFromSeed: false, handId: "prior-hand" },
+      },
+      order: "ascending",
+    },
+  ])(
+    "leaves $order discard metadata alone during play",
+    async ({ entry, order }) => {
+      prepareTelemetry(acceptFullPolicy);
+      const search = `?play=1&hand=${SIX_HEARTS_HAND}&role=dealer&sort=deal-order&discard=AH,2H`;
+      const score = await withPlayFlag(async () => {
+        window.history.replaceState(entry, "", search);
+        renderCurrentTrainerWithTelemetry();
+        await screen.findByRole("region", { name: "Play a hand" });
+
+        expect(lastScore()).toBeUndefined();
+        expect(window.history.state).toStrictEqual(entry);
+
+        clickTrainerButton("Back to trainer");
+        return scoreAfterTableLoads();
+      }, search);
+
+      expect(score).toHaveProperty("sort_order", order);
+    },
+  );
+
   it.each([
     { answer: answerUpdate(true), order: "deal-order" },
     { answer: acceptFullPolicy, order: "ascending" },

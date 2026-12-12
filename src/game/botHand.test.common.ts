@@ -30,14 +30,14 @@ const counts = [
   [0xe8, 3, 0, 0],
   [0, 0, 0xe8, 3],
 ];
-export const botShard = parsePolicyShard(
-  Uint8Array.of(
-    ...header,
-    ...[3, 0, 0, 0],
-    ...historyDeltas.flat(),
-    ...menus.flat(),
-    ...[3, 2, 2],
-    ...[1, 1, 1],
-    ...counts.flat(),
-  ),
+export const botShardBytes = Uint8Array.of(
+  ...header,
+  ...[3, 0, 0, 0],
+  ...historyDeltas.flat(),
+  ...menus.flat(),
+  ...[3, 2, 2],
+  ...[1, 1, 1],
+  ...counts.flat(),
 );
+
+export const botShard = parsePolicyShard(botShardBytes);
