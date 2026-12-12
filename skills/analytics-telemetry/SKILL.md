@@ -521,6 +521,9 @@ be inferred from repository changes.
   still lack all three new fields when only decision quality was accepted.
 - Check the stored answer date as well as the measurement names. An older
   build can write an older date while leaving newer names in shared storage.
+  The #869 preview has the opposite problem. Its placeholder date sorts
+  after the ship date. Treat a later preview answer as covering at most
+  the August policy, or Decline on release leaves all four additions on.
   Testing only for a name would then send the addition while the prompt is
   still asking about it. Test this by keeping the grants from a full
   acceptance and changing only the answer date to August 22, 2026.
@@ -618,9 +621,12 @@ be inferred from repository changes.
   `initial` or `deal` decisions. Capture and send both check the stored timing
   grant alongside the document's choice, including a withdrawal visible
   from another same-origin document. A completed history entry carries the
-  duration and its capture-time grant separately. Reload can restore both,
-  including a measured zero, while the score stays in the deep-link segment.
-  Back can keep the original exposure when the discard matches. Its timer
+  duration and its capture-time grant separately. Only the original
+  interactive exposure can send the time. A reload starts a new hand ID.
+  The population query excludes that deep link, but a raw timing metric
+  would count the saved duration twice. Keep it local even if the original
+  score never arrived. Back can keep the original exposure when the
+  discard matches. Its timer
   still belongs to that exposure and needs the same consented duration on
   the restored entry. Back onto another hand cancels the clock for the hand
   being left. Earlier entries can restore local time without a grant. The

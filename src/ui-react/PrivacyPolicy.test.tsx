@@ -32,6 +32,7 @@ describe("privacy policy component", () => {
     "if you switched roles",
     "milliseconds the page was visible",
     "includes time before you accepted",
+    "Reloading a hand does not send its saved time",
     "column and direction",
     "installed app",
     "manually entered hands",
@@ -51,6 +52,7 @@ describe("privacy policy component", () => {
     "even if you declined discard quality",
     "when you commit the retry and when we send the result",
     "already in progress",
+    "before you confirm a practice discard",
     "try to remove",
     "does not send card identities",
   ])("contains the text %s", (substring) => {

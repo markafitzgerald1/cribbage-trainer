@@ -127,8 +127,13 @@ const addedSince = (answeredVersion: string) =>
     .filter(({ introducedIn }) => introducedIn > answeredVersion)
     .map(({ name }): string => name);
 
-const readAnsweredVersion = () =>
-  localStorage.getItem(answeredPolicyVersionKey) ?? "";
+const readAnsweredVersion = () => {
+  const version = localStorage.getItem(answeredPolicyVersionKey) ?? "";
+  // A preview shares production storage, but its placeholder sorts after the real release.
+  return version >= "9999-12-30" && version > PRIVACY_POLICY_VERSION
+    ? "2026-08-22"
+    : version;
+};
 
 // An older build can leave newer grants in storage without an answer to their disclosure.
 const readGrantedMeasurements = (consented: boolean | null) => {
@@ -166,9 +171,7 @@ export const readAnalyticsChoice = (): AnalyticsChoice => {
   const accepted = readGrantedMeasurements(consented);
   // Read only for an accepted browser, so no other answer depends on this key.
   const answeredPolicyVersion =
-    consented === true
-      ? (localStorage.getItem(answeredPolicyVersionKey) ?? "")
-      : PRIVACY_POLICY_VERSION;
+    consented === true ? readAnsweredVersion() : PRIVACY_POLICY_VERSION;
   const needsPolicyUpdateChoice =
     answeredPolicyVersion !== PRIVACY_POLICY_VERSION;
   return {
@@ -264,9 +267,7 @@ export const storePolicyUpdateChoice = (
     return readAnalyticsChoice();
   }
   const previouslyAnswered =
-    shown?.answeredPolicyVersion ??
-    localStorage.getItem(answeredPolicyVersionKey) ??
-    "";
+    shown?.answeredPolicyVersion ?? readAnsweredVersion();
   /*
    * The caller passes the choice its prompt was raised from, because another tab
    * may have answered since, and this Decline would then cover nothing. It is
