@@ -5,11 +5,11 @@ import {
   loadExpectedTables,
   readSynchronousExpectedTables,
 } from "./expectedTables";
+import { type RetryFocus, useRetryFocus } from "./useRetryFocus";
 import { useCallback, useEffect, useState } from "react";
 import type { TableIdentity } from "../game/tableIdentity";
 
-export interface ExpectedTablesState {
-  readonly handleRetry: () => void;
+export interface ExpectedTablesState extends RetryFocus {
   readonly loadError: boolean;
   readonly tables: ExpectedTables | null;
 }
@@ -47,10 +47,11 @@ export const useExpectedTables = (
     tableIdentity,
   ]);
 
-  const handleRetry = useCallback(() => {
+  const retry = useCallback(() => {
     setLoadError(false);
     setRetryCount((prev) => prev + 1);
   }, []);
+  const retryFocus = useRetryFocus(loadError, tables !== null, retry);
 
-  return { handleRetry, loadError, tables };
+  return { ...retryFocus, loadError, tables };
 };
