@@ -20,6 +20,7 @@ import { describe, expect, it, jest } from "@jest/globals";
 import { fireEvent, screen } from "@testing-library/react";
 import { CribRole } from "../game/expectedCribPoints";
 import type { TrainerProps } from "./Trainer";
+import { answerUpdate } from "./TrainerSortOrderTelemetry.test.common";
 import { parseHand } from "../game/Card";
 import userEvent from "@testing-library/user-event";
 /* jscpd:ignore-end */
@@ -289,34 +290,41 @@ describe("trainer practice drill", () => {
     expect(screen.queryByLabelText("Practice drill")).toBeNull();
   });
 
-  it("names the practice queue as why the drilled hand is not counted, and keeps telemetry on manual", async () => {
-    const trackEvent = startTelemetryCapture(true);
-    const { user, view } = await openDrillFromQueue(trackEvent);
-    trackEvent.mockClear();
+  it.each([
+    { accepted: false, source: "manual" },
+    { accepted: true, source: "drill" },
+  ])(
+    "names the practice queue locally and reports $source after the update",
+    async ({ accepted, source }) => {
+      const trackEvent = startTelemetryCapture(null);
+      answerUpdate(accepted)();
+      const { user, view } = await openDrillFromQueue(trackEvent);
+      trackEvent.mockClear();
 
-    await chooseDrillDiscard(view, user);
+      await chooseDrillDiscard(view, user);
 
-    expect(lastEventParams(trackEvent, "analysis_shown")?.source).toBe(
-      "interactive",
-    );
-    expect(lastEventParams(trackEvent, "discard_scored")).toBeUndefined();
+      expect(lastEventParams(trackEvent, "analysis_shown")?.source).toBe(
+        "interactive",
+      );
+      expect(lastEventParams(trackEvent, "discard_scored")).toBeUndefined();
 
-    await clickDrillButton(view, user, "Check discard");
-    await findAnalysisTable(view);
+      await clickDrillButton(view, user, "Check discard");
+      await findAnalysisTable(view);
 
-    expect(screen.queryByText(/Not counted/u)).toBeNull();
+      expect(screen.queryByText(/Not counted/u)).toBeNull();
 
-    expect(lastEventParams(trackEvent, "discard_scored")?.handStartSource).toBe(
-      "manual",
-    );
+      expect(
+        lastEventParams(trackEvent, "discard_scored")?.handStartSource,
+      ).toBe(source);
 
-    // The drill's own board and history entry, so only exiting the drill can end it.
-    fireEvent.popState(window);
+      // The drill's own board and history entry, so only exiting the drill can end it.
+      fireEvent.popState(window);
 
-    expect(screen.getByText(/Not counted/u).textContent).toBe(
-      "Not counted: this hand is from your practice queue.",
-    );
-  });
+      expect(screen.getByText(/Not counted/u).textContent).toBe(
+        "Not counted: this hand is from your practice queue.",
+      );
+    },
+  );
 
   it("marks earlier choice row distinctly from chosen row in drill review", async () => {
     const { earlierRow, user, view } = await commitDrillReviewAndFindEarlierRow(

@@ -104,7 +104,7 @@ export const AnalyticsDisabled = {
     await fireEvent.click(declineButton);
 
     await expect(canvasElement).toHaveTextContent(
-      "Analytics is disabled. Nothing is sent to Google Analytics. You can find more information in our Privacy Policy.",
+      "Analytics is disabled on this page. Reload other tabs too.",
     );
   },
 };
@@ -178,7 +178,7 @@ export const StoredConsentPredatingThePolicy = createStoredChoiceStory(
 const grantedMeasurements = () =>
   localStorage.getItem(acceptedMeasurementsKey) ?? "";
 
-// Accepting the update grants the measurement it asked about, without re-answering analytics itself.
+// Skipping the previous update leaves decision quality to be answered here.
 export const StoredConsentAcceptingTheUpdate = createStoredChoiceStory(
   seedConsentPredatingThePolicy,
   async ({ canvasElement }) => {

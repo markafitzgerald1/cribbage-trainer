@@ -364,13 +364,13 @@ be inferred from repository changes.
   both the document's `analysisSort` grant and the grant in shared storage.
   A newer preview can write to the same storage as production. The running
   build still filters those stored grants against its own policy version,
-  so a staged build leaves the event dormant. Register `analysis_sort` and
+  so an older build can withhold the event. Register `analysis_sort` and
   `analysis_order` as GA4 event-scoped custom dimensions with the #869 policy
   release, and disclose both as choices made in the trainer.
-- For measurements staged with the same policy date, test each grant in
+- For measurements with the same policy date, test each grant in
   isolation at the sender and through the consent store. Accepting or
   declining the whole update changes both sort grants together, so swapping
-  them can pass those tests even with full branch coverage. At the planned
+  them can pass those tests even with full branch coverage. At the current
   policy version, use `storeMeasurementAccepted` to grant one after declining
   the update and verify which event reaches the data layer.
 - The loss is measured at full precision, not at the two decimals the
@@ -512,12 +512,22 @@ be inferred from repository changes.
 - Consent can grant only measurements whose `introducedIn` is at or before
   the policy being answered, whether the user accepts analytics for the
   first time, answers a policy update, or revisits a measurement in Settings.
-  For the staged #869 batch, `9999-12-31` keeps new measurements outside the
-  current disclosure. The release commit replaces that sentinel with its ship
-  date and uses the same date for `PRIVACY_POLICY_VERSION`, with the policy
-  and banner copy updated together. `storePolicyUpdateChoice` grants only
-  measurements added since the browser's last answer. Verify the release
-  dates match and bump `DISCARD_SCORED_SCHEMA_VERSION` once for the batch.
+  For #869, set `ANALYTICS_RELEASE_DATE` in `src/ui/analyticsRelease.ts` to
+  the ship date at merge. Its placeholder sorts before the separate
+  `discardCards` sentinel. It already enables the four additions on acceptance
+  in this build. The policy and those four introduction dates share that
+  constant. Freeze it after release. A later update changes
+  `PRIVACY_POLICY_VERSION` independently. A version 2 `discard_scored` can
+  still lack all three new fields when only decision quality was accepted.
+- Check the stored answer date as well as the measurement names. An older
+  build can write an older date while leaving newer names in shared storage.
+  Testing only for a name would then send the addition while the prompt is
+  still asking about it. Test this by keeping the grants from a full
+  acceptance and changing only the answer date to August 22, 2026.
+  `storePolicyUpdateChoice` answers additions since the previous answer,
+  preserving a prior refusal of decision quality. In Settings, test both
+  offers independently. Allowing the additions must leave any earlier refusal
+  of decision quality in place, and vice versa.
 - Declining the addition must not travel through the dialog's `onChange`.
   That callback is also withdrawal: `onChange(false)` from Analytics
   Settings turns analytics off and reloads the page, whereas declining the
@@ -614,9 +624,8 @@ be inferred from repository changes.
   still belongs to that exposure and needs the same consented duration on
   the restored entry. Back onto another hand cancels the clock for the hand
   being left. Earlier entries can restore local time without a grant. The
-  policy release must disclose timing and
-  enable the staged `decisionTime` measurement along with the batch
-  schema-version bump.
+  timing grant is checked at completion. Accepting during a hand can
+  therefore include visible time from before the grant.
   Register the field as an event-scoped metric and read it through both
   numeric slots in the warehouse.
 - Drill attempts join on the random `practice_nonce` stored with the
@@ -624,7 +633,9 @@ be inferred from repository changes.
   comes from browser crypto independently of the cards and the seeded deal
   stream. Keep it out of GA4 custom dimensions. Missing attempt events can
   reflect consent or ledger retention, so a series can have gaps. The local
-  hand key and discard remain on the device.
+  hand key and discard remain on the device. Disabling analytics keeps the
+  practice record. Attempts before and after a break in consent can therefore
+  share the same nonce, and later totals can include practice during the break.
 - Grade the attempt through the existing retry path and read the ordinal and
   mastery transition from that write's actual ledger basis. A second storage
   read can describe a different retry, so the writer supplies its own result.
@@ -638,13 +649,11 @@ be inferred from repository changes.
 - Report artifact failures from the promise the loader caches. A consumer
   effect may subscribe again to the same failed promise, including when
   the visible verdict begins waiting, and multiple rows can share one
-  request. Emit only a fixed artifact category. Use the staged policy
-  sentinel for the training measurement and disclose its payloads with
-  the batch release.
+  request. Emit only a fixed artifact category.
 - Training events check the mounted document's choice and the current shared
   storage grant. A same-origin grant cannot enable a document whose choice
   predates it, and a same-origin withdrawal takes effect at send time. Test
-  the training grant with the other staged measurements declined and with
+  the training grant with the other additions declined and with
   each of them accepted on its own.
 - The opposite-role loss also needs the training grant captured on its exposure.
   Reload and history restore use the completed entry's grant, so accepting

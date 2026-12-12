@@ -6,14 +6,6 @@ import {
   serializeUrlAnalysisState,
   sortUrlValue,
 } from "../ui/urlAnalysisState";
-import {
-  type AnalyticsChoice,
-  DECISION_QUALITY_MEASUREMENT,
-  readAnalyticsChoice,
-  storeAnalyticsChoice,
-  storeMeasurementAccepted,
-  storePolicyUpdateChoice,
-} from "../ui/analyticsConsent";
 import { type Card, serializeHand } from "../game/Card";
 import { type CribRole, randomCribRole } from "../game/expectedCribPoints";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -28,7 +20,6 @@ import type { ScoredKeepDiscardSortKey } from "../analysis/compareByExpectedScor
 import { ScoredPossibleKeepDiscards } from "./ScoredPossibleKeepDiscards";
 import { SortOrder } from "../ui/SortOrder";
 import type { TrackEvent } from "../ui/trackEvent";
-import { clearGoogleAnalyticsCookies } from "../ui/clearGoogleAnalyticsCookies";
 import { dealHand } from "../game/dealHand";
 import { discardIsComplete } from "../game/discardIsComplete";
 import { hasTallyToShow } from "../ui/discardTally";
@@ -40,6 +31,7 @@ import { toDealtCards } from "../game/toDealtCards";
 import { toHandKey } from "../ui/handKey";
 import { useAnalysisReporting } from "./useAnalysisReporting";
 import { useAnalysisSort } from "./useAnalysisSort";
+import { useAnalyticsConsent } from "./useAnalyticsConsent";
 import { useDealHand } from "./useDealHand";
 import { useDiscardLiveRegion } from "./useDiscardLiveRegion";
 import { usePracticeDrill } from "./usePracticeDrill";
@@ -97,47 +89,6 @@ const isUnchangedEnteredHand = (
   cribRole === dealState.cribRole &&
   dealState.dealtCards.every((card) => card.kept) &&
   serializeHand(cards) === serializeHand(dealState.dealtCards);
-
-const useAnalyticsConsent = (
-  loadGoogleAnalytics: (consented: boolean | null) => void,
-) => {
-  const choiceOnFirstRender = useMemo(() => readAnalyticsChoice(), []);
-  const [choice, setChoice] = useState<AnalyticsChoice>(choiceOnFirstRender);
-  const analyticsConsented = choice.consented;
-  const setConsented = useCallback(
-    (value: boolean) => {
-      setChoice(storeAnalyticsChoice(value));
-      if (!value) {
-        clearGoogleAnalyticsCookies();
-        if (analyticsConsented) {
-          window.location.reload();
-        }
-      }
-    },
-    [analyticsConsented],
-  );
-  const choosePolicyUpdate = (accepted: boolean) => {
-    setChoice(storePolicyUpdateChoice(accepted, choice));
-  };
-  const allowDecisionQuality = useCallback(() => {
-    setChoice(storeMeasurementAccepted(DECISION_QUALITY_MEASUREMENT));
-  }, []);
-  useEffect(() => {
-    if (analyticsConsented === false) {
-      clearGoogleAnalyticsCookies();
-    }
-  }, [analyticsConsented]);
-  useEffect(() => {
-    loadGoogleAnalytics(analyticsConsented);
-  }, [analyticsConsented, loadGoogleAnalytics]);
-  return {
-    allowDecisionQuality,
-    choice,
-    choosePolicyUpdate,
-    setConsented,
-    wasAnsweredOnFirstRender: choiceOnFirstRender.consented !== null,
-  };
-};
 
 const useEnterCardsDialog = (
   dealState: DealState,
@@ -219,6 +170,7 @@ export function Trainer({
     }),
   );
   const {
+    allowAdditions,
     allowDecisionQuality,
     choice,
     choosePolicyUpdate,
@@ -496,6 +448,7 @@ export function Trainer({
           consent={choice.consented}
           decisionQualityConsented={choice.decisionQualityConsented}
           isPolicyUpdate={choice.needsPolicyUpdateChoice}
+          onAllowAdditions={allowAdditions}
           onAllowDecisionQuality={allowDecisionQuality}
           onChange={setConsented}
           onPolicyUpdateChoice={choosePolicyUpdate}

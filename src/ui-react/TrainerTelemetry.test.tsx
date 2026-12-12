@@ -160,12 +160,15 @@ describe("trainer telemetry wiring", () => {
       analysisIndex: 1,
       cribRole: expect.any(String),
       dealNonce: expect.any(String),
+      decisionActiveMs: expect.any(Number),
       expectedPointsLoss: expect.any(Number),
       generatedFromSeed: false,
       handStartSource: "initial",
       isFirstAnalysis: true,
       isOptimal: expect.any(Boolean),
-      schemaVersion: 1,
+      oppositeRoleExpectedPointsLoss: expect.any(Number),
+      schemaVersion: 2,
+      sortOrder: expect.any(String),
       source: "interactive",
     });
   });
@@ -287,6 +290,7 @@ describe("trainer telemetry wiring", () => {
       {
         dealNonce: expect.any(String),
         generatedFromSeed: true,
+        isInstalled: false,
         source: "initial",
       },
     );

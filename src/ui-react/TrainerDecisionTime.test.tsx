@@ -32,13 +32,6 @@ import { SortOrder } from "../ui/SortOrder";
 import { trackEvent } from "../ui/trackEvent";
 /* jscpd:ignore-end */
 
-jest.mock<typeof import("../ui/privacyPolicyVersion")>(
-  "../ui/privacyPolicyVersion",
-  () => ({
-    PRIVACY_POLICY_VERSION: "9999-12-31",
-  }),
-);
-
 const start = (
   consent: boolean,
   seedTally?: () => void,

@@ -53,7 +53,7 @@ const discardScore = {
   isFirstAnalysis: true,
   isOptimal: false,
   oppositeRoleExpectedPointsLoss: 0,
-  schemaVersion: 1,
+  schemaVersion: 2,
   sortOrder: "deal-order",
   source: "interactive",
 } as const;
@@ -318,7 +318,7 @@ describe("trackEvent", () => {
       outcome: "failure",
       practiceNonce: "n",
       queueSize: 3,
-      schemaVersion: 1,
+      schemaVersion: 2,
       secondsToMastery: 2,
       skippedHands: 1,
       sortOrder: "descending",
@@ -380,7 +380,7 @@ describe("trackEvent", () => {
         { ...discardScore, decisionActiveMs: 0 },
       );
 
-      expect(sentParams(dataLayer)).toHaveProperty("schema_version", 1);
+      expect(sentParams(dataLayer)).toHaveProperty("schema_version", 2);
       expect(Object.hasOwn(sentParams(dataLayer), "decision_active_ms")).toBe(
         decisionTimeConsented,
       );
@@ -396,7 +396,7 @@ describe("trackEvent", () => {
       discardScore,
     );
 
-    expect(sentParams(dataLayer)).toHaveProperty("schema_version", 1);
+    expect(sentParams(dataLayer)).toHaveProperty("schema_version", 2);
     expect(sentParams(dataLayer)).not.toHaveProperty("sort_order");
   });
 

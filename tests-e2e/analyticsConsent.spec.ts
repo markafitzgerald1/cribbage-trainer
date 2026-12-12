@@ -1,4 +1,10 @@
 import {
+  DECISION_QUALITY_MEASUREMENT,
+  acceptedMeasurementsKey,
+  analyticsConsentKey,
+  answeredPolicyVersionKey,
+} from "../src/ui/analyticsConsent";
+import {
   GOOGLE_TAG_SELECTOR,
   blockGoogleAnalytics,
 } from "./blockGoogleAnalytics";
@@ -8,7 +14,6 @@ import {
   openSeededTrainer,
   startDrillOnFirstMistake,
 } from "./practiceDrillSetup";
-import { analyticsConsentKey } from "../src/ui/analyticsConsent";
 import { waitForAnalysis } from "./renderThenSelectTwoDiscards";
 
 const analyticsCookieNames = async (page: Page) =>
@@ -72,36 +77,87 @@ test("loads the tag once analytics is accepted", async ({ page }) => {
   expect(await page.evaluate(() => "dataLayer" in window)).toBe(true);
 });
 
-test("current policy acceptance sends a score while withholding the new sort measurements", async ({
-  page,
-}) => {
-  await startTrainer(page);
-  await page.getByRole("button", { exact: true, name: "Accept" }).click();
+const policyUpdateHeading = (page: Page) =>
+  page.getByRole("heading", { name: "Analytics Consent Update" });
+
+const seedAugustChoice = (page: Page) =>
+  page.addInitScript(
+    (choice: Record<string, string>) => {
+      Object.entries(choice).forEach(([key, value]) =>
+        localStorage.setItem(key, value),
+      );
+    },
+    {
+      [acceptedMeasurementsKey]: DECISION_QUALITY_MEASUREMENT,
+      [analyticsConsentKey]: "true",
+      [answeredPolicyVersionKey]: "2026-08-22",
+    },
+  );
+
+const readEvents = (page: Page, eventName: string) =>
+  page.evaluate(
+    (wanted) =>
+      window.dataLayer
+        ?.map((entry) => Array.from(entry as ArrayLike<unknown>))
+        .filter(([, name]) => name === wanted)
+        .map(([, , params]) => params),
+    eventName,
+  );
+
+const clickButton = (page: Page, name: string) =>
+  page.getByRole("button", { exact: true, name }).click();
+
+const scoreAndSort = async (page: Page) => {
+  const schemaVersion = 2;
+  await clickButton(page, "Deal");
   await chooseDiscard(page);
   await waitForAnalysis(page);
-
-  const readEvents = (eventName: string) =>
-    page.evaluate(
-      (wanted) =>
-        window.dataLayer
-          ?.map((entry) => Array.from(entry as ArrayLike<unknown>))
-          .filter(([, name]) => name === wanted)
-          .map(([, , params]) => params),
-      eventName,
-    );
-  const readScore = async () => (await readEvents("discard_scored"))?.at(0);
-  await expect.poll(readScore).toHaveProperty("schema_version", 1);
-  expect(await readScore()).not.toHaveProperty("sort_order");
+  const readScore = async () =>
+    (await readEvents(page, "discard_scored"))?.at(0);
+  await expect.poll(readScore).toHaveProperty("schema_version", schemaVersion);
+  const score = await readScore();
+  expect(score).not.toHaveProperty("dealt_cards");
+  expect(score).not.toHaveProperty("discarded_cards");
 
   await page.getByRole("button", { name: /^H\+C:/u }).click();
   await expect(
-    page.getByRole("columnheader", { name: "Expected hand plus crib points" }),
+    page.getByRole("columnheader", {
+      name: "Expected hand plus crib points",
+    }),
   ).toHaveAttribute("aria-sort", "descending");
-  expect(await readEvents("analysis_sorted")).toStrictEqual([]);
-});
+  const sorted = await readEvents(page, "analysis_sorted");
+  return { score, sorted };
+};
 
-const policyUpdateHeading = (page: Page) =>
-  page.getByRole("heading", { name: "Analytics Consent Update" });
+for (const answer of ["Pending", "Decline", "Accept"] as const) {
+  test(`an August opt-in keeps scoring with the update answer ${answer}`, async ({
+    page,
+  }) => {
+    await seedAugustChoice(page);
+    await startTrainer(page);
+    await expect(policyUpdateHeading(page)).toBeVisible();
+    if (answer !== "Pending") {
+      await clickButton(page, answer);
+      await expect(policyUpdateHeading(page)).toBeHidden();
+    }
+    const { score, sorted } = await scoreAndSort(page);
+    if (answer === "Accept") {
+      expect(score).toMatchObject({
+        decision_active_ms: expect.any(Number),
+        opposite_role_expected_points_loss: expect.any(Number),
+        sort_order: expect.any(String),
+      });
+      expect(sorted).toMatchObject([
+        { analysis_order: "descending", analysis_sort: "show" },
+      ]);
+    } else {
+      expect(score).not.toHaveProperty("sort_order");
+      expect(score).not.toHaveProperty("decision_active_ms");
+      expect(score).not.toHaveProperty("opposite_role_expected_points_loss");
+      expect(sorted).toStrictEqual([]);
+    }
+  });
+}
 
 // A browser that answered the policy in force before decision-quality collection existed.
 test("asks about the policy update without disturbing the consent already given", async ({
@@ -132,21 +188,76 @@ const expectHandWithoutTraining = (hand: unknown) => {
   expect(hand).not.toHaveProperty("is_installed");
 };
 
-for (const consent of ["unanswered", "declined", "current policy"] as const) {
-  test(`the practice loop works with ${consent} consent and stages training telemetry`, async ({
-    page,
-  }) => {
+const expectTraining = async (page: Page) => {
+  const attempts = () => readEvents(page, "drill_attempt_scored");
+  await expect
+    .poll(attempts)
+    .toMatchObject([{ practice_nonce: expect.any(String) }]);
+  expect((await readEvents(page, "hand_started"))?.pop()).toMatchObject({
+    is_installed: expect.any(Boolean),
+    source: "drill",
+  });
+  expect((await readEvents(page, "discard_scored"))?.pop()).toMatchObject({
+    hand_start_source: "drill",
+    opposite_role_expected_points_loss: expect.any(Number),
+  });
+  expect(await readEvents(page, "drill_started")).toMatchObject([
+    { source: "queue" },
+  ]);
+  expect(await readEvents(page, "trend_opened")).toHaveLength(1);
+  expect(await readEvents(page, "mistake_queue_opened")).toHaveLength(1);
+};
+
+const expectOnlyEarlierEvents = async (page: Page) => {
+  const events = await page.evaluate(() =>
+    window.dataLayer
+      ?.map((entry) => Array.from(entry as ArrayLike<unknown>))
+      .filter(([kind]) => kind === "event"),
+  );
+  const [, , latestHand] =
+    events?.filter(([, name]) => name === "hand_started").pop() ?? [];
+  expect(latestHand).toMatchObject({ source: "manual" });
+  expectHandWithoutTraining(latestHand);
+  const [, , score] =
+    events?.filter(([, name]) => name === "discard_scored").pop() ?? [];
+  expect(score).toMatchObject({ hand_start_source: "manual" });
+  expect(score).not.toHaveProperty("opposite_role_expected_points_loss");
+  expect(
+    events
+      ?.map(([, name]) => name)
+      .filter((name) =>
+        [
+          "feature_opened",
+          "drill_started",
+          "drill_attempt_scored",
+          "hand_mastered",
+          "practice_hand_requested",
+          "tally_shown",
+          "trend_opened",
+          "mistake_queue_opened",
+        ].includes(String(name)),
+      ),
+  ).toStrictEqual([]);
+};
+
+for (const consent of [
+  "unanswered",
+  "declined",
+  "update declined",
+  "current policy",
+] as const) {
+  test(`the practice loop works with ${consent} consent`, async ({ page }) => {
+    if (consent === "update declined") await seedAugustChoice(page);
     const requests = await openSeededTrainer(
       page,
       SEED_TALLY,
       consent === "declined",
     );
     if (consent === "current policy") {
-      await page.getByRole("button", { exact: true, name: "Accept" }).click();
+      await clickButton(page, "Accept");
     }
-    await page
-      .getByRole("button", { exact: true, name: "Quality trend" })
-      .click();
+    if (consent === "update declined") await clickButton(page, "Decline");
+    await clickButton(page, "Quality trend");
     await expect(
       page.getByRole("heading", { name: "Decision quality over time" }),
     ).toBeVisible();
@@ -157,35 +268,9 @@ for (const consent of ["unanswered", "declined", "current policy"] as const) {
     await waitForAnalysis(page);
 
     if (consent === "current policy") {
-      const events = await page.evaluate(() =>
-        window.dataLayer
-          ?.map((entry) => Array.from(entry as ArrayLike<unknown>))
-          .filter(([kind]) => kind === "event"),
-      );
-      const [, , latestHand] =
-        events?.filter(([, name]) => name === "hand_started").pop() ?? [];
-      expect(latestHand).toMatchObject({ source: "manual" });
-      expectHandWithoutTraining(latestHand);
-      const [, , score] =
-        events?.filter(([, name]) => name === "discard_scored").pop() ?? [];
-      expect(score).toMatchObject({ hand_start_source: "manual" });
-      expect(score).not.toHaveProperty("opposite_role_expected_points_loss");
-      expect(
-        events
-          ?.map(([, name]) => name)
-          .filter((name) =>
-            [
-              "feature_opened",
-              "drill_started",
-              "drill_attempt_scored",
-              "hand_mastered",
-              "practice_hand_requested",
-              "tally_shown",
-              "trend_opened",
-              "mistake_queue_opened",
-            ].includes(String(name)),
-          ),
-      ).toStrictEqual([]);
+      await expectTraining(page);
+    } else if (consent === "update declined") {
+      await expectOnlyEarlierEvents(page);
     } else {
       await expectNothingSentToGoogle(page, requests);
     }

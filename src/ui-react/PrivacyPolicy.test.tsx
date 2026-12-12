@@ -1,4 +1,5 @@
 import { describe, expect, it } from "@jest/globals";
+import { PRIVACY_POLICY_VERSION } from "../ui/privacyPolicyVersion";
 import { PrivacyPolicy } from "./PrivacyPolicy";
 import { render } from "@testing-library/react";
 
@@ -26,6 +27,32 @@ describe("privacy policy component", () => {
     "IP address",
     "screen resolution",
     "URL query",
+    `Effective date: ${PRIVACY_POLICY_VERSION}`,
+    "how your cards were sorted",
+    "if you switched roles",
+    "milliseconds the page was visible",
+    "includes time before you accepted",
+    "column and direction",
+    "installed app",
+    "manually entered hands",
+    "decisions and skipped hands",
+    "starting crib role filter",
+    "Enter cards or the Practice queue",
+    "chart or queue",
+    "current success streak",
+    "total expected loss on failed retries",
+    "seconds since the first try",
+    "Turning analytics off and back on keeps this ID",
+    "before and after the break can be linked",
+    "scoring tables, uncertainty estimates and opening plays",
+    "10,000 decisions",
+    "1,000 recent retries",
+    "browser history",
+    "even if you declined discard quality",
+    "when you commit the retry and when we send the result",
+    "already in progress",
+    "try to remove",
+    "does not send card identities",
   ])("contains the text %s", (substring) => {
     expect(renderPolicyText()).toContain(substring.toLocaleLowerCase());
   });

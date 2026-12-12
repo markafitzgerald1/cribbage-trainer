@@ -86,7 +86,7 @@ test("the policy update fits the phone-landscape viewport at an enlarged root fo
 
 /*
  * The settings panel is the tallest state this cell can hold — it adds the
- * decision-quality offer above the analytics actions — and a phone reaches it
+ * two measurement offers above the analytics actions — and a phone reaches it
  * with one tap, so its own actions have to stay reachable too.
  */
 test("analytics settings actions stay within the phone-landscape viewport", async ({
@@ -106,6 +106,9 @@ test("analytics settings actions stay within the phone-landscape viewport", asyn
 
   await expect(
     page.getByRole("button", { name: "Allow decision-quality measurements" }),
+  ).toBeVisible();
+  await expect(
+    page.getByRole("button", { name: "Allow these additions" }),
   ).toBeVisible();
   expect(await consentActionBottom(page, "Close")).toBeLessThanOrEqual(
     phoneLandscapeViewport.height,
