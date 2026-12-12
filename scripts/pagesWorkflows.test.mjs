@@ -8,81 +8,64 @@ import {
   writeFileSync,
 } from "node:fs";
 import { deepStrictEqual, match, notStrictEqual } from "node:assert/strict";
+import { parse } from "yaml";
 import path from "node:path";
 import { spawnSync } from "node:child_process";
 import { test } from "node:test";
 import { tmpdir } from "node:os";
 
-const workflowsDirectory = fileURLToPath(
-  new URL("../.github/workflows", import.meta.url),
-);
+const githubDirectory = fileURLToPath(new URL("../.github", import.meta.url));
+const workflowsDirectory = path.join(githubDirectory, "workflows");
 
-const readWorkflow = (fileName) =>
-  readFileSync(path.join(workflowsDirectory, fileName), "utf8").replace(
-    /^\s*#.*\n/gmu,
-    "",
-  );
+const parseGithubFile = (fileName) =>
+  parse(readFileSync(path.join(githubDirectory, fileName), "utf8"));
 
-function readJobs(fileName) {
-  const [, jobs = ""] = readWorkflow(fileName).split(/^jobs:$/mu);
-  return jobs.split(/^(?= {2}[\w-]+:)/mu).map((body) => ({
-    body,
-    name: `${fileName} ${body.split(":")[0].trim()}`,
-  }));
-}
+const workflows = readdirSync(workflowsDirectory).map((fileName) => ({
+  fileName,
+  workflow: parseGithubFile(path.join("workflows", fileName)),
+}));
 
 // A concurrency group keeps only one pending job unless every member asks for
 // more, so a newer publish silently cancels an older one still waiting.
-const queuedPublish = `
-    concurrency:
-      group: pages-deploy
-      cancel-in-progress: false
-      queue: max
-`;
+const queuedPublish = {
+  "cancel-in-progress": false,
+  group: "pages-deploy",
+  queue: "max",
+};
 
 test("every job that publishes Pages waits its turn instead of being replaced", () => {
-  const publishers = readdirSync(workflowsDirectory)
-    .flatMap(readJobs)
-    .filter(({ body }) =>
-      /pages-deploy|publish-pages-content|actions\/deploy-pages/u.test(body),
+  const publishers = workflows
+    .flatMap(({ fileName, workflow }) =>
+      Object.entries(workflow.jobs).map(([id, job]) => ({
+        job,
+        name: `${fileName} ${id}`,
+      })),
+    )
+    .filter(({ job }) =>
+      /pages-deploy|publish-pages-content|actions\/deploy-pages/u.test(
+        JSON.stringify(job),
+      ),
     );
 
   deepStrictEqual(
-    publishers.map(({ name }) => name),
+    publishers.map(({ job, name }) => [name, job.concurrency]),
     [
       "npm-build-test-upload-artifact-and-deploy.yml build-upload-and-deploy",
       "npm-build-test-upload-artifact-and-deploy.yml deploy-preview",
       "pages-preview-cleanup.yml remove-preview",
-    ],
-  );
-  deepStrictEqual(
-    publishers
-      .filter(({ body }) => !body.includes(queuedPublish))
-      .map(({ name }) => name),
-    [],
+    ].map((name) => [name, queuedPublish]),
   );
   // A member outside a job, or spelled in another case, joins the same group.
-  const mentions = readdirSync(workflowsDirectory)
-    .map(readWorkflow)
-    .join("")
-    .match(/pages-deploy/giu);
+  const mentions = JSON.stringify(workflows).match(/pages-deploy/giu);
   deepStrictEqual(mentions.length, publishers.length);
 });
 
-function stepScript(file, stepName) {
-  const [, step] = readFileSync(
-    fileURLToPath(new URL(`../.github/${file}`, import.meta.url)),
-    "utf8",
-  ).split(`name: ${stepName}\n`);
-  const lines = step.split("\n");
-  const run = lines.findIndex((line) => line.trim() === "run: |");
-  const margin = " ".repeat(lines[run].indexOf("run:") + 2);
-  const rest = lines.slice(run + 1);
-  const end = rest.findIndex((line) => line && !line.startsWith(margin));
-  return rest
-    .slice(0, end)
-    .map((line) => line.slice(margin.length))
-    .join("\n");
+function stepScript(fileName, stepName) {
+  const { jobs = {}, runs } = parseGithubFile(fileName);
+  const steps = runs
+    ? runs.steps
+    : Object.values(jobs).flatMap((job) => job.steps ?? []);
+  return steps.find(({ name }) => name === stepName).run;
 }
 
 // Runs a workflow step's real script with one command replaced by a stub.
