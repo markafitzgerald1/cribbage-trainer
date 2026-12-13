@@ -173,8 +173,9 @@ export const LegacyRetryReachesMastery = {
       Array.from(entry as ArrayLike<unknown>).at(1),
     );
 
-    await expect(record?.masteredAt).toBeGreaterThan(0);
+    await expect(record).not.toHaveProperty("masteredAt");
     await expect(record).not.toHaveProperty("firstAttemptAt");
+    await expect(record).not.toHaveProperty("practiceNonce");
     await expect(names).toContain("discard_scored");
     await expect(names).not.toContain("hand_mastered");
   },
