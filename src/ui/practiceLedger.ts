@@ -287,7 +287,7 @@ export const updatePracticeRecords = (
           }),
         practiceNonce: existing?.practiceNonce ?? crypto.randomUUID(),
       }
-    : withoutPracticeTiming(nextRecord);
+    : nextRecord;
   const updated = [...remaining, record];
   if (updated.length <= maxRecords) {
     return updated;

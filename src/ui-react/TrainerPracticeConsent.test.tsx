@@ -5,6 +5,7 @@ import {
   storeAnalyticsChoice,
   storeMeasurementAccepted,
 } from "../ui/analyticsConsent";
+import { analysisOf, committedHarness } from "./usePracticeDrill.test.common";
 import {
   clearDiscardTally,
   discardTallyKey,
@@ -52,5 +53,16 @@ describe("trainer load without training consent", () => {
         Object.hasOwn(record, "practiceNonce"),
       ),
     ).toStrictEqual([true, false]);
+  });
+
+  it("saves no ID for a retry committed before the grant", () => {
+    clearAnalyticsChoice();
+    const harness = committedHarness();
+    storeAnalyticsChoice(true);
+    storeMeasurementAccepted(TRAINING_MEASUREMENT);
+
+    harness.render(analysisOf(true, 0));
+
+    expect(Object.hasOwn(savedRecord(), "practiceNonce")).toBe(false);
   });
 });

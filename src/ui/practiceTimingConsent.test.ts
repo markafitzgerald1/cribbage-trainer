@@ -26,8 +26,12 @@ jest.mock<typeof import("./privacyPolicyVersion")>(
 
 const HAND_KEY = "5H,6H,7H,8H,9H,10H|Dealer";
 
-const retryHand = () =>
-  recordPracticeAttempt({ at: Date.now(), handKey: HAND_KEY, isOptimal: true });
+const retryHand = (commitConsented = true) =>
+  recordPracticeAttempt(
+    { at: Date.now(), handKey: HAND_KEY, isOptimal: true },
+    jest.fn(),
+    commitConsented,
+  );
 
 const savedTally = () =>
   JSON.parse(localStorage.getItem(discardTallyKey)!) as {
@@ -109,11 +113,7 @@ describe("practice retry ID and dates", () => {
   it("saves none for a retry committed before the grant", () => {
     startWith(accept);
 
-    recordPracticeAttempt(
-      { at: Date.now(), handKey: HAND_KEY, isOptimal: true },
-      jest.fn(),
-      false,
-    );
+    retryHand(false);
 
     expect(savedKeys()).toStrictEqual(DRILL_KEYS);
   });
@@ -126,5 +126,14 @@ describe("practice retry ID and dates", () => {
     recordSkippedHand(Date.now());
 
     expect(savedKeys()).toStrictEqual(DRILL_KEYS);
+  });
+
+  it("keeps another retry's consented ID when a retry from before the grant grades", () => {
+    startWith(accept);
+    retryHand();
+
+    retryHand(false);
+
+    expect(savedKeys()).toContain("practiceNonce");
   });
 });
