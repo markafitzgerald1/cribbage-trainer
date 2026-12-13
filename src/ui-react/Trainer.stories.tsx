@@ -384,9 +384,7 @@ export const ChangedManualEntryApplies = {
 // Seeds a stored tally for the story and clears it afterwards; Storybook runs the returned teardown after play.
 const seedStoredTally = (createTally: () => unknown) => () => {
   localStorage.setItem(discardTallyKey, JSON.stringify(createTally()));
-  return () => {
-    localStorage.removeItem(discardTallyKey);
-  };
+  return () => localStorage.removeItem(discardTallyKey);
 };
 
 export const RecoverUnfinishedDecisions = {
@@ -437,9 +435,13 @@ export const PracticeDrillFromMistakeQueue = {
       await canvas.findByRole("button", { name: "Draw another" }),
     ).toBeVisible();
 
-    await expect(
-      readTallyForDisplay().practice.at(-1)?.firstAttemptAt,
-    ).toBeGreaterThan(0);
+    const latest = readTallyForDisplay().practice.at(-1);
+
+    await expect(latest).toMatchObject({
+      attempts: 1,
+      consecutiveSuccesses: 0,
+    });
+    await expect(latest).not.toHaveProperty("firstAttemptAt");
 
     await fireEvent.click(getButton(canvasElement, "Draw another"));
 
@@ -487,18 +489,16 @@ export const SweepsStrayDrillRowsOnWrite = {
 
 const REVISED_NOTE = "Your first discard counted. Changes now are practice.";
 
-const clickHandCheckbox = async (canvasElement: HTMLElement, index: number) => {
-  await fireEvent.click(within(canvasElement).getAllByRole("checkbox")[index]!);
-};
+const clickHandCheckbox = (canvasElement: HTMLElement, index: number) =>
+  fireEvent.click(within(canvasElement).getAllByRole("checkbox")[index]!);
 
-const expectRevisedNoteVisibility = async (
+const expectRevisedNoteVisibility = (
   canvasElement: HTMLElement,
   visible: boolean,
-) => {
-  await expect(within(canvasElement).queryByText(REVISED_NOTE) !== null).toBe(
+) =>
+  expect(within(canvasElement).queryByText(REVISED_NOTE) !== null).toBe(
     visible,
   );
-};
 
 export const ReviseCountedDiscardNote = {
   beforeEach: () => {

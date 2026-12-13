@@ -16,6 +16,7 @@ import {
 } from "../ui/analyticsConsent";
 import { type Card, serializeHand } from "../game/Card";
 import { type CribRole, randomCribRole } from "../game/expectedCribPoints";
+import { dropPracticeTiming, hasTallyToShow } from "../ui/discardTally";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { AnalyticsConsentDialog } from "./AnalyticsConsentDialog";
 import type { DealtCard } from "../game/DealtCard";
@@ -32,7 +33,6 @@ import type { TrackEvent } from "../ui/trackEvent";
 import { clearGoogleAnalyticsCookies } from "../ui/clearGoogleAnalyticsCookies";
 import { dealHand } from "../game/dealHand";
 import { discardIsComplete } from "../game/discardIsComplete";
-import { hasTallyToShow } from "../ui/discardTally";
 import { isFiniteNonNegative } from "../ui/isFiniteNonNegative";
 import { isStableDiscardState } from "../game/isStableDiscardState";
 import { readOwnHandId } from "../ui/ownHandKey";
@@ -128,6 +128,7 @@ const useAnalyticsConsent = (
       clearGoogleAnalyticsCookies();
     }
   }, [analyticsConsented]);
+  useEffect(dropPracticeTiming, [choice]);
   useEffect(() => {
     loadGoogleAnalytics(analyticsConsented);
   }, [analyticsConsented, loadGoogleAnalytics]);
@@ -151,7 +152,7 @@ const useEnterCardsDialog = (
   }
   const handleOpen = useCallback(() => {
     setShow(true);
-    reportTraining("feature_opened", { feature: "enter_cards" });
+    reportTraining("enter_cards_opened", {});
   }, []);
   const handleClose = useCallback(() => {
     setShow(false);

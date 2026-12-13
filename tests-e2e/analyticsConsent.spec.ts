@@ -132,8 +132,30 @@ const expectHandWithoutTraining = (hand: unknown) => {
   expect(hand).not.toHaveProperty("is_installed");
 };
 
+const openEachTrainingView = async (page: Page) => {
+  await page
+    .getByRole("button", { exact: true, name: "Quality trend" })
+    .click();
+  await expect(
+    page.getByRole("heading", { name: "Decision quality over time" }),
+  ).toBeVisible();
+  await page.keyboard.press("Escape");
+  await page
+    .getByRole("button", { exact: true, name: "Practice queue" })
+    .click();
+  await expect(
+    page.getByRole("heading", { name: "Practice queue" }),
+  ).toBeVisible();
+  await page.keyboard.press("Escape");
+  await page.getByRole("button", { exact: true, name: "Enter cards" }).click();
+  await expect(
+    page.getByRole("heading", { name: "Enter cards" }),
+  ).toBeVisible();
+  await page.keyboard.press("Escape");
+};
+
 for (const consent of ["unanswered", "declined", "current policy"] as const) {
-  test(`the practice loop works with ${consent} consent and stages training telemetry`, async ({
+  test(`the practice loop and Enter cards work with ${consent} consent and stages training telemetry`, async ({
     page,
   }) => {
     const requests = await openSeededTrainer(
@@ -144,13 +166,7 @@ for (const consent of ["unanswered", "declined", "current policy"] as const) {
     if (consent === "current policy") {
       await page.getByRole("button", { exact: true, name: "Accept" }).click();
     }
-    await page
-      .getByRole("button", { exact: true, name: "Quality trend" })
-      .click();
-    await expect(
-      page.getByRole("heading", { name: "Decision quality over time" }),
-    ).toBeVisible();
-    await page.keyboard.press("Escape");
+    await openEachTrainingView(page);
     await startDrillOnFirstMistake(page);
     await chooseDiscard(page);
     await page.getByRole("button", { name: "Check discard" }).click();
@@ -175,7 +191,7 @@ for (const consent of ["unanswered", "declined", "current policy"] as const) {
           ?.map(([, name]) => name)
           .filter((name) =>
             [
-              "feature_opened",
+              "enter_cards_opened",
               "drill_started",
               "drill_attempt_scored",
               "hand_mastered",

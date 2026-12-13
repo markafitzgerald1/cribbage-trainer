@@ -22,12 +22,6 @@ export type AnalysisSource = "deeplink" | "history" | "interactive";
 export type HandStartSource =
   "deal" | "deeplink" | "drill" | "history" | "initial" | "manual";
 
-const features = [
-  "mistake_queue",
-  "quality_trend",
-  "drill",
-  "enter_cards",
-] as const;
 const loadTargets = ["tables", "uncertainty", "opening_plays"] as const;
 export type LoadTarget = (typeof loadTargets)[number];
 export type DrillSource = "chart" | "queue";
@@ -37,7 +31,6 @@ interface TrainingParams extends DiscardQuality {
   readonly consecutiveSuccesses: number;
   readonly cribRoleFilter: CribRoleFilter;
   readonly decisions: number;
-  readonly feature: (typeof features)[number];
   readonly handAttemptIndex: number;
   readonly initialExpectedPointsLoss: number;
   readonly masteredCount: number;
@@ -162,7 +155,7 @@ const trainingParamKeys = [
     ],
   ],
   ["drill_started", ["queueSize", "source"]],
-  ["feature_opened", ["feature"]],
+  ["enter_cards_opened", []],
   [
     "hand_mastered",
     [
@@ -278,7 +271,6 @@ export const trackEvent: TrackEvent = (choice, ...event) => {
   if (
     (trainingParamKeys.some(([name]) => name === eventName) &&
       !hasCurrentTrainingConsent(choice)) ||
-    (eventName === "feature_opened" && !features.includes(params.feature)) ||
     (eventName === "load_failed" && !loadTargets.includes(params.target)) ||
     gatedEvents.some(
       ([name, permitted]) => name === eventName && !permitted(choice),

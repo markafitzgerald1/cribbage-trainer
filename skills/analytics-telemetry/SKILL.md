@@ -663,3 +663,7 @@ be inferred from repository changes.
   on the hand's score if the player grants training consent after its
   `hand_started` event. Report installed status from standalone display mode
   or Safari's standalone flag.
+- Save `practiceNonce`, `firstAttemptAt`, and `masteredAt` only while shared
+  storage holds training consent; the drill itself never reads them. The
+  trainer drops saved ones whenever it loads or the answer changes without
+  that consent, so a later grant starts a new ID.

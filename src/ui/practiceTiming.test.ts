@@ -1,3 +1,4 @@
+/* jscpd:ignore-start */
 import {
   type PracticeAttempt,
   type PracticeRecord,
@@ -5,8 +6,15 @@ import {
   updatePracticeRecords,
 } from "./practiceLedger";
 import { asJson, storeRaw, storedWith } from "./discardTally.test.common";
-import { describe, expect, it } from "@jest/globals";
+import { clearAnalyticsChoice, storeAnalyticsChoice } from "./analyticsConsent";
+import { describe, expect, it, jest } from "@jest/globals";
 import { readTallyForDisplay, recordPracticeAttempt } from "./discardTally";
+/* jscpd:ignore-end */
+
+jest.mock<typeof import("./privacyPolicyVersion")>(
+  "./privacyPolicyVersion",
+  () => ({ PRIVACY_POLICY_VERSION: ["9999", "12", "31"].join("-") }),
+);
 
 const HAND_KEY = "5H,6H,7H,8H,9H,10H|Dealer";
 const AT = 1_700_000_000_000;
@@ -14,7 +22,7 @@ const update = (at: number, initial: readonly PracticeRecord[] = []) =>
   updatePracticeRecords(
     initial,
     { at, handKey: HAND_KEY, isOptimal: true },
-    100,
+    { consented: true, latestDecisionAt: -1, maxRecords: 100 },
   );
 
 const attemptOf = (isOptimal: boolean, at: number): PracticeAttempt =>
@@ -24,7 +32,11 @@ const attemptOf = (isOptimal: boolean, at: number): PracticeAttempt =>
 const updateWith = (outcomes: readonly boolean[]) =>
   outcomes.reduce<readonly PracticeRecord[]>(
     (practice, isOptimal, index) =>
-      updatePracticeRecords(practice, attemptOf(isOptimal, AT + index), 100),
+      updatePracticeRecords(practice, attemptOf(isOptimal, AT + index), {
+        consented: true,
+        latestDecisionAt: -1,
+        maxRecords: 100,
+      }),
     [],
   );
 
@@ -109,6 +121,8 @@ describe("practiceTiming", () => {
       wrong: 0,
     };
 
+    clearAnalyticsChoice();
+    storeAnalyticsChoice(true);
     storeRaw(asJson(storedWith({ practice: [legacy] })));
     recordPracticeAttempt({ at: AT + 2, handKey: HAND_KEY, isOptimal: true });
 

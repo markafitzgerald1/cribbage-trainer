@@ -181,7 +181,28 @@ const mayHaveMasteredBefore = (record: PracticeRecord): boolean =>
 
 const BEFORE_FIRST_TIMESTAMP = -1;
 
+const PRACTICE_TIMING_FIELDS = [
+  "firstAttemptAt",
+  "masteredAt",
+  "practiceNonce",
+] as const;
+
+export const hasPracticeTiming = (record: PracticeRecord): boolean =>
+  PRACTICE_TIMING_FIELDS.some((field) => field in record);
+
+// The retry ID and its dates serve only the training measurement; the drill never reads them.
+export const withoutPracticeTiming = (
+  record: PracticeRecord,
+): PracticeRecord => {
+  const drillFields = { ...record };
+  PRACTICE_TIMING_FIELDS.forEach((field) => {
+    Reflect.deleteProperty(drillFields, field);
+  });
+  return drillFields;
+};
+
 interface PracticeRecordUpdateOptions {
+  readonly consented?: boolean;
   readonly latestDecisionAt: number;
   readonly maxRecords: number;
 }
@@ -212,7 +233,11 @@ export const updatePracticeRecords = (
   attempt: PracticeAttempt,
   maxRecordsOrOptions: number | PracticeRecordUpdateOptions,
 ): readonly PracticeRecord[] => {
-  const { latestDecisionAt, maxRecords } = toUpdateOptions(maxRecordsOrOptions);
+  const {
+    consented = false,
+    latestDecisionAt,
+    maxRecords,
+  } = toUpdateOptions(maxRecordsOrOptions);
   if (!isValidAttempt(attempt) || maxRecords <= 0) {
     return practice;
   }
@@ -251,15 +276,18 @@ export const updatePracticeRecords = (
   );
   // The wall clock and the ledger's recency order can diverge.
   const mayHaveMastered = existing ? mayHaveMasteredBefore(existing) : false;
-  const record = {
-    ...nextRecord,
-    ...(!existing && { firstAttemptAt: attempt.at }),
-    ...(typeof existing?.masteredAt === "undefined" &&
-      (mayHaveMastered || consecutiveSuccesses === SUCCESSES_FOR_MASTERY) && {
-        masteredAt: mayHaveMastered ? null : attempt.at,
-      }),
-    practiceNonce: existing?.practiceNonce ?? crypto.randomUUID(),
-  };
+  const record = consented
+    ? {
+        ...nextRecord,
+        ...(!existing && { firstAttemptAt: attempt.at }),
+        ...(typeof existing?.masteredAt === "undefined" &&
+          (mayHaveMastered ||
+            consecutiveSuccesses === SUCCESSES_FOR_MASTERY) && {
+            masteredAt: mayHaveMastered ? null : attempt.at,
+          }),
+        practiceNonce: existing?.practiceNonce ?? crypto.randomUUID(),
+      }
+    : nextRecord;
   const updated = [...remaining, record];
   if (updated.length <= maxRecords) {
     return updated;
