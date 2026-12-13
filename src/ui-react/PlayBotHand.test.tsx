@@ -60,6 +60,22 @@ const openDeal = async () => {
   await screen.findByRole("group", { name: "Your deal" });
 };
 
+const openDealerPegging = async () => {
+  await openDeal();
+  cut();
+  return screen.findByText(/^Your play\. Count 10\./u);
+};
+
+const finishDealerPegging = async () => {
+  await screen.findByText(/^Your play\. Count 25\./u);
+  click("Play 6 of hearts");
+  await screen.findByText("Your play. Count 9. Pegging: you 2, bot 0.");
+  click("Play K of clubs");
+  await screen.findByText("Your play. Count 0. Pegging: you 2, bot 1.");
+  click("Play J of hearts");
+  return screen.findByRole("region", { name: "Hand complete" });
+};
+
 const mountPoneHandWithRejectedLookup = () => {
   const deal: BotHandDeal = {
     ...botHandDeal,
@@ -161,9 +177,7 @@ describe("play a hand against the bot", () => {
     const lookup = jest.fn<BotShardLookup>().mockResolvedValue(botShard);
     mount(lookup);
 
-    await openDeal();
-    cut();
-    const opening = await screen.findByText(/^Your play\. Count 10\./u);
+    const opening = await openDealerPegging();
 
     expect({
       cutDraws: random.mock.calls.length,
@@ -184,13 +198,7 @@ describe("play a hand against the bot", () => {
       screen.queryByRole("button", { name: "Play K of hearts" }),
     ).toBeNull();
 
-    click("Play 6 of hearts");
-    await screen.findByText("Your play. Count 9. Pegging: you 2, bot 0.");
-    click("Play K of clubs");
-    await screen.findByText("Your play. Count 0. Pegging: you 2, bot 1.");
-    click("Play J of hearts");
-
-    const result = await screen.findByRole("region", { name: "Hand complete" });
+    const result = await finishDealerPegging();
 
     expect({
       history: historyText(),
@@ -223,6 +231,34 @@ describe("play a hand against the bot", () => {
         [PONE, "5_5_9_Q"],
       ],
     });
+  });
+
+  it("offers a focused Deal button after counting and clears discards for the next seat", async () => {
+    using random = cutAtQueen();
+    const lookupShard = () => botShard;
+    const deal = jest.fn((playerSeat: BotHandDeal["playerSeat"]) =>
+      Promise.resolve({ ...botHandDeal, playerSeat }),
+    );
+    render(
+      <PlayBotHand
+        deal={deal}
+        lookupShard={lookupShard}
+      />,
+    );
+    random.mockReturnValueOnce(0);
+    await openDealerPegging();
+    click("Play K of hearts");
+    await finishDealerPegging();
+
+    random.mockReturnValueOnce(0.5);
+
+    expect(document.activeElement).toBe(button("Deal"));
+
+    await openDeal();
+
+    expect(deal.mock.calls).toStrictEqual([[DEALER], [PONE]]);
+    expect(button("Discard and cut").disabled).toBe(true);
+    expect(document.activeElement).toBe(button("Discard K of clubs"));
   });
 
   it("resumes a pone hand after a rejected lookup following a pegging reset", async () => {
@@ -373,9 +409,7 @@ describe("play a hand against the bot", () => {
       .mockResolvedValueOnce(botShard);
     mount(lookup, DEALER, deal);
 
-    await openDeal();
-    cut();
-    await screen.findByText(/^Your play\. Count 10\./u);
+    await openDealerPegging();
     click("Play K of hearts");
     await screen.findByRole("alert");
     click("Try again");

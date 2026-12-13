@@ -1,13 +1,16 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { botHandDeal, botShard } from "../game/botHand.test.common";
-import { expect, fn, userEvent, within } from "storybook/test";
+import {
+  botHandDeal,
+  botShard,
+  botShardBytes,
+} from "../game/botHand.test.common";
+import { expect, fn, spyOn, userEvent, within } from "storybook/test";
 import { PlayBotHand } from "./PlayBotHand";
 import { createElement } from "react";
 
 const meta = {
   args: {
     deal: fn(() => Promise.resolve(botHandDeal)),
-    lookupShard: fn(() => botShard),
     playerSeat: botHandDeal.playerSeat,
   },
   component: PlayBotHand,
@@ -32,6 +35,7 @@ const discardAndCut = (canvas: Awaited<ReturnType<typeof chooseDiscards>>) =>
   userEvent.click(canvas.getByRole("button", { name: "Discard and cut" }));
 
 export const WholeHand: Story = {
+  args: { lookupShard: fn(() => botShard) },
   decorators: [
     (Story) =>
       createElement(
@@ -87,13 +91,50 @@ export const WholeHand: Story = {
     ).toHaveStyle({ listStylePosition: "inside" });
     await expect(result).toHaveTextContent(/You \(dealer\).*Pegging 3\./u);
     await expect(result).toHaveTextContent(/Dealer crib: 2♥ 3♥ 4♥ 8♥/u);
+
+    await expect(canvas.getByRole("button", { name: "Deal" })).toHaveFocus();
+
+    await userEvent.keyboard("{Enter}");
+
+    await expect(
+      await canvas.findByRole("button", {
+        name: "Discard K of clubs",
+        pressed: false,
+      }),
+    ).toHaveFocus();
+    await expect(
+      canvas.queryByRole("region", { name: "Hand complete" }),
+    ).not.toBeInTheDocument();
   },
 };
 
 export const RetryPolicy: Story = {
-  args: { lookupShard: fn(() => botShard) },
-  play: async ({ args, canvasElement }) => {
-    args.lookupShard.mockReturnValueOnce(null);
+  beforeEach: () => {
+    const originalFetch = window.fetch.bind(window);
+    let failFirstRequest = true;
+    const policyFetch = spyOn(window, "fetch").mockImplementation(
+      async (input, init) => {
+        if (
+          typeof input !== "string" ||
+          !input.endsWith("/pone/5_5_9_Q.bin.gz")
+        ) {
+          return originalFetch(input, init);
+        }
+        if (failFirstRequest) {
+          failFirstRequest = false;
+          throw new TypeError("Policy request failed");
+        }
+        const stream = new Blob([botShardBytes])
+          .stream()
+          .pipeThrough(new CompressionStream("gzip"));
+        return new Response(stream);
+      },
+    );
+    return () => {
+      policyFetch.mockRestore();
+    };
+  },
+  play: async ({ canvasElement }) => {
     const canvas = await chooseDiscards(canvasElement);
     await discardAndCut(canvas);
 

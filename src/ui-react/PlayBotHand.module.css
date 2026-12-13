@@ -2,8 +2,10 @@
 
 .screen {
   box-sizing: border-box;
+  max-block-size: 100%;
   max-inline-size: 42rem;
   margin-inline: auto;
+  overflow: auto;
   padding: 1rem;
   background: #10381b;
   color: var(--text-color);
