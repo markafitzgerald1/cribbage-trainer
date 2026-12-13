@@ -179,6 +179,46 @@ export const expectNoScrollAtPortrait = async (page: Page) => {
 const verticalCenter = (box: { readonly height: number; readonly y: number }) =>
   box.y + box.height / HALF;
 
+interface Box {
+  readonly height: number;
+  readonly width: number;
+  readonly x: number;
+  readonly y: number;
+}
+
+interface MeasuredItem {
+  readonly badgeBox: Box | null;
+  readonly box: Box;
+  readonly text: string;
+}
+
+const expectItemsInOrder = (
+  measured: readonly MeasuredItem[],
+  youTop: number,
+) => {
+  let previousCardX = UNSET_X;
+  const cardRight = { Bot: UNSET_X, You: UNSET_X };
+  for (const { badgeBox, box, text } of measured) {
+    if (text.includes("played ")) {
+      expect(box.x).toBeGreaterThan(previousCardX);
+      previousCardX = box.x;
+      cardRight[text.startsWith("Bot") ? "Bot" : "You"] = box.x + box.width;
+      expect(verticalCenter(box) < youTop).toBe(text.startsWith("Bot played "));
+    } else if (badgeBox === null) {
+      expect(box.width).toBeLessThan(MAX_RESET_WIDTH);
+    } else {
+      expect(badgeBox.x).toBeGreaterThanOrEqual(
+        cardRight[text.startsWith("Bot") ? "Bot" : "You"],
+      );
+      expect(badgeBox.width).toBeLessThan(MAX_GO_WIDTH);
+      expect(badgeBox.height).toBeLessThan(MAX_GO_HEIGHT);
+      expect(verticalCenter(badgeBox) < youTop).toBe(
+        text.startsWith("Bot said "),
+      );
+    }
+  }
+};
+
 export const expectPlayTableOrder = async (page: Page) => {
   const history = page.getByRole("list", { name: "Pegging history" });
   const labels = history.locator("..").locator("div").first();
@@ -189,6 +229,7 @@ export const expectPlayTableOrder = async (page: Page) => {
 
   const items = history.getByRole("listitem");
   const count = await items.count();
+  expect(count).toBeGreaterThan(0);
   const measured = await Promise.all(
     Array.from({ length: count }, async (_, index) => {
       const item = items.nth(index);
@@ -201,22 +242,5 @@ export const expectPlayTableOrder = async (page: Page) => {
     }),
   );
 
-  let previousCardX = UNSET_X;
-  for (const { badgeBox, box, text } of measured) {
-    if (text.includes("played ")) {
-      expect(box.x).toBeGreaterThan(previousCardX);
-      previousCardX = box.x;
-      expect(verticalCenter(box) < youLabel.y).toBe(
-        text.startsWith("Bot played "),
-      );
-    } else if (badgeBox === null) {
-      expect(box.width).toBeLessThan(MAX_RESET_WIDTH);
-    } else {
-      expect(badgeBox.width).toBeLessThan(MAX_GO_WIDTH);
-      expect(badgeBox.height).toBeLessThan(MAX_GO_HEIGHT);
-      expect(verticalCenter(badgeBox) < youLabel.y).toBe(
-        text.startsWith("Bot said "),
-      );
-    }
-  }
+  expectItemsInOrder(measured, youLabel.y);
 };

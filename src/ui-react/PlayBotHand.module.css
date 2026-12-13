@@ -148,8 +148,8 @@
 }
 
 /* Cards in opposite rows can share horizontal space without hiding an index. */
-.bot-row + .you-row,
-.you-row + .bot-row {
+.card-item.bot-row + .you-row,
+.card-item.you-row + .bot-row {
   margin-inline-start: -1.25em;
 }
 
@@ -249,7 +249,7 @@
   }
 
   .play-table {
-    font-size: min(0.9em, 3.1cqw);
+    font-size: min(0.9em, 3.05cqw);
   }
 }
 
