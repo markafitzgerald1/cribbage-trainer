@@ -140,13 +140,14 @@ const lastAttemptOrder = (tally: StoredTally): number =>
 export const extendPracticeTally = (
   tally: StoredTally,
   attempt: PracticeAttempt,
-  maxRecords: number,
+  { consented, maxRecords }: { consented: boolean; maxRecords: number },
 ): StoredTally => {
   const latestDecisionAt = latestDecisionRecencyAt(
     tally.records,
     attempt.at - 1,
   );
   const practice = updatePracticeRecords(tally.practice, attempt, {
+    consented,
     latestDecisionAt,
     maxRecords,
   });

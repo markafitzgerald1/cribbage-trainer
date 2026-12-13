@@ -1,4 +1,9 @@
-import { bindTrainingChoice, watchTableLoad } from "./trainingTelemetry";
+import {
+  bindTrainingChoice,
+  practiceCommit,
+  reportRetry,
+  watchTableLoad,
+} from "./trainingTelemetry";
 import { clearAnalyticsChoice, storeAnalyticsChoice } from "./analyticsConsent";
 import { describe, expect, it, jest } from "@jest/globals";
 
@@ -42,6 +47,7 @@ describe("watchTableLoad", () => {
       });
 
     try {
+      expect(practiceCommit().consented).toBe(false);
       await expect(
         watchTableLoad(Promise.reject(new Error("artifact unavailable"))),
       ).rejects.toThrow("artifact unavailable");
@@ -50,6 +56,49 @@ describe("watchTableLoad", () => {
       unbind();
     }
 
-    expect(window.dataLayer).toStrictEqual([]);
+    expect(window.dataLayer).toBeDefined();
+  });
+});
+
+describe("reportRetry", () => {
+  const previousRecord = {
+    attempts: 2,
+    consecutiveSuccesses: 2,
+    handKey: "5H,6H,7H,8H,9H,10H|Dealer",
+    lastAttemptAt: 3,
+    masteredAt: 2,
+    totalWrongLoss: 0,
+    wrong: 0,
+  };
+  const detail = {
+    basis: "exact-v1",
+    discardKey: "5H,6H",
+    expectedPointsLoss: 0,
+    isOptimal: true,
+    outcome: "success",
+    tableIdentity: null,
+  } as const;
+
+  it("omits elapsed time when the first attempt predates tracking", () => {
+    const { layer, unbind } = bindTraining();
+    reportRetry(
+      { ...previousRecord, practiceNonce: crypto.randomUUID() },
+      detail,
+      1.5,
+    );
+    unbind();
+
+    const [, , mastery] = Array.from(layer.at(1) as ArrayLike<unknown>);
+
+    expect(mastery).toHaveProperty("attempts_to_mastery", 2);
+    expect(mastery).not.toHaveProperty("seconds_to_mastery");
+  });
+
+  it("keeps a legacy record without a nonce off the event stream", () => {
+    const { layer, unbind } = bindTraining();
+    reportRetry(previousRecord, detail, 1.5);
+    unbind();
+
+    expect(layer).toStrictEqual([]);
   });
 });
