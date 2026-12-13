@@ -61,9 +61,8 @@ export function removePr(prNumber, checkoutDir) {
   rmSync(prDirectory(checkoutDir, prNumber), { force: true, recursive: true });
 }
 
-// Merged PRs get no close-event cleanup (that would race the merge's own
-// production deploy in the pages-deploy concurrency group), so the
-// production publish prunes preview directories whose PR is no longer open.
+// Merged PRs get no close-event cleanup, so the production publish prunes
+// preview directories whose PR is no longer open.
 export function prunePreviews(checkoutDir, openPrNumbers) {
   const keep = new Set(
     openPrNumbers.map((prNumber) => {

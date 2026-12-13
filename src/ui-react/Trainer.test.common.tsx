@@ -51,6 +51,21 @@ export async function withPlayFlag<Result>(
   }
 }
 
+export const eventPayloads = (eventName: string) =>
+  (window.dataLayer ?? [])
+    .map((entry) => Array.from(entry as ArrayLike<unknown>))
+    .filter(([, name]) => name === eventName)
+    .map(([, , payload]) => payload);
+
+export const selectFirstTwoCards = () => {
+  screen
+    .getAllByRole("checkbox")
+    .slice(0, 2)
+    .forEach((card) => {
+      fireEvent.click(card);
+    });
+};
+
 const CARD_DRAW_RANDOM_VALUE = 0;
 export const DEALER_RANDOM_VALUE = 0.49;
 export const PONE_RANDOM_VALUE = 0.5;
@@ -309,3 +324,21 @@ export const writeInSameOriginFrame = async (key: string, value: string) => {
     frame.remove();
   }
 };
+
+export const sortPayloads = () => eventPayloads("analysis_sorted");
+
+export const sortButton = (name: RegExp) =>
+  screen.getByRole("button", { name });
+
+export const sortHeader = (name: RegExp) => sortButton(name).parentElement;
+
+export const tapHand = (user: UserEvent) => user.click(sortButton(/^Hand:/u));
+
+export const tapCrib = async (user: UserEvent) => {
+  const crib = sortButton(/^Crib:/u);
+  await user.click(crib);
+  return [crib.parentElement?.getAttribute("aria-sort"), sortPayloads().length];
+};
+
+export const dealNonce = (payload: unknown) =>
+  (payload as { readonly deal_nonce: string }).deal_nonce;
