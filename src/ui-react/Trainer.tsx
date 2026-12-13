@@ -16,17 +16,14 @@ import {
 } from "../ui/analyticsConsent";
 import { type Card, serializeHand } from "../game/Card";
 import { type CribRole, randomCribRole } from "../game/expectedCribPoints";
-import type {
-  HistoryHandScope,
-  RestoredCompletion,
-} from "./useDiscardTelemetry";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-
 import { AnalyticsConsentDialog } from "./AnalyticsConsentDialog";
 import type { DealtCard } from "../game/DealtCard";
 import { EnterCardsDialog } from "./EnterCardsDialog";
+import type { HistoryHandScope } from "./useDiscardTelemetry";
 import { InteractiveHand } from "./InteractiveHand";
 import { LiveRegions } from "./LiveRegions";
+import type { RestoredCompletion } from "./discardTelemetryCompletion";
 import type { ScoredKeepDiscardSortKey } from "../analysis/compareByExpectedScoreDescending";
 import { ScoredPossibleKeepDiscards } from "./ScoredPossibleKeepDiscards";
 import { SortOrder } from "../ui/SortOrder";
@@ -39,6 +36,7 @@ import { hasTallyToShow } from "../ui/discardTally";
 import { isFiniteNonNegative } from "../ui/isFiniteNonNegative";
 import { isStableDiscardState } from "../game/isStableDiscardState";
 import { readOwnHandId } from "../ui/ownHandKey";
+import { reportTraining } from "../ui/trainingTelemetry";
 import { toDealtCards } from "../game/toDealtCards";
 import { toHandKey } from "../ui/handKey";
 import { useAnalysisReporting } from "./useAnalysisReporting";
@@ -152,6 +150,7 @@ const useEnterCardsDialog = (
   }
   const handleOpen = useCallback(() => {
     setShow(true);
+    reportTraining("enter_cards_opened", {});
   }, []);
   const handleClose = useCallback(() => {
     setShow(false);
@@ -232,16 +231,6 @@ export function Trainer({
   const markHistoryUpdate = useCallback(() => {
     historyFlags.current.shouldPush = isStableDiscardState(dealtCards);
   }, [dealtCards]);
-  const {
-    analysisOrder,
-    changeScoreSortKey,
-    restoreAnalysisSort,
-    scoreSortKey,
-  } = useAnalysisSort(
-    initialScoreSortKey,
-    initialAnalysisOrder,
-    markHistoryUpdate,
-  );
   const { changeSortOrder, setSortOrder, sortOrder } = useSortOrder(
     initialSortOrder,
     markHistoryUpdate,
@@ -256,6 +245,7 @@ export function Trainer({
     currentHandScope,
     decisionActiveMs,
     reportAnalysisRendered,
+    reportAnalysisSorted,
     reportCardToggled,
     reportHandReplaced,
     reportHistoryNavigation,
@@ -273,6 +263,16 @@ export function Trainer({
     trackEvent,
     wasDeepLinked: initialCards !== null,
   });
+  const {
+    analysisOrder,
+    changeScoreSortKey,
+    restoreAnalysisSort,
+    scoreSortKey,
+  } = useAnalysisSort(
+    { key: initialScoreSortKey, order: initialAnalysisOrder },
+    markHistoryUpdate,
+    reportAnalysisSorted,
+  );
   const applyManualHand = useCallback(
     (state: DealState, cause: "drill" | "manual" = "manual") => {
       markHistoryUpdate();

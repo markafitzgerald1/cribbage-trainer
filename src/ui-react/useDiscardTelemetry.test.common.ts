@@ -72,11 +72,13 @@ const setupTelemetry = ({
     }) =>
       useDiscardTelemetry({
         choice: {
+          analysisSortConsented: false,
           consented: currentConsent,
           decisionQualityConsented: currentDecisionQuality,
           decisionTimeConsented: false,
           discardSortOrderConsented: false,
           needsPolicyUpdateChoice: false,
+          trainingConsented: false,
         },
         dealtCards,
         isSeededSession,

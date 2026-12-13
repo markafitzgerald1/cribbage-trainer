@@ -2,9 +2,11 @@ import { PRIVACY_POLICY_VERSION } from "./privacyPolicyVersion";
 
 export { PRIVACY_POLICY_VERSION };
 
+export const ANALYSIS_SORT_MEASUREMENT = "analysisSort";
 export const DECISION_QUALITY_MEASUREMENT = "decisionQuality";
 export const DECISION_TIME_MEASUREMENT = "decisionTime";
 export const DISCARD_SORT_ORDER_MEASUREMENT = "discardSortOrder";
+export const TRAINING_MEASUREMENT = "training";
 
 /*
  * Every measurement disclosed on its own, with the policy version that
@@ -18,6 +20,8 @@ const gatedMeasurements = [
   { introducedIn: "2026-08-22", name: DECISION_QUALITY_MEASUREMENT },
   { introducedIn: "9999-12-31", name: DISCARD_SORT_ORDER_MEASUREMENT },
   { introducedIn: "9999-12-31", name: DECISION_TIME_MEASUREMENT },
+  { introducedIn: "9999-12-31", name: ANALYSIS_SORT_MEASUREMENT },
+  { introducedIn: "9999-12-31", name: TRAINING_MEASUREMENT },
 ] as const;
 
 const disclosedMeasurements = gatedMeasurements.filter(
@@ -35,6 +39,7 @@ export const declinedMeasurementsKey = "analyticsDeclinedMeasurements";
 export const answeredPolicyVersionKey = "analyticsPolicyAnswered";
 
 export interface AnalyticsChoice {
+  readonly analysisSortConsented: boolean;
   // Consent to analytics itself, which every event from #250 follows.
   readonly consented: boolean | null;
   // Consent to the decision-quality collection this policy version adds.
@@ -52,6 +57,7 @@ export interface AnalyticsChoice {
   readonly needsPolicyUpdateChoice: boolean;
   // The version this tab's prompt was raised against. Present only while the prompt is owed.
   readonly answeredPolicyVersion?: string;
+  readonly trainingConsented: boolean;
 }
 
 const isStorageBlocked = () => {
@@ -126,6 +132,7 @@ export const readAnalyticsChoice = (): AnalyticsChoice => {
     answeredPolicyVersion !== PRIVACY_POLICY_VERSION;
   return {
     ...(needsPolicyUpdateChoice ? { answeredPolicyVersion } : {}),
+    analysisSortConsented: accepted.includes(ANALYSIS_SORT_MEASUREMENT),
     consented,
     decisionQualityConsented: accepted.includes(DECISION_QUALITY_MEASUREMENT),
     decisionTimeConsented: accepted.includes(DECISION_TIME_MEASUREMENT),
@@ -133,20 +140,24 @@ export const readAnalyticsChoice = (): AnalyticsChoice => {
       DISCARD_SORT_ORDER_MEASUREMENT,
     ),
     needsPolicyUpdateChoice,
+    trainingConsented: accepted.includes(TRAINING_MEASUREMENT),
   };
 };
 
 // Another same-origin document can withdraw the grant while this document is open.
+// A grant that cannot be read counts as absent, so telemetry never interrupts what the player is doing.
 const isCurrentlyGranted = (measurement: string) => {
   try {
     return readGrantedMeasurements(
       localStorage.getItem(analyticsConsentKey) === "true",
     ).includes(measurement);
   } catch {
-    // A grant that cannot be read counts as withheld, so telemetry never interrupts the trainer.
     return false;
   }
 };
+
+export const hasCurrentAnalysisSortConsent = (choice: AnalyticsChoice) =>
+  choice.analysisSortConsented && isCurrentlyGranted(ANALYSIS_SORT_MEASUREMENT);
 
 export const hasCurrentDiscardSortOrderConsent = (choice: AnalyticsChoice) =>
   choice.discardSortOrderConsented &&
@@ -158,6 +169,9 @@ export const hasCurrentDecisionTimeConsent = (choice: AnalyticsChoice) =>
 export const isQualityGranted = (choice: AnalyticsChoice) =>
   choice.decisionQualityConsented &&
   isCurrentlyGranted(DECISION_QUALITY_MEASUREMENT);
+
+export const hasCurrentTrainingConsent = (choice: AnalyticsChoice): boolean =>
+  choice.trainingConsented && isCurrentlyGranted(TRAINING_MEASUREMENT);
 
 export const storeAnalyticsChoice = (consented: boolean): AnalyticsChoice => {
   // Only a grant is skipped: a withdrawal that cannot be saved has to throw rather than look saved.

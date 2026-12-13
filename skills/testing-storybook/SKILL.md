@@ -12,6 +12,12 @@ testing library tools provided by `storybook/test`.
 
 **Learnings:**
 
+- Published stories share the trainer's origin. A fixture that accepts
+  analytics can change a real user's answer while the story is open, and
+  clearing it on teardown can erase a decline. Keep story writes in the
+  preview's in-memory store. A test must check the original store during
+  setup as well as after cleanup.
+
 - To trigger UI events (like clicks), use the `play` function in Storybook
   stories.
 - Import interaction tools from `"storybook/test"` (e.g., `import { expect }`).
