@@ -117,7 +117,7 @@
 
 .timeline {
   align-items: flex-start;
-  block-size: 4.98em;
+  block-size: 8.6em;
   box-sizing: content-box;
   display: flex;
   flex: 1;
@@ -138,13 +138,19 @@
 
 .card-item,
 .go-item {
-  block-size: 2.66em;
+  block-size: 4.62em;
   display: inline-flex;
   flex-shrink: 0;
 }
 
 .card-item + .card-item {
-  margin-inline-start: -0.32em;
+  margin-inline-start: -0.4em;
+}
+
+/* Cards in opposite rows can share horizontal space without hiding an index. */
+.bot-row + .you-row,
+.you-row + .bot-row {
+  margin-inline-start: -1.25em;
 }
 
 .played-card {
@@ -158,7 +164,7 @@
   box-shadow: 0 0.06em 0.18em rgb(0 0 0 / 45%);
   box-sizing: border-box;
   display: inline-flex;
-  font-size: 1.15em;
+  font-size: 2em;
   font-weight: 700;
   padding: 0.09em 0.11em;
   width: 1.65em;
