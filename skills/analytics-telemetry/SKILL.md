@@ -661,8 +661,8 @@ be inferred from repository changes.
   stream. Keep it out of GA4 custom dimensions. Missing attempt events can
   reflect consent or ledger retention, so a series can have gaps. The local
   hand key and discard remain on the device. Disabling analytics keeps the
-  practice record. Attempts before and after a break in consent can therefore
-  share the same nonce, and later totals can include practice during the break.
+  practice record but drops its nonce and times, so a later grant starts a new
+  nonce. Later totals can still include practice during the break.
 - Grade the attempt through the existing retry path and read the ordinal and
   mastery transition from that write's actual ledger basis. A second storage
   read can describe a different retry, so the writer supplies its own result.

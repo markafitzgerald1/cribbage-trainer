@@ -175,7 +175,7 @@ export const LegacyRetryReachesMastery = {
     const mastery = events?.filter(([, name]) => name === "hand_mastered");
 
     await expect(record?.consecutiveSuccesses).toBe(2);
-    await expect(record).not.toHaveProperty("masteredAt");
+    await expect(record?.masteredAt).toBeGreaterThan(0);
     await expect(record).not.toHaveProperty("firstAttemptAt");
     await expect(events?.map(([, name]) => name)).toContain("discard_scored");
     await expect(mastery).toHaveLength(1);

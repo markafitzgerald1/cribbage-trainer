@@ -116,7 +116,7 @@ const scoreAndSort = async (page: Page) => {
     (await readEvents(page, "discard_scored"))?.at(0);
   await expect.poll(readScore).toHaveProperty("schema_version", schemaVersion);
   const score = await readScore();
-  expect(score).not.toHaveProperty("dealt_cards");
+  expect(score).not.toHaveProperty("kept_cards");
   expect(score).not.toHaveProperty("discarded_cards");
 
   await page.getByRole("button", { name: /^H\+C:/u }).click();

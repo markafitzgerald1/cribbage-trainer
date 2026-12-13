@@ -279,11 +279,11 @@ describe("trainer component", () => {
     const renderResult = renderTrainer();
 
     await user.click(renderResult.getByText("Analytics Settings"));
-    await user.click(
-      renderResult.getByRole("button", { name: "Disable analytics" }),
-    );
+    await user.click(renderResult.getByText("Disable analytics"));
+    const reportedErrors = String(consoleErrorSpy.mock.calls);
     consoleErrorSpy.mockRestore();
 
+    expect(reportedErrors).toContain("navigation");
     expect(localStorage.getItem(analyticsConsentKey)).toBe("false");
     expect(document.cookie).not.toContain("_ga");
   });

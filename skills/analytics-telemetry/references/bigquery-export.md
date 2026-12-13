@@ -839,7 +839,8 @@ awk '/^### 9\./,/^### 10\./' \
 known consented activity on that date. Check both numeric slots even for
 times and counts. The version alone says nothing about optional grants.
 A missing field is different from a recorded zero. The query reports only
-observed keys, so check for absent events too.
+observed keys. An event with none of them, such as `enter_cards_opened`,
+shows as one row with a null key. Check for absent events too.
 
 ```sql
 SELECT
@@ -857,14 +858,8 @@ SELECT
     CAST(param.value.int_value AS FLOAT64)
   ) = 0) AS zeros
 FROM `PROJECT_ID.analytics_PROPERTY_ID.events_YYYYMMDD`
-CROSS JOIN UNNEST(event_params) AS param
-WHERE event_name IN (
-  'discard_scored', 'hand_started', 'analysis_sorted', 'enter_cards_opened',
-  'load_failed', 'tally_shown', 'trend_opened', 'mistake_queue_opened',
-  'drill_started', 'practice_hand_requested', 'drill_attempt_scored',
-  'hand_mastered'
-)
-AND param.key IN (
+LEFT JOIN UNNEST(event_params) AS param
+  ON param.key IN (
   'schema_version', 'sort_order', 'opposite_role_expected_points_loss',
   'decision_active_ms', 'analysis_sort', 'analysis_order', 'deal_nonce',
   'is_installed', 'hand_start_source', 'source', 'target',
@@ -873,6 +868,12 @@ AND param.key IN (
   'consecutive_successes', 'expected_points_loss', 'is_optimal',
   'attempts_to_mastery', 'seconds_to_mastery', 'initial_expected_points_loss',
   'total_wrong_loss', 'kept_cards', 'discarded_cards'
+)
+WHERE event_name IN (
+  'discard_scored', 'hand_started', 'analysis_sorted', 'enter_cards_opened',
+  'load_failed', 'tally_shown', 'trend_opened', 'mistake_queue_opened',
+  'drill_started', 'practice_hand_requested', 'drill_attempt_scored',
+  'hand_mastered'
 )
 GROUP BY event_name, param.key
 ORDER BY event_name, param.key;
