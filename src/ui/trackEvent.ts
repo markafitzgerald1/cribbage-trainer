@@ -67,7 +67,6 @@ interface TrainerEventParamsByName extends TrainingEventParams {
     // Low-cardinality provenance, never the seed itself or anything derived from it.
     readonly generatedFromSeed: boolean;
     readonly isFirstAnalysis: boolean;
-    readonly keptCards?: string;
     readonly source: AnalysisSource;
   };
   readonly analysis_sorted: {
