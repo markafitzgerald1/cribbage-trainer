@@ -47,6 +47,29 @@ async function finishPegging(
   await pegAt(0, "J of hearts");
 }
 
+async function expectFinishedPegging(
+  canvas: Awaited<ReturnType<typeof chooseDiscards>>,
+) {
+  const result = await canvas.findByRole("region", { name: "Hand complete" });
+  const history = canvas.getByRole("list", { name: "Pegging history" });
+  const [firstCard, secondCard] = within(history).getAllByRole("listitem");
+  if (!firstCard || !secondCard) {
+    throw new Error("Expected at least two history items");
+  }
+  const firstCardBounds = firstCard.getBoundingClientRect();
+  const secondCardBounds = secondCard.getBoundingClientRect();
+
+  await expect(firstCardBounds.top).toBeLessThan(secondCardBounds.top);
+  await expect(firstCardBounds.left).toBeLessThan(secondCardBounds.left);
+  await expect(
+    within(canvas.getByRole("list", { name: "Pegging scores" }))
+      .getAllByRole("listitem")
+      .map((item) => item.textContent),
+  ).toStrictEqual(["You +2, thirty-one", "Bot +1, go", "You +1, last card"]);
+  await expect(result).toHaveTextContent(/You \(dealer\).*Pegging 3\./u);
+  await expect(result).toHaveTextContent(/Dealer crib: 2♥ 3♥ 4♥ 8♥/u);
+}
+
 export const WholeHand: Story = {
   args: { lookupShard: fn(() => botShard), reportEvent: fn() },
   decorators: [
@@ -87,14 +110,14 @@ export const WholeHand: Story = {
     });
 
     await discardAndCut(canvas);
-    await finishPegging(canvas);
-    const result = await canvas.findByRole("region", { name: "Hand complete" });
 
     await expect(
-      canvas.getByRole("list", { name: "Pegging history" }),
-    ).toHaveStyle({ listStylePosition: "inside" });
-    await expect(result).toHaveTextContent(/You \(dealer\).*Pegging 3\./u);
-    await expect(result).toHaveTextContent(/Dealer crib: 2♥ 3♥ 4♥ 8♥/u);
+      canvasElement.querySelector("progress")?.nextElementSibling,
+    ).toHaveTextContent("10");
+
+    await finishPegging(canvas);
+    await expectFinishedPegging(canvas);
+
     await expect(args.reportEvent).toHaveBeenCalledTimes(4);
     await expect(args.reportEvent).toHaveBeenLastCalledWith(
       "play_hand_completed",

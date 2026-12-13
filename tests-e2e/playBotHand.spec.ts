@@ -1,4 +1,12 @@
 import {
+  DEALER,
+  GO,
+  PONE,
+  type PeggingEvent,
+  RESET,
+  historyKey,
+} from "../src/game/pegging";
+import {
   DECISION_QUALITY_MEASUREMENT,
   PLAY_EVENTS_MEASUREMENT,
   PRIVACY_POLICY_VERSION,
@@ -11,6 +19,22 @@ import {
   blockGoogleAnalytics,
 } from "./blockGoogleAnalytics";
 import { type Locator, type Page, expect, test } from "@playwright/test";
+import {
+  applyViewportSize,
+  phoneLandscapeViewport,
+  requireBoundingBox,
+} from "./layoutMeasurements";
+import {
+  dealDrawsFor,
+  discardTwo,
+  encodeShard,
+  expectNoScrollAtPortrait,
+  expectPlayTableOrder,
+  installSeededDraws,
+  measureNoScroll,
+  playCards,
+} from "./playBotHandSetup";
+import { Rank } from "../src/game/Card";
 
 const trainerPath = "/cribbage-trainer/";
 const seed = "play-entry";
@@ -36,6 +60,8 @@ const PLAY_CHUNK = /\/assets\/PlayBotHand-[^/]+\.js$/u;
 const SHARD_PATH = /\/pegging-policy-shards\//u;
 const SHARD_FAILURES_BEFORE_SUCCESS = 2;
 const SHARD_REQUESTS_WITH_RETRY = SHARD_FAILURES_BEFORE_SUCCESS + 1;
+const PORTRAIT_PHONE_VIEWPORT = { height: 800, width: 412 };
+const DESKTOP_VIEWPORT = { height: 720, width: 1280 };
 
 // CPS1 opening row for 7_8_9_T, with all policy mass on seven.
 const OPENING_SHARD = Buffer.from(
@@ -303,4 +329,151 @@ test("reloading play from the player's own hand preserves the original trainer U
 
   await expect(trainerHeading(page)).toBeFocused();
   await expect(page).toHaveURL(ownHandUrl);
+});
+
+const eightCardGoShard = () => {
+  const throughReset: PeggingEvent[] = [
+    Rank.TEN,
+    Rank.KING,
+    Rank.FOUR,
+    GO,
+    Rank.THREE,
+    GO,
+    Rank.TWO,
+    GO,
+    GO,
+    RESET,
+  ];
+  return encodeShard([
+    {
+      history: historyKey([Rank.TEN]),
+      pick: Rank.KING,
+      ranks: [Rank.EIGHT, Rank.NINE, Rank.QUEEN, Rank.KING],
+    },
+    {
+      history: historyKey(throughReset),
+      pick: Rank.QUEEN,
+      ranks: [Rank.EIGHT, Rank.NINE, Rank.QUEEN],
+    },
+    {
+      history: historyKey([...throughReset, Rank.QUEEN, GO]),
+      pick: Rank.NINE,
+      ranks: [Rank.EIGHT, Rank.NINE],
+    },
+  ]);
+};
+
+const openSeededPlayHand = async (
+  page: Page,
+  options: {
+    readonly botSpec: string;
+    readonly playerSeat: typeof PONE | typeof DEALER;
+    readonly playerSpec: string;
+    readonly shard: Buffer;
+    readonly starterSpec: string;
+    readonly viewport: { readonly height: number; readonly width: number };
+  },
+) => {
+  await page.route("**/pegging-policy-shards/**/*.bin.gz", (route) =>
+    route.fulfill({ body: options.shard }),
+  );
+  await applyViewportSize(page, options.viewport);
+  await page.goto(`${trainerPath}?play=1`);
+  await expect(playScreen(page)).toBeVisible();
+  await installSeededDraws(page, dealDrawsFor(options));
+  await dealButton(page).click();
+};
+
+test("longest eight-card play with go calls fits 412x800 portrait without scrolling", async ({
+  page,
+}) => {
+  await openSeededPlayHand(page, {
+    botSpec: "8C,9C,QC,KC,AH,2H",
+    playerSeat: PONE,
+    playerSpec: "2C,3C,4C,10C,AD,2D",
+    shard: eightCardGoShard(),
+    starterSpec: "6D",
+    viewport: PORTRAIT_PHONE_VIEWPORT,
+  });
+  await discardTwo(page, ["A of diamonds", "2 of diamonds"]);
+
+  await expect(page.locator("progress + span")).toHaveText("0");
+  await playCards(page, ["10 of clubs", "4 of clubs", "3 of clubs"]);
+  await expect(page.locator("progress + span")).toHaveText("27");
+  await expectPlayTableOrder(page);
+  await expectNoScrollAtPortrait(page);
+
+  await playCards(page, ["2 of clubs"]);
+  await expect(
+    page.getByRole("region", { name: "Hand complete" }),
+  ).toBeVisible();
+  await expect(page.getByText("You +3, run of 3")).toBeVisible();
+  await expect(page.getByText("You +1, go")).toBeVisible();
+  await expect(page.getByText("Bot +1, last card")).toBeVisible();
+  await expectPlayTableOrder(page);
+
+  const dealBox = await requireBoundingBox(dealButton(page));
+  expect(dealBox.y + dealBox.height).toBeLessThanOrEqual(
+    PORTRAIT_PHONE_VIEWPORT.height,
+  );
+  await expectNoScrollAtPortrait(page);
+});
+
+const landscapeScoringShard = () =>
+  encodeShard([
+    {
+      history: 0,
+      pick: Rank.QUEEN,
+      ranks: [Rank.EIGHT, Rank.NINE, Rank.QUEEN, Rank.KING],
+    },
+    {
+      history: historyKey([Rank.QUEEN, Rank.FIVE]),
+      pick: Rank.KING,
+      ranks: [Rank.EIGHT, Rank.NINE, Rank.KING],
+    },
+    {
+      history: historyKey([Rank.QUEEN, Rank.FIVE, Rank.KING, Rank.SIX, RESET]),
+      pick: Rank.NINE,
+      ranks: [Rank.EIGHT, Rank.NINE],
+    },
+  ]);
+
+test("landscape and desktop show split pegging table and scoring reasons", async ({
+  page,
+}) => {
+  await openSeededPlayHand(page, {
+    botSpec: "8C,9C,QC,KC,AH,2H",
+    playerSeat: DEALER,
+    playerSpec: "5H,6H,JH,KH,2D,3D",
+    shard: landscapeScoringShard(),
+    starterSpec: "6D",
+    viewport: phoneLandscapeViewport,
+  });
+  await discardTwo(page, ["2 of diamonds", "3 of diamonds"]);
+
+  await expect(page.locator("progress + span")).toHaveText("10");
+  await playCards(page, ["5 of hearts"]);
+  await expect(page.getByText("You +2, fifteen")).toBeVisible();
+  await playCards(page, ["6 of hearts", "K of hearts"]);
+  await expect(page.getByText("You +2, thirty-one")).toBeVisible();
+  await playCards(page, ["J of hearts"]);
+  await expect(
+    page.getByRole("region", { name: "Hand complete" }),
+  ).toBeVisible();
+  await expect(page.getByText("Bot +1, go")).toBeVisible();
+  await expect(page.getByText("You +1, last card")).toBeVisible();
+  await expectPlayTableOrder(page);
+
+  const sideBox = await requireBoundingBox(
+    page.getByRole("list", { name: "Pegging history" }).locator("../.."),
+  );
+  const completeBox = await requireBoundingBox(
+    page.getByRole("region", { name: "Hand complete" }),
+  );
+  expect(sideBox.x).toBeGreaterThanOrEqual(completeBox.x + completeBox.width);
+
+  await applyViewportSize(page, DESKTOP_VIEWPORT);
+  await expectPlayTableOrder(page);
+  const desktopScroll = await measureNoScroll(page);
+  expect(desktopScroll.timelineOverflowX).toBe(0);
 });

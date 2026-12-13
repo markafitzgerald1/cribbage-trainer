@@ -14,14 +14,8 @@ import {
 } from "../game/botHand";
 import { type Card, Suit, serializeCard } from "../game/Card";
 import { CribRole, randomCribRole } from "../game/expectedCribPoints";
-import {
-  DEALER,
-  GO,
-  PONE,
-  RESET,
-  type Seat,
-  legalRanks,
-} from "../game/pegging";
+import { DEALER, PONE, type Seat, legalRanks } from "../game/pegging";
+import { renderHistory, seatName } from "./playBotHandHistory";
 import { useCallback, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { CARDS_PER_DISCARD } from "../game/facts";
 import { CardLabel } from "./CardLabel";
@@ -75,9 +69,6 @@ function seatValue<T>(values: readonly [T, T], seat: Seat): T {
   return seat === PONE ? values[0] : values[1];
 }
 
-const seatName = (seat: Seat, player: Seat) =>
-  seat === player ? "You" : "Bot";
-
 function screenSeat(screen: Screen): Seat | null {
   switch (screen.kind) {
     case "dealing":
@@ -106,47 +97,6 @@ const renderMiniCards = (cards: readonly Card[]) =>
       />
     </span>
   ));
-
-function renderHistory({
-  pegging,
-  plays,
-  playerSeat,
-}: PlayingBotHand | BotHandResult) {
-  const played = plays.values();
-  const markerClass = `${classes.item} ${classes.marker}`;
-  return (
-    <ol
-      aria-label="Pegging history"
-      className={classes.list}
-    >
-      {pegging.history.map((event, index) => {
-        // A rank event and its physical card are appended together by the engine.
-        if (event === GO || event === RESET) {
-          // The history only grows, so a marker keeps its original position.
-          const markerKey = `marker-${index}`;
-          return (
-            <li
-              className={markerClass}
-              key={markerKey}
-            >
-              {event === GO ? "Go" : "Reset"}
-            </li>
-          );
-        }
-        const { card, seat } = played.next().value as (typeof plays)[number];
-        const rowClass = `${classes.item}${seat === playerSeat ? ` ${classes.mine}` : ""}`;
-        return (
-          <li
-            className={rowClass}
-            key={serializeCard(card)}
-          >
-            {seatName(seat, playerSeat)} played {renderMiniCards([card])}
-          </li>
-        );
-      })}
-    </ol>
-  );
-}
 
 function renderCounting(hand: BotHandResult) {
   return (
@@ -230,12 +180,20 @@ function renderPegging(
           Pegging: you {seatValue(pegging.points, playerSeat)}, bot{" "}
           {pegging.points[playerSeat === PONE ? DEALER : PONE]}.
         </p>
-        <progress
-          aria-hidden="true"
-          className={classes.meter}
-          max={MAX_PEGGING_COUNT}
-          value={pegging.count}
-        />
+        <div className={classes.meterRow}>
+          <progress
+            aria-hidden="true"
+            className={classes.meter}
+            max={MAX_PEGGING_COUNT}
+            value={pegging.count}
+          />
+          <span
+            aria-hidden="true"
+            className={classes.countNumber}
+          >
+            {pegging.count}
+          </span>
+        </div>
       </div>
       <div
         aria-label="Your remaining cards"
