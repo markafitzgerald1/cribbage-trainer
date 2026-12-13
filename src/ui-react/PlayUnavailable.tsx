@@ -1,4 +1,5 @@
 import * as classes from "./PlayBotHand.module.css";
+import * as practiceClasses from "./PracticeDrillPanel.module.css";
 
 export const focusButton = (button: HTMLButtonElement | null) => {
   button?.focus();
@@ -15,15 +16,18 @@ export function renderPlayNotice({
 }) {
   return (
     <div className={classes.screen}>
-      <p role={role}>{message}</p>
-      <button
-        onClick={onReturn}
-        // The failure screen replaces the loading screen's button, so it takes focus.
-        ref={role === "alert" ? focusButton : null}
-        type="button"
-      >
-        Back to trainer
-      </button>
+      <div className={classes.panel}>
+        <p role={role}>{message}</p>
+        <button
+          className={`${practiceClasses.primary} ${classes.action}`}
+          onClick={onReturn}
+          // The failure screen replaces the loading screen's button, so it takes focus.
+          ref={role === "alert" ? focusButton : null}
+          type="button"
+        >
+          Back to trainer
+        </button>
+      </div>
     </div>
   );
 }
