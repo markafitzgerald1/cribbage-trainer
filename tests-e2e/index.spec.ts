@@ -52,6 +52,12 @@ test("theme color is felt green, night felt on dark devices", async ({
 }) => {
   await page.goto("/");
   const themeColors = page.locator('meta[name="theme-color"]');
+  const darkAndDefault = 2;
+  await expect(themeColors).toHaveCount(darkAndDefault);
+  await expect(themeColors.first()).toHaveAttribute(
+    "media",
+    "(prefers-color-scheme: dark)",
+  );
   await expect(themeColors.first()).toHaveAttribute("content", "#102c19");
   await expect(themeColors.last()).toHaveAttribute("content", "#1f6536");
 });
