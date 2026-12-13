@@ -332,6 +332,14 @@ describe("trackEvent", () => {
       state: "training only",
     },
     { setConsent: () => storeAnalyticsChoice(false), state: "withdrawn" },
+    {
+      setConsent: () =>
+        localStorage.setItem(
+          acceptedMeasurementsKey,
+          DISCARD_CARDS_MEASUREMENT,
+        ),
+      state: "card sharing only",
+    },
   ])(
     "blocks a play event at the sender with a stale choice and $state consent",
     ({ setConsent }) => {
