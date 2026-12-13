@@ -23,6 +23,7 @@ import {
   formatNetLoss,
 } from "../analysis/classifyMistake";
 import { DecisionQualityTrendDialog } from "./DecisionQualityTrendDialog";
+import type { DrillSource } from "../ui/trackEvent";
 import { MistakeQueueDialog } from "./MistakeQueueDialog";
 import { SortOrder } from "../ui/SortOrder";
 import { TALLY_HISTORY_HELP } from "../ui/recordedHistory";
@@ -173,12 +174,16 @@ export function DiscardTallyView({
    * buttons that then only close the dialog.
    */
   const startDrillClosing = useCallback(
-    (closeDialog: () => void): StartDrillHandler =>
+    (closeDialog: () => void, source?: DrillSource): StartDrillHandler =>
       onStartDrill === null
         ? null
-        : (item: MistakeQueueItem) => {
+        : (
+            item: MistakeQueueItem,
+            origin?: DrillSource,
+            queueSize?: number,
+          ) => {
             closeDialog();
-            onStartDrill(item);
+            onStartDrill(item, source ?? origin, queueSize);
           },
     [onStartDrill],
   );
@@ -187,7 +192,7 @@ export function DiscardTallyView({
     [handleCloseQueue, startDrillClosing],
   );
   const handleStartDrillFromTrend = useMemo(
-    () => startDrillClosing(handleCloseTrend),
+    () => startDrillClosing(handleCloseTrend, "chart"),
     [handleCloseTrend, startDrillClosing],
   );
   const handleStartAutoDrill: StartAutoDrillHandler = useMemo(

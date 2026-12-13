@@ -39,7 +39,7 @@ export interface AnalysisReportingProps extends DiscardTelemetryProps {
  */
 export type ReportHandReplaced = (
   cards: readonly DealtCard[],
-  cause: HandReplacementCause | "drill",
+  cause: HandReplacementCause,
   cribRole: CribRole,
 ) => void;
 
@@ -162,9 +162,8 @@ export const useAnalysisReporting = (
   const reportHandReplaced: ReportHandReplaced = useCallback(
     (cards, cause, role) => {
       resetResumedOwnHand?.(false);
-      // Telemetry's hand sources stay deal and manual: a drill load is a manual replacement there, and only the tally's note tells the two apart.
       const telemetryCause = cause === "drill" ? "manual" : cause;
-      reportHandToTelemetry(cards, telemetryCause);
+      reportHandToTelemetry(cards, cause);
       const { handId } = currentHandScope();
       setTimedHandId(handId);
       setDecisionActiveMs(null);
