@@ -1,6 +1,7 @@
 import type { TrackEvent, TrainerEvent } from "../ui/trackEvent";
 import { useCallback, useLayoutEffect, useRef } from "react";
 import type { AnalyticsChoice } from "../ui/analyticsConsent";
+import { bindTrainingChoice } from "../ui/trainingTelemetry";
 
 // Timer and interaction callbacks read consent when they fire, not when they were created, so the latest values live in a ref rather than in each callback's closure.
 export const useEventEmitter = (
@@ -17,7 +18,8 @@ export const useEventEmitter = (
    */
   useLayoutEffect(() => {
     latestRef.current = { choice, trackEvent };
-  });
+    return bindTrainingChoice(choice);
+  }, [choice, trackEvent]);
   const send = useCallback((eligible: boolean, ...event: TrainerEvent) => {
     const { choice: liveChoice, trackEvent: sendEvent } = latestRef.current;
     const consented = eligible ? liveChoice.consented : false;
