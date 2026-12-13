@@ -1,6 +1,7 @@
 import {
   type AnalyticsChoice,
   DISCARD_CARDS_MEASUREMENT,
+  clearAnalyticsChoice,
   storeAnalyticsChoice,
   storeMeasurementAccepted,
 } from "./analyticsConsent";
@@ -34,6 +35,12 @@ export const acceptEverything = () => {
   return storeMeasurementAccepted(DISCARD_CARDS_MEASUREMENT);
 };
 
+// Storage outlives a test, so an earlier card grant has to be cleared rather than assumed absent.
+export const acceptWithoutCards = () => {
+  clearAnalyticsChoice();
+  return storeAnalyticsChoice(true);
+};
+
 export const cards = {
   dealtCards: "AH,2H,3H,4H,5H,6H",
   discardedCards: "AH,2H",
@@ -44,7 +51,7 @@ export const sentParams = (dataLayer: readonly unknown[]) =>
 
 export const queueEvent = (
   event: TrainerEvent,
-  choice = acceptEverything(),
+  choice = acceptWithoutCards(),
 ) => {
   const dataLayer = setupDataLayer();
   trackEvent(choice, ...event);

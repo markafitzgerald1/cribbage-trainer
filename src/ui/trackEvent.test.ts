@@ -18,6 +18,7 @@ import {
 import {
   FULL_PAYLOADS,
   acceptEverything,
+  acceptWithoutCards,
   analysisSortEvent,
   cards,
   discardScore,
@@ -202,15 +203,30 @@ describe("trackEvent", () => {
     );
   });
 
-  it("sends every parameter each event declares", () => {
-    const sentCounts = FULL_PAYLOADS.map(
-      (event) => Object.keys(sendAndCapture(event)).length,
-    );
+  it.each([
+    {
+      choose: acceptWithoutCards,
+      grant: "without",
+      withheld: Object.keys(cards),
+    },
+    { choose: acceptEverything, grant: "with", withheld: [] as string[] },
+  ])(
+    "sends every parameter each event declares $grant the card grant",
+    ({ choose, withheld }) => {
+      const choice = choose();
+      const sentCounts = FULL_PAYLOADS.map(
+        (event) => Object.keys(sendAndCapture(event, choice)).length,
+      );
 
-    expect(sentCounts).toStrictEqual(
-      FULL_PAYLOADS.map((event) => Object.keys(event[1]).length),
-    );
-  });
+      expect(sentCounts).toStrictEqual(
+        FULL_PAYLOADS.map(
+          (event) =>
+            Object.keys(event[1]).filter((key) => !withheld.includes(key))
+              .length,
+        ),
+      );
+    },
+  );
 
   // A payload built from a widened source defeats the declared types, so the runtime keeps its own list — and it has to be exact rather than a superset, since anything it lets through reaches Google Analytics under an event that never declared it.
   it("sends an event only the parameters it declares", () => {
@@ -257,8 +273,9 @@ describe("trackEvent", () => {
       tryId: "t",
       url: "?hand=AH,2H",
     };
+    const choice = acceptEverything();
     const sent = FULL_PAYLOADS.map((event) =>
-      sendAndCapture([event[0], everyParam] as unknown as TrainerEvent),
+      sendAndCapture([event[0], everyParam] as unknown as TrainerEvent, choice),
     );
 
     expect(sent).toStrictEqual(
