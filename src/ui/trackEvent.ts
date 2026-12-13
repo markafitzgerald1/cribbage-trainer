@@ -7,6 +7,7 @@ import {
   type AnalyticsChoice,
   hasCurrentAnalysisSortConsent,
   hasCurrentDecisionTimeConsent,
+  hasCurrentDiscardCardsConsent,
   hasCurrentDiscardSortOrderConsent,
   hasCurrentTrainingConsent,
   readPlayEventsConsent,
@@ -58,7 +59,7 @@ type TrainingEventParams = {
   >;
 };
 
-// Payloads stay card-free, including when a control also updates URL state.
+// Payloads stay card-free, including when a control also updates URL state, apart from the two discard_scored card fields behind their own opt-in.
 interface TrainerEventParamsByName extends TrainingEventParams {
   readonly analysis_shown: {
     readonly analysisIndex: number;
@@ -86,10 +87,12 @@ interface TrainerEventParamsByName extends TrainingEventParams {
     readonly decisionActiveMs?: number;
     readonly cribRole: CribRole;
     readonly dealNonce: string;
+    readonly discardedCards?: string;
     readonly generatedFromSeed: boolean;
     // Where the hand itself came from, which `source` does not say: a typed-in hand reaches its first discard as an ordinary interactive one, and only this separates practice from population play.
     readonly handStartSource: HandStartSource;
     readonly isFirstAnalysis: boolean;
+    readonly keptCards?: string;
     // Explicit, so an export stays interpretable once these parameters change.
     readonly oppositeRoleExpectedPointsLoss?: number;
     readonly schemaVersion: number;
@@ -217,11 +220,13 @@ const eventParamKeys = [
       "cribRole",
       "dealNonce",
       "decisionActiveMs",
+      "discardedCards",
       "expectedPointsLoss",
       "generatedFromSeed",
       "handStartSource",
       "isFirstAnalysis",
       "isOptimal",
+      "keptCards",
       "oppositeRoleExpectedPointsLoss",
       "schemaVersion",
       "sortOrder",
@@ -251,6 +256,8 @@ type GatedParamEntry = {
 const gatedParams = [
   ["discard_scored", "sortOrder", hasCurrentDiscardSortOrderConsent],
   ["discard_scored", "decisionActiveMs", hasCurrentDecisionTimeConsent],
+  ["discard_scored", "keptCards", hasCurrentDiscardCardsConsent],
+  ["discard_scored", "discardedCards", hasCurrentDiscardCardsConsent],
   [
     "discard_scored",
     "oppositeRoleExpectedPointsLoss",

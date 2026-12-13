@@ -14,7 +14,13 @@ import {
 } from "../game/botHand";
 import { type Card, Suit, serializeCard } from "../game/Card";
 import { CribRole, randomCribRole } from "../game/expectedCribPoints";
-import { DEALER, PONE, type Seat, legalRanks } from "../game/pegging";
+import {
+  DEALER,
+  PONE,
+  type Seat,
+  THIRTY_ONE,
+  legalRanks,
+} from "../game/pegging";
 import { renderHistory, seatName } from "./playBotHandHistory";
 import { useCallback, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { CARDS_PER_DISCARD } from "../game/facts";
@@ -33,7 +39,6 @@ interface PlayBotHandProps {
   readonly reportEvent?: (...event: PlayEvent) => void;
 }
 
-const MAX_PEGGING_COUNT = 31;
 const ignorePlayEvent = () => null;
 const seatLabel = (seat: Seat) => (seat === DEALER ? "dealer" : "pone");
 
@@ -184,7 +189,7 @@ function renderPegging(
           <progress
             aria-hidden="true"
             className={classes.meter}
-            max={MAX_PEGGING_COUNT}
+            max={THIRTY_ONE}
             value={pegging.count}
           />
           <span

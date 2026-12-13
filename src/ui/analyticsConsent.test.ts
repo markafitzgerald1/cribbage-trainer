@@ -2,6 +2,7 @@ import {
   ANALYSIS_SORT_MEASUREMENT,
   DECISION_QUALITY_MEASUREMENT,
   DECISION_TIME_MEASUREMENT,
+  DISCARD_CARDS_MEASUREMENT,
   DISCARD_SORT_ORDER_MEASUREMENT,
   PLAY_EVENTS_MEASUREMENT,
   TRAINING_MEASUREMENT,
@@ -25,6 +26,7 @@ const UNANSWERED = {
   consented: null,
   decisionQualityConsented: false,
   decisionTimeConsented: false,
+  discardCardsConsented: false,
   discardSortOrderConsented: false,
   needsPolicyUpdateChoice: false,
   trainingConsented: false,
@@ -40,6 +42,7 @@ const choiceOf = (
   consented,
   decisionQualityConsented,
   decisionTimeConsented: false,
+  discardCardsConsented: false,
   discardSortOrderConsented: false,
   needsPolicyUpdateChoice,
   trainingConsented: false,
@@ -243,20 +246,6 @@ describe("analytics choice storage", () => {
     },
   );
 
-  /*
-   * The decline is recorded against the measurement, not inferred from a
-   * version. That is what stops a later policy's acceptance — which asks only
-   * about what that policy adds — from granting this one behind the user.
-   */
-  it("records a declined measurement by name", () => {
-    startWithEarlierChoice(true);
-    storePolicyUpdateChoice(false);
-
-    expect(localStorage.getItem(declinedMeasurementsKey)).toBe(
-      DECISION_QUALITY_MEASUREMENT,
-    );
-  });
-
   it("keeps a declined measurement declined when analytics is turned on again", () => {
     startWithEarlierChoice(true);
     storePolicyUpdateChoice(false);
@@ -284,6 +273,7 @@ describe("analytics choice storage", () => {
     storeMeasurementAccepted(DISCARD_SORT_ORDER_MEASUREMENT);
     storeMeasurementAccepted(DECISION_TIME_MEASUREMENT);
     storeMeasurementAccepted(TRAINING_MEASUREMENT);
+    storeMeasurementAccepted(DISCARD_CARDS_MEASUREMENT);
 
     expect(localStorage.getItem(acceptedMeasurementsKey)).toBe(
       DECISION_QUALITY_MEASUREMENT,
@@ -301,10 +291,36 @@ describe("analytics choice storage", () => {
         DISCARD_SORT_ORDER_MEASUREMENT,
         ANALYSIS_SORT_MEASUREMENT,
         TRAINING_MEASUREMENT,
+        DISCARD_CARDS_MEASUREMENT,
       ].join(","),
     );
 
     expect(readAnalyticsChoice()).toStrictEqual(choiceOf(true, true));
+  });
+
+  it("keeps cards dormant with a newer preview grant in shared storage", () => {
+    const { choice, layer } = acceptInNewerPreview(
+      DECISION_QUALITY_MEASUREMENT,
+      DISCARD_CARDS_MEASUREMENT,
+    );
+
+    trackEvent({ ...choice, discardCardsConsented: true }, "discard_scored", {
+      analysisIndex: 1,
+      cribRole: "Dealer",
+      dealNonce: "n",
+      expectedPointsLoss: 0,
+      generatedFromSeed: false,
+      handStartSource: "deal",
+      isFirstAnalysis: true,
+      isOptimal: true,
+      keptCards: "3H,4H,5H,6H",
+      schemaVersion: 1,
+      source: "interactive",
+    });
+
+    expect(JSON.stringify(Array.from(layer[0] as IArguments))).not.toContain(
+      "kept_cards",
+    );
   });
 
   it("keeps analysis sort dormant with a newer preview grant in shared storage", () => {
@@ -421,6 +437,20 @@ describe("analytics grant reads", () => {
     localStorage.setItem(answeredPolicyVersionKey, "2026-07-23");
 
     expect(readAnalyticsChoice().answeredPolicyVersion).toBe("2026-07-23");
+  });
+
+  /*
+   * The decline is recorded against the measurement, not inferred from a
+   * version. That is what stops a later policy's acceptance — which asks only
+   * about what that policy adds — from granting this one behind the user.
+   */
+  it("records a declined measurement by name", () => {
+    startWithEarlierChoice(true);
+    storePolicyUpdateChoice(false);
+
+    expect(localStorage.getItem(declinedMeasurementsKey)).toBe(
+      DECISION_QUALITY_MEASUREMENT,
+    );
   });
 });
 
