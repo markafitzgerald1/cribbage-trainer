@@ -42,8 +42,8 @@ export const acceptWithoutCards = () => {
 };
 
 export const cards = {
-  dealtCards: "AH,2H,3H,4H,5H,6H",
   discardedCards: "AH,2H",
+  keptCards: "3H,4H,5H,6H",
 };
 
 export const sentParams = (dataLayer: readonly unknown[]) =>

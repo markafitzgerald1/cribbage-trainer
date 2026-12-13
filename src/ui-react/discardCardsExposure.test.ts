@@ -86,7 +86,7 @@ const renderAnalysis = (result: Telemetry) =>
 const scoresWithCards = (trackEvent: jest.Mock<TrackEvent>) =>
   trackEvent.mock.calls
     .filter(([, name]) => name === "discard_scored")
-    .map(([, , params]) => Object.hasOwn(params, "dealtCards"));
+    .map(([, , params]) => Object.hasOwn(params, "keptCards"));
 
 const cardsSentWhenOptingIn = (beforeTheChoice: boolean) => {
   clearAnalyticsChoice();
@@ -205,11 +205,11 @@ describe("card opt-in", () => {
   });
 
   it.each(["initial", "deal"] as const)(
-    "captures the dealt and discarded cards of a random %s hand",
+    "captures the kept and discarded cards of a random %s hand",
     (handStartSource) => {
       expect(capture(handStartSource)).toStrictEqual({
-        dealtCards: "AH,2H,3H,4H,5H,6H",
         discardedCards: "2H,6H",
+        keptCards: "AH,3H,4H,5H",
       });
     },
   );

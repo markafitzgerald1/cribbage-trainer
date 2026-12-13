@@ -67,6 +67,7 @@ interface TrainerEventParamsByName extends TrainingEventParams {
     // Low-cardinality provenance, never the seed itself or anything derived from it.
     readonly generatedFromSeed: boolean;
     readonly isFirstAnalysis: boolean;
+    readonly keptCards?: string;
     readonly source: AnalysisSource;
   };
   readonly analysis_sorted: {
@@ -87,12 +88,12 @@ interface TrainerEventParamsByName extends TrainingEventParams {
     readonly decisionActiveMs?: number;
     readonly cribRole: CribRole;
     readonly dealNonce: string;
-    readonly dealtCards?: string;
     readonly discardedCards?: string;
     readonly generatedFromSeed: boolean;
     // Where the hand itself came from, which `source` does not say: a typed-in hand reaches its first discard as an ordinary interactive one, and only this separates practice from population play.
     readonly handStartSource: HandStartSource;
     readonly isFirstAnalysis: boolean;
+    readonly keptCards?: string;
     // Explicit, so an export stays interpretable once these parameters change.
     readonly oppositeRoleExpectedPointsLoss?: number;
     readonly schemaVersion: number;
@@ -219,7 +220,6 @@ const eventParamKeys = [
       "analysisIndex",
       "cribRole",
       "dealNonce",
-      "dealtCards",
       "decisionActiveMs",
       "discardedCards",
       "expectedPointsLoss",
@@ -227,6 +227,7 @@ const eventParamKeys = [
       "handStartSource",
       "isFirstAnalysis",
       "isOptimal",
+      "keptCards",
       "oppositeRoleExpectedPointsLoss",
       "schemaVersion",
       "sortOrder",
@@ -256,7 +257,7 @@ type GatedParamEntry = {
 const gatedParams = [
   ["discard_scored", "sortOrder", hasCurrentDiscardSortOrderConsent],
   ["discard_scored", "decisionActiveMs", hasCurrentDecisionTimeConsent],
-  ["discard_scored", "dealtCards", hasCurrentDiscardCardsConsent],
+  ["discard_scored", "keptCards", hasCurrentDiscardCardsConsent],
   ["discard_scored", "discardedCards", hasCurrentDiscardCardsConsent],
   [
     "discard_scored",

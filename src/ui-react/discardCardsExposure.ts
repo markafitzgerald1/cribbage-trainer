@@ -23,9 +23,11 @@ export const captureExposureCards = (
   (handStartSource === "initial" || handStartSource === "deal") &&
   hasCurrentDiscardCardsConsent(choice)
     ? {
-        dealtCards: serializeHand(pendingCards),
         discardedCards: serializeHand(
           pendingCards.filter((dealtCard) => !dealtCard.kept),
+        ),
+        keptCards: serializeHand(
+          pendingCards.filter((dealtCard) => dealtCard.kept),
         ),
       }
     : null;

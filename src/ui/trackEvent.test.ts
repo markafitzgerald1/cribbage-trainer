@@ -185,7 +185,7 @@ describe("trackEvent", () => {
         choice,
       );
 
-      expect(sent).not.toHaveProperty("dealt_cards");
+      expect(sent).not.toHaveProperty("kept_cards");
       expect(sent).not.toHaveProperty("discarded_cards");
     },
   );
@@ -242,7 +242,6 @@ describe("trackEvent", () => {
       cribRoleFilter: "all",
       cribTotal: 12,
       dealNonce: "n",
-      dealtCards: "AH,2H,3H,4H,5H,6H",
       decisions: 1,
       discardCount: 4,
       discardedCards: "AH,2H",
@@ -255,6 +254,7 @@ describe("trackEvent", () => {
       isFirstAnalysis: true,
       isInstalled: true,
       isOptimal: true,
+      keptCards: "3H,4H,5H,6H",
       masteredCount: 1,
       oppositeRoleExpectedPointsLoss: 0,
       outcome: "failure",

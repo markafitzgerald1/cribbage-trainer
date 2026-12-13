@@ -308,18 +308,18 @@ describe("analytics choice storage", () => {
       analysisIndex: 1,
       cribRole: "Dealer",
       dealNonce: "n",
-      dealtCards: "AH,2H,3H,4H,5H,6H",
       expectedPointsLoss: 0,
       generatedFromSeed: false,
       handStartSource: "deal",
       isFirstAnalysis: true,
       isOptimal: true,
+      keptCards: "3H,4H,5H,6H",
       schemaVersion: 1,
       source: "interactive",
     });
 
     expect(JSON.stringify(Array.from(layer[0] as IArguments))).not.toContain(
-      "dealt_cards",
+      "kept_cards",
     );
   });
 
