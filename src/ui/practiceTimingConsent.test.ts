@@ -10,8 +10,10 @@ import {
   discardTallyKey,
   dropPracticeTiming,
   recordPracticeAttempt,
+  recordSkippedHand,
 } from "./discardTally";
 import { describe, expect, it, jest } from "@jest/globals";
+import { withFailingWrite } from "./discardTally.test.common";
 /* jscpd:ignore-end */
 
 jest.mock<typeof import("./privacyPolicyVersion")>(
@@ -63,9 +65,10 @@ describe("practice retry ID and dates", () => {
     startWith(answer);
 
     retryHand();
+    const first = savedKeys();
     retryHand();
 
-    expect(savedKeys()).toStrictEqual(DRILL_KEYS);
+    expect([first, savedKeys()]).toStrictEqual([DRILL_KEYS, DRILL_KEYS]);
   });
 
   it("saves them with training consent and keeps them on load", () => {
@@ -82,6 +85,7 @@ describe("practice retry ID and dates", () => {
 
   it("drops them after withdrawal and advances the revision", () => {
     startWith(accept);
+    retryHand();
     retryHand();
     const { revision } = savedTally();
     storeAnalyticsChoice(false);
@@ -100,5 +104,27 @@ describe("practice retry ID and dates", () => {
     dropPracticeTiming();
 
     expect(localStorage.getItem(discardTallyKey)).toBeNull();
+  });
+
+  it("saves none for a retry committed before the grant", () => {
+    startWith(accept);
+
+    recordPracticeAttempt(
+      { at: Date.now(), handKey: HAND_KEY, isOptimal: true },
+      jest.fn(),
+      false,
+    );
+
+    expect(savedKeys()).toStrictEqual(DRILL_KEYS);
+  });
+
+  it("drops them from a copy a failed write kept past withdrawal", () => {
+    startWith(accept);
+    withFailingWrite(retryHand);
+    storeAnalyticsChoice(false);
+
+    recordSkippedHand(Date.now());
+
+    expect(savedKeys()).toStrictEqual(DRILL_KEYS);
   });
 });

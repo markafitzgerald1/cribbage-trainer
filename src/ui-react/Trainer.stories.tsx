@@ -439,7 +439,7 @@ export const PracticeDrillFromMistakeQueue = {
 
     await expect(latest).toMatchObject({
       attempts: 1,
-      consecutiveSuccesses: 1,
+      consecutiveSuccesses: 0,
     });
     await expect(latest).not.toHaveProperty("firstAttemptAt");
 

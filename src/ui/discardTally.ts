@@ -352,6 +352,11 @@ export interface DiscardDecisionOutcome {
 }
 
 type TallyObserver = (was: StoredTally, now: StoredTally, ok: boolean) => void;
+const withAllowedTiming = (tally: StoredTally): StoredTally =>
+  hasStoredTrainingConsent() || !tally.practice.some(hasPracticeTiming)
+    ? tally
+    : { ...tally, practice: tally.practice.map(withoutPracticeTiming) };
+
 const extendStoredTally = (
   at: number,
   extend: (tally: StoredTally) => StoredTally,
@@ -378,7 +383,10 @@ const extendStoredTally = (
     return { recorded: false, summary: summarize(stored, at) };
   }
   // Every write advances the revision, which is what lets another tab's write be noticed at all.
-  const next: StoredTally = { ...extended, revision: extended.revision + 1 };
+  const next: StoredTally = {
+    ...withAllowedTiming(extended),
+    revision: extended.revision + 1,
+  };
   try {
     localStorage.setItem(
       discardTallyKey,
@@ -433,6 +441,7 @@ export const recordDiscardDecision = (
 export const recordPracticeAttempt = (
   attempt: PracticeAttempt,
   onRecorded?: TallyObserver,
+  commitConsented = true,
 ): DiscardTallySummary => {
   if (
     typeof attempt?.at !== "number" ||
@@ -445,7 +454,8 @@ export const recordPracticeAttempt = (
     attempt.at,
     (tally) =>
       extendPracticeTally(tally, attempt, {
-        consented: hasStoredTrainingConsent(),
+        // A grant given while grading does not cover a retry committed before it.
+        consented: commitConsented && hasStoredTrainingConsent(),
         maxRecords: MAX_RECORDS,
       }),
     onRecorded,
@@ -483,13 +493,7 @@ export const clearDiscardTally = () => {
   localStorage.removeItem(discardTallyKey);
 };
 
-// Withdrawal and earlier builds can leave practice identifiers and dates that no current answer allows.
+// Every write drops these too, so an unsaved copy cannot bring them back after withdrawal.
 export const dropPracticeTiming = (): void => {
-  if (!hasStoredTrainingConsent()) {
-    extendStoredTally(Date.now(), (tally) =>
-      tally.practice.some(hasPracticeTiming)
-        ? { ...tally, practice: tally.practice.map(withoutPracticeTiming) }
-        : tally,
-    );
-  }
+  extendStoredTally(Date.now(), withAllowedTiming);
 };

@@ -224,6 +224,7 @@ const gradeRetry = ({
         }
       }
     },
+    consented,
   );
   /*
    * Read the streak back from the record just written, not from the
