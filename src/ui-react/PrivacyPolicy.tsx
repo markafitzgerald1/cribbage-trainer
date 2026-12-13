@@ -61,8 +61,8 @@ export const PrivacyPolicy = forwardRef<HTMLDivElement>((_, ref) => (
     </ul>
     <p>
       Cribbage Trainer does not send card identities, hand contents, discard
-      contents, URL game state, names, email addresses, account identifiers, or
-      a cross-device user identifier to Google Analytics.
+      contents, game links, names, email addresses, account identifiers, or a
+      cross-device user identifier to Google Analytics.
     </p>
 
     <h2>Purpose and legal basis</h2>
