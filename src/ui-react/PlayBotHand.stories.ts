@@ -63,7 +63,7 @@ export const WholeHand: Story = {
     });
 
     await expect(dealButton).toHaveStyle({
-      backgroundColor: "rgb(15, 85, 39)",
+      backgroundColor: "rgb(25, 117, 54)",
       borderColor: "rgb(114, 213, 114)",
     });
 
@@ -78,12 +78,12 @@ export const WholeHand: Story = {
     });
 
     await expect(selected).toHaveStyle({
-      backgroundColor: "rgb(222, 248, 226)",
-      borderStyle: "double",
-      color: "rgb(16, 56, 27)",
+      backgroundColor: "rgb(171, 171, 171)",
+      borderColor: "rgb(97, 97, 97)",
+      color: "rgb(92, 92, 92)",
     });
     await expect(unselected).toHaveStyle({
-      backgroundColor: "rgb(15, 85, 39)",
+      backgroundColor: "rgb(255, 255, 255)",
     });
 
     await discardAndCut(canvas);

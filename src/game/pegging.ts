@@ -8,7 +8,7 @@ export const GO = -1;
 export const RESET = -2;
 export type PeggingEvent = Rank | typeof GO | typeof RESET;
 
-const THIRTY_ONE = 31;
+export const THIRTY_ONE = 31;
 const FIFTEEN = 15;
 const COUNT_SCORE = 2;
 const LAST_CARD_SCORE = 1;

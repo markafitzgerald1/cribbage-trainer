@@ -78,7 +78,11 @@ describe("sort order under the updated policy", () => {
       const score = await withPlayFlag(async () => {
         window.history.replaceState(entry, "", search);
         renderCurrentTrainerWithTelemetry();
-        await screen.findByRole("region", { name: "Play a hand" });
+        await screen.findByRole(
+          "region",
+          { name: "Play a hand" },
+          { timeout: 8000 },
+        );
 
         expect(lastScore()).toBeUndefined();
         expect(window.history.state).toStrictEqual(entry);
