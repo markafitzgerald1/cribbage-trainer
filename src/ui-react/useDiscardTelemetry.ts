@@ -1,30 +1,36 @@
 import {
+  type AnalysisOrder,
+  analysisSortUrlValue,
+  sortUrlValue,
+} from "../ui/urlAnalysisState";
+import {
   type AnalysisSource,
   DISCARD_SCORED_SCHEMA_VERSION,
   type HandStartSource,
   type TrackEvent,
-  type TrainerEvent,
 } from "../ui/trackEvent";
 import {
   type AnalyticsChoice,
   hasCurrentDecisionTimeConsent,
-  hasCurrentDiscardSortOrderConsent,
+  hasCurrentTrainingConsent,
   isQualityGranted,
 } from "../ui/analyticsConsent";
 import {
-  useCallback,
-  useEffect,
-  useLayoutEffect,
-  useMemo,
-  useRef,
-} from "react";
+  type CompletionConsent,
+  NO_COMPLETION_CONSENT,
+  type RestoredCompletion,
+  captureCompletionConsent,
+  restoreCompletionConsent,
+} from "./discardTelemetryCompletion";
+import { useCallback, useEffect, useMemo, useRef } from "react";
 import type { CribRole } from "../game/expectedCribPoints";
 import { type DealtCard } from "../game/DealtCard";
 import type { DiscardQuality } from "../analysis/discardQuality";
+import type { ScoredKeepDiscardSortKey } from "../analysis/compareByExpectedScoreDescending";
 import type { SortOrder } from "../ui/SortOrder";
 import { discardIsComplete } from "../game/discardIsComplete";
 import { serializeHand } from "../game/Card";
-import { sortUrlValue } from "../ui/urlAnalysisState";
+import { useEventEmitter } from "./useEventEmitter";
 
 export type HandReplacementCause = "deal" | "manual";
 
@@ -86,16 +92,6 @@ interface HandScope {
   readonly source: AnalysisSource;
 }
 
-interface CompletionConsent {
-  readonly consentedDecisionTime: number | null;
-  readonly consentedSortOrder: SortOrder | null;
-}
-
-const NO_COMPLETION_CONSENT: CompletionConsent = {
-  consentedDecisionTime: null,
-  consentedSortOrder: null,
-};
-
 interface DealTelemetryState {
   analysisCount: number;
   completionConsent: CompletionConsent;
@@ -132,29 +128,6 @@ const createDealTelemetryState = (
 const discardedCards = (dealtCards: readonly DealtCard[]) =>
   dealtCards.filter((dealtCard) => !dealtCard.kept);
 
-export interface RestoredCompletion {
-  readonly completionSortOrder: SortOrder | null;
-  readonly decisionActiveMs: number | null;
-  readonly decisionTimeConsented: boolean;
-  readonly discardSortOrderConsented: boolean;
-}
-
-const restoreCompletionConsent = (
-  completion: RestoredCompletion | null,
-): CompletionConsent => ({
-  consentedDecisionTime: completion?.decisionTimeConsented
-    ? completion.decisionActiveMs
-    : null,
-  consentedSortOrder: completion?.discardSortOrderConsented
-    ? completion.completionSortOrder
-    : null,
-});
-
-const captureConsentedSortOrder = (
-  choice: AnalyticsChoice,
-  order: SortOrder,
-) => (hasCurrentDiscardSortOrderConsent(choice) ? order : null);
-
 export interface DiscardTelemetryProps {
   readonly choice: AnalyticsChoice;
   readonly dealtCards: readonly DealtCard[];
@@ -177,6 +150,10 @@ export interface DiscardTelemetry {
     cause: HandReplacementCause,
   ) => void;
   readonly reportAnalysisRendered: (analysis: RenderedAnalysis) => void;
+  readonly reportAnalysisSorted: (
+    key: ScoredKeepDiscardSortKey,
+    order: AnalysisOrder,
+  ) => void;
   readonly reportHistoryNavigation: (
     dealtCards: readonly DealtCard[],
     entry: HistoryHandScope | null,
@@ -192,34 +169,6 @@ export interface DiscardTelemetry {
 
 // GA4 cannot reconstruct "first analysis exposure per deal" after the fact, so the per-deal nonce, 1-based analysis index, and first-interactive flag are stamped at emit time.
 // Only the first render's `dealtCards` is read here; later states arrive through the report methods.
-// Timer and interaction callbacks read consent when they fire, not when they were created, so the latest values live in a ref rather than in each callback's closure.
-const useEventEmitter = (choice: AnalyticsChoice, trackEvent: TrackEvent) => {
-  const latestRef = useRef({ choice, trackEvent });
-  /*
-   * A layout effect, because the reader that matters is a child's passive
-   * effect: the analysis reports itself rendered from one, and those run
-   * before the parent's passive effects. Syncing this ref passively would
-   * hand that reader the previous render's consent, which is precisely the
-   * withdrawal committed alongside the analysis it was still loading.
-   */
-  useLayoutEffect(() => {
-    latestRef.current = { choice, trackEvent };
-  });
-  const send = useCallback((eligible: boolean, ...event: TrainerEvent) => {
-    const { choice: liveChoice, trackEvent: sendEvent } = latestRef.current;
-    const consented = eligible ? liveChoice.consented : false;
-    sendEvent({ ...liveChoice, consented }, ...event);
-    // Callers that pair a later event need to know whether this one was sent.
-    return consented === true;
-  }, []);
-  const emit = useCallback(
-    (...event: TrainerEvent) => send(true, ...event),
-    [send],
-  );
-  const currentChoice = useCallback(() => latestRef.current.choice, []);
-  return { currentChoice, emit, emitAs: send };
-};
-
 export const useDiscardTelemetry = ({
   choice,
   dealtCards,
@@ -239,10 +188,7 @@ export const useDiscardTelemetry = ({
         source: wasDeepLinked ? "deeplink" : "interactive",
       },
       restoredCompletion === null
-        ? {
-            ...NO_COMPLETION_CONSENT,
-            consentedSortOrder: captureConsentedSortOrder(choice, sortOrder),
-          }
+        ? captureCompletionConsent(choice, sortOrder)
         : restoreCompletionConsent(restoredCompletion),
     ),
   );
@@ -253,9 +199,15 @@ export const useDiscardTelemetry = ({
         return;
       }
       state.handStarted = true;
+      const trainingConsented = hasCurrentTrainingConsent(currentChoice());
       emit("hand_started", {
         dealNonce: state.dealNonce,
         generatedFromSeed: state.generatedFromSeed,
+        ...(trainingConsented && {
+          isInstalled:
+            window.matchMedia?.("(display-mode: standalone)").matches ||
+            Reflect.get(navigator, "standalone") === true,
+        }),
         source: state.handStartSource,
       });
     },
@@ -393,10 +345,10 @@ export const useDiscardTelemetry = ({
         hasCurrentDecisionTimeConsent(liveChoice)
           ? decisionActiveMs
           : null;
-      reportAnalysisState(state, {
-        consentedDecisionTime,
-        consentedSortOrder: captureConsentedSortOrder(liveChoice, sortOrder),
-      });
+      reportAnalysisState(
+        state,
+        captureCompletionConsent(liveChoice, sortOrder, consentedDecisionTime),
+      );
     },
     [currentChoice, reportAnalysisState, sortOrder],
   );
@@ -453,6 +405,16 @@ export const useDiscardTelemetry = ({
     },
     [reportDiscardScored],
   );
+  const reportAnalysisSorted = useCallback(
+    (key: ScoredKeepDiscardSortKey, order: AnalysisOrder) => {
+      emit("analysis_sorted", {
+        analysisOrder: order,
+        analysisSort: analysisSortUrlValue(key),
+        dealNonce: stateRef.current.dealNonce,
+      });
+    },
+    [emit],
+  );
   const currentHandScope = useCallback(
     (): HistoryHandScope => ({
       generatedFromSeed: stateRef.current.generatedFromSeed,
@@ -504,6 +466,7 @@ export const useDiscardTelemetry = ({
       currentCompletionConsent,
       currentHandScope,
       reportAnalysisRendered,
+      reportAnalysisSorted,
       reportCardToggled,
       reportHandReplaced,
       reportHistoryNavigation,
@@ -512,6 +475,7 @@ export const useDiscardTelemetry = ({
       currentCompletionConsent,
       currentHandScope,
       reportAnalysisRendered,
+      reportAnalysisSorted,
       reportCardToggled,
       reportHandReplaced,
       reportHistoryNavigation,

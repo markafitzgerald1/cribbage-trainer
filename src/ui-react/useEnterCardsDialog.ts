@@ -2,6 +2,7 @@ import { type Card, serializeHand } from "../game/Card";
 import { useCallback, useState } from "react";
 import type { CribRole } from "../game/expectedCribPoints";
 import type { DealState } from "./useDealHand";
+import { reportTraining } from "../ui/trainingTelemetry";
 import { toDealtCards } from "../game/toDealtCards";
 
 export const useEnterCardsDialog = (
@@ -15,6 +16,7 @@ export const useEnterCardsDialog = (
   }
   const handleOpen = useCallback(() => {
     setShow(true);
+    reportTraining("enter_cards_opened", {});
   }, []);
   const handleClose = useCallback(() => {
     setShow(false);
