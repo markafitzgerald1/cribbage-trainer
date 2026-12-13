@@ -1,8 +1,10 @@
 import {
   ANALYSIS_SORT_MEASUREMENT,
   type AnalyticsChoice,
+  DECISION_QUALITY_MEASUREMENT,
   DECISION_TIME_MEASUREMENT,
   DISCARD_SORT_ORDER_MEASUREMENT,
+  PLAY_EVENTS_MEASUREMENT,
   TRAINING_MEASUREMENT,
   acceptedMeasurementsKey,
   answeredPolicyVersionKey,
@@ -60,17 +62,26 @@ const setupDataLayer = () => {
   return window.dataLayer;
 };
 
-const sentParams = (dataLayer: readonly unknown[]) =>
-  Array.from(dataLayer[0] as IArguments)[2] as Record<string, unknown>;
+const sentCommand = (dataLayer: readonly unknown[]): unknown[] =>
+  Array.from(dataLayer[0] as IArguments);
 
-const sendAndCapture = (
+const sentParams = (dataLayer: readonly unknown[]) =>
+  sentCommand(dataLayer)[2] as Record<string, unknown>;
+
+const queueEvent = (
   event: TrainerEvent,
   choice = storeAnalyticsChoice(true),
 ) => {
   const dataLayer = setupDataLayer();
   trackEvent(choice, ...event);
-  return sentParams(dataLayer);
+  return dataLayer;
 };
+
+const sendAndCapture = (event: TrainerEvent, choice?: AnalyticsChoice) =>
+  sentParams(queueEvent(event, choice));
+
+const queuedName = (event: TrainerEvent) =>
+  sentCommand(queueEvent(event)).slice(0, 2);
 
 describe("trackEvent", () => {
   it.each([null, false])(
@@ -121,6 +132,19 @@ describe("trackEvent", () => {
         source: "deal",
       },
     ],
+    ["play_opened", { source: "url", tryId: "t" }],
+    ["play_hand_started", { seat: "dealer", tryId: "t" }],
+    ["play_discarded", { seat: "dealer", tryId: "t" }],
+    [
+      "play_hand_completed",
+      {
+        botPeggingPoints: 1,
+        playerPeggingPoints: 3,
+        seat: "dealer",
+        tryId: "t",
+      },
+    ],
+    ["play_error", { stage: "bot_policy", tryId: "t" }],
     [
       "drill_attempt_scored",
       {
@@ -206,6 +230,7 @@ describe("trackEvent", () => {
     { accepted: DECISION_TIME_MEASUREMENT, granted: false },
     { accepted: ANALYSIS_SORT_MEASUREMENT, granted: false },
     { accepted: DISCARD_SORT_ORDER_MEASUREMENT, granted: false },
+    { accepted: PLAY_EVENTS_MEASUREMENT, granted: false },
   ])(
     "isolates the training grant from $accepted at capture and send",
     ({ accepted, granted }) => {
@@ -236,9 +261,16 @@ describe("trackEvent", () => {
     },
   );
 
+  // Spread rather than taken apart, because splitting the pair widens the name and the payload independently, which the event type exists to prevent.
   it("covers every event this module can send", () => {
     expect(FULL_PAYLOADS.map(([eventName]) => eventName)).toStrictEqual(
       trainerEventNames,
+    );
+  });
+
+  it("queues each event under its own name", () => {
+    expect(FULL_PAYLOADS.map(queuedName)).toStrictEqual(
+      trainerEventNames.map((eventName) => ["event", eventName]),
     );
   });
 
@@ -259,10 +291,12 @@ describe("trackEvent", () => {
       analysisOrder: "ascending",
       analysisSort: "show",
       attemptsToMastery: 2,
+      botPeggingPoints: 1,
       cards: "AH,2H",
       consecutiveSuccesses: 2,
       cribRole: "Pone",
       cribRoleFilter: "all",
+      cribTotal: 12,
       dealNonce: "n",
       decisions: 1,
       discardCount: 4,
@@ -270,6 +304,7 @@ describe("trackEvent", () => {
       generatedFromSeed: true,
       handAttemptIndex: 2,
       handStartSource: "manual",
+      handTotal: 29,
       initialExpectedPointsLoss: 1,
       isFirstAnalysis: true,
       isInstalled: true,
@@ -277,15 +312,19 @@ describe("trackEvent", () => {
       masteredCount: 1,
       oppositeRoleExpectedPointsLoss: 0,
       outcome: "failure",
+      playerPeggingPoints: 3,
       practiceNonce: "n",
       queueSize: 3,
       schemaVersion: 1,
+      seat: "dealer",
       secondsToMastery: 2,
       skippedHands: 1,
       sortOrder: "descending",
       source: "deal",
+      stage: "bot_policy",
       target: "tables",
       totalWrongLoss: 0,
+      tryId: "t",
       url: "?hand=AH,2H",
     };
     const sent = FULL_PAYLOADS.map((event) =>
@@ -327,6 +366,41 @@ describe("trackEvent", () => {
       },
     ]);
   });
+
+  it.each([
+    {
+      setConsent: () =>
+        localStorage.setItem(
+          acceptedMeasurementsKey,
+          DECISION_QUALITY_MEASUREMENT,
+        ),
+      state: "base only",
+    },
+    {
+      setConsent: () =>
+        localStorage.setItem(
+          acceptedMeasurementsKey,
+          [DECISION_QUALITY_MEASUREMENT, TRAINING_MEASUREMENT].join(","),
+        ),
+      state: "training only",
+    },
+    { setConsent: () => storeAnalyticsChoice(false), state: "withdrawn" },
+  ])(
+    "blocks a play event at the sender with a stale choice and $state consent",
+    ({ setConsent }) => {
+      const dataLayer = setupDataLayer();
+      const choice = storeAnalyticsChoice(true);
+      setConsent();
+
+      FULL_PAYLOADS.filter(([name]) => name.startsWith("play_")).forEach(
+        (event) => {
+          trackEvent(choice, ...(event as unknown as TrainerEvent));
+        },
+      );
+
+      expect(dataLayer).toHaveLength(0);
+    },
+  );
 
   it.each([
     { decisionTimeConsented: false, expected: {} },

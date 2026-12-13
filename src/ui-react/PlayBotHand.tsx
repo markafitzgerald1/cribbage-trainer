@@ -18,8 +18,9 @@ import {
   type Seat,
   legalRanks,
 } from "../game/pegging";
-import { useCallback, useMemo, useState } from "react";
+import { useCallback, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { CARDS_PER_DISCARD } from "../game/facts";
+import type { PlayEvent } from "../ui/trackEvent";
 import { createPolicyShardLoader } from "../game/pegPolicyShardLoader";
 import { focusButton } from "./PlayUnavailable";
 import { normalizePlayHandKey } from "../game/expectedPlayPoints";
@@ -29,10 +30,13 @@ interface PlayBotHandProps {
   readonly lookupShard?: BotShardLookup | null;
   readonly onReturn?: (() => void) | null;
   readonly playerSeat?: Seat | null;
+  readonly reportEvent?: (...event: PlayEvent) => void;
 }
 
-type Screen =
-  | { readonly kind: "ready" }
+const ignorePlayEvent = () => null;
+const seatLabel = (seat: Seat) => (seat === DEALER ? "dealer" : "pone");
+
+type AttemptScreen =
   | { readonly kind: "dealing"; readonly playerSeat: Seat }
   | { readonly kind: "deal-error" }
   | { readonly kind: "discard"; readonly deal: BotHandDeal }
@@ -48,6 +52,9 @@ type Screen =
       readonly hand: PlayingBotHand;
       readonly lookup: BotShardLookup;
     };
+
+type Screen =
+  { readonly kind: "ready" } | (AttemptScreen & { readonly tryId: string });
 
 const suitNames: Record<Suit, string> = {
   [Suit.CLUBS]: "clubs",
@@ -254,55 +261,103 @@ export function PlayBotHand({
   lookupShard = null,
   onReturn = null,
   playerSeat = null,
+  reportEvent = ignorePlayEvent,
 }: PlayBotHandProps) {
   const [screen, setScreen] = useState<Screen>({ kind: "ready" });
   const [discards, setDiscards] = useState<readonly Card[]>([]);
   const loadShardsForHand = useMemo(() => createPolicyShardLoader(), []);
   const seat = screenSeat(screen);
+  const reportedScreen = useRef<Screen | null>(null);
+
+  useLayoutEffect(() => {
+    if (reportedScreen.current === screen) {
+      return;
+    }
+    reportedScreen.current = screen;
+    switch (screen.kind) {
+      case "ready":
+        reportEvent("play_opened", {
+          source: "url",
+          tryId: crypto.randomUUID(),
+        });
+        break;
+      case "deal-error":
+        reportEvent("play_error", { stage: "deal", tryId: screen.tryId });
+        break;
+      case "retry-policy":
+        reportEvent("play_error", { stage: "bot_policy", tryId: screen.tryId });
+        break;
+      case "complete": {
+        const { pegging, playerSeat: completedSeat } = screen.hand;
+        reportEvent("play_hand_completed", {
+          botPeggingPoints: seatValue(
+            pegging.points,
+            completedSeat === PONE ? DEALER : PONE,
+          ),
+          playerPeggingPoints: seatValue(pegging.points, completedSeat),
+          seat: seatLabel(completedSeat),
+          tryId: screen.tryId,
+        });
+        break;
+      }
+      default:
+        break;
+    }
+  }, [reportEvent, screen]);
 
   const handleDeal = useCallback(() => {
+    const tryId = crypto.randomUUID();
     const nextSeat =
       playerSeat ??
       (randomCribRole(Math.random) === CribRole.Dealer ? DEALER : PONE);
     const loadDeal = async () =>
-      setScreen({ deal: await deal(nextSeat), kind: "discard" });
-    setDiscards([]);
-    setScreen({ kind: "dealing", playerSeat: nextSeat });
-    loadDeal().catch(() => {
-      setScreen({ kind: "deal-error" });
+      setScreen({ deal: await deal(nextSeat), kind: "discard", tryId });
+    reportEvent("play_hand_started", {
+      seat: seatLabel(nextSeat),
+      tryId,
     });
-  }, [deal, playerSeat]);
+    setDiscards([]);
+    setScreen({ kind: "dealing", playerSeat: nextSeat, tryId });
+    loadDeal().catch(() => {
+      setScreen({ kind: "deal-error", tryId });
+    });
+  }, [deal, playerSeat, reportEvent]);
 
   const continuePegging = (
     hand: PlayingBotHand | BotHandResult,
     lookup: BotShardLookup,
+    tryId: string,
   ) => {
     if (hand.kind === "complete") {
-      setScreen({ hand, kind: "complete" });
+      setScreen({ hand, kind: "complete", tryId });
       return;
     }
     if (
       hand.pegging.next === hand.playerSeat &&
       legalRanks(hand.pegging).length > 0
     ) {
-      setScreen({ busy: false, hand, kind: "pegging", lookup });
+      setScreen({ busy: false, hand, kind: "pegging", lookup, tryId });
       return;
     }
-    setScreen({ busy: true, hand, kind: "pegging", lookup });
+    setScreen({ busy: true, hand, kind: "pegging", lookup, tryId });
     const retryTurn = () => {
-      setScreen({ hand, kind: "retry-policy", lookup });
+      setScreen({ hand, kind: "retry-policy", lookup, tryId });
     };
     advanceBotHand(hand, lookup).then((next) => {
       if (next.kind === "missing-policy") {
         retryTurn();
         return;
       }
-      continuePegging(next, lookup);
+      continuePegging(next, lookup, tryId);
     }, retryTurn);
   };
 
-  const cut = (handDeal: BotHandDeal) => {
+  const cut = (handDeal: BotHandDeal, tryId: string) => {
     const hand = startBotHand(handDeal, discards);
+    reportEvent("play_discarded", {
+      seat: seatLabel(hand.playerSeat),
+      tryId,
+    });
     const [pone, dealer] = hand.keeps;
     const lookup =
       lookupShard ??
@@ -310,7 +365,7 @@ export function PlayBotHand({
         normalizePlayHandKey(pone),
         normalizePlayHandKey(dealer),
       );
-    continuePegging(hand, lookup);
+    continuePegging(hand, lookup, tryId);
   };
 
   const onToggle = (card: Card) => {
@@ -345,7 +400,7 @@ export function PlayBotHand({
         )}
       {screen.kind === "discard" &&
         renderDiscards(screen.deal.playerCards, discards, {
-          handleCut: () => cut(screen.deal),
+          handleCut: () => cut(screen.deal, screen.tryId),
           onToggle,
         })}
       {(screen.kind === "pegging" ||
@@ -361,11 +416,15 @@ export function PlayBotHand({
       )}
       {screen.kind === "retry-policy" &&
         renderRetry("Bot pegging policy is unavailable.", "Try again", () =>
-          continuePegging(screen.hand, screen.lookup),
+          continuePegging(screen.hand, screen.lookup, screen.tryId),
         )}
       {screen.kind === "pegging" &&
         renderPegging(screen.hand, screen.busy, (card) =>
-          continuePegging(playBotHandCard(screen.hand, card), screen.lookup),
+          continuePegging(
+            playBotHandCard(screen.hand, card),
+            screen.lookup,
+            screen.tryId,
+          ),
         )}
       {screen.kind === "complete" && renderCounting(screen.hand)}
       {(screen.kind === "ready" || screen.kind === "complete") && (
@@ -386,4 +445,5 @@ PlayBotHand.defaultProps = {
   lookupShard: null,
   onReturn: null,
   playerSeat: null,
+  reportEvent: ignorePlayEvent,
 };
