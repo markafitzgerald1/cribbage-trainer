@@ -1,4 +1,8 @@
 import * as classes from "./PlayBotHand.module.css";
+import * as handCardClasses from "./HandCard.module.css";
+import * as handClasses from "./Hand.module.css";
+import * as practiceClasses from "./PracticeDrillPanel.module.css";
+import * as trainerClasses from "./Trainer.module.css";
 import { type BotHandDeal, dealBotHand } from "../game/botHandDeal";
 import {
   type BotHandResult,
@@ -20,7 +24,9 @@ import {
 } from "../game/pegging";
 import { useCallback, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { CARDS_PER_DISCARD } from "../game/facts";
+import { CardLabel } from "./CardLabel";
 import type { PlayEvent } from "../ui/trackEvent";
+import { PossibleHandCard } from "./PossibleHandCard";
 import { createPolicyShardLoader } from "../game/pegPolicyShardLoader";
 import { focusButton } from "./PlayUnavailable";
 import { normalizePlayHandKey } from "../game/expectedPlayPoints";
@@ -33,6 +39,7 @@ interface PlayBotHandProps {
   readonly reportEvent?: (...event: PlayEvent) => void;
 }
 
+const MAX_PEGGING_COUNT = 31;
 const ignorePlayEvent = () => null;
 const seatLabel = (seat: Seat) => (seat === DEALER ? "dealer" : "pone");
 
@@ -86,28 +93,51 @@ function screenSeat(screen: Screen): Seat | null {
   }
 }
 
+const renderMiniCards = (cards: readonly Card[]) =>
+  cards.map((card, index) => (
+    <span key={serializeCard(card)}>
+      {index > 0 ? " " : null}
+      <PossibleHandCard
+        rank={card.rank}
+        suit={card.suit}
+      />
+    </span>
+  ));
+
 function renderHistory({
   pegging,
   plays,
   playerSeat,
 }: PlayingBotHand | BotHandResult) {
   const played = plays.values();
+  const markerClass = `${classes.item} ${classes.marker}`;
   return (
     <ol
       aria-label="Pegging history"
-      className={classes.row}
+      className={classes.list}
     >
       {pegging.history.map((event, index) => {
         // A rank event and its physical card are appended together by the engine.
         if (event === GO || event === RESET) {
           // The history only grows, so a marker keeps its original position.
           const markerKey = `marker-${index}`;
-          return <li key={markerKey}>{event === GO ? "Go" : "Reset"}</li>;
+          return (
+            <li
+              className={markerClass}
+              key={markerKey}
+            >
+              {event === GO ? "Go" : "Reset"}
+            </li>
+          );
         }
         const { card, seat } = played.next().value as (typeof plays)[number];
+        const rowClass = `${classes.item}${seat === playerSeat ? ` ${classes.mine}` : ""}`;
         return (
-          <li key={serializeCard(card)}>
-            {seatName(seat, playerSeat)} played {cardFace(card)}
+          <li
+            className={rowClass}
+            key={serializeCard(card)}
+          >
+            {seatName(seat, playerSeat)} played {renderMiniCards([card])}
           </li>
         );
       })}
@@ -117,24 +147,29 @@ function renderHistory({
 
 function renderCounting(hand: BotHandResult) {
   return (
-    <section aria-label="Hand complete">
+    <section
+      aria-label="Hand complete"
+      className={classes.panel}
+    >
       <h3>Hand complete</h3>
-      <ul>
+      <ul className={`${classes.list} ${classes.counting}`}>
         {([PONE, DEALER] as const).map((seat) => (
-          <li key={seat}>
+          <li
+            className={`${classes.item}${seat === hand.playerSeat ? ` ${classes.mine}` : ""}`}
+            key={seat}
+          >
             {seatName(seat, hand.playerSeat)} (
             {seat === PONE ? "pone" : "dealer"}):{" "}
-            {seatValue(hand.keeps, seat).map(cardFace).join(" ")} for{" "}
+            {renderMiniCards(seatValue(hand.keeps, seat))} for{" "}
             {seatValue(hand.handScores, seat).total}. Pegging{" "}
             {seatValue(hand.pegging.points, seat)}. Total{" "}
             {seatValue(hand.totals, seat)}.
           </li>
         ))}
-        <li>
-          Dealer crib: {hand.crib.map(cardFace).join(" ")} for{" "}
-          {hand.cribScore.total}.
+        <li className={classes.item}>
+          Dealer crib: {renderMiniCards(hand.crib)} for {hand.cribScore.total}.
         </li>
-        <li>Dealer heels: {hand.heels}.</li>
+        <li className={classes.item}>Dealer heels: {hand.heels}.</li>
       </ul>
     </section>
   );
@@ -152,18 +187,23 @@ function renderCardButton(
   card: Card,
   { action, disabled, focus, handleChoose, pressed }: CardAction,
 ) {
+  const pressedClass = pressed ? ` ${handCardClasses.discarded}` : "";
   return (
     <button
       aria-label={`${action} ${cardName(card)}`}
       aria-pressed={pressed}
-      className={classes.card}
+      className={`${handCardClasses.handCard} ${classes.card}${pressedClass}`}
       disabled={disabled}
       key={serializeCard(card)}
       onClick={handleChoose}
       ref={focus ? focusButton : null}
       type="button"
     >
-      {cardFace(card)}
+      <CardLabel
+        isHandCard
+        rank={card.rank}
+        suit={card.suit}
+      />
     </button>
   );
 }
@@ -178,16 +218,25 @@ function renderPegging(
   const remaining = seatValue(keeps, playerSeat).filter((card) =>
     plays.every((play) => play.card !== card),
   );
+  const statusClass = busy ? classes.marker : classes.mine;
   return (
     <>
-      <p role="status">
-        {busy ? "Resolving pegging." : "Your play."} Count {pegging.count}.{" "}
-        Pegging: you {seatValue(pegging.points, playerSeat)}, bot{" "}
-        {pegging.points[playerSeat === PONE ? DEALER : PONE]}.
-      </p>
+      <div className={`${classes.panel} ${statusClass}`}>
+        <p role="status">
+          {busy ? "Resolving pegging." : "Your play."} Count {pegging.count}.{" "}
+          Pegging: you {seatValue(pegging.points, playerSeat)}, bot{" "}
+          {pegging.points[playerSeat === PONE ? DEALER : PONE]}.
+        </p>
+        <progress
+          aria-hidden="true"
+          className={classes.meter}
+          max={MAX_PEGGING_COUNT}
+          value={pegging.count}
+        />
+      </div>
       <div
         aria-label="Your remaining cards"
-        className={classes.row}
+        className={handClasses.hand}
         role="group"
       >
         {remaining.map((card) =>
@@ -205,15 +254,16 @@ function renderPegging(
 
 function renderRetry(message: string, label: string, onClick: () => void) {
   return (
-    <>
+    <div className={classes.panel}>
       <p role="alert">{message}</p>
       <button
+        className={`${practiceClasses.primary} ${classes.action}`}
         onClick={onClick}
         type="button"
       >
         {label}
       </button>
-    </>
+    </div>
   );
 }
 
@@ -228,10 +278,10 @@ function renderDiscards(
   const canCut = discards.length === CARDS_PER_DISCARD;
   return (
     <>
-      <p>Choose two cards for the crib.</p>
+      <p className={handClasses.cue}>Choose two cards for the crib.</p>
       <div
         aria-label="Your deal"
-        className={classes.row}
+        className={handClasses.hand}
         role="group"
       >
         {cards.map((card, index) => {
@@ -246,6 +296,7 @@ function renderDiscards(
         })}
       </div>
       <button
+        className={`${practiceClasses.primary} ${classes.action}`}
         disabled={!canCut}
         onClick={actions.handleCut}
         type="button"
@@ -376,22 +427,29 @@ export function PlayBotHand({
     );
   };
 
+  const sideHand = "hand" in screen ? screen.hand : null;
+
   return (
     <section
       aria-label="Play a hand"
-      className={classes.screen}
+      className={`${classes.screen}${sideHand === null ? "" : ` ${classes.split}`}`}
     >
-      <h2>Play a hand</h2>
-      {onReturn !== null && (
-        <button
-          onClick={onReturn}
-          type="button"
-        >
-          Back to trainer
-        </button>
-      )}
+      <header className={`${classes.row} ${classes.header}`}>
+        <h1 className={trainerClasses.appTitle}>Play a hand</h1>
+        {onReturn !== null && (
+          <button
+            className={`${practiceClasses.secondary} ${classes.action}`}
+            onClick={onReturn}
+            type="button"
+          >
+            Back to trainer
+          </button>
+        )}
+      </header>
       {seat !== null && (
-        <p>You are {seat === DEALER ? "the dealer" : "the pone"}.</p>
+        <p className={`${classes.item} ${classes.mine}`}>
+          You are {seat === DEALER ? "the dealer" : "the pone"}.
+        </p>
       )}
       {screen.kind === "dealing" && <p role="status">Dealing…</p>}
       {screen.kind === "deal-error" &&
@@ -403,16 +461,18 @@ export function PlayBotHand({
           handleCut: () => cut(screen.deal, screen.tryId),
           onToggle,
         })}
-      {(screen.kind === "pegging" ||
-        screen.kind === "retry-policy" ||
-        screen.kind === "complete") && (
-        <>
-          <p>
-            Starter: {cardFace(screen.hand.starter)}. Heels: {screen.hand.heels}
-            .
-          </p>
-          {renderHistory(screen.hand)}
-        </>
+      {sideHand !== null && (
+        <div className={`${classes.panel} ${classes.side}`}>
+          <div className={classes.row}>
+            <span aria-hidden="true">
+              {renderMiniCards([sideHand.starter])}
+            </span>
+            <p>
+              Starter: {cardFace(sideHand.starter)}. Heels: {sideHand.heels}.
+            </p>
+          </div>
+          {renderHistory(sideHand)}
+        </div>
       )}
       {screen.kind === "retry-policy" &&
         renderRetry("Bot pegging policy is unavailable.", "Try again", () =>
@@ -429,6 +489,7 @@ export function PlayBotHand({
       {screen.kind === "complete" && renderCounting(screen.hand)}
       {(screen.kind === "ready" || screen.kind === "complete") && (
         <button
+          className={`${practiceClasses.primary} ${classes.action}`}
           onClick={handleDeal}
           ref={focusButton}
           type="button"
