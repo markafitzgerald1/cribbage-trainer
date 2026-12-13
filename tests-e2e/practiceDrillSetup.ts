@@ -88,7 +88,7 @@ export const SEED_TALLY_WITH_QUANTILES = {
   ],
 };
 
-const seedBrowser = (page: Page, tally: unknown) =>
+const seedBrowser = (page: Page, tally: unknown, decline: boolean) =>
   page.addInitScript(
     (stored: {
       readonly consent: Record<string, string>;
@@ -104,10 +104,12 @@ const seedBrowser = (page: Page, tally: unknown) =>
       });
     },
     {
-      consent: {
-        [analyticsConsentKey]: "false",
-        [answeredPolicyVersionKey]: PRIVACY_POLICY_VERSION,
-      },
+      consent: decline
+        ? {
+            [analyticsConsentKey]: "false",
+            [answeredPolicyVersionKey]: PRIVACY_POLICY_VERSION,
+          }
+        : {},
       keyPrefix: DISCARD_TALLY_KEY_PREFIX,
       tally,
     },
@@ -116,10 +118,12 @@ const seedBrowser = (page: Page, tally: unknown) =>
 export const openSeededTrainer = async (
   page: Page,
   tally: unknown = SEED_TALLY,
+  decline = true,
 ) => {
-  await blockGoogleAnalytics(page);
-  await seedBrowser(page, tally);
+  const requests = await blockGoogleAnalytics(page);
+  await seedBrowser(page, tally, decline);
   await page.goto("/");
+  return requests;
 };
 
 export const startDrillOnFirstMistake = async (page: Page) => {

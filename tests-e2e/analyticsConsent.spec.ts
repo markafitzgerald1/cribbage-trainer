@@ -3,6 +3,7 @@ import {
   blockGoogleAnalytics,
 } from "./blockGoogleAnalytics";
 import { type Page, expect, test } from "@playwright/test";
+import { SEED_TALLY, openSeededTrainer } from "./practiceDrillSetup";
 import { analyticsConsentKey } from "../src/ui/analyticsConsent";
 import { waitForAnalysis } from "./renderThenSelectTwoDiscards";
 
@@ -67,7 +68,7 @@ test("loads the tag once analytics is accepted", async ({ page }) => {
   expect(await page.evaluate(() => "dataLayer" in window)).toBe(true);
 });
 
-test("current policy acceptance sends a score without sort order", async ({
+test("current policy acceptance sends a score while withholding the new sort measurements", async ({
   page,
 }) => {
   await startTrainer(page);
@@ -75,16 +76,24 @@ test("current policy acceptance sends a score without sort order", async ({
   await chooseDiscard(page);
   await waitForAnalysis(page);
 
-  const readScore = () =>
-    page.evaluate(() => {
-      const event = window.dataLayer
-        ?.map((entry) => Array.from(entry as ArrayLike<unknown>))
-        .find(([, name]) => name === "discard_scored");
-      const [, , score] = event ?? [];
-      return score;
-    });
+  const readEvents = (eventName: string) =>
+    page.evaluate(
+      (wanted) =>
+        window.dataLayer
+          ?.map((entry) => Array.from(entry as ArrayLike<unknown>))
+          .filter(([, name]) => name === wanted)
+          .map(([, , params]) => params),
+      eventName,
+    );
+  const readScore = async () => (await readEvents("discard_scored"))?.at(0);
   await expect.poll(readScore).toHaveProperty("schema_version", 1);
   expect(await readScore()).not.toHaveProperty("sort_order");
+
+  await page.getByRole("button", { name: /^H\+C:/u }).click();
+  await expect(
+    page.getByRole("columnheader", { name: "Expected hand plus crib points" }),
+  ).toHaveAttribute("aria-sort", "descending");
+  expect(await readEvents("analysis_sorted")).toStrictEqual([]);
 });
 
 const policyUpdateHeading = (page: Page) =>
@@ -113,3 +122,68 @@ test("asks about the policy update without disturbing the consent already given"
     ),
   ).toBe("true");
 });
+
+const expectHandWithoutTraining = (hand: unknown) => {
+  expect(hand).toHaveProperty("deal_nonce", expect.any(String));
+  expect(hand).not.toHaveProperty("is_installed");
+};
+
+for (const consent of ["unanswered", "declined", "current policy"] as const) {
+  test(`the trend, queue and Enter cards work with ${consent} consent and stages training telemetry`, async ({
+    page,
+  }) => {
+    const requests = await openSeededTrainer(
+      page,
+      SEED_TALLY,
+      consent === "declined",
+    );
+    if (consent === "current policy") {
+      await page.getByRole("button", { exact: true, name: "Accept" }).click();
+    }
+    await page
+      .getByRole("button", { exact: true, name: "Quality trend" })
+      .click();
+    await expect(
+      page.getByRole("heading", { name: "Decision quality over time" }),
+    ).toBeVisible();
+    await page.keyboard.press("Escape");
+    await page
+      .getByRole("button", { exact: true, name: "Practice queue" })
+      .click();
+    await expect(
+      page.getByRole("heading", { name: "Practice queue" }),
+    ).toBeVisible();
+    await page.keyboard.press("Escape");
+    await page
+      .getByRole("button", { exact: true, name: "Enter cards" })
+      .click();
+    await expect(
+      page.getByRole("heading", { name: "Enter cards" }),
+    ).toBeVisible();
+
+    if (consent === "current policy") {
+      const events = await page.evaluate(() =>
+        window.dataLayer
+          ?.map((entry) => Array.from(entry as ArrayLike<unknown>))
+          .filter(([kind]) => kind === "event"),
+      );
+      const [, , latestHand] =
+        events?.filter(([, name]) => name === "hand_started").pop() ?? [];
+      expectHandWithoutTraining(latestHand);
+      expect(
+        events
+          ?.map(([, name]) => name)
+          .filter((name) =>
+            [
+              "enter_cards_opened",
+              "tally_shown",
+              "trend_opened",
+              "mistake_queue_opened",
+            ].includes(String(name)),
+          ),
+      ).toStrictEqual([]);
+    } else {
+      await expectNothingSentToGoogle(page, requests);
+    }
+  });
+}
