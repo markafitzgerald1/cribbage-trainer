@@ -66,7 +66,15 @@
 
 .card:disabled {
   cursor: not-allowed;
+}
+
+/* Only unplayable pegging cards dim: a kept card must not look discarded. */
+.card:disabled:not([aria-pressed]) {
   opacity: 0.5;
+}
+
+.mini {
+  font-size: 1.7em;
 }
 
 .meter {
@@ -135,10 +143,12 @@
   }
 
   .split {
+    align-content: start;
     align-items: start;
     column-gap: min(0.9rem, 1.8vw);
     display: grid;
     grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    grid-template-rows: repeat(6, max-content) 1fr;
   }
 
   .split > * {

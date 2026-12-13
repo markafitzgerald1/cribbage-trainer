@@ -95,7 +95,10 @@ function screenSeat(screen: Screen): Seat | null {
 
 const renderMiniCards = (cards: readonly Card[]) =>
   cards.map((card, index) => (
-    <span key={serializeCard(card)}>
+    <span
+      className={classes.mini}
+      key={serializeCard(card)}
+    >
       {index > 0 ? " " : null}
       <PossibleHandCard
         rank={card.rank}

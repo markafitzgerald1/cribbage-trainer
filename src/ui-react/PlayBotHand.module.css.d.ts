@@ -7,6 +7,7 @@ export const list: string;
 export const marker: string;
 export const meter: string;
 export const mine: string;
+export const mini: string;
 export const panel: string;
 export const row: string;
 export const screen: string;
