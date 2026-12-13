@@ -662,7 +662,9 @@ be inferred from repository changes.
   reflect consent or ledger retention, so a series can have gaps. The local
   hand key and discard remain on the device. Disabling analytics keeps the
   practice record but drops its nonce and times, so a later grant starts a new
-  nonce. Later totals can still include practice during the break.
+  nonce. Only the deployment that loads or changes the answer drops them, so a
+  preview and production can differ. Later totals can still include practice
+  during the break.
 - Grade the attempt through the existing retry path and read the ordinal and
   mastery transition from that write's actual ledger basis. A second storage
   read can describe a different retry, so the writer supplies its own result.

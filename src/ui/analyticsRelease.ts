@@ -30,7 +30,7 @@ export const analyticsCopy = {
     "We report when you request a practice hand from the chart. When you start a drill, we report whether you came from the chart or queue and the queue size.",
     "For a saved retry, we check practice permission when you commit the retry and when we send the result. We report the attempt number, success or failure and current success streak. This includes expected points lost and whether you chose a top discard, even if you declined discard quality for regular play.",
     "When we can identify first mastery of a practice record, we report the number of tries, the original discard's expected loss and the total expected loss on failed retries. We include seconds since the first try when known. The number of tries counts retries only.",
-    "A random ID for each practice record links retries and mastery. Turning analytics off removes this ID from your browser, so it does not link reports from before and after the break. Counts, losses and times can include play and practice while analytics was off, or before you accepted these measurements.",
+    "A random ID for each practice record links retries and mastery. When you turn analytics off, we try to remove this ID so later reports are not linked to earlier ones. Another copy of the trainer on this site, such as a preview, keeps its own tally and may still hold its ID. Counts, losses and times can include play and practice while analytics was off, or before you accepted these measurements.",
     "If data fails to load, we report which kind failed. The categories are scoring tables, uncertainty estimates and opening plays.",
     // Play a hand (#1043) can join this version only if its events and disclosure ship together.
   ],
