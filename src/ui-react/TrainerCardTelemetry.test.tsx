@@ -60,9 +60,14 @@ const score = async () => {
 
 const cardsOnScreen = () => {
   const { searchParams } = new URL(window.location.href);
+  const discarded = searchParams.get("discard")?.split(",") ?? [];
   return {
-    dealt_cards: searchParams.get("hand"),
     discarded_cards: searchParams.get("discard"),
+    kept_cards: searchParams
+      .get("hand")
+      ?.split(",")
+      .filter((card) => !discarded.includes(card))
+      .join(","),
   };
 };
 
@@ -86,7 +91,7 @@ describe("card telemetry", () => {
       const payload = await score();
 
       expect(payload).toMatchObject(cardsOnScreen());
-      expect(cardsOnScreen().dealt_cards).not.toBe(earlier.dealt_cards);
+      expect(cardsOnScreen().kept_cards).not.toBe(earlier.kept_cards);
       expect(cardsOnScreen().discarded_cards).not.toBe(earlier.discarded_cards);
     },
   );
@@ -96,7 +101,7 @@ describe("card telemetry", () => {
 
     const payload = await score();
 
-    expect(payload).not.toHaveProperty("dealt_cards");
+    expect(payload).not.toHaveProperty("kept_cards");
     expect(payload).not.toHaveProperty("discarded_cards");
   });
 });

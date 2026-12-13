@@ -1,6 +1,8 @@
 import {
   type UrlAnalysisState,
+  hasPlayFlag,
   parseUrlAnalysisState,
+  removePlayFlag,
   serializeUrlAnalysisState,
 } from "./urlAnalysisState";
 import { describe, expect, it } from "@jest/globals";
@@ -12,6 +14,19 @@ import { parseHand } from "../game/Card";
 import { toDealtCards } from "../game/toDealtCards";
 
 const VALID_HAND = "KH,QS,10D,9C,6S,5H";
+
+describe("private play flag", () => {
+  it.each(["?play=0", "?play=false", "?play=", "?play"])(
+    "leaves play disabled at %s",
+    (search) => {
+      expect(hasPlayFlag(search)).toBe(false);
+    },
+  );
+
+  it("removes the entire query when play is the only parameter", () => {
+    expect(removePlayFlag("?play=1")).toBe("");
+  });
+});
 
 const discardRankLabels = (state: UrlAnalysisState) =>
   state.discards?.map((card) => card.rankLabel);

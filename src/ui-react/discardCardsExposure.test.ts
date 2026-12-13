@@ -1,5 +1,6 @@
 /* jscpd:ignore-start */
 import {
+  type AnalyticsChoice,
   DISCARD_CARDS_MEASUREMENT,
   acceptedMeasurementsKey,
   analyticsConsentKey,
@@ -50,11 +51,9 @@ const capture = (
     isFirstAnalysis,
   );
 
-const cardsSentWhenOptingIn = (beforeTheChoice: boolean) => {
-  clearAnalyticsChoice();
-  const analyticsOnly = storeAnalyticsChoice(true);
+const renderTelemetry = (firstChoice: AnalyticsChoice) => {
   const trackEvent = jest.fn<TrackEvent>();
-  const { rerender, result } = renderHook(
+  const hook = renderHook(
     (choice) =>
       useDiscardTelemetry({
         choice,
@@ -64,29 +63,50 @@ const cardsSentWhenOptingIn = (beforeTheChoice: boolean) => {
         trackEvent,
         wasDeepLinked: false,
       }),
-    { initialProps: beforeTheChoice ? optIn() : analyticsOnly },
+    { initialProps: firstChoice },
   );
+  return { ...hook, trackEvent };
+};
+
+type Telemetry = ReturnType<typeof renderTelemetry>["result"];
+
+const select = (result: Telemetry, discards: string) =>
   act(() => {
-    result.current.reportCardToggled(handWithDiscards(HAND, "AH,2H"), false);
+    result.current.reportCardToggled(handWithDiscards(HAND, discards), false);
   });
-  rerender(optIn());
+
+const renderAnalysis = (result: Telemetry) =>
   act(() => {
     result.current.reportAnalysisRendered({
       cribRole: CribRole.Dealer,
       quality: { expectedPointsLoss: 0, isOptimal: true },
     });
   });
-  const score = trackEvent.mock.calls.find(
-    ([, name]) => name === "discard_scored",
+
+const scoresWithCards = (trackEvent: jest.Mock<TrackEvent>) =>
+  trackEvent.mock.calls
+    .filter(([, name]) => name === "discard_scored")
+    .map(([, , params]) => Object.hasOwn(params, "keptCards"));
+
+const cardsSentWhenOptingIn = (beforeTheChoice: boolean) => {
+  clearAnalyticsChoice();
+  const analyticsOnly = storeAnalyticsChoice(true);
+  const { rerender, result, trackEvent } = renderTelemetry(
+    beforeTheChoice ? optIn() : analyticsOnly,
   );
-  return Object.hasOwn(score![2], "dealtCards");
+  select(result, "AH,2H");
+  rerender(optIn());
+  renderAnalysis(result);
+  return scoresWithCards(trackEvent);
 };
 
 describe("card opt-in", () => {
   it.each([true, false])(
     "sends cards only if opted in before the choice (%s)",
     (beforeTheChoice) => {
-      expect(cardsSentWhenOptingIn(beforeTheChoice)).toBe(beforeTheChoice);
+      expect(cardsSentWhenOptingIn(beforeTheChoice)).toStrictEqual([
+        beforeTheChoice,
+      ]);
     },
   );
 
@@ -185,11 +205,11 @@ describe("card opt-in", () => {
   });
 
   it.each(["initial", "deal"] as const)(
-    "captures the dealt and discarded cards of a random %s hand",
+    "captures the kept and discarded cards of a random %s hand",
     (handStartSource) => {
       expect(capture(handStartSource)).toStrictEqual({
-        dealtCards: "AH,2H,3H,4H,5H,6H",
         discardedCards: "2H,6H",
+        keptCards: "AH,3H,4H,5H",
       });
     },
   );
@@ -207,6 +227,34 @@ describe("card opt-in", () => {
       expect(capture("deal", exclusion)).toBeNull();
     },
   );
+
+  const grantedInStorageAfterwards = (stored: string) => () => {
+    const documentChoice = optIn();
+    localStorage.setItem(acceptedMeasurementsKey, stored);
+    return documentChoice;
+  };
+
+  it("captures nothing once another tab has withdrawn the opt-in", () => {
+    const choose = grantedInStorageAfterwards("");
+
+    expect(capture("deal", { choose })).toBeNull();
+  });
+
+  it("captures cards without the Play events grant", () => {
+    const choose = grantedInStorageAfterwards(DISCARD_CARDS_MEASUREMENT);
+
+    expect(capture("deal", { choose })).not.toBeNull();
+  });
+
+  it("sends no cards with a second choice on the same hand", () => {
+    const { result, trackEvent } = renderTelemetry(optIn());
+    for (const discards of ["AH,2H", "AH,3H"]) {
+      select(result, discards);
+      renderAnalysis(result);
+    }
+
+    expect(scoresWithCards(trackEvent)).toStrictEqual([true, false]);
+  });
 
   it.each([
     { name: "off", prepare: () => storeAnalyticsChoice(false) },

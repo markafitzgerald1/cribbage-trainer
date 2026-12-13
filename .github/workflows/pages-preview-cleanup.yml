@@ -15,11 +15,8 @@ jobs:
     # excluding authors here risks stranding a preview if the publish-side
     # filter and this one ever disagree on a bot's login spelling
     # (app/dependabot in gh CLI output vs dependabot[bot] in event payloads).
-    # Merged PRs are excluded: a merge fires push and closed simultaneously,
-    # both jobs enter the pages-deploy concurrency group, and GitHub cancels
-    # the older waiting job ("higher priority waiting request") — which
-    # cancelled a production deploy on the #656 merge. The merge's own main
-    # deploy prunes closed-PR previews instead.
+    # Merged PRs are excluded: the merge's own main deploy already prunes
+    # closed-PR previews, so a second publish would only lengthen the queue.
     if: |
       github.event.pull_request.head.repo.full_name == github.repository &&
       github.event.pull_request.merged == false
@@ -30,6 +27,7 @@ jobs:
     concurrency:
       group: pages-deploy
       cancel-in-progress: false
+      queue: max
 
     permissions:
       contents: write # to push the pages-content state branch

@@ -15,6 +15,7 @@ import { describe, expect, it, jest } from "@jest/globals";
 import { fireEvent, render, screen, within } from "@testing-library/react";
 import { type BotShardLookup } from "../game/botHand";
 import { PlayBotHand } from "./PlayBotHand";
+import type { PlayEvent } from "../ui/trackEvent";
 
 jest.mock("../game/botHandDeal");
 
@@ -33,6 +34,8 @@ const cut = () => {
   click("Discard and cut");
 };
 const cutAtQueen = () => jest.spyOn(Math, "random").mockReturnValue(26.5 / 40);
+const recordPlayEvents = () =>
+  jest.fn<(name: PlayEvent[0], parameters: PlayEvent[1]) => void>();
 
 const policyShardFromRows = (
   rows: ReadonlyMap<number, PolicyRow>,
@@ -58,6 +61,22 @@ const mount = (
 const openDeal = async () => {
   click("Deal");
   await screen.findByRole("group", { name: "Your deal" });
+};
+
+const openDealerPegging = async () => {
+  await openDeal();
+  cut();
+  return screen.findByText(/^Your play\. Count 10\./u);
+};
+
+const finishDealerPegging = async () => {
+  await screen.findByText(/^Your play\. Count 25\./u);
+  click("Play 6 of hearts");
+  await screen.findByText("Your play. Count 9. Pegging: you 2, bot 0.");
+  click("Play K of clubs");
+  await screen.findByText("Your play. Count 0. Pegging: you 2, bot 1.");
+  click("Play J of hearts");
+  return screen.findByRole("region", { name: "Hand complete" });
 };
 
 const mountPoneHandWithRejectedLookup = () => {
@@ -111,7 +130,16 @@ const mountPoneHandWithRejectedLookup = () => {
     .mockReturnValue(shard)
     .mockReturnValueOnce(shard)
     .mockRejectedValueOnce(new Error("shard failure"));
-  mount(lookup, PONE, () => Promise.resolve(deal));
+  const reportEvent = recordPlayEvents();
+  render(
+    <PlayBotHand
+      deal={() => Promise.resolve(deal)}
+      lookupShard={lookup}
+      playerSeat={PONE}
+      reportEvent={(...[name, parameters]) => reportEvent(name, parameters)}
+    />,
+  );
+  return reportEvent;
 };
 
 describe("play a hand against the bot", () => {
@@ -161,9 +189,7 @@ describe("play a hand against the bot", () => {
     const lookup = jest.fn<BotShardLookup>().mockResolvedValue(botShard);
     mount(lookup);
 
-    await openDeal();
-    cut();
-    const opening = await screen.findByText(/^Your play\. Count 10\./u);
+    const opening = await openDealerPegging();
 
     expect({
       cutDraws: random.mock.calls.length,
@@ -184,13 +210,7 @@ describe("play a hand against the bot", () => {
       screen.queryByRole("button", { name: "Play K of hearts" }),
     ).toBeNull();
 
-    click("Play 6 of hearts");
-    await screen.findByText("Your play. Count 9. Pegging: you 2, bot 0.");
-    click("Play K of clubs");
-    await screen.findByText("Your play. Count 0. Pegging: you 2, bot 1.");
-    click("Play J of hearts");
-
-    const result = await screen.findByRole("region", { name: "Hand complete" });
+    const result = await finishDealerPegging();
 
     expect({
       history: historyText(),
@@ -225,10 +245,69 @@ describe("play a hand against the bot", () => {
     });
   });
 
+  it("offers a focused Deal button after counting and clears discards for the next seat", async () => {
+    using random = cutAtQueen();
+    const lookupShard = () => botShard;
+    const deal = jest.fn((playerSeat: BotHandDeal["playerSeat"]) =>
+      Promise.resolve({ ...botHandDeal, playerSeat }),
+    );
+    const reportEvent = recordPlayEvents();
+    const renderPlay = (report: typeof reportEvent) => (
+      <PlayBotHand
+        deal={deal}
+        lookupShard={lookupShard}
+        reportEvent={(...[name, parameters]) => report(name, parameters)}
+      />
+    );
+    const { rerender } = render(renderPlay(reportEvent), {
+      reactStrictMode: true,
+    });
+    const openingReports = [...reportEvent.mock.calls];
+    random.mockReturnValueOnce(0);
+    await openDealerPegging();
+    click("Play K of hearts");
+    await finishDealerPegging();
+
+    const laterReport = recordPlayEvents();
+    rerender(renderPlay(laterReport));
+
+    expect(laterReport).not.toHaveBeenCalled();
+
+    random.mockReturnValueOnce(0.5);
+
+    expect(document.activeElement).toBe(button("Deal"));
+
+    await openDeal();
+
+    const openingId = openingReports.at(0)?.[1].tryId;
+    const secondId = laterReport.mock.calls.at(0)?.[1].tryId;
+
+    expect({
+      cutDisabled: button("Discard and cut").disabled,
+      deals: deal.mock.calls,
+      focused: document.activeElement,
+      later: laterReport.mock.calls,
+      opened: openingReports,
+      secondTry: secondId !== reportEvent.mock.calls.at(1)?.[1].tryId,
+    }).toStrictEqual({
+      cutDisabled: true,
+      deals: [[DEALER], [PONE]],
+      focused: button("Discard K of clubs"),
+      later: [
+        [
+          "play_hand_started",
+          { seat: "pone", tryId: expect.stringMatching(/^[\da-f-]{36}$/u) },
+        ],
+      ],
+      opened: [["play_opened", { source: "url", tryId: openingId }]],
+      secondTry: true,
+    });
+  });
+
   it("resumes a pone hand after a rejected lookup following a pegging reset", async () => {
     // The fifth remaining card in this deal is the jack of clubs.
     using random = jest.spyOn(Math, "random").mockReturnValue(4.5 / 40);
-    mountPoneHandWithRejectedLookup();
+    const reportEvent = mountPoneHandWithRejectedLookup();
 
     await openDeal();
     cut();
@@ -239,15 +318,15 @@ describe("play a hand against the bot", () => {
     click("Play 3 of clubs");
     await screen.findByText(/^Your play\. Count 27\./u);
     click("Play 2 of clubs");
-
     await screen.findByRole("alert");
 
     expect(historyText().at(-1)).toBe("Reset");
     expect(screen.getByText("Starter: J♣. Heels: 2.")).toBeTruthy();
 
     click("Try again");
-
     const result = await screen.findByRole("region", { name: "Hand complete" });
+    const events = reportEvent.mock.calls;
+    const started = events.find(([name]) => name === "play_hand_started");
 
     expect(historyText()).toStrictEqual([
       "You played 10♣",
@@ -266,13 +345,29 @@ describe("play a hand against the bot", () => {
       "Go",
       "Bot played 8♣",
     ]);
-    expect(listItemText(result)).toStrictEqual([
-      "You (pone): 2♣ 3♣ 4♣ 10♣ for 12. Pegging 4. Total 16.",
-      "Bot (dealer): 8♣ 9♣ Q♣ K♣ for 8. Pegging 1. Total 18.",
-      "Dealer crib: 2♥ 3♥ 4♥ 8♥ for 7.",
-      "Dealer heels: 2.",
-    ]);
-    expect(random).toHaveBeenCalledTimes(1);
+    expect({
+      completions: events
+        .filter(([name]) => name === "play_hand_completed")
+        .map(([, parameters]) => parameters),
+      cutDraws: random.mock.calls.length,
+      scores: listItemText(result),
+    }).toStrictEqual({
+      completions: [
+        {
+          botPeggingPoints: 1,
+          playerPeggingPoints: 4,
+          seat: "pone",
+          tryId: started?.[1].tryId,
+        },
+      ],
+      cutDraws: 1,
+      scores: [
+        "You (pone): 2♣ 3♣ 4♣ 10♣ for 12. Pegging 4. Total 16.",
+        "Bot (dealer): 8♣ 9♣ Q♣ K♣ for 8. Pegging 1. Total 18.",
+        "Dealer crib: 2♥ 3♥ 4♥ 8♥ for 7.",
+        "Dealer heels: 2.",
+      ],
+    });
   });
 
   it("keeps the active deal and pegging seat when the requested seat changes", async () => {
@@ -342,10 +437,20 @@ describe("play a hand against the bot", () => {
   it("reloads the page after a failed deal", async () => {
     // A reload request triggers jsdom's unimplemented navigation error.
     using navigation = jest.spyOn(console, "error").mockReturnValue();
+    using randomUuid = jest.spyOn(crypto, "randomUUID");
     const deal = jest
       .fn<typeof dealBotHand>()
       .mockRejectedValue(new Error("table failure"));
-    mount(() => botShard, DEALER, deal);
+    const reportEvent = recordPlayEvents();
+    render(
+      <PlayBotHand
+        deal={deal}
+        playerSeat={DEALER}
+        reportEvent={(...event) => reportEvent(event[0], event[1])}
+      />,
+    );
+
+    const idCountAtOpening = randomUuid.mock.calls.length;
 
     click("Deal");
 
@@ -356,6 +461,27 @@ describe("play a hand against the bot", () => {
     click("Reload page");
 
     expect(deal.mock.calls).toStrictEqual([[DEALER]]);
+
+    const openingId = randomUuid.mock.results.at(0)?.value;
+    const tryId = randomUuid.mock.results.at(1)?.value;
+
+    const tryUuidCall = randomUuid.mock.invocationCallOrder.at(1) as number;
+    const loadDealCall = deal.mock.invocationCallOrder.at(0) as number;
+
+    expect({
+      createdBeforeLoader: tryUuidCall < loadDealCall,
+      idCountAfterFailedDeal: randomUuid.mock.calls.length,
+      idCountAtOpening,
+    }).toStrictEqual({
+      createdBeforeLoader: true,
+      idCountAfterFailedDeal: 2,
+      idCountAtOpening: 1,
+    });
+    expect(reportEvent.mock.calls).toStrictEqual([
+      ["play_opened", { source: "url", tryId: openingId }],
+      ["play_hand_started", { seat: "dealer", tryId }],
+      ["play_error", { stage: "deal", tryId }],
+    ]);
     expect(navigation).toHaveBeenCalledWith(
       expect.objectContaining({
         message: expect.stringMatching(/Not implemented: navigation/u),
@@ -373,9 +499,7 @@ describe("play a hand against the bot", () => {
       .mockResolvedValueOnce(botShard);
     mount(lookup, DEALER, deal);
 
-    await openDeal();
-    cut();
-    await screen.findByText(/^Your play\. Count 10\./u);
+    await openDealerPegging();
     click("Play K of hearts");
     await screen.findByRole("alert");
     click("Try again");

@@ -535,6 +535,23 @@ be inferred from repository changes.
   preserving a prior refusal of decision quality. In Settings, test both
   offers independently. Allowing the additions must leave any earlier refusal
   of decision quality in place, and vice versa.
+- The Play entry mounts without Trainer, so `TrainerEntry` initializes the
+  tag before its first consented Play report. The reporter checks the live
+  named grant before loading. The sender checks it again before queuing the
+  event. On return, Trainer uses the same tag loader, whose script check
+  keeps initialization to one per document. Test the released path with
+  Trainer absent and test the shipped policy with a future grant in storage.
+  Returning to Trainer under base consent gives the dormant test a positive
+  control for the tag request.
+- The opening event has its own UUID because a visit can end before Deal.
+  Each Deal mints its try ID before calling the loader so a failed deal can
+  still be joined to its start. Carry that ID through policy retries and
+  use only started attempts for per-hand joins on `try_id`. Count
+  completion when the results commit and report only pegging-engine points.
+- Assert the exact completion payload for both player seats, with unequal
+  pegging scores and nonzero heels in at least one fixture. A dealer-only
+  assertion lets hardcoded seat indexes pass, and zero heels hides leakage
+  into the dealer's pegging points.
 - Declining the addition must not travel through the dialog's `onChange`.
   That callback is also withdrawal: `onChange(false)` from Analytics
   Settings turns analytics off and reloads the page, whereas declining the
@@ -682,3 +699,7 @@ be inferred from repository changes.
   on the hand's score if the player grants training consent after its
   `hand_started` event. Report installed status from standalone display mode
   or Safari's standalone flag.
+- Save `practiceNonce`, `firstAttemptAt`, and `masteredAt` only while shared
+  storage holds training consent; the drill itself never reads them. The
+  trainer drops saved ones whenever it loads or the answer changes without
+  that consent, so a later grant starts a new ID.

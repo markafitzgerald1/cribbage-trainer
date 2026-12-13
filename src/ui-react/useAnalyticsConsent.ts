@@ -15,6 +15,7 @@ import {
   useState,
 } from "react";
 import { clearGoogleAnalyticsCookies } from "../ui/clearGoogleAnalyticsCookies";
+import { dropPracticeTiming } from "../ui/discardTally";
 
 export const useAnalyticsConsent = (
   loadGoogleAnalytics: (consented: boolean | null) => void,
@@ -48,6 +49,7 @@ export const useAnalyticsConsent = (
       clearGoogleAnalyticsCookies();
     }
   }, [analyticsConsented]);
+  useEffect(dropPracticeTiming, [choice]);
   // A returning player can have a visible tally whose child effect reports before parent passive effects.
   useLayoutEffect(() => {
     loadGoogleAnalytics(analyticsConsented);

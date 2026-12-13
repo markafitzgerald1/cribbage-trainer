@@ -8,6 +8,7 @@ export const DECISION_QUALITY_MEASUREMENT = "decisionQuality";
 export const DECISION_TIME_MEASUREMENT = "decisionTime";
 export const DISCARD_CARDS_MEASUREMENT = "discardCards";
 export const DISCARD_SORT_ORDER_MEASUREMENT = "discardSortOrder";
+export const PLAY_EVENTS_MEASUREMENT = "playEvents";
 export const TRAINING_MEASUREMENT = "training";
 
 /*
@@ -27,6 +28,7 @@ export const gatedMeasurements = [
   { introducedIn: ANALYTICS_RELEASE_DATE, name: DECISION_TIME_MEASUREMENT },
   { introducedIn: ANALYTICS_RELEASE_DATE, name: ANALYSIS_SORT_MEASUREMENT },
   { introducedIn: ANALYTICS_RELEASE_DATE, name: TRAINING_MEASUREMENT },
+  { introducedIn: "9999-12-31", name: PLAY_EVENTS_MEASUREMENT },
   { introducedIn: "9999-12-31", name: DISCARD_CARDS_MEASUREMENT },
 ] as const;
 
@@ -218,8 +220,14 @@ export const isQualityGranted = (choice: AnalyticsChoice) =>
   choice.decisionQualityConsented &&
   isCurrentlyGranted(DECISION_QUALITY_MEASUREMENT);
 
+export const readPlayEventsConsent = () =>
+  isCurrentlyGranted(PLAY_EVENTS_MEASUREMENT);
+
+export const hasStoredTrainingConsent = (): boolean =>
+  isCurrentlyGranted(TRAINING_MEASUREMENT);
+
 export const hasCurrentTrainingConsent = (choice: AnalyticsChoice): boolean =>
-  choice.trainingConsented && isCurrentlyGranted(TRAINING_MEASUREMENT);
+  choice.trainingConsented && hasStoredTrainingConsent();
 
 export const storeAnalyticsChoice = (consented: boolean): AnalyticsChoice => {
   // Only a grant is skipped: a withdrawal that cannot be saved has to throw rather than look saved.

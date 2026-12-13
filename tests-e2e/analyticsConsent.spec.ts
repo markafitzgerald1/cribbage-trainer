@@ -205,7 +205,11 @@ const expectTraining = async (page: Page) => {
     { source: "queue" },
   ]);
   expect(await readEvents(page, "trend_opened")).toHaveLength(1);
-  expect(await readEvents(page, "mistake_queue_opened")).toHaveLength(1);
+  expect(await readEvents(page, "mistake_queue_opened")).toMatchObject([
+    expect.anything(),
+    expect.anything(),
+  ]);
+  expect(await readEvents(page, "enter_cards_opened")).toHaveLength(1);
 };
 
 const expectOnlyEarlierEvents = async (page: Page) => {
@@ -227,7 +231,7 @@ const expectOnlyEarlierEvents = async (page: Page) => {
       ?.map(([, name]) => name)
       .filter((name) =>
         [
-          "feature_opened",
+          "enter_cards_opened",
           "drill_started",
           "drill_attempt_scored",
           "hand_mastered",
@@ -240,13 +244,37 @@ const expectOnlyEarlierEvents = async (page: Page) => {
   ).toStrictEqual([]);
 };
 
+const openEachTrainingView = async (page: Page) => {
+  await page
+    .getByRole("button", { exact: true, name: "Quality trend" })
+    .click();
+  await expect(
+    page.getByRole("heading", { name: "Decision quality over time" }),
+  ).toBeVisible();
+  await page.keyboard.press("Escape");
+  await page
+    .getByRole("button", { exact: true, name: "Practice queue" })
+    .click();
+  await expect(
+    page.getByRole("heading", { name: "Practice queue" }),
+  ).toBeVisible();
+  await page.keyboard.press("Escape");
+  await page.getByRole("button", { exact: true, name: "Enter cards" }).click();
+  await expect(
+    page.getByRole("heading", { name: "Enter cards" }),
+  ).toBeVisible();
+  await page.keyboard.press("Escape");
+};
+
 for (const consent of [
   "unanswered",
   "declined",
   "update declined",
   "current policy",
 ] as const) {
-  test(`the practice loop works with ${consent} consent`, async ({ page }) => {
+  test(`the practice loop and Enter cards work with ${consent} consent`, async ({
+    page,
+  }) => {
     if (consent === "update declined") await seedAugustChoice(page);
     const requests = await openSeededTrainer(
       page,
@@ -257,11 +285,7 @@ for (const consent of [
       await clickButton(page, "Accept");
     }
     if (consent === "update declined") await clickButton(page, "Decline");
-    await clickButton(page, "Quality trend");
-    await expect(
-      page.getByRole("heading", { name: "Decision quality over time" }),
-    ).toBeVisible();
-    await page.keyboard.press("Escape");
+    await openEachTrainingView(page);
     await startDrillOnFirstMistake(page);
     await chooseDiscard(page);
     await page.getByRole("button", { name: "Check discard" }).click();

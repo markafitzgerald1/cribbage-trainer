@@ -859,7 +859,7 @@ SELECT
 FROM `PROJECT_ID.analytics_PROPERTY_ID.events_YYYYMMDD`
 CROSS JOIN UNNEST(event_params) AS param
 WHERE event_name IN (
-  'discard_scored', 'hand_started', 'analysis_sorted', 'feature_opened',
+  'discard_scored', 'hand_started', 'analysis_sorted', 'enter_cards_opened',
   'load_failed', 'tally_shown', 'trend_opened', 'mistake_queue_opened',
   'drill_started', 'practice_hand_requested', 'drill_attempt_scored',
   'hand_mastered'
@@ -867,12 +867,12 @@ WHERE event_name IN (
 AND param.key IN (
   'schema_version', 'sort_order', 'opposite_role_expected_points_loss',
   'decision_active_ms', 'analysis_sort', 'analysis_order', 'deal_nonce',
-  'is_installed', 'hand_start_source', 'source', 'target', 'feature',
+  'is_installed', 'hand_start_source', 'source', 'target',
   'decisions', 'skipped_hands', 'crib_role_filter', 'queue_size',
   'mastered_count', 'hand_attempt_index', 'practice_nonce', 'outcome',
   'consecutive_successes', 'expected_points_loss', 'is_optimal',
   'attempts_to_mastery', 'seconds_to_mastery', 'initial_expected_points_loss',
-  'total_wrong_loss', 'dealt_cards', 'discarded_cards'
+  'total_wrong_loss', 'kept_cards', 'discarded_cards'
 )
 GROUP BY event_name, param.key
 ORDER BY event_name, param.key;

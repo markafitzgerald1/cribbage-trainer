@@ -4,6 +4,7 @@ import {
   DECISION_TIME_MEASUREMENT,
   DISCARD_CARDS_MEASUREMENT,
   DISCARD_SORT_ORDER_MEASUREMENT,
+  PLAY_EVENTS_MEASUREMENT,
   PRIVACY_POLICY_VERSION,
   TRAINING_MEASUREMENT,
   acceptedMeasurementsKey,
@@ -14,6 +15,7 @@ import {
   gatedMeasurements,
   isQualityGranted,
   readAnalyticsChoice,
+  readPlayEventsConsent,
   storeAdditionsAccepted,
   storeAnalyticsChoice,
   storeMeasurementAccepted,
@@ -63,6 +65,10 @@ const fullChoice = choiceOf(true, true, { updated: true });
 const startWithEarlierChoice = (consent: boolean) => {
   clearAnalyticsChoice();
   localStorage.setItem(analyticsConsentKey, JSON.stringify(consent));
+};
+
+const refuseStorage = (): never => {
+  throw new Error("denied");
 };
 
 const acceptInNewerPreview = (...measurements: readonly string[]) => {
@@ -300,13 +306,13 @@ describe("analytics choice storage", () => {
       analysisIndex: 1,
       cribRole: "Dealer",
       dealNonce: "n",
-      dealtCards: "AH,2H,3H,4H,5H,6H",
       discardedCards: "AH,2H",
       expectedPointsLoss: 0,
       generatedFromSeed: false,
       handStartSource: "deal",
       isFirstAnalysis: true,
       isOptimal: true,
+      keptCards: "3H,4H,5H,6H",
       schemaVersion: DISCARD_SCORED_SCHEMA_VERSION,
       source: "interactive",
     });
@@ -314,7 +320,7 @@ describe("analytics choice storage", () => {
     const params = Array.from(layer[0] as IArguments).at(2) as unknown;
 
     expect(params).toHaveProperty("schema_version", 2);
-    expect(params).not.toHaveProperty("dealt_cards");
+    expect(params).not.toHaveProperty("kept_cards");
     expect(params).not.toHaveProperty("discarded_cards");
   });
 
@@ -347,6 +353,44 @@ describe("analytics choice storage", () => {
 
     expect(localStorage.getItem(acceptedMeasurementsKey)).toBeNull();
     expect(readAnalyticsChoice()).toStrictEqual(UNANSWERED);
+  });
+});
+
+describe("play events grant", () => {
+  it("does not grant the future measurement through any current consent action", () => {
+    startWithEarlierChoice(true);
+    storePolicyUpdateChoice(true);
+    storeAnalyticsChoice(true);
+    storeMeasurementAccepted(PLAY_EVENTS_MEASUREMENT);
+
+    expect({
+      accepted: localStorage.getItem(acceptedMeasurementsKey)?.split(","),
+      declined: localStorage.getItem(declinedMeasurementsKey),
+    }).toStrictEqual({
+      accepted: [DECISION_QUALITY_MEASUREMENT, ...additions],
+      declined: "",
+    });
+  });
+
+  it("withholds play even with a future grant already in storage", () => {
+    clearAnalyticsChoice();
+
+    expect(readPlayEventsConsent()).toBe(false);
+
+    storeAnalyticsChoice(true);
+    localStorage.setItem(acceptedMeasurementsKey, PLAY_EVENTS_MEASUREMENT);
+
+    expect(readPlayEventsConsent()).toBe(false);
+  });
+
+  it("counts as absent when storage cannot be read", () => {
+    const spy = jest
+      .spyOn(Storage.prototype, "getItem")
+      .mockImplementation(refuseStorage);
+    const granted = readPlayEventsConsent();
+    spy.mockRestore();
+
+    expect(granted).toBe(false);
   });
 });
 
@@ -403,7 +447,10 @@ describe("the training policy release", () => {
         introducedIn: PRIVACY_POLICY_VERSION,
         name,
       })),
-      { introducedIn: "9999-12-31", name: DISCARD_CARDS_MEASUREMENT },
+      ...[PLAY_EVENTS_MEASUREMENT, DISCARD_CARDS_MEASUREMENT].map((name) => ({
+        introducedIn: "9999-12-31",
+        name,
+      })),
     ]);
   });
 
