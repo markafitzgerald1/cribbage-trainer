@@ -48,6 +48,7 @@ describe("privacy policy component", () => {
     "scoring tables, uncertainty estimates and opening plays",
     "10,000 decisions",
     "1,000 recent retries",
+    "or before you accepted these measurements",
     "browser history",
     "even if you declined discard quality",
     "when you commit the retry and when we send the result",
