@@ -1,0 +1,132 @@
+import {
+  type AnalyticsChoice,
+  DISCARD_CARDS_MEASUREMENT,
+  storeAnalyticsChoice,
+  storeMeasurementAccepted,
+} from "./analyticsConsent";
+import { type TrainerEvent, trackEvent } from "./trackEvent";
+
+export const discardScore = {
+  analysisIndex: 1,
+  cribRole: "Dealer",
+  dealNonce: "n",
+  expectedPointsLoss: 1.25,
+  generatedFromSeed: false,
+  handStartSource: "deal",
+  isFirstAnalysis: true,
+  isOptimal: false,
+  oppositeRoleExpectedPointsLoss: 0,
+  schemaVersion: 1,
+  sortOrder: "deal-order",
+  source: "interactive",
+} as const;
+
+export const setupDataLayer = () => {
+  window.dataLayer = [];
+  return window.dataLayer;
+};
+
+export const sentCommand = (dataLayer: readonly unknown[]): unknown[] =>
+  Array.from(dataLayer[0] as IArguments);
+
+export const acceptEverything = () => {
+  storeAnalyticsChoice(true);
+  return storeMeasurementAccepted(DISCARD_CARDS_MEASUREMENT);
+};
+
+export const cards = {
+  dealtCards: "AH,2H,3H,4H,5H,6H",
+  discardedCards: "AH,2H",
+};
+
+export const sentParams = (dataLayer: readonly unknown[]) =>
+  sentCommand(dataLayer)[2] as Record<string, unknown>;
+
+export const queueEvent = (
+  event: TrainerEvent,
+  choice = acceptEverything(),
+) => {
+  const dataLayer = setupDataLayer();
+  trackEvent(choice, ...event);
+  return dataLayer;
+};
+
+export const sendAndCapture = (event: TrainerEvent, choice?: AnalyticsChoice) =>
+  sentParams(queueEvent(event, choice));
+
+export const queuedName = (event: TrainerEvent) =>
+  sentCommand(queueEvent(event)).slice(0, 2);
+
+export const analysisSortEvent = [
+  "analysis_sorted",
+  { analysisOrder: "ascending", analysisSort: "show", dealNonce: "n" },
+] as const satisfies TrainerEvent;
+
+export const FULL_PAYLOADS = [
+  [
+    "analysis_shown",
+    {
+      analysisIndex: 1,
+      dealNonce: "n",
+      generatedFromSeed: false,
+      isFirstAnalysis: true,
+      source: "interactive",
+    },
+  ],
+  analysisSortEvent,
+  ["analysis_unshown", { analysisIndex: 2, dealNonce: "n" }],
+  ["card_selected", { dealNonce: "n", discardCount: 1 }],
+  ["card_unselected", { dealNonce: "n", discardCount: 0 }],
+  ["deal_clicked", { dealNonce: "n" }],
+  ["discard_scored", { ...discardScore, ...cards }],
+  [
+    "hand_started",
+    {
+      dealNonce: "n",
+      generatedFromSeed: true,
+      isInstalled: false,
+      source: "deal",
+    },
+  ],
+  ["play_opened", { source: "url", tryId: "t" }],
+  ["play_hand_started", { seat: "dealer", tryId: "t" }],
+  ["play_discarded", { seat: "dealer", tryId: "t" }],
+  [
+    "play_hand_completed",
+    {
+      botPeggingPoints: 1,
+      playerPeggingPoints: 3,
+      seat: "dealer",
+      tryId: "t",
+    },
+  ],
+  ["play_error", { stage: "bot_policy", tryId: "t" }],
+  [
+    "drill_attempt_scored",
+    {
+      consecutiveSuccesses: 1,
+      expectedPointsLoss: 0,
+      handAttemptIndex: 1,
+      isOptimal: true,
+      outcome: "success",
+      practiceNonce: "n",
+    },
+  ],
+  ["drill_started", { queueSize: 1, source: "queue" }],
+  ["enter_cards_opened", {}],
+  [
+    "hand_mastered",
+    {
+      attemptsToMastery: 2,
+      initialExpectedPointsLoss: 1,
+      practiceNonce: "n",
+      secondsToMastery: 0,
+      totalWrongLoss: 0,
+    },
+  ],
+  ["load_failed", { target: "tables" }],
+  ["mistake_queue_opened", { masteredCount: 1, queueSize: 2 }],
+  ["practice_hand_requested", { source: "chart" }],
+  ["tally_shown", { decisions: 2, skippedHands: 1 }],
+  ["trend_opened", { cribRoleFilter: "all", decisions: 2 }],
+] as const satisfies readonly TrainerEvent[];

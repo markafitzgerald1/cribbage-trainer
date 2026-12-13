@@ -7,6 +7,7 @@ export const DECISION_QUALITY_MEASUREMENT = "decisionQuality";
 export const DECISION_TIME_MEASUREMENT = "decisionTime";
 export const DISCARD_CARDS_MEASUREMENT = "discardCards";
 export const DISCARD_SORT_ORDER_MEASUREMENT = "discardSortOrder";
+export const PLAY_EVENTS_MEASUREMENT = "playEvents";
 export const TRAINING_MEASUREMENT = "training";
 
 /*
@@ -21,6 +22,7 @@ const gatedMeasurements = [
   { introducedIn: "2026-08-22", name: DECISION_QUALITY_MEASUREMENT },
   { introducedIn: "9999-12-31", name: DISCARD_SORT_ORDER_MEASUREMENT },
   { introducedIn: "9999-12-31", name: DECISION_TIME_MEASUREMENT },
+  { introducedIn: "9999-12-31", name: PLAY_EVENTS_MEASUREMENT },
   { introducedIn: "9999-12-31", name: ANALYSIS_SORT_MEASUREMENT },
   { introducedIn: "9999-12-31", name: TRAINING_MEASUREMENT },
   { introducedIn: "9999-12-31", name: DISCARD_CARDS_MEASUREMENT },
@@ -213,6 +215,9 @@ export const hasCurrentDiscardCardsConsent = (choice: AnalyticsChoice) =>
 export const isQualityGranted = (choice: AnalyticsChoice) =>
   choice.decisionQualityConsented &&
   isCurrentlyGranted(DECISION_QUALITY_MEASUREMENT);
+
+export const readPlayEventsConsent = () =>
+  isCurrentlyGranted(PLAY_EVENTS_MEASUREMENT);
 
 export const hasStoredTrainingConsent = (): boolean =>
   isCurrentlyGranted(TRAINING_MEASUREMENT);

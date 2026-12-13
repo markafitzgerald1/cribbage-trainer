@@ -9,6 +9,7 @@ import {
   startBotHand,
 } from "../game/botHand";
 import { type Card, Suit, serializeCard } from "../game/Card";
+import { CribRole, randomCribRole } from "../game/expectedCribPoints";
 import {
   DEALER,
   GO,
@@ -17,17 +18,25 @@ import {
   type Seat,
   legalRanks,
 } from "../game/pegging";
-import { useCallback, useState } from "react";
+import { useCallback, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { CARDS_PER_DISCARD } from "../game/facts";
+import type { PlayEvent } from "../ui/trackEvent";
+import { createPolicyShardLoader } from "../game/pegPolicyShardLoader";
+import { focusButton } from "./PlayUnavailable";
+import { normalizePlayHandKey } from "../game/expectedPlayPoints";
 
 interface PlayBotHandProps {
-  readonly playerSeat: Seat;
-  readonly lookupShard: BotShardLookup;
   readonly deal?: typeof dealBotHand;
+  readonly lookupShard?: BotShardLookup | null;
+  readonly onReturn?: (() => void) | null;
+  readonly playerSeat?: Seat | null;
+  readonly reportEvent?: (...event: PlayEvent) => void;
 }
 
-type Screen =
-  | { readonly kind: "ready" }
+const ignorePlayEvent = () => null;
+const seatLabel = (seat: Seat) => (seat === DEALER ? "dealer" : "pone");
+
+type AttemptScreen =
   | { readonly kind: "dealing"; readonly playerSeat: Seat }
   | { readonly kind: "deal-error" }
   | { readonly kind: "discard"; readonly deal: BotHandDeal }
@@ -35,9 +44,17 @@ type Screen =
       readonly kind: "pegging";
       readonly hand: PlayingBotHand;
       readonly busy: boolean;
+      readonly lookup: BotShardLookup;
     }
   | { readonly kind: "complete"; readonly hand: BotHandResult }
-  | { readonly kind: "retry-policy"; readonly hand: PlayingBotHand };
+  | {
+      readonly kind: "retry-policy";
+      readonly hand: PlayingBotHand;
+      readonly lookup: BotShardLookup;
+    };
+
+type Screen =
+  { readonly kind: "ready" } | (AttemptScreen & { readonly tryId: string });
 
 const suitNames: Record<Suit, string> = {
   [Suit.CLUBS]: "clubs",
@@ -54,7 +71,7 @@ function seatValue<T>(values: readonly [T, T], seat: Seat): T {
 const seatName = (seat: Seat, player: Seat) =>
   seat === player ? "You" : "Bot";
 
-function screenSeat(screen: Screen, requestedSeat: Seat): Seat {
+function screenSeat(screen: Screen): Seat | null {
   switch (screen.kind) {
     case "dealing":
       return screen.playerSeat;
@@ -65,7 +82,7 @@ function screenSeat(screen: Screen, requestedSeat: Seat): Seat {
     case "complete":
       return screen.hand.playerSeat;
     default:
-      return requestedSeat;
+      return null;
   }
 }
 
@@ -126,13 +143,14 @@ function renderCounting(hand: BotHandResult) {
 interface CardAction {
   readonly action: "Discard" | "Play";
   readonly disabled: boolean;
+  readonly focus: boolean;
   readonly pressed?: boolean;
   readonly handleChoose: () => void;
 }
 
 function renderCardButton(
   card: Card,
-  { action, disabled, handleChoose, pressed }: CardAction,
+  { action, disabled, focus, handleChoose, pressed }: CardAction,
 ) {
   return (
     <button
@@ -142,6 +160,7 @@ function renderCardButton(
       disabled={disabled}
       key={serializeCard(card)}
       onClick={handleChoose}
+      ref={focus ? focusButton : null}
       type="button"
     >
       {cardFace(card)}
@@ -175,6 +194,7 @@ function renderPegging(
           renderCardButton(card, {
             action: "Play",
             disabled: busy || !legal.includes(card.rank),
+            focus: false,
             handleChoose: () => onPlay(card),
           }),
         )}
@@ -214,11 +234,12 @@ function renderDiscards(
         className={classes.row}
         role="group"
       >
-        {cards.map((card) => {
+        {cards.map((card, index) => {
           const selected = discards.includes(card);
           return renderCardButton(card, {
             action: "Discard",
             disabled: canCut && !selected,
+            focus: index === 0,
             handleChoose: () => actions.onToggle(card),
             pressed: selected,
           });
@@ -237,44 +258,114 @@ function renderDiscards(
 
 export function PlayBotHand({
   deal = dealBotHand,
-  lookupShard,
-  playerSeat,
+  lookupShard = null,
+  onReturn = null,
+  playerSeat = null,
+  reportEvent = ignorePlayEvent,
 }: PlayBotHandProps) {
   const [screen, setScreen] = useState<Screen>({ kind: "ready" });
   const [discards, setDiscards] = useState<readonly Card[]>([]);
+  const loadShardsForHand = useMemo(() => createPolicyShardLoader(), []);
+  const seat = screenSeat(screen);
+  const reportedScreen = useRef<Screen | null>(null);
+
+  useLayoutEffect(() => {
+    if (reportedScreen.current === screen) {
+      return;
+    }
+    reportedScreen.current = screen;
+    switch (screen.kind) {
+      case "ready":
+        reportEvent("play_opened", {
+          source: "url",
+          tryId: crypto.randomUUID(),
+        });
+        break;
+      case "deal-error":
+        reportEvent("play_error", { stage: "deal", tryId: screen.tryId });
+        break;
+      case "retry-policy":
+        reportEvent("play_error", { stage: "bot_policy", tryId: screen.tryId });
+        break;
+      case "complete": {
+        const { pegging, playerSeat: completedSeat } = screen.hand;
+        reportEvent("play_hand_completed", {
+          botPeggingPoints: seatValue(
+            pegging.points,
+            completedSeat === PONE ? DEALER : PONE,
+          ),
+          playerPeggingPoints: seatValue(pegging.points, completedSeat),
+          seat: seatLabel(completedSeat),
+          tryId: screen.tryId,
+        });
+        break;
+      }
+      default:
+        break;
+    }
+  }, [reportEvent, screen]);
 
   const handleDeal = useCallback(() => {
+    const tryId = crypto.randomUUID();
+    const nextSeat =
+      playerSeat ??
+      (randomCribRole(Math.random) === CribRole.Dealer ? DEALER : PONE);
     const loadDeal = async () =>
-      setScreen({ deal: await deal(playerSeat), kind: "discard" });
-    setScreen({ kind: "dealing", playerSeat });
-    loadDeal().catch(() => {
-      setScreen({ kind: "deal-error" });
+      setScreen({ deal: await deal(nextSeat), kind: "discard", tryId });
+    reportEvent("play_hand_started", {
+      seat: seatLabel(nextSeat),
+      tryId,
     });
-  }, [deal, playerSeat]);
+    setDiscards([]);
+    setScreen({ kind: "dealing", playerSeat: nextSeat, tryId });
+    loadDeal().catch(() => {
+      setScreen({ kind: "deal-error", tryId });
+    });
+  }, [deal, playerSeat, reportEvent]);
 
-  const continuePegging = (hand: PlayingBotHand | BotHandResult) => {
+  const continuePegging = (
+    hand: PlayingBotHand | BotHandResult,
+    lookup: BotShardLookup,
+    tryId: string,
+  ) => {
     if (hand.kind === "complete") {
-      setScreen({ hand, kind: "complete" });
+      setScreen({ hand, kind: "complete", tryId });
       return;
     }
     if (
       hand.pegging.next === hand.playerSeat &&
       legalRanks(hand.pegging).length > 0
     ) {
-      setScreen({ busy: false, hand, kind: "pegging" });
+      setScreen({ busy: false, hand, kind: "pegging", lookup, tryId });
       return;
     }
-    setScreen({ busy: true, hand, kind: "pegging" });
+    setScreen({ busy: true, hand, kind: "pegging", lookup, tryId });
     const retryTurn = () => {
-      setScreen({ hand, kind: "retry-policy" });
+      setScreen({ hand, kind: "retry-policy", lookup, tryId });
     };
-    advanceBotHand(hand, lookupShard).then((next) => {
+    advanceBotHand(hand, lookup).then((next) => {
       if (next.kind === "missing-policy") {
         retryTurn();
         return;
       }
-      continuePegging(next);
+      continuePegging(next, lookup, tryId);
     }, retryTurn);
+  };
+
+  const cut = (handDeal: BotHandDeal, tryId: string) => {
+    const hand = startBotHand(handDeal, discards);
+    reportEvent("play_discarded", {
+      seat: seatLabel(hand.playerSeat),
+      tryId,
+    });
+    const [pone, dealer] = hand.keeps;
+    const lookup =
+      lookupShard ??
+      loadShardsForHand(
+        normalizePlayHandKey(pone),
+        normalizePlayHandKey(dealer),
+      );
+    continuePegging(hand, lookup, tryId);
   };
 
   const onToggle = (card: Card) => {
@@ -291,17 +382,16 @@ export function PlayBotHand({
       className={classes.screen}
     >
       <h2>Play a hand</h2>
-      <p>
-        You are{" "}
-        {screenSeat(screen, playerSeat) === DEALER ? "the dealer" : "the pone"}.
-      </p>
-      {screen.kind === "ready" && (
+      {onReturn !== null && (
         <button
-          onClick={handleDeal}
+          onClick={onReturn}
           type="button"
         >
-          Deal
+          Back to trainer
         </button>
+      )}
+      {seat !== null && (
+        <p>You are {seat === DEALER ? "the dealer" : "the pone"}.</p>
       )}
       {screen.kind === "dealing" && <p role="status">Dealing…</p>}
       {screen.kind === "deal-error" &&
@@ -310,7 +400,7 @@ export function PlayBotHand({
         )}
       {screen.kind === "discard" &&
         renderDiscards(screen.deal.playerCards, discards, {
-          handleCut: () => continuePegging(startBotHand(screen.deal, discards)),
+          handleCut: () => cut(screen.deal, screen.tryId),
           onToggle,
         })}
       {(screen.kind === "pegging" ||
@@ -326,15 +416,34 @@ export function PlayBotHand({
       )}
       {screen.kind === "retry-policy" &&
         renderRetry("Bot pegging policy is unavailable.", "Try again", () =>
-          continuePegging(screen.hand),
+          continuePegging(screen.hand, screen.lookup, screen.tryId),
         )}
       {screen.kind === "pegging" &&
         renderPegging(screen.hand, screen.busy, (card) =>
-          continuePegging(playBotHandCard(screen.hand, card)),
+          continuePegging(
+            playBotHandCard(screen.hand, card),
+            screen.lookup,
+            screen.tryId,
+          ),
         )}
       {screen.kind === "complete" && renderCounting(screen.hand)}
+      {(screen.kind === "ready" || screen.kind === "complete") && (
+        <button
+          onClick={handleDeal}
+          ref={focusButton}
+          type="button"
+        >
+          Deal
+        </button>
+      )}
     </section>
   );
 }
 
-PlayBotHand.defaultProps = { deal: dealBotHand };
+PlayBotHand.defaultProps = {
+  deal: dealBotHand,
+  lookupShard: null,
+  onReturn: null,
+  playerSeat: null,
+  reportEvent: ignorePlayEvent,
+};

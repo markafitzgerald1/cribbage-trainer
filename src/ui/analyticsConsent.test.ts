@@ -4,6 +4,7 @@ import {
   DECISION_TIME_MEASUREMENT,
   DISCARD_CARDS_MEASUREMENT,
   DISCARD_SORT_ORDER_MEASUREMENT,
+  PLAY_EVENTS_MEASUREMENT,
   TRAINING_MEASUREMENT,
   acceptedMeasurementsKey,
   analyticsConsentKey,
@@ -12,6 +13,7 @@ import {
   declinedMeasurementsKey,
   isQualityGranted,
   readAnalyticsChoice,
+  readPlayEventsConsent,
   storeAnalyticsChoice,
   storeMeasurementAccepted,
   storePolicyUpdateChoice,
@@ -50,6 +52,10 @@ const choiceOf = (
 const startWithEarlierChoice = (consent: boolean) => {
   clearAnalyticsChoice();
   localStorage.setItem(analyticsConsentKey, JSON.stringify(consent));
+};
+
+const refuseStorage = (): never => {
+  throw new Error("denied");
 };
 
 const acceptInNewerPreview = (...measurements: readonly string[]) => {
@@ -387,6 +393,41 @@ describe("analytics choice storage", () => {
 
     expect(localStorage.getItem(acceptedMeasurementsKey)).toBeNull();
     expect(readAnalyticsChoice()).toStrictEqual(UNANSWERED);
+  });
+});
+
+describe("play events grant", () => {
+  it("does not grant the future measurement through any current consent action", () => {
+    startWithEarlierChoice(true);
+    storePolicyUpdateChoice(true);
+    storeAnalyticsChoice(true);
+    storeMeasurementAccepted(PLAY_EVENTS_MEASUREMENT);
+
+    expect({
+      accepted: localStorage.getItem(acceptedMeasurementsKey),
+      declined: localStorage.getItem(declinedMeasurementsKey),
+    }).toStrictEqual({ accepted: DECISION_QUALITY_MEASUREMENT, declined: "" });
+  });
+
+  it("withholds play even with a future grant already in storage", () => {
+    clearAnalyticsChoice();
+
+    expect(readPlayEventsConsent()).toBe(false);
+
+    storeAnalyticsChoice(true);
+    localStorage.setItem(acceptedMeasurementsKey, PLAY_EVENTS_MEASUREMENT);
+
+    expect(readPlayEventsConsent()).toBe(false);
+  });
+
+  it("counts as absent when storage cannot be read", () => {
+    const spy = jest
+      .spyOn(Storage.prototype, "getItem")
+      .mockImplementation(refuseStorage);
+    const granted = readPlayEventsConsent();
+    spy.mockRestore();
+
+    expect(granted).toBe(false);
   });
 });
 
