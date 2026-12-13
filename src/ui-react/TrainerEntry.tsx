@@ -51,7 +51,7 @@ export function TrainerEntry(props: Omit<TrainerProps, "headingRef">) {
         try {
           // Play can open directly before Trainer has mounted and loaded the tag.
           const choice = readAnalyticsChoice();
-          loadGoogleAnalytics(true);
+          loadGoogleAnalytics(choice.consented);
           trackEvent(choice, ...event);
         } catch {
           // Storage that fails part way costs the event, never the hand.

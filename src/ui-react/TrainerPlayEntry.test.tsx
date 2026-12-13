@@ -136,16 +136,24 @@ const capturePlayFunnel = async (allowPlay: boolean) => {
   }
 };
 
-const pegWithUnreadableConsent = async () => {
+const blockLegacyConsentRemoval = () =>
+  jest.spyOn(Storage.prototype, "removeItem").mockImplementation(() => {
+    throw new Error("blocked");
+  });
+
+const pegWithUnreadableConsent = async (
+  blockStorage: () => { mockRestore: () => void },
+) => {
   storePlayConsent(true);
-  const spy = blockPolicyVersionRead();
+  const spy = blockStorage();
   const loadTag = jest.fn();
   try {
     return await withPlayFlag(async () => {
       const { play } = await openPlayEntry({ loadGoogleAnalytics: loadTag });
       await cutPlay(playClicker(play));
       const prompt = await play.findByText(/^Your play\. Count 10\./u);
-      return { loads: loadTag.mock.calls.length, shown: prompt.textContent };
+      const loads = loadTag.mock.calls.filter(([consented]) => consented);
+      return { loads: loads.length, shown: prompt.textContent };
     });
   } finally {
     spy.mockRestore();
@@ -296,12 +304,20 @@ describe("trainer play entry", () => {
     ]);
   });
 
-  it("keeps the hand going when the consent record cannot be read", async () => {
-    await expect(pegWithUnreadableConsent()).resolves.toStrictEqual({
-      loads: 0,
-      shown: expect.stringMatching(/Count 10/u),
-    });
-  });
+  it.each([
+    { blockStorage: blockPolicyVersionRead, failure: "version cannot be read" },
+    { blockStorage: blockLegacyConsentRemoval, failure: "cannot be cleared" },
+  ])(
+    "keeps the hand going without the tag when the consent record $failure",
+    async ({ blockStorage }) => {
+      await expect(
+        pegWithUnreadableConsent(blockStorage),
+      ).resolves.toStrictEqual({
+        loads: 0,
+        shown: expect.stringMatching(/Count 10/u),
+      });
+    },
+  );
 
   it("checks consent again after the attempt starts", async () => {
     storePlayConsent(true);

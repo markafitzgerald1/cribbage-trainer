@@ -4,6 +4,7 @@ import {
   DECISION_QUALITY_MEASUREMENT,
   DECISION_TIME_MEASUREMENT,
   DISCARD_SORT_ORDER_MEASUREMENT,
+  PLAY_EVENTS_MEASUREMENT,
   TRAINING_MEASUREMENT,
   acceptedMeasurementsKey,
   answeredPolicyVersionKey,
@@ -229,6 +230,7 @@ describe("trackEvent", () => {
     { accepted: DECISION_TIME_MEASUREMENT, granted: false },
     { accepted: ANALYSIS_SORT_MEASUREMENT, granted: false },
     { accepted: DISCARD_SORT_ORDER_MEASUREMENT, granted: false },
+    { accepted: PLAY_EVENTS_MEASUREMENT, granted: false },
   ])(
     "isolates the training grant from $accepted at capture and send",
     ({ accepted, granted }) => {
@@ -373,6 +375,14 @@ describe("trackEvent", () => {
           DECISION_QUALITY_MEASUREMENT,
         ),
       state: "base only",
+    },
+    {
+      setConsent: () =>
+        localStorage.setItem(
+          acceptedMeasurementsKey,
+          [DECISION_QUALITY_MEASUREMENT, TRAINING_MEASUREMENT].join(","),
+        ),
+      state: "training only",
     },
     { setConsent: () => storeAnalyticsChoice(false), state: "withdrawn" },
   ])(
