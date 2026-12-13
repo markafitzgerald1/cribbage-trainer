@@ -175,8 +175,11 @@ export const isQualityGranted = (choice: AnalyticsChoice) =>
 export const readPlayEventsConsent = () =>
   isCurrentlyGranted(PLAY_EVENTS_MEASUREMENT);
 
+export const hasStoredTrainingConsent = (): boolean =>
+  isCurrentlyGranted(TRAINING_MEASUREMENT);
+
 export const hasCurrentTrainingConsent = (choice: AnalyticsChoice): boolean =>
-  choice.trainingConsented && isCurrentlyGranted(TRAINING_MEASUREMENT);
+  choice.trainingConsented && hasStoredTrainingConsent();
 
 export const storeAnalyticsChoice = (consented: boolean): AnalyticsChoice => {
   // Only a grant is skipped: a withdrawal that cannot be saved has to throw rather than look saved.

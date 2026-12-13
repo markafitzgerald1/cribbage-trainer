@@ -307,16 +307,16 @@ once you are already editing layout or interaction code.
   the queue when the drill starts) goes stale against `localStorage`
   another tab can mutate. `recordPracticeAttempt` merges against the
   stored record as it stands at write time, so the streak it persists is
-  not one more than the snapshot's. Derive anything shown after such a
-  write by re-reading storage for that record, never from the snapshot —
-  otherwise a concurrent miss elsewhere lets this tab show two successes
-  and declare mastery over a stored streak of one. But do not then assume
-  the re-read `find` succeeds: `recordPracticeAttempt` deliberately
-  refuses to write when a newer-build tally is in storage (the version
-  guard), and `readTallyForDisplay()` returns the empty fallback there, so
-  the record is genuinely absent. Fall back to the local estimate rather
-  than asserting the record non-null — the whole tally is read-only in
-  that tab until reload anyway.
+  not one more than the snapshot's. Take anything shown or reported after
+  such a write from the record the writer hands back, never from the
+  snapshot and never from a second read, which can already hold another
+  tab's later attempt. Otherwise a concurrent miss elsewhere lets this tab
+  show two successes over a stored streak of one. The writer hands back
+  nothing when a newer-build tally is in storage (the version guard), so
+  fall back to the local estimate rather than asserting the record
+  non-null; the whole tally is read-only in that tab until reload anyway.
+  It also says whether the write was durable: show the verdict either way,
+  but report a retry only when it was saved.
 - Dark themes must satisfy WCAG 2.1 SC 1.4.11 (non-text contrast) across all
   interactive boundaries: button borders, role chips, and filter options must
   be told apart from the adjacent surface by **some** color at 3:1 or better

@@ -14,12 +14,13 @@ import {
 import type { CribRole } from "../game/expectedCribPoints";
 import type { CribRoleFilter } from "./discardQualityTrend";
 import type { DiscardQuality } from "../analysis/discardQuality";
+import type { PracticeAttemptDetail } from "./practiceAttemptLog";
 import { gtag } from "./gtag";
 
 export type AnalysisSource = "deeplink" | "history" | "interactive";
 
 export type HandStartSource =
-  "deal" | "deeplink" | "history" | "initial" | "manual";
+  "deal" | "deeplink" | "drill" | "history" | "initial" | "manual";
 
 interface PlayTryParams {
   readonly tryId: string;
@@ -31,14 +32,24 @@ interface PlaySeatParams extends PlayTryParams {
 
 const loadTargets = ["tables", "uncertainty", "opening_plays"] as const;
 export type LoadTarget = (typeof loadTargets)[number];
+export type DrillSource = "chart" | "queue";
 
-interface TrainingParams {
+interface TrainingParams extends DiscardQuality {
+  readonly attemptsToMastery: number;
+  readonly consecutiveSuccesses: number;
   readonly cribRoleFilter: CribRoleFilter;
   readonly decisions: number;
+  readonly handAttemptIndex: number;
+  readonly initialExpectedPointsLoss: number;
   readonly masteredCount: number;
+  readonly outcome: PracticeAttemptDetail["outcome"];
+  readonly practiceNonce: string;
   readonly queueSize: number;
+  readonly secondsToMastery?: number;
   readonly skippedHands: number;
+  readonly source: DrillSource;
   readonly target: LoadTarget;
+  readonly totalWrongLoss: number;
 }
 type TrainingEventParams = {
   [Entry in (typeof trainingParamKeys)[number] as Entry[0]]: Pick<
@@ -80,6 +91,7 @@ interface TrainerEventParamsByName extends TrainingEventParams {
     readonly handStartSource: HandStartSource;
     readonly isFirstAnalysis: boolean;
     // Explicit, so an export stays interpretable once these parameters change.
+    readonly oppositeRoleExpectedPointsLoss?: number;
     readonly schemaVersion: number;
     readonly sortOrder?: ReturnType<typeof sortUrlValue>;
     readonly source: AnalysisSource;
@@ -152,9 +164,32 @@ type EventParamKeyEntry = {
 }[TrainerEventName];
 
 const trainingParamKeys = [
+  [
+    "drill_attempt_scored",
+    [
+      "consecutiveSuccesses",
+      "expectedPointsLoss",
+      "handAttemptIndex",
+      "isOptimal",
+      "outcome",
+      "practiceNonce",
+    ],
+  ],
+  ["drill_started", ["queueSize", "source"]],
   ["enter_cards_opened", []],
+  [
+    "hand_mastered",
+    [
+      "attemptsToMastery",
+      "initialExpectedPointsLoss",
+      "practiceNonce",
+      "secondsToMastery",
+      "totalWrongLoss",
+    ],
+  ],
   ["load_failed", ["target"]],
   ["mistake_queue_opened", ["masteredCount", "queueSize"]],
+  ["practice_hand_requested", ["source"]],
   ["tally_shown", ["decisions", "skippedHands"]],
   ["trend_opened", ["cribRoleFilter", "decisions"]],
 ] as const;
@@ -187,6 +222,7 @@ const eventParamKeys = [
       "handStartSource",
       "isFirstAnalysis",
       "isOptimal",
+      "oppositeRoleExpectedPointsLoss",
       "schemaVersion",
       "sortOrder",
       "source",
@@ -215,6 +251,11 @@ type GatedParamEntry = {
 const gatedParams = [
   ["discard_scored", "sortOrder", hasCurrentDiscardSortOrderConsent],
   ["discard_scored", "decisionActiveMs", hasCurrentDecisionTimeConsent],
+  [
+    "discard_scored",
+    "oppositeRoleExpectedPointsLoss",
+    hasCurrentTrainingConsent,
+  ],
   ["hand_started", "isInstalled", hasCurrentTrainingConsent],
 ] as const satisfies readonly GatedParamEntry[];
 
@@ -275,7 +316,14 @@ export const trackEvent: TrackEvent = (choice, ...event) => {
         .filter(
           ([key]) => allowedKeys.includes(key) && !withheldKeys.includes(key),
         )
-        .map(([key, value]) => [toGoogleAnalyticsKey(key), value]),
+        .map(([key, value]) => [
+          toGoogleAnalyticsKey(key),
+          (key === "source" || key === "handStartSource") &&
+          value === "drill" &&
+          !hasCurrentTrainingConsent(choice)
+            ? "manual"
+            : value,
+        ]),
     ),
   );
 };

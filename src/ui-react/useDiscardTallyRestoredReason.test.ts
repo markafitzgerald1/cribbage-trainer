@@ -152,7 +152,7 @@ const restoreSameHand = (discarded: boolean, sortOrder: SortOrder) => {
 
 const reviseOverNewerBuild = () => {
   const harness = renderTallyWithMutableCards(handOf(HAND, true));
-  storeRaw(asJson(storedWith({ version: 9 })));
+  storeRaw(asJson(storedWith({ version: 10 })));
   reportScore(harness.result.current);
   return withdrawCard(harness);
 };
