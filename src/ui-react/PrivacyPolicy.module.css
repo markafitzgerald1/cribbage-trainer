@@ -39,11 +39,11 @@
 }
 
 .privacy-policy a {
-  color: #7ff0a0;
+  color: var(--positive-text-color, #7ff0a0);
   overflow-wrap: break-word;
 }
 
 .privacy-policy a:hover,
 .privacy-policy a:focus-visible {
-  color: #a8d5af;
+  color: var(--muted-green-text-color, #a8d5af);
 }

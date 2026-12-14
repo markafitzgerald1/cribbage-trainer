@@ -3,7 +3,7 @@
 .expanded-row {
   --card-black-suit-color: #fff;
   --card-red-suit-color: #f99;
-  --starter-detail-color: #95caac;
+  --starter-detail-color: var(--muted-green-text-color, #95caac);
   --starter-detail-red-suit-color: #e8b4b2;
   --cut-result-generic-color: var(--starter-detail-color);
   --cut-result-generic-opacity: 1;
@@ -18,7 +18,7 @@
 .expanded-row td {
   padding: 4px 1px 2px;
   border-bottom: 1px solid rgb(255 255 255 / 20%);
-  background-color: #0f5132;
+  background-color: var(--expanded-row-background-color, #0f5132);
   color: #fff;
   white-space: normal;
 }
@@ -57,7 +57,7 @@
   min-width: 0;
   padding: 2px 0;
   border-bottom: 1px solid rgb(255 255 255 / 20%);
-  background-color: #0f5132;
+  background-color: var(--expanded-row-background-color, #0f5132);
   font-family: var(--text-font-family);
   font-weight: 600;
   font-size: 0.9em;
@@ -86,7 +86,7 @@
   gap: 8px;
   min-width: 0;
   padding: 1px 0;
-  background-color: #0f5132;
+  background-color: var(--expanded-row-background-color, #0f5132);
   border-radius: 4px;
   font-family: var(--text-font-family);
   font-weight: 400;
@@ -95,7 +95,7 @@
 
 .breakdown-summary-button {
   appearance: none;
-  background-color: #0f5132;
+  background-color: var(--expanded-row-background-color, #0f5132);
   border: 0;
   color: #fff;
   cursor: pointer;

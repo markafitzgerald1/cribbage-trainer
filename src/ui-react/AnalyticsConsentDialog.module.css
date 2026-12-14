@@ -1,8 +1,8 @@
 @import url("./vars.css");
 
 .analytics-consent-dialog {
-  background-color: #10381b;
-  border: 2px solid #43a047;
+  background-color: var(--surface-background-color, #10381b);
+  border: 2px solid var(--panel-border-color, #43a047);
   border-radius: 0.5em;
   box-shadow: 0 4px 16px rgb(0 0 0 / 40%);
   box-sizing: border-box;
@@ -14,8 +14,8 @@
 }
 
 .analytics-consent-dialog-fading {
-  background-color: #10381b;
-  border: 2px solid #43a047;
+  background-color: var(--surface-background-color, #10381b);
+  border: 2px solid var(--panel-border-color, #43a047);
   border-radius: 0.5em;
   box-shadow: 0 4px 16px rgb(0 0 0 / 40%);
   box-sizing: border-box;
@@ -66,7 +66,7 @@
   appearance: none;
   background: none;
   border: 0;
-  color: #b8e5be;
+  color: var(--link-color, #b8e5be);
   cursor: pointer;
   font: inherit;
   padding: 0;
@@ -75,7 +75,7 @@
 
 .privacy-policy-link:hover,
 .privacy-policy-link:focus-visible {
-  color: #def8e2;
+  color: var(--link-hover-color, #def8e2);
 }
 
 /*
@@ -104,8 +104,8 @@
 
 .analytics-consent-dialog > button:not(.privacy-policy-link),
 .analytics-consent-dialog-fading > button:not(.privacy-policy-link) {
-  background-color: #197536;
-  border: 2px solid #72d572;
+  background-color: var(--action-background-color, #197536);
+  border: 2px solid var(--action-border-color, #72d572);
   border-radius: 6px;
   color: #fff;
   cursor: pointer;
@@ -123,8 +123,8 @@
 .analytics-consent-dialog > button:not(.privacy-policy-link):focus-visible,
 .analytics-consent-dialog-fading
   > button:not(.privacy-policy-link):focus-visible {
-  background-color: #218838;
-  border-color: #8cee8c;
+  background-color: var(--action-hover-background-color, #218838);
+  border-color: var(--action-hover-border-color, #8cee8c);
 }
 
 /*
@@ -142,6 +142,6 @@
 
 .analytics-consent-dialog > button:not(.privacy-policy-link):active,
 .analytics-consent-dialog-fading > button:not(.privacy-policy-link):active {
-  background-color: #0f5527;
-  border-color: #8cee8c;
+  background-color: var(--action-active-background-color, #0f5527);
+  border-color: var(--action-hover-border-color, #8cee8c);
 }
