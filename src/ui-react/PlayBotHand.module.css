@@ -99,7 +99,7 @@
 
 .item {
   align-items: center;
-  background: var(--counting-item-background-color);
+  background: var(--play-item-background-color);
   border: 1px solid var(--subtle-border-color);
   border-radius: 6px;
   display: inline-flex;

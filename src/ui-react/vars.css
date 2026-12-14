@@ -29,7 +29,7 @@
   --felt-background-color: #1f6536;
   --surface-background-color: #10381b;
   --surface-elevated-background-color: #143b18;
-  --counting-item-background-color: #14361b;
+  --play-item-background-color: #14361b;
   --surface-tint-background-color: #164322;
   --surface-tint-text-color: #eafaf1;
   --expanded-row-background-color: #0f5132;
@@ -90,7 +90,7 @@
     --felt-background-color: #102c19;
     --surface-background-color: #08180d;
     --surface-elevated-background-color: #0a180d;
-    --counting-item-background-color: var(--surface-elevated-background-color);
+    --play-item-background-color: var(--surface-elevated-background-color);
     --surface-tint-background-color: #0b1d10;
     --surface-tint-text-color: #e4ede5;
     --expanded-row-background-color: #082316;
