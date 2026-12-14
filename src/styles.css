@@ -9,6 +9,13 @@ body {
   overflow-x: hidden;
 }
 
+/* The viewport covers the whole screen, so keep content clear of system bars. */
+body {
+  box-sizing: border-box;
+  padding: env(safe-area-inset-top) env(safe-area-inset-right)
+    env(safe-area-inset-bottom) env(safe-area-inset-left);
+}
+
 #trainer {
   min-height: 100%;
   width: 100%;
