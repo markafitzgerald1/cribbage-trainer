@@ -216,7 +216,7 @@ const TEXT_ZOOMS = [
   DOUBLE_TEXT,
 ];
 
-// Lists each word and number that landed on two lines, at any of the zooms.
+// Lists split word and number pairs and any sideways overflow, at every zoom.
 const findSplitPairs = (panel: HTMLElement, zooms: readonly number[]) => {
   const range = document.createRange();
   const glyphsOf = (row: Element) => {
@@ -250,7 +250,11 @@ const findSplitPairs = (panel: HTMLElement, zooms: readonly number[]) => {
     });
   const splits = zooms.flatMap((zoom) => {
     panel.style.fontSize = `${zoom}em`;
-    return splitAt(zoom);
+    const overflows = panel.scrollWidth > panel.clientWidth;
+    return [
+      ...splitAt(zoom),
+      ...(overflows ? [`sideways overflow at text zoom ${zoom}`] : []),
+    ];
   });
   panel.style.fontSize = "";
   return splits;
