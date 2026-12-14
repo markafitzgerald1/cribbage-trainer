@@ -422,6 +422,7 @@ test("longest eight-card play with go calls fits 412x800 portrait without scroll
   await expect(
     page.getByText("Bot last card for 1", { exact: true }),
   ).toBeVisible();
+  await expectSortBesideSeat(page);
   await expectPlayTableOrder(page);
   await expectBadgesClearOfIndexes(page);
 

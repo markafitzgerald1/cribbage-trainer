@@ -5,6 +5,15 @@ import { DEALER, PONE } from "../game/pegging";
 import { seatName, seatValue } from "./playBotHandHistory";
 import type { BotHandResult } from "../game/botHand";
 import { PossibleHandCard } from "./PossibleHandCard";
+import type { SortOrder } from "../ui/SortOrder";
+import { sortCards } from "../ui/sortCards";
+
+// Ties keep the order the cards were dealt in, as on the trainer.
+export const inOrder = (cards: readonly Card[], sortOrder: SortOrder) =>
+  sortCards(
+    cards.map((card, dealOrder) => ({ card, dealOrder, rank: card.rank })),
+    sortOrder,
+  ).map(({ card }) => card);
 
 export const renderMiniCards = (cards: readonly Card[]) =>
   cards.map((card, index) => (
@@ -20,7 +29,7 @@ export const renderMiniCards = (cards: readonly Card[]) =>
     </span>
   ));
 
-export function renderCounting(hand: BotHandResult) {
+export function renderCounting(hand: BotHandResult, sortOrder: SortOrder) {
   return (
     <section
       aria-label="Hand complete"
@@ -47,13 +56,14 @@ export function renderCounting(hand: BotHandResult) {
           >
             {seatName(seat, hand.playerSeat)} (
             {seat === PONE ? "pone" : "dealer"}):{" "}
-            {renderMiniCards(seatValue(hand.keeps, seat))} for{" "}
-            {seatValue(hand.handScores, seat).total}. Pegging{" "}
+            {renderMiniCards(inOrder(seatValue(hand.keeps, seat), sortOrder))}{" "}
+            for {seatValue(hand.handScores, seat).total}. Pegging{" "}
             {seatValue(hand.pegging.points, seat)}.
           </li>
         ))}
         <li className={classes.item}>
-          Dealer crib: {renderMiniCards(hand.crib)} for {hand.cribScore.total}.
+          Dealer crib: {renderMiniCards(inOrder(hand.crib, sortOrder))} for{" "}
+          {hand.cribScore.total}.
         </li>
         <li className={classes.item}>Dealer heels: {hand.heels}.</li>
       </ul>
