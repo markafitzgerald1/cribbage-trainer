@@ -318,6 +318,11 @@
   outline-offset: var(--focus-ring-offset);
 }
 
+/* A wrapped summary fills its touch target, so the room is on the content. */
+.breakdown summary + * {
+  padding-block-start: 6px;
+}
+
 .pair {
   white-space: nowrap;
 }
@@ -325,7 +330,7 @@
 .parts {
   display: flex;
   flex-direction: column;
-  gap: 0.65em;
+  gap: max(0.65em, 10px);
   list-style: none;
   margin: 0;
   padding: 0.2em 0 0.3em;
@@ -340,9 +345,10 @@
   margin-inline: 4px;
 }
 
+/* Padding, as .panel p zeroes margins. The starter outline reaches upward. */
 .starter-key {
   font-size: 0.85em;
-  margin: 0.3em 0;
+  padding-block-end: 8px;
 }
 
 /* A border, so the sample takes its own room inside the text line. */
@@ -353,7 +359,7 @@
   box-sizing: border-box;
   display: inline-block;
   inline-size: 0.75em;
-  vertical-align: text-bottom;
+  vertical-align: -0.14em;
 }
 
 .item {

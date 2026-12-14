@@ -33,6 +33,29 @@ const openRow = (name: RegExp) => {
   return summary.closest<HTMLDetailsElement>("details")!;
 };
 
+const botScoreLines = (
+  dealt: string,
+  cutCard: string,
+  sortOrder: SortOrder,
+) => {
+  const keep = cards(dealt);
+  const cut = parseCard(cutCard);
+  render(
+    renderCounting(
+      {
+        ...hand,
+        handScores: [handPoints([...keep, cut]), hand.handScores[1]],
+        keeps: [keep, keeps[1]],
+        starter: cut,
+      },
+      sortOrder,
+    ),
+  );
+  return within(openRow(/^Bot \(pone\)/u))
+    .getAllByRole("listitem")
+    .map((item) => item.textContent);
+};
+
 const shownPoints = (row: HTMLElement) =>
   within(row)
     .getAllByRole("listitem")
@@ -143,4 +166,51 @@ describe("play a hand score breakdown", () => {
       )![0],
     ]).toStrictEqual(expected);
   });
+
+  it.each([
+    {
+      expected: ["2♣ 2♠", "2♣ 2♦", "2♠ 2♦", "5♥ 5♦ starter"],
+      order: SortOrder.DealOrder,
+    },
+    {
+      expected: ["2♣ 2♠", "2♣ 2♦", "2♠ 2♦", "5♥ 5♦ starter"],
+      order: SortOrder.Ascending,
+    },
+    {
+      expected: ["5♥ 5♦ starter", "2♣ 2♠", "2♣ 2♦", "2♠ 2♦"],
+      order: SortOrder.Descending,
+    },
+  ])("keeps pairs of one rank together in order $order", (scenario) => {
+    expect(botScoreLines("2C,5H,2S,2D", "5D", scenario.order)).toStrictEqual(
+      scenario.expected.map((pair) => `Pair for 2: ${pair}`),
+    );
+  });
+
+  it.each([
+    {
+      fifteens: ["10♦ 5♣", "10♠ 5♣", "Q♦ 5♣"],
+      order: SortOrder.DealOrder,
+      pair: "10♦ 10♠",
+    },
+    {
+      fifteens: ["5♣ 10♦", "5♣ 10♠", "5♣ Q♦"],
+      order: SortOrder.Ascending,
+      pair: "10♦ 10♠",
+    },
+    {
+      fifteens: ["Q♦ 5♣", "10♦ 5♣", "10♠ 5♣"],
+      order: SortOrder.Descending,
+      pair: "10♦ 10♠",
+    },
+  ])(
+    "keeps fifteens of the same ranks together in order $order",
+    (scenario) => {
+      expect(
+        botScoreLines("10D,QD,10S,5C", "4S", scenario.order),
+      ).toStrictEqual([
+        ...scenario.fifteens.map((fifteen) => `Fifteen for 2: ${fifteen}`),
+        `Pair for 2: ${scenario.pair}`,
+      ]);
+    },
+  );
 });

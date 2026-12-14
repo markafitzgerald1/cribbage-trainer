@@ -71,6 +71,24 @@ const renderStarterKey = (parts: readonly ScorePart[], starter: Card) =>
     </p>
   ) : null;
 
+// Scores made from the same ranks read best side by side.
+const groupByRanks = (
+  parts: readonly ScorePart[],
+  shown: readonly Card[],
+): ScorePart[] => {
+  const block = ({ type }: ScorePart) =>
+    parts.findIndex((other) => other.type === type);
+  const place = ({ cards }: ScorePart) =>
+    cards
+      .map(({ rank }) => String(shown.findIndex((card) => card.rank === rank)))
+      .sort()
+      .join("");
+  return [...parts].sort(
+    (first, second) =>
+      block(first) - block(second) || place(first).localeCompare(place(second)),
+  );
+};
+
 // The last of the five cards is the cut, which decides flushes and nobs.
 const renderParts = (
   counted: readonly Card[],
@@ -85,7 +103,7 @@ const renderParts = (
     <>
       {renderStarterKey(parts, starter)}
       <ul className={classes.parts}>
-        {parts.map((part) => (
+        {groupByRanks(parts, shown).map((part) => (
           <li key={`${part.type} ${part.cards.map(serializeCard).join(" ")}`}>
             {partName(part)}:
             {shown
