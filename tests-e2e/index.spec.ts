@@ -43,7 +43,7 @@ test("standard mobile viewport is specified", async ({ page }) => {
   await page.goto("/");
   await expect(page.locator('meta[name="viewport"]')).toHaveAttribute(
     "content",
-    "width=device-width, initial-scale=1, viewport-fit=cover",
+    "width=device-width, initial-scale=1",
   );
 });
 

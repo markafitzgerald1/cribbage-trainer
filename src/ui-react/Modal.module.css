@@ -3,9 +3,6 @@
 .overlay {
   position: fixed;
   inset: 0;
-  box-sizing: border-box;
-  padding: env(safe-area-inset-top) env(safe-area-inset-right)
-    env(safe-area-inset-bottom) env(safe-area-inset-left);
   background: color-mix(in srgb, black 50%, transparent);
   display: flex;
   justify-content: center;
