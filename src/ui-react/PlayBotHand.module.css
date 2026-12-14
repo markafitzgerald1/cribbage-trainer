@@ -325,21 +325,17 @@
 .parts {
   display: flex;
   flex-direction: column;
-  gap: 0.2em;
+  gap: 0.65em;
   list-style: none;
   margin: 0;
   padding: 0.2em 0 0.3em;
 }
 
 /* Dashed, so it cannot be read as the solid focus ring or a selection. */
-.starter,
-.swatch {
+.starter {
   border-radius: 4px;
   outline: 2px dashed var(--starter-outline-color, #ffd54f);
   outline-offset: 2px;
-}
-
-.starter {
   display: inline-block;
   margin-inline: 4px;
 }
@@ -349,12 +345,15 @@
   margin: 0.3em 0;
 }
 
+/* A border, so the sample takes its own room inside the text line. */
 .swatch {
   block-size: 1em;
+  border: 2px dashed var(--starter-outline-color, #ffd54f);
+  border-radius: 4px;
+  box-sizing: border-box;
   display: inline-block;
-  inline-size: 0.7em;
-  margin-inline: 0.2em;
-  vertical-align: middle;
+  inline-size: 0.75em;
+  vertical-align: text-bottom;
 }
 
 .item {

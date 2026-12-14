@@ -280,11 +280,51 @@ const findLayoutFaults = (
   return faults;
 };
 
+// Each outline reaches this far past its card on every side.
+const OUTLINE_REACH = 4;
+const OUTLINES_APART = OUTLINE_REACH + OUTLINE_REACH;
+const KEY_ZOOMS = [NORMAL_TEXT, SLIGHTLY_LARGER_TEXT];
+
+// Lists a tall sample, a wrapped key and rows close enough for outlines to meet.
+const findKeyFaults = (
+  panel: HTMLElement,
+  { apart, zooms }: { apart: number; zooms: readonly number[] },
+) => {
+  const row = panel.querySelector("details") as HTMLDetailsElement;
+  row.open = true;
+  const faults = zooms.flatMap((zoom) => {
+    panel.style.fontSize = `${zoom}em`;
+    const key = row.querySelector("p") as HTMLElement;
+    const sample = (key.firstElementChild as Element).getBoundingClientRect();
+    const range = document.createRange();
+    range.selectNodeContents(key.lastChild as ChildNode);
+    const words = range.getBoundingClientRect();
+    const rows = [...row.querySelectorAll("li")].map((item) =>
+      item.getBoundingClientRect(),
+    );
+    const tight = rows
+      .slice(1)
+      .some(
+        (box, index) => box.top - (rows.at(index) as DOMRect).bottom < apart,
+      );
+    return [
+      ...(sample.bottom > words.bottom ? ["low sample"] : []),
+      ...(words.height > sample.height + sample.height ? ["wrapped key"] : []),
+      ...(tight ? ["outlines meet"] : []),
+    ].map((fault) => `${fault} at text zoom ${zoom}`);
+  });
+  panel.style.fontSize = "";
+  row.open = false;
+  return faults;
+};
+
 export const expectHandCompleteLayout = async (page: Page) => {
   await expectSortBesideSeat(page);
   const panel = page.getByRole("region", { name: "Hand complete" });
   const limits = { space: MIN_ROW_SPACE, zooms: TEXT_ZOOMS };
   expect(await panel.evaluate(findLayoutFaults, limits)).toStrictEqual([]);
+  const key = { apart: OUTLINES_APART, zooms: KEY_ZOOMS };
+  expect(await panel.evaluate(findKeyFaults, key)).toStrictEqual([]);
   await expectScoreRowOpens(page);
 };
 

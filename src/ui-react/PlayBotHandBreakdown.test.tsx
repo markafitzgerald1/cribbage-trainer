@@ -95,9 +95,9 @@ describe("play a hand score breakdown", () => {
 
     const row = openRow(/^Dealer crib/u);
 
-    expect(
-      within(row).queryByText(/Dashed outline: the starter/u) !== null,
-    ).toBe(scenario.keyed);
+    expect(within(row).queryByText(/Outlined: the starter/u) !== null).toBe(
+      scenario.keyed,
+    );
   });
 
   it("says so when the cards score nothing", () => {

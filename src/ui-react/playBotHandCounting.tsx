@@ -67,7 +67,7 @@ const renderStarterKey = (parts: readonly ScorePart[], starter: Card) =>
         aria-hidden="true"
         className={classes.swatch}
       />{" "}
-      Dashed outline: the starter, shared by both hands and the crib.
+      Outlined: the starter, for hands and crib.
     </p>
   ) : null;
 
