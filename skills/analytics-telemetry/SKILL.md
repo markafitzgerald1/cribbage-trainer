@@ -594,14 +594,14 @@ be inferred from repository changes.
 - The e2e build gets a test measurement ID from `playwright.config.ts`'s
   `webServer.env`, and `tests-e2e/blockGoogleAnalytics.ts` aborts every
   request to the Google hosts. Both halves are load-bearing. Without an ID
-  `loadGoogleAnalytics` returns at its `!measurementId` check before reaching
-  the consent check, so a "nothing was sent" assertion passes even when
-  consent gating is completely broken; without the blocking, any test that
-  stores consent would send CI traffic to Google. `analyticsConsent.spec.ts`
-  therefore also asserts the tag _does_ load after Accept, which is what
-  makes its silence assertions meaningful. Negative-check any change here by
-  deleting the `consented !== true` condition and confirming the unanswered
-  and declined tests fail.
+  `loadGoogleAnalytics` never loads the tag, so a "nothing was sent"
+  assertion passes even when consent gating is completely broken; without the
+  blocking, any test that stores consent would send CI traffic to Google.
+  `analyticsConsent.spec.ts` therefore also asserts the tag _does_ load after
+  Accept, which is what makes its silence assertions meaningful. Negative-check
+  any change here by deleting both consent conditions in the loader, the
+  caller's and the stored one, and confirming the unanswered and declined tests
+  fail.
 - Analytics Settings must remain available after the first choice. Withdrawal
   stores `false`, removes visible `_ga*` cookies, and reloads the page so the
   previously loaded Google runtime is gone. Verifying events end to end needs a
@@ -616,10 +616,12 @@ be inferred from repository changes.
   cookieless pings, and Google documents `ga-disable-<ID>` only for a flag
   set before any `gtag` call. The listener lives with the loader, so it covers
   every screen and exists only where the tag does. The loader reads stored
-  consent too: a withdrawal between the first render and the load effect has
-  already delivered its event, and no later one would remove the tag. Test a
-  change with two tabs in real engines: jsdom shares one store, so it cannot
-  show how the event travels between them.
+  consent too: a withdrawal between the first render and the load effect may
+  already have delivered its event, and no later one would remove the tag.
+  Both stored-consent reads mask an older check of the document's own choice,
+  so a test of that check has to store consent first. Test a change with two
+  tabs in real engines: jsdom shares one store, so it cannot show how the
+  event travels between them.
 - A browser blocking site data throws from `window.localStorage` itself, and
   the first render reads consent. Storage that cannot be read counts as
   analytics declined, with nothing to ask. Only a grant is skipped there: a

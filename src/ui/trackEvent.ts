@@ -294,7 +294,7 @@ const allowedParamKeys = (eventName: TrainerEventName): readonly string[] =>
 export const toGoogleAnalyticsKey = (key: string) =>
   key.replace(/[A-Z]/gu, (upper) => `_${upper.toLowerCase()}`);
 
-// A caller can hold a stale choice, so consent and each separate grant are read again here.
+// A caller can hold a stale choice, so stored consent is read again here, as is the grant for play events.
 export const trackEvent: TrackEvent = (choice, ...event) => {
   if (choice.consented !== true || !hasStoredAnalyticsConsent()) {
     return;

@@ -62,7 +62,7 @@ export function loadGoogleAnalytics(
 ) {
   // Our own injected tag is the only sound record of having initialized.
   // A data layer can belong to an extension or another tag, and treating that as initialized would silently leave accepted consent with no analytics.
-  // The caller's choice can predate a withdrawal in another tab, whose storage event has then already passed.
+  // The caller's choice can predate a withdrawal in another tab, whose storage event may already have passed.
   if (
     consented !== true ||
     !hasStoredAnalyticsConsent() ||

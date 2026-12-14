@@ -56,6 +56,8 @@ describe("trackEvent", () => {
   it.each([null, false])(
     "pushes nothing to the data layer when consent is %s",
     (consented) => {
+      // Stored consent leaves the caller's own choice as the only thing blocking.
+      storeAnalyticsChoice(true);
       const dataLayer = setupDataLayer();
 
       trackEvent({ ...consentingChoice, consented }, "card_selected", {
