@@ -20,6 +20,7 @@
     "!src/ui-react/handToSortedString.test.common.ts",
     "!src/ui-react/openingPlays.test.common.ts",
     "!src/ui-react/OpeningPlays.test.common.tsx",
+    "!src/ui-react/PlayBotHand.test.common.tsx",
     "!src/ui-react/discardTally.test.common.ts",
     "!src/ui-react/discardTallyNoise.test.common.ts",
     "!src/ui-react/ScoredPossibleKeepDiscards.test.common.tsx",

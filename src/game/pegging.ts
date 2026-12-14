@@ -11,6 +11,9 @@ export type PeggingEvent = Rank | typeof GO | typeof RESET;
 export const THIRTY_ONE = 31;
 const FIFTEEN = 15;
 const COUNT_SCORE = 2;
+const PAIR_SCORE = 2;
+const TRIPS_SCORE = 6;
+const QUADS_SCORE = 12;
 const LAST_CARD_SCORE = 1;
 const GO_SCORE = 1;
 const MINIMUM_RUN = 3;
@@ -19,6 +22,18 @@ const NIBBLE = 16;
 const NOT_FOUND = -1;
 const GO_TOKEN = 14;
 const RESET_TOKEN = 15;
+
+export interface PeggingScore {
+  readonly points: number;
+  readonly reasons: readonly string[];
+  readonly seat: Seat;
+}
+
+export interface PeggingStep {
+  readonly kind: "go" | "play" | "reset";
+  readonly score: PeggingScore | null;
+  readonly seat: Seat | null;
+}
 
 export interface PeggingState {
   readonly hands: readonly [readonly Rank[], readonly Rank[]];
@@ -29,6 +44,7 @@ export interface PeggingState {
   readonly sinceReset: readonly Rank[];
   readonly history: readonly PeggingEvent[];
   readonly points: readonly [number, number];
+  readonly steps: readonly PeggingStep[];
   readonly finished: boolean;
 }
 
@@ -53,6 +69,7 @@ export const startPegging = (
   passed: [false, false],
   points: [0, 0],
   sinceReset: [],
+  steps: [],
 });
 
 const handOf = (state: PeggingState, seat: Seat): readonly Rank[] =>
@@ -100,6 +117,28 @@ const addPoints = (
 ): readonly [number, number] =>
   withSeat(points, seat, (seat === PONE ? points[0] : points[1]) + score);
 
+const PAIR_REASONS = new Map<number, string>([
+  [PAIR_SCORE, "pair"],
+  [TRIPS_SCORE, "three of a kind"],
+  [QUADS_SCORE, "four of a kind"],
+]);
+
+const scorePlay = (
+  sinceReset: readonly Rank[],
+  rank: Rank,
+  count: number,
+): [string, number][] => {
+  const pair = pairScore(sinceReset, rank);
+  const run = runLength(sinceReset, rank);
+  const raw: [string, number][] = [
+    ["fifteen", count === FIFTEEN ? COUNT_SCORE : 0],
+    ["thirty-one", count === THIRTY_ONE ? COUNT_SCORE : 0],
+    [PAIR_REASONS.get(pair) ?? "", pair],
+    [`run of ${run}`, run],
+  ];
+  return raw.filter(([, points]) => points > 0);
+};
+
 const reset = (state: PeggingState, toAct: Seat): PeggingState => ({
   ...state,
   count: 0,
@@ -108,6 +147,7 @@ const reset = (state: PeggingState, toAct: Seat): PeggingState => ({
   next: toAct,
   passed: [false, false],
   sinceReset: [],
+  steps: [...state.steps, { kind: "reset", score: null, seat: null }],
 });
 
 export const sayGo = (state: PeggingState): PeggingState => {
@@ -116,17 +156,24 @@ export const sayGo = (state: PeggingState): PeggingState => {
   }
   const player = state.next;
   const other = otherSeat(player);
-  const said: PeggingState = { ...state, history: [...state.history, GO] };
   const otherPassed = other === PONE ? state.passed[0] : state.passed[1];
+  const score: PeggingScore | null =
+    otherPassed && state.lastPlayer !== null
+      ? { points: GO_SCORE, reasons: ["go"], seat: state.lastPlayer }
+      : null;
+  const said: PeggingState = {
+    ...state,
+    history: [...state.history, GO],
+    steps: [...state.steps, { kind: "go", score, seat: player }],
+  };
   if (otherPassed) {
     if (state.lastPlayer === null) {
       throw new Error("A go pair needs a card played since the reset");
     }
-    const scored: PeggingState = {
-      ...said,
-      points: addPoints(state.points, state.lastPlayer, GO_SCORE),
-    };
-    return reset(scored, otherSeat(state.lastPlayer));
+    return reset(
+      { ...said, points: addPoints(state.points, state.lastPlayer, GO_SCORE) },
+      otherSeat(state.lastPlayer),
+    );
   }
   return { ...said, next: other, passed: withSeat(state.passed, player, true) };
 };
@@ -142,17 +189,18 @@ export const playRank = (state: PeggingState, rank: Rank): PeggingState => {
   }
   const player = state.next;
   const count = state.count + countValue(rank);
-  const countScore =
-    count === FIFTEEN || count === THIRTY_ONE ? COUNT_SCORE : 0;
   const hand = removeOne(handOf(state, player), rank);
   const hands = withSeat(state.hands, player, hand);
   const finished = hands[0].length === 0 && hands[1].length === 0;
-  const lastCard = finished && count !== THIRTY_ONE ? LAST_CARD_SCORE : 0;
-  const score =
-    runLength(state.sinceReset, rank) +
-    pairScore(state.sinceReset, rank) +
-    countScore +
-    lastCard;
+  const entries = scorePlay(state.sinceReset, rank, count);
+  if (finished && count !== THIRTY_ONE) {
+    entries.push(["last card", LAST_CARD_SCORE]);
+  }
+  const points = entries.reduce((total, [, amount]) => total + amount, 0);
+  const score: PeggingScore | null =
+    points > 0
+      ? { points, reasons: entries.map(([reason]) => reason), seat: player }
+      : null;
   const played: PeggingState = {
     ...state,
     count,
@@ -162,8 +210,9 @@ export const playRank = (state: PeggingState, rank: Rank): PeggingState => {
     lastPlayer: player,
     // The solver leaves the turn with the last player once the hand ends.
     next: finished ? player : otherSeat(player),
-    points: addPoints(state.points, player, score),
+    points: addPoints(state.points, player, points),
     sinceReset: [...state.sinceReset, rank],
+    steps: [...state.steps, { kind: "play", score, seat: player }],
   };
   return count === THIRTY_ONE && !finished
     ? reset(played, otherSeat(player))

@@ -1,0 +1,246 @@
+import { DEALER, type Seat } from "../src/game/pegging";
+import { DECK, Rank, parseHand, serializeCard } from "../src/game/Card";
+import { type Page, expect } from "@playwright/test";
+import { requireBoundingBox } from "./layoutMeasurements";
+
+const HEADER_BYTES = 8;
+const HISTORY_BYTES = 8;
+const RANK_SLOTS = 4;
+const ROW_META_BYTES = 2;
+const COUNT_BYTES = 2;
+const POLICY_TOTAL = 1000;
+const WORD = 4_294_967_296;
+const BYTE = 256;
+const ROLE_DRAW_DEALER = 0.1;
+const ROLE_DRAW_PONE = 0.6;
+const DRAW_CENTER = 0.5;
+const MAX_GO_WIDTH = 48;
+const MAX_GO_HEIGHT = 24;
+const MAX_RESET_WIDTH = 14;
+const UNSET_X = -1;
+const HALF = 2;
+const MAGIC_HEADER = Array.from("CPS1", (letter) => letter.charCodeAt(0));
+
+export interface ShardRowSpec {
+  readonly history: number;
+  readonly pick: Rank;
+  readonly ranks: readonly Rank[];
+}
+
+function writeShardHistories(
+  view: DataView,
+  sorted: readonly ShardRowSpec[],
+): number {
+  let previous = 0;
+  let offset = HEADER_BYTES;
+  for (const row of sorted) {
+    const delta = row.history - previous;
+    view.setUint32(offset, delta % WORD, true);
+    view.setUint32(offset + RANK_SLOTS, Math.floor(delta / WORD), true);
+    previous = row.history;
+    offset += HISTORY_BYTES;
+  }
+  return offset;
+}
+
+function writeShardRanksAndCounts(
+  view: DataView,
+  sorted: readonly ShardRowSpec[],
+  startOffset: number,
+) {
+  let offset = startOffset;
+  for (const row of sorted) {
+    for (let slot = 0; slot < row.ranks.length; slot += 1) {
+      view.setUint8(offset + slot, row.ranks.at(slot) as number);
+    }
+    offset += RANK_SLOTS;
+  }
+  for (const row of sorted) {
+    view.setUint8(offset, row.ranks.length);
+    offset += 1;
+  }
+  for (let index = 0; index < sorted.length; index += 1) {
+    view.setUint8(offset, 1);
+    offset += 1;
+  }
+  for (const row of sorted) {
+    for (const rank of row.ranks) {
+      const count = rank === row.pick ? POLICY_TOTAL : 0;
+      view.setUint8(offset, count % BYTE);
+      view.setUint8(offset + 1, Math.floor(count / BYTE));
+      offset += COUNT_BYTES;
+    }
+  }
+}
+
+export function encodeShard(rows: readonly ShardRowSpec[]): Buffer {
+  const sorted = [...rows].sort((left, right) => left.history - right.history);
+  const rankCount = sorted.reduce((sum, row) => sum + row.ranks.length, 0);
+  const totalBytes =
+    HEADER_BYTES +
+    sorted.length * (HISTORY_BYTES + RANK_SLOTS + ROW_META_BYTES) +
+    rankCount * COUNT_BYTES;
+  const bytes = new Uint8Array(totalBytes);
+  for (let index = 0; index < MAGIC_HEADER.length; index += 1) {
+    bytes.set([MAGIC_HEADER.at(index) as number], index);
+  }
+  const view = new DataView(bytes.buffer);
+  view.setUint32(RANK_SLOTS, sorted.length, true);
+  const rowsStart = writeShardHistories(view, sorted);
+  writeShardRanksAndCounts(view, sorted, rowsStart);
+  return Buffer.from(bytes);
+}
+
+export function dealDrawsFor({
+  botSpec,
+  playerSeat,
+  playerSpec,
+  starterSpec,
+}: {
+  readonly botSpec: string;
+  readonly playerSeat: Seat;
+  readonly playerSpec: string;
+  readonly starterSpec: string;
+}): number[] {
+  const draws = [playerSeat === DEALER ? ROLE_DRAW_DEALER : ROLE_DRAW_PONE];
+  const deck = [...DECK];
+  const take = (targetKey: string) => {
+    const index = deck.findIndex((card) => serializeCard(card) === targetKey);
+    draws.push((index + DRAW_CENTER) / deck.length);
+    deck.splice(index, 1);
+  };
+  for (const card of [...parseHand(playerSpec), ...parseHand(botSpec)]) {
+    take(serializeCard(card));
+  }
+  const starterIndex = deck.findIndex(
+    (card) => serializeCard(card) === starterSpec,
+  );
+  draws.push((starterIndex + DRAW_CENTER) / deck.length);
+  return draws;
+}
+
+export const installSeededDraws = (page: Page, draws: readonly number[]) =>
+  page.evaluate((values) => {
+    let cursor = 0;
+    Math.random = () => {
+      const value = values.at(cursor) ?? 0;
+      cursor += 1;
+      return value;
+    };
+  }, draws);
+
+export const discardTwo = async (
+  page: Page,
+  names: readonly [string, string],
+) => {
+  await page.getByRole("button", { name: `Discard ${names[0]}` }).click();
+  await page.getByRole("button", { name: `Discard ${names[1]}` }).click();
+  await page.getByRole("button", { name: "Discard and cut" }).click();
+};
+
+export const playCards = (page: Page, cardNames: readonly string[]) =>
+  cardNames.reduce(
+    (chain, cardName) =>
+      chain.then(() =>
+        page.getByRole("button", { name: `Play ${cardName}` }).click(),
+      ),
+    Promise.resolve(),
+  );
+
+export const measureNoScroll = (page: Page) =>
+  page.evaluate((missing) => {
+    const region = document.querySelector('section[aria-label="Play a hand"]');
+    const timeline = document.querySelector('[aria-label="Pegging history"]');
+    const doc = document.documentElement;
+    return {
+      docOverflowY: doc.scrollHeight - doc.clientHeight,
+      regionOverflowX: region
+        ? region.scrollWidth - region.clientWidth
+        : missing,
+      regionOverflowY: region
+        ? region.scrollHeight - region.clientHeight
+        : missing,
+      timelineOverflowX: timeline
+        ? timeline.scrollWidth - timeline.clientWidth
+        : missing,
+    };
+  }, UNSET_X);
+
+export const expectNoScrollAtPortrait = async (page: Page) => {
+  const measured = await measureNoScroll(page);
+  expect(measured).toStrictEqual({
+    docOverflowY: 0,
+    regionOverflowX: 0,
+    regionOverflowY: 0,
+    timelineOverflowX: 0,
+  });
+};
+
+const verticalCenter = (box: { readonly height: number; readonly y: number }) =>
+  box.y + box.height / HALF;
+
+interface Box {
+  readonly height: number;
+  readonly width: number;
+  readonly x: number;
+  readonly y: number;
+}
+
+interface MeasuredItem {
+  readonly badgeBox: Box | null;
+  readonly box: Box;
+  readonly text: string;
+}
+
+const expectItemsInOrder = (
+  measured: readonly MeasuredItem[],
+  youTop: number,
+) => {
+  let previousCardX = UNSET_X;
+  const cardRight = { Bot: UNSET_X, You: UNSET_X };
+  for (const { badgeBox, box, text } of measured) {
+    if (text.includes("played ")) {
+      expect(box.x).toBeGreaterThan(previousCardX);
+      previousCardX = box.x;
+      cardRight[text.startsWith("Bot") ? "Bot" : "You"] = box.x + box.width;
+      expect(verticalCenter(box) < youTop).toBe(text.startsWith("Bot played "));
+    } else if (badgeBox === null) {
+      expect(box.width).toBeLessThan(MAX_RESET_WIDTH);
+    } else {
+      expect(badgeBox.x).toBeGreaterThanOrEqual(
+        cardRight[text.startsWith("Bot") ? "Bot" : "You"],
+      );
+      expect(badgeBox.width).toBeLessThan(MAX_GO_WIDTH);
+      expect(badgeBox.height).toBeLessThan(MAX_GO_HEIGHT);
+      expect(verticalCenter(badgeBox) < youTop).toBe(
+        text.startsWith("Bot said "),
+      );
+    }
+  }
+};
+
+export const expectPlayTableOrder = async (page: Page) => {
+  const history = page.getByRole("list", { name: "Pegging history" });
+  const labels = history.locator("..").locator("div").first();
+  await expect(labels).toHaveAttribute("aria-hidden", "true");
+  const botLabel = await requireBoundingBox(labels.locator("span").nth(0));
+  const youLabel = await requireBoundingBox(labels.locator("span").nth(1));
+  expect(botLabel.y).toBeLessThan(youLabel.y);
+
+  const items = history.getByRole("listitem");
+  const count = await items.count();
+  expect(count).toBeGreaterThan(0);
+  const measured = await Promise.all(
+    Array.from({ length: count }, async (_, index) => {
+      const item = items.nth(index);
+      const text = (await item.textContent()) ?? "";
+      const box = await requireBoundingBox(item);
+      const badgeBox = text.includes("said go")
+        ? await requireBoundingBox(item.locator("span").nth(1))
+        : null;
+      return { badgeBox, box, text };
+    }),
+  );
+
+  expectItemsInOrder(measured, youLabel.y);
+};
