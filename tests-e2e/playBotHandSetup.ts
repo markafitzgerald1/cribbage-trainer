@@ -216,8 +216,14 @@ const TEXT_ZOOMS = [
   DOUBLE_TEXT,
 ];
 
-// Lists split word and number pairs and any sideways overflow, at every zoom.
-const findSplitPairs = (panel: HTMLElement, zooms: readonly number[]) => {
+// A wrapped row must keep the space above and below it that a short one has.
+const MIN_ROW_SPACE = 3;
+
+// Lists split pairs, crowded rows and any sideways overflow, at every zoom.
+const findLayoutFaults = (
+  panel: HTMLElement,
+  { space, zooms }: { space: number; zooms: readonly number[] },
+) => {
   const range = document.createRange();
   const glyphsOf = (row: Element) => {
     const walker = document.createTreeWalker(row, NodeFilter.SHOW_TEXT);
@@ -248,22 +254,37 @@ const findSplitPairs = (panel: HTMLElement, zooms: readonly number[]) => {
         })
         .map(([pair]) => `${pair} at text zoom ${zoom}`);
     });
-  const splits = zooms.flatMap((zoom) => {
+  const crowdedAt = (zoom: number) =>
+    [...panel.querySelectorAll("summary")].flatMap((row) => {
+      range.selectNodeContents(row);
+      const inner = range.getBoundingClientRect();
+      const outer = row.getBoundingClientRect();
+      const least = Math.min(
+        inner.top - outer.top,
+        outer.bottom - inner.bottom,
+      );
+      return least < space
+        ? [`${Math.round(least)}px around a row at text zoom ${zoom}`]
+        : [];
+    });
+  const faults = zooms.flatMap((zoom) => {
     panel.style.fontSize = `${zoom}em`;
     const overflows = panel.scrollWidth > panel.clientWidth;
     return [
       ...splitAt(zoom),
+      ...crowdedAt(zoom),
       ...(overflows ? [`sideways overflow at text zoom ${zoom}`] : []),
     ];
   });
   panel.style.fontSize = "";
-  return splits;
+  return faults;
 };
 
 export const expectHandCompleteLayout = async (page: Page) => {
   await expectSortBesideSeat(page);
   const panel = page.getByRole("region", { name: "Hand complete" });
-  expect(await panel.evaluate(findSplitPairs, TEXT_ZOOMS)).toStrictEqual([]);
+  const limits = { space: MIN_ROW_SPACE, zooms: TEXT_ZOOMS };
+  expect(await panel.evaluate(findLayoutFaults, limits)).toStrictEqual([]);
   await expectScoreRowOpens(page);
 };
 

@@ -310,6 +310,7 @@
   align-content: center;
   cursor: pointer;
   min-block-size: 44px;
+  padding-block: 0.22em;
 }
 
 .breakdown summary:focus-visible {
