@@ -19,6 +19,9 @@ const MAX_GO_HEIGHT = 24;
 const MAX_RESET_WIDTH = 14;
 const UNSET_X = -1;
 const HALF = 2;
+// WCAG 2.5.8 asks for 24 CSS pixels; the whole card is the target.
+const MIN_TARGET = 24;
+const HALVES = 2;
 const MAGIC_HEADER = Array.from("CPS1", (letter) => letter.charCodeAt(0));
 
 export interface ShardRowSpec {
@@ -243,4 +246,57 @@ export const expectPlayTableOrder = async (page: Page) => {
   );
 
   expectItemsInOrder(measured, youLabel.y);
+};
+
+/*
+ * A badge may not cover any index, and the uncovered part of its card must
+ * still be a usable target. Hit testing is what sees neighbors overlapping.
+ */
+export const expectBadgesClearOfIndexes = async (page: Page) => {
+  const measured = await page
+    .getByRole("list", { name: "Pegging history" })
+    .evaluate((list, halves) => {
+      const overlaps = (one: DOMRect, other: DOMRect) =>
+        one.left < other.right &&
+        other.left < one.right &&
+        one.top < other.bottom &&
+        other.top < one.bottom;
+      // The rank and suit glyphs are the leaves of each card's label.
+      const indexes = [
+        ...list.querySelectorAll("li div > span:first-child, li div svg"),
+      ].map((glyph) => glyph.getBoundingClientRect());
+      return [...list.querySelectorAll("button")].map((card) => {
+        const badge = card.lastElementChild as HTMLElement;
+        const box = badge.getBoundingClientRect();
+        const { height, left, top } = card.getBoundingClientRect();
+        let width = 0;
+        while (
+          document
+            .elementFromPoint(left + width + 1, top + height / halves)
+            ?.closest("button") === card
+        ) {
+          width += 1;
+        }
+        return {
+          badgeOnTop:
+            document
+              .elementFromPoint(
+                box.left + box.width / halves,
+                box.top + box.height / halves,
+              )
+              ?.closest("button") === card,
+          covered: indexes.filter((index) => overlaps(box, index)).length,
+          height,
+          width,
+        };
+      });
+    }, HALVES);
+  expect(measured.length).toBeGreaterThan(0);
+  for (const { badgeOnTop, covered, height, width } of measured) {
+    expect({ badgeOnTop, covered }).toStrictEqual({
+      badgeOnTop: true,
+      covered: 0,
+    });
+    expect(Math.min(height, width)).toBeGreaterThanOrEqual(MIN_TARGET);
+  }
 };

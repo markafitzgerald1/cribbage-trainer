@@ -739,3 +739,9 @@ once you are already editing layout or interaction code.
   below the panel's visible edge. Check the adjacent analysis rows before
   scrolling to provenance text: `scrollIntoViewIfNeeded` can also scroll the
   outer layout and make an uncapped panel pass a rows-in-viewport assertion.
+- **A mark on an overlapping card has to clear the neighbors' indexes too.**
+  In the pegging timeline a scored card is the button and its points badge is
+  decoration, so the touch target is the card and not the badge. The badge
+  sits bottom right, clear of the card's own rank and suit and of the index on
+  the card dealt over it. Check it by rectangles against every glyph, and by
+  `elementFromPoint`, as `expectBadgesClearOfIndexes` does.

@@ -48,7 +48,7 @@ export interface PeggingState {
   readonly finished: boolean;
 }
 
-const countValue = (rank: Rank): number =>
+export const countValue = (rank: Rank): number =>
   Math.min(rank + 1, MAXIMUM_CARD_COUNTING_VALUE);
 
 const otherSeat = (seat: Seat): Seat => (seat === PONE ? DEALER : PONE);

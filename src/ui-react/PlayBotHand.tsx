@@ -12,7 +12,7 @@ import {
   playBotHandCard,
   startBotHand,
 } from "../game/botHand";
-import { type Card, Suit, serializeCard } from "../game/Card";
+import { type Card, serializeCard } from "../game/Card";
 import { CribRole, randomCribRole } from "../game/expectedCribPoints";
 import {
   DEALER,
@@ -21,7 +21,12 @@ import {
   THIRTY_ONE,
   legalRanks,
 } from "../game/pegging";
-import { renderHistory, seatName } from "./playBotHandHistory";
+import {
+  type PickedScore,
+  cardName,
+  renderHistory,
+  seatName,
+} from "./playBotHandHistory";
 import { useCallback, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { CARDS_PER_DISCARD } from "../game/facts";
 import { CardLabel } from "./CardLabel";
@@ -62,13 +67,6 @@ type AttemptScreen =
 type Screen =
   { readonly kind: "ready" } | (AttemptScreen & { readonly tryId: string });
 
-const suitNames: Record<Suit, string> = {
-  [Suit.CLUBS]: "clubs",
-  [Suit.DIAMONDS]: "diamonds",
-  [Suit.HEARTS]: "hearts",
-  [Suit.SPADES]: "spades",
-};
-const cardName = (card: Card) => `${card.rankLabel} of ${suitNames[card.suit]}`;
 const cardFace = (card: Card) => `${card.rankLabel}${card.suit}`;
 function seatValue<T>(values: readonly [T, T], seat: Seat): T {
   return seat === PONE ? values[0] : values[1];
@@ -109,7 +107,19 @@ function renderCounting(hand: BotHandResult) {
       aria-label="Hand complete"
       className={classes.panel}
     >
-      <h3>Hand complete</h3>
+      <div className={classes.finalRow}>
+        <h3>Hand complete</h3>
+        <p className={classes.finalScore}>
+          <span className={trainerClasses.visuallyHidden}>Hand score: </span>
+          <strong className={classes.mine}>
+            You {seatValue(hand.totals, hand.playerSeat)}
+          </strong>{" "}
+          <strong>
+            Bot{" "}
+            {seatValue(hand.totals, hand.playerSeat === PONE ? DEALER : PONE)}
+          </strong>
+        </p>
+      </div>
       <ul className={`${classes.list} ${classes.counting}`}>
         {([PONE, DEALER] as const).map((seat) => (
           <li
@@ -120,8 +130,7 @@ function renderCounting(hand: BotHandResult) {
             {seat === PONE ? "pone" : "dealer"}):{" "}
             {renderMiniCards(seatValue(hand.keeps, seat))} for{" "}
             {seatValue(hand.handScores, seat).total}. Pegging{" "}
-            {seatValue(hand.pegging.points, seat)}. Total{" "}
-            {seatValue(hand.totals, seat)}.
+            {seatValue(hand.pegging.points, seat)}.
           </li>
         ))}
         <li className={classes.item}>
@@ -177,15 +186,32 @@ function renderPegging(
     plays.every((play) => play.card !== card),
   );
   const statusClass = busy ? classes.marker : classes.mine;
+  const activity = busy ? "Resolving pegging" : "Your play";
+  const mine = seatValue(pegging.points, playerSeat);
+  const theirs = pegging.points[playerSeat === PONE ? DEALER : PONE];
   return (
     <>
       <div className={`${classes.panel} ${statusClass}`}>
-        <p role="status">
-          {busy ? "Resolving pegging." : "Your play."} Count {pegging.count}.{" "}
-          Pegging: you {seatValue(pegging.points, playerSeat)}, bot{" "}
-          {pegging.points[playerSeat === PONE ? DEALER : PONE]}.
+        <p
+          className={trainerClasses.visuallyHidden}
+          role="status"
+        >
+          {activity}. Count {pegging.count}. Pegging: you {mine}, bot {theirs}.
         </p>
+        <div
+          aria-hidden="true"
+          className={classes.scoreboard}
+        >
+          <span>{activity}</span>
+          <span className={classes.pegScore}>
+            You <strong>{mine}</strong>
+          </span>
+          <span className={classes.pegScore}>
+            Bot <strong>{theirs}</strong>
+          </span>
+        </div>
         <div className={classes.meterRow}>
+          <span aria-hidden="true">Count</span>
           <progress
             aria-hidden="true"
             className={classes.meter}
@@ -282,6 +308,7 @@ export function PlayBotHand({
 }: PlayBotHandProps) {
   const [screen, setScreen] = useState<Screen>({ kind: "ready" });
   const [discards, setDiscards] = useState<readonly Card[]>([]);
+  const [pickedScore, setPickedScore] = useState<PickedScore | null>(null);
   const loadShardsForHand = useMemo(() => createPolicyShardLoader(), []);
   const seat = screenSeat(screen);
   const reportedScreen = useRef<Screen | null>(null);
@@ -334,6 +361,7 @@ export function PlayBotHand({
       tryId,
     });
     setDiscards([]);
+    setPickedScore(null);
     setScreen({ kind: "dealing", playerSeat: nextSeat, tryId });
     loadDeal().catch(() => {
       setScreen({ kind: "deal-error", tryId });
@@ -413,7 +441,7 @@ export function PlayBotHand({
         )}
       </header>
       {seat !== null && (
-        <p className={`${classes.item} ${classes.mine}`}>
+        <p className={`${classes.item} ${classes.mine} ${classes.seat}`}>
           You are {seat === DEALER ? "the dealer" : "the pone"}.
         </p>
       )}
@@ -437,7 +465,7 @@ export function PlayBotHand({
               Starter: {cardFace(sideHand.starter)}. Heels: {sideHand.heels}.
             </p>
           </div>
-          {renderHistory(sideHand)}
+          {renderHistory(sideHand, pickedScore, setPickedScore)}
         </div>
       )}
       {screen.kind === "retry-policy" &&

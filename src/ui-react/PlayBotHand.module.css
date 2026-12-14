@@ -79,6 +79,43 @@
   font-size: 1.7em;
 }
 
+.final-row,
+.final-score,
+.scoreboard {
+  align-items: baseline;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.3em 0.8em;
+}
+
+.final-row {
+  justify-content: space-between;
+  width: 100%;
+}
+
+.final-score {
+  font-size: 1.3em;
+}
+
+.final-score strong {
+  border: 1px solid var(--panel-border-color, #43a047);
+  border-radius: 6px;
+  padding: 0 0.4em;
+}
+
+.scoreboard {
+  justify-content: space-between;
+  width: 100%;
+}
+
+.peg-score {
+  font-size: 1.15em;
+}
+
+.peg-score strong {
+  font-size: 1.4em;
+}
+
 .meter-row {
   align-items: center;
   display: flex;
@@ -94,7 +131,9 @@
 }
 
 .count-number {
+  font-size: 1.8em;
   font-weight: 700;
+  line-height: 1;
   min-inline-size: 2ch;
   text-align: end;
 }
@@ -167,6 +206,7 @@
   font-size: 2em;
   font-weight: 700;
   padding: 0.09em 0.11em;
+  position: relative;
   width: 1.65em;
 }
 
@@ -174,6 +214,40 @@
   min-height: auto;
   padding: 0;
   width: auto;
+}
+
+/* The whole card is the touch target; the badge only marks it. */
+.scored-card {
+  color: inherit;
+  cursor: pointer;
+  font-family: inherit;
+  line-height: inherit;
+  margin: 0;
+}
+
+.scored-card:focus-visible {
+  outline: var(--focus-ring);
+  outline-offset: var(--focus-ring-offset);
+}
+
+.scored-card[aria-pressed="true"] {
+  box-shadow: 0 0 0 3px var(--chip-checked-background-color, #34c754);
+}
+
+/* Bottom right stays clear of this card's index and of its neighbors'. */
+.score-badge {
+  background: var(--surface-background-color, #10381b);
+  border: 1px solid var(--action-border-color, #72d572);
+  border-radius: 1em;
+  bottom: 0.6em;
+  color: var(--text-color);
+  font-size: 0.45em;
+  line-height: 1.25;
+  min-inline-size: 1.5em;
+  position: absolute;
+  right: 0.1em;
+  text-align: center;
+  z-index: 1;
 }
 
 .go-item {
@@ -230,10 +304,24 @@
   place-self: start;
 }
 
+.screen > .seat {
+  border-color: var(--action-border-color, #72d572);
+  border-width: 2px;
+  font-size: 1.3em;
+  font-weight: 700;
+}
+
 .mine {
   background: var(--surface-tint-background-color, #164322);
   border-color: var(--panel-border-color, #43a047);
   color: var(--surface-tint-text-color, #eafaf1);
+}
+
+.score-line {
+  align-self: flex-start;
+  font-size: 1.1em;
+  font-weight: 700;
+  margin: 0;
 }
 
 .marker {

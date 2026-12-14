@@ -4,6 +4,7 @@ import { DEALER, PONE, historyKey } from "../game/pegging";
 import { Rank, parseHand } from "../game/Card";
 import { botHandDeal, botShard } from "../game/botHand.test.common";
 import {
+  button,
   click,
   cut,
   cutAtQueen,
@@ -12,8 +13,9 @@ import {
   mountPlayBotHand,
   openDeal,
   openDealerPegging,
-  peggingScoresText,
   policyShardFromRows,
+  scoreLineText,
+  scoredCards,
   singlePickRow,
 } from "./PlayBotHand.test.common";
 import { describe, expect, it, jest } from "@jest/globals";
@@ -21,6 +23,12 @@ import { screen, within } from "@testing-library/react";
 /* jscpd:ignore-end */
 
 jest.mock("../game/botHandDeal");
+
+const leadKing = async () => {
+  mountPlayBotHand(() => botShard);
+  await openDealerPegging();
+  click("Play K of hearts");
+};
 
 describe("play a hand compact pegging table", () => {
   it("shows the running count beside the count bar and pegging scores when scored", async () => {
@@ -63,20 +71,59 @@ describe("play a hand compact pegging table", () => {
     expect({
       count: progress?.nextElementSibling?.textContent,
       drawCount: random.mock.calls.length,
-      scores: peggingScoresText(),
+      line: scoreLineText(),
+      scored: scoredCards(),
     }).toStrictEqual({
       count: "20",
       drawCount: 1,
-      scores: ["You +2, fifteen", "Bot +2, pair"],
+      line: "Bot 20 for 2 (pair)",
+      scored: ["5 of hearts: You 15 for 2", "5 of clubs: Bot 20 for 2 (pair)"],
+    });
+  });
+
+  it("shows a tapped card's score until it is tapped again or a new score lands", async () => {
+    using random = cutAtQueen();
+    await leadKing();
+    await screen.findByText(/^Your play\. Count 25\./u);
+
+    click("Play 6 of hearts");
+    await screen.findByText(/^Your play\. Count 9\./u);
+    const latest = scoreLineText();
+    const card = "6 of hearts: You 31 for 2";
+    click("Play K of clubs");
+    await screen.findByText(/^Your play\. Count 0\./u);
+    const afterGo = scoreLineText();
+    click(card);
+    const tapped = [scoreLineText(), button(card).getAttribute("aria-pressed")];
+    click(card);
+    const untapped = [
+      scoreLineText(),
+      button(card).getAttribute("aria-pressed"),
+    ];
+    click(card);
+    click("Play J of hearts");
+    await screen.findByRole("region", { name: "Hand complete" });
+
+    expect({
+      afterGo,
+      drawCount: random.mock.calls.length,
+      latest,
+      newScore: scoreLineText(),
+      tapped,
+      untapped,
+    }).toStrictEqual({
+      afterGo: "Bot go for 1",
+      drawCount: 1,
+      latest: "You 31 for 2",
+      newScore: "You last card for 1",
+      tapped: ["You 31 for 2", "true"],
+      untapped: ["Bot go for 1", "false"],
     });
   });
 
   it("assigns bot and player row classes and hides decorative table labels", async () => {
     using random = cutAtQueen();
-    mountPlayBotHand(() => botShard);
-
-    await openDealerPegging();
-    click("Play K of hearts");
+    await leadKing();
     await finishDealerPegging();
 
     const history = screen.getByRole("list", { name: "Pegging history" });

@@ -26,8 +26,14 @@ export const listItemText = (list: HTMLElement) =>
 export const historyText = () =>
   listItemText(screen.getByRole("list", { name: "Pegging history" }));
 
-export const peggingScoresText = () =>
-  listItemText(screen.getByRole("list", { name: "Pegging scores" }));
+export const scoreLineText = () =>
+  screen.getByRole("list", { name: "Pegging history" }).parentElement
+    ?.nextElementSibling?.textContent ?? null;
+
+export const scoredCards = () =>
+  within(screen.getByRole("list", { name: "Pegging history" }))
+    .queryAllByRole("button")
+    .map((card) => card.getAttribute("aria-label"));
 
 export const cut = () => {
   click("Discard 2 of hearts");
