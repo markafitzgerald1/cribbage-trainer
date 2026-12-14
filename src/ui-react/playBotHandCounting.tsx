@@ -48,15 +48,28 @@ const PART_LABELS = new Map<ScorePart["type"], string>([
 const partName = ({ cards, points, type }: ScorePart) =>
   `${PART_LABELS.get(type)}${type === "run" ? ` of ${cards.length}` : ""} for ${points}`;
 
-const renderPartCard = (card: Card, starter: Card) => (
-  <span key={serializeCard(card)}>
-    {" "}
-    {renderMiniCards([card])}
-    {serializeCard(card) === serializeCard(starter) ? (
-      <sup className={classes.cutMark}> cut</sup>
-    ) : null}
-  </span>
-);
+// The outline alone would say nothing to a screen reader.
+const renderPartCard = (card: Card, starter: Card) =>
+  serializeCard(card) === serializeCard(starter) ? (
+    <span key={serializeCard(card)}>
+      {" "}
+      <span className={classes.starter}>{renderMiniCards([card])}</span>
+      <span className={trainerClasses.visuallyHidden}> starter</span>
+    </span>
+  ) : (
+    <span key={serializeCard(card)}> {renderMiniCards([card])}</span>
+  );
+
+const renderStarterKey = (parts: readonly ScorePart[], starter: Card) =>
+  parts.some((part) => part.cards.includes(starter)) ? (
+    <p className={classes.starterKey}>
+      <span
+        aria-hidden="true"
+        className={classes.swatch}
+      />{" "}
+      Dashed outline: the starter, shared by both hands and the crib.
+    </p>
+  ) : null;
 
 // The last of the five cards is the cut, which decides flushes and nobs.
 const renderParts = (
@@ -69,16 +82,19 @@ const renderParts = (
   return parts.length === 0 ? (
     <p>No points from these cards.</p>
   ) : (
-    <ul className={classes.parts}>
-      {parts.map((part) => (
-        <li key={`${part.type} ${part.cards.map(serializeCard).join(" ")}`}>
-          {partName(part)}:
-          {shown
-            .filter((card) => part.cards.includes(card))
-            .map((card) => renderPartCard(card, starter))}
-        </li>
-      ))}
-    </ul>
+    <>
+      {renderStarterKey(parts, starter)}
+      <ul className={classes.parts}>
+        {parts.map((part) => (
+          <li key={`${part.type} ${part.cards.map(serializeCard).join(" ")}`}>
+            {partName(part)}:
+            {shown
+              .filter((card) => part.cards.includes(card))
+              .map((card) => renderPartCard(card, starter))}
+          </li>
+        ))}
+      </ul>
+    </>
   );
 };
 

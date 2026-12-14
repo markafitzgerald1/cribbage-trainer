@@ -331,8 +331,30 @@
   padding: 0.2em 0 0.3em;
 }
 
-.cut-mark {
-  font-size: 0.75em;
+/* Dashed, so it cannot be read as the solid focus ring or a selection. */
+.starter,
+.swatch {
+  border-radius: 4px;
+  outline: 2px dashed var(--starter-outline-color, #ffd54f);
+  outline-offset: 2px;
+}
+
+.starter {
+  display: inline-block;
+  margin-inline: 4px;
+}
+
+.starter-key {
+  font-size: 0.85em;
+  margin: 0.3em 0;
+}
+
+.swatch {
+  block-size: 1em;
+  display: inline-block;
+  inline-size: 0.7em;
+  margin-inline: 0.2em;
+  vertical-align: middle;
 }
 
 .item {

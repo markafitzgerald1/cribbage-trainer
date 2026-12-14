@@ -37,5 +37,7 @@ export const split: string;
 export const timeline: string;
 export const youRow: string;
 export const breakdown: string;
-export const cutMark: string;
 export const parts: string;
+export const starter: string;
+export const starterKey: string;
+export const swatch: string;

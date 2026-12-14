@@ -57,7 +57,7 @@ describe("play a hand score breakdown", () => {
     }).toStrictEqual({ open: true, shown: true, sum: total });
   });
 
-  it("names each score with its cards and marks the cut", () => {
+  it("names each score with its cards and names the starter", () => {
     render(renderCounting(hand, SortOrder.DealOrder));
 
     const items = within(openRow(/^You \(dealer\)/u))
@@ -66,13 +66,38 @@ describe("play a hand score breakdown", () => {
 
     expect([
       items.at(0),
-      items.find((item) => item.includes("cut")),
+      items.find((item) => item.includes("starter")),
       items.at(-1),
     ]).toStrictEqual([
       "Fifteen for 2: 5♥ 5♠ 5♦",
-      "Fifteen for 2: 5♥ 5♠ 5♣ cut",
+      "Fifteen for 2: 5♥ 5♠ 5♣ starter",
       "Nobs for 1: J♣",
     ]);
+  });
+
+  it.each([
+    { crib: "AS,2S,3S,9H", cut: "5C", keyed: true },
+    { crib: "7D,8H,2S,2C", cut: "KD", keyed: false },
+  ])("shows the starter key only when it scores: $keyed", (scenario) => {
+    const dealt = cards(scenario.crib);
+    const cut = parseCard(scenario.cut);
+    render(
+      renderCounting(
+        {
+          ...hand,
+          crib: dealt,
+          cribScore: cribPoints([...dealt, cut]),
+          starter: cut,
+        },
+        SortOrder.DealOrder,
+      ),
+    );
+
+    const row = openRow(/^Dealer crib/u);
+
+    expect(
+      within(row).queryByText(/Dashed outline: the starter/u) !== null,
+    ).toBe(scenario.keyed);
   });
 
   it("says so when the cards score nothing", () => {
