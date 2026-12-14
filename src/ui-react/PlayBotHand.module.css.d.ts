@@ -35,3 +35,6 @@ export const side: string;
 export const split: string;
 export const timeline: string;
 export const youRow: string;
+export const breakdown: string;
+export const cutMark: string;
+export const parts: string;

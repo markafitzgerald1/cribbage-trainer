@@ -297,6 +297,38 @@
   flex-direction: column;
 }
 
+.breakdown {
+  background: var(--surface-elevated-background-color, #14361b);
+  border: 1px solid var(--subtle-border-color, #2d6b38);
+  border-radius: 6px;
+  padding: 0 0.45em;
+}
+
+/* The row is the control, so it takes a full touch target. */
+.breakdown summary {
+  align-content: center;
+  cursor: pointer;
+  min-block-size: 44px;
+}
+
+.breakdown summary:focus-visible {
+  outline: var(--focus-ring);
+  outline-offset: var(--focus-ring-offset);
+}
+
+.parts {
+  display: flex;
+  flex-direction: column;
+  gap: 0.2em;
+  list-style: none;
+  margin: 0;
+  padding: 0.2em 0 0.3em;
+}
+
+.cut-mark {
+  font-size: 0.75em;
+}
+
 .item {
   align-items: center;
   background: var(--surface-elevated-background-color, #14361b);

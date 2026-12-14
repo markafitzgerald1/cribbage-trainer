@@ -23,6 +23,12 @@ export const listItemText = (list: HTMLElement) =>
     .getAllByRole("listitem")
     .map((item) => item.textContent);
 
+// Each counted row reads as its summary, without the breakdown it expands to.
+export const countedRowText = (result: HTMLElement) =>
+  [...result.querySelector("ul")!.children].map(
+    (row) => (row.querySelector("summary") ?? row).textContent,
+  );
+
 export const historyText = () =>
   listItemText(screen.getByRole("list", { name: "Pegging history" }));
 

@@ -9,11 +9,11 @@ import {
 import {
   button,
   click,
+  countedRowText,
   cut,
   cutAtQueen,
   finishDealerPegging,
   historyText,
-  listItemText,
   mountCustomBotHandDeal,
   mountPlayBotHand,
   openDeal,
@@ -176,7 +176,7 @@ describe("play a hand against the bot", () => {
       history: historyText(),
       scoreLine: scoreLineText(),
       scoredCards: scoredCards(),
-      scores: listItemText(result),
+      scores: countedRowText(result),
       shardCalls: lookup.mock.calls,
     }).toStrictEqual({
       history: [
@@ -320,7 +320,7 @@ describe("play a hand against the bot", () => {
       cutDraws: random.mock.calls.length,
       scoreLine: scoreLineText(),
       scoredCards: scoredCards(),
-      scores: listItemText(result),
+      scores: countedRowText(result),
     }).toStrictEqual({
       completions: [
         {

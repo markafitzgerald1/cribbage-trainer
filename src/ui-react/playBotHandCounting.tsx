@@ -2,9 +2,11 @@ import * as classes from "./PlayBotHand.module.css";
 import * as trainerClasses from "./Trainer.module.css";
 import { type Card, serializeCard } from "../game/Card";
 import { DEALER, PONE } from "../game/pegging";
+import { type ScorePart, scoreParts } from "../game/handPoints";
 import { seatName, seatValue } from "./playBotHandHistory";
 import type { BotHandResult } from "../game/botHand";
 import { PossibleHandCard } from "./PossibleHandCard";
+import type { ReactNode } from "react";
 
 export const renderMiniCards = (cards: readonly Card[]) =>
   cards.map((card, index) => (
@@ -19,6 +21,63 @@ export const renderMiniCards = (cards: readonly Card[]) =>
       />
     </span>
   ));
+
+const PART_LABELS = new Map<ScorePart["type"], string>([
+  ["fifteen", "Fifteen"],
+  ["flush", "Flush"],
+  ["nobs", "Nobs"],
+  ["pair", "Pair"],
+  ["run", "Run"],
+]);
+
+// A run says how long it is, as the pegging scores do.
+const partName = ({ cards, points, type }: ScorePart) =>
+  `${PART_LABELS.get(type)}${type === "run" ? ` of ${cards.length}` : ""} for ${points}`;
+
+const renderPartCard = (card: Card, starter: Card) => (
+  <span key={serializeCard(card)}>
+    {" "}
+    {renderMiniCards([card])}
+    {serializeCard(card) === serializeCard(starter) ? (
+      <sup className={classes.cutMark}> cut</sup>
+    ) : null}
+  </span>
+);
+
+// The last of the five cards is the cut, which decides flushes and nobs.
+const renderParts = (
+  counted: readonly Card[],
+  starter: Card,
+  crib: boolean,
+) => {
+  const parts = scoreParts([...counted, starter], crib);
+  return parts.length === 0 ? (
+    <p>No points from these cards.</p>
+  ) : (
+    <ul className={classes.parts}>
+      {parts.map((part) => (
+        <li key={`${part.type} ${part.cards.map(serializeCard).join(" ")}`}>
+          {partName(part)}:
+          {part.cards.map((card) => renderPartCard(card, starter))}
+        </li>
+      ))}
+    </ul>
+  );
+};
+
+const renderBreakdown = (
+  summary: ReactNode,
+  parts: ReactNode,
+  mine: boolean,
+) => (
+  <details
+    className={`${classes.breakdown}${mine ? ` ${classes.mine}` : ""}`}
+    name="hand-score"
+  >
+    <summary>{summary}</summary>
+    {parts}
+  </details>
+);
 
 export function renderCounting(hand: BotHandResult) {
   return (
@@ -41,19 +100,29 @@ export function renderCounting(hand: BotHandResult) {
       </div>
       <ul className={`${classes.list} ${classes.counting}`}>
         {([PONE, DEALER] as const).map((seat) => (
-          <li
-            className={`${classes.item}${seat === hand.playerSeat ? ` ${classes.mine}` : ""}`}
-            key={seat}
-          >
-            {seatName(seat, hand.playerSeat)} (
-            {seat === PONE ? "pone" : "dealer"}):{" "}
-            {renderMiniCards(seatValue(hand.keeps, seat))} for{" "}
-            {seatValue(hand.handScores, seat).total}. Pegging{" "}
-            {seatValue(hand.pegging.points, seat)}.
+          <li key={seat}>
+            {renderBreakdown(
+              <>
+                {seatName(seat, hand.playerSeat)} (
+                {seat === PONE ? "pone" : "dealer"}):{" "}
+                {renderMiniCards(seatValue(hand.keeps, seat))} for{" "}
+                {seatValue(hand.handScores, seat).total}. Pegging{" "}
+                {seatValue(hand.pegging.points, seat)}.
+              </>,
+              renderParts(seatValue(hand.keeps, seat), hand.starter, false),
+              seat === hand.playerSeat,
+            )}
           </li>
         ))}
-        <li className={classes.item}>
-          Dealer crib: {renderMiniCards(hand.crib)} for {hand.cribScore.total}.
+        <li>
+          {renderBreakdown(
+            <>
+              Dealer crib: {renderMiniCards(hand.crib)} for{" "}
+              {hand.cribScore.total}.
+            </>,
+            renderParts(hand.crib, hand.starter, true),
+            false,
+          )}
         </li>
         <li className={classes.item}>Dealer heels: {hand.heels}.</li>
       </ul>

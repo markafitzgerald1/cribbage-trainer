@@ -1,0 +1,91 @@
+import { cribPoints, handPoints } from "../game/handPoints";
+import { describe, expect, it } from "@jest/globals";
+import { fireEvent, render, screen, within } from "@testing-library/react";
+import type { BotHandResult } from "../game/botHand";
+import { DEALER } from "../game/pegging";
+import { parseCard } from "../game/Card";
+import { renderCounting } from "./playBotHandCounting";
+
+const cards = (specifier: string) => specifier.split(",").map(parseCard);
+
+const starter = parseCard("5C");
+const keeps = [cards("2D,4D,6D,8D"), cards("5H,5S,5D,JC")] as const;
+const crib = cards("AS,2S,3S,9H");
+const hand = {
+  crib,
+  cribScore: cribPoints([...crib, starter]),
+  handScores: [
+    handPoints([...keeps[0], starter]),
+    handPoints([...keeps[1], starter]),
+  ],
+  heels: 0,
+  keeps,
+  pegging: { points: [1, 2] },
+  playerSeat: DEALER,
+  starter,
+  totals: [0, 0],
+} as unknown as BotHandResult;
+
+const openRow = (name: RegExp) => {
+  const summary = screen.getByText(name, { selector: "summary" });
+  fireEvent.click(summary);
+  return summary.closest<HTMLDetailsElement>("details")!;
+};
+
+const shownPoints = (row: HTMLElement) =>
+  within(row)
+    .getAllByRole("listitem")
+    .map((item) => Number(/(?<= for )\d+/u.exec(item.textContent)![0]));
+
+describe("play a hand score breakdown", () => {
+  it.each([
+    { name: /^You \(dealer\)/u, total: 29 },
+    { name: /^Bot \(pone\)/u, total: handPoints([...keeps[0], starter]).total },
+    { name: /^Dealer crib/u, total: cribPoints([...crib, starter]).total },
+  ])("shows parts that add up to $total", ({ name, total }) => {
+    render(renderCounting(hand));
+
+    const row = openRow(name);
+
+    expect({
+      open: row.open,
+      shown: row
+        .querySelector("summary")!
+        .textContent.includes(` for ${total}.`),
+      sum: shownPoints(row).reduce((sum, points) => sum + points, 0),
+    }).toStrictEqual({ open: true, shown: true, sum: total });
+  });
+
+  it("names each score with its cards and marks the cut", () => {
+    render(renderCounting(hand));
+
+    const items = within(openRow(/^You \(dealer\)/u))
+      .getAllByRole("listitem")
+      .map((item) => item.textContent);
+
+    expect([
+      items.at(0),
+      items.find((item) => item.includes("cut")),
+      items.at(-1),
+    ]).toStrictEqual([
+      "Fifteen for 2: 5♥ 5♠ 5♦",
+      "Fifteen for 2: 5♥ 5♠ 5♣ cut",
+      "Nobs for 1: J♣",
+    ]);
+  });
+
+  it("says so when the cards score nothing", () => {
+    render(
+      renderCounting({
+        ...hand,
+        crib: cards("2D,4H,6S,8C"),
+        cribScore: cribPoints(cards("2D,4H,6S,8C,QD")),
+        starter: parseCard("QD"),
+      }),
+    );
+
+    expect(openRow(/^Dealer crib/u).textContent).toContain(
+      "No points from these cards.",
+    );
+  });
+});

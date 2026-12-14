@@ -179,6 +179,17 @@ export const expectNoScrollAtPortrait = async (page: Page) => {
   });
 };
 
+// Opened and closed again by keyboard, so the fit checks that follow see it closed.
+export const expectScoreRowOpens = async (page: Page) => {
+  const row = page.locator("details", { hasText: "Dealer crib" });
+  const summary = row.locator("summary");
+  const parts = row.getByRole("listitem");
+  await summary.press("Enter");
+  await expect(parts.first()).toBeVisible();
+  await summary.press("Enter");
+  await expect(parts.first()).toBeHidden();
+};
+
 const verticalCenter = (box: { readonly height: number; readonly y: number }) =>
   box.y + box.height / HALF;
 
