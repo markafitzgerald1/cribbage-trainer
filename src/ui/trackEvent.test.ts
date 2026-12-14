@@ -26,6 +26,7 @@ import {
   sendAndCapture,
   sentParams,
   setupDataLayer,
+  storeFromAnotherTab,
 } from "./trackEvent.test.common";
 import {
   type TrainerEvent,
@@ -66,7 +67,21 @@ describe("trackEvent", () => {
     },
   );
 
+  it.each(["false", null])(
+    "pushes nothing once another tab leaves %s stored",
+    (storedConsent) => {
+      const staleChoice = storeAnalyticsChoice(true);
+      const dataLayer = setupDataLayer();
+      storeFromAnotherTab(storedConsent);
+
+      trackEvent(staleChoice, "deal_clicked", { dealNonce: "nonce" });
+
+      expect(dataLayer).toHaveLength(0);
+    },
+  );
+
   it("does not throw when consented before the data layer exists", () => {
+    storeAnalyticsChoice(true);
     delete window.dataLayer;
 
     expect(() => {
@@ -75,6 +90,7 @@ describe("trackEvent", () => {
   });
 
   it("preserves the earlier hand and score contracts when training is declined", () => {
+    storeAnalyticsChoice(true);
     const layer = setupDataLayer();
     const choice = { ...consentingChoice, trainingConsented: false };
     trackEvent(choice, "hand_started", {
@@ -291,6 +307,7 @@ describe("trackEvent", () => {
   });
 
   it("pushes a gtag event with snake_case parameter keys when consented", () => {
+    storeAnalyticsChoice(true);
     const dataLayer = setupDataLayer();
 
     trackEvent(consentingChoice, "analysis_shown", {

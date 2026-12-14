@@ -609,6 +609,14 @@ be inferred from repository changes.
   verify there is no tag, data layer, Google request, or analytics cookie.
   After accepting, verify the consent update precedes `/g/collect` trainer
   events and an analytics cookie may be created.
+- A withdrawal reaches only its own tab's React state (#1054). `trackEvent`
+  therefore reads stored consent again at every send, and a tab that loaded
+  the tag listens for `storage`, queues `analytics_storage: denied` and
+  reloads. The update alone is not enough, because a denied tag still sends
+  cookieless pings, and Google documents `ga-disable-<ID>` only for a flag
+  set before any `gtag` call. The listener lives with the loader, so it covers
+  every screen and exists only where the tag does. Test a change with two
+  tabs in real engines: jsdom shares one store and fires no `storage` event.
 - A browser blocking site data throws from `window.localStorage` itself, and
   the first render reads consent. Storage that cannot be read counts as
   analytics declined, with nothing to ask. Only a grant is skipped there: a
