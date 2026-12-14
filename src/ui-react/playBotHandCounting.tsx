@@ -7,6 +7,15 @@ import { seatName, seatValue } from "./playBotHandHistory";
 import type { BotHandResult } from "../game/botHand";
 import { PossibleHandCard } from "./PossibleHandCard";
 import type { ReactNode } from "react";
+import type { SortOrder } from "../ui/SortOrder";
+import { sortCards } from "../ui/sortCards";
+
+// Ties keep the order the cards were dealt in, as on the trainer.
+export const inOrder = (cards: readonly Card[], sortOrder: SortOrder) =>
+  sortCards(
+    cards.map((card, dealOrder) => ({ card, dealOrder, rank: card.rank })),
+    sortOrder,
+  ).map(({ card }) => card);
 
 export const renderMiniCards = (cards: readonly Card[]) =>
   cards.map((card, index) => (
@@ -48,9 +57,10 @@ const renderPartCard = (card: Card, starter: Card) => (
 const renderParts = (
   counted: readonly Card[],
   starter: Card,
-  crib: boolean,
+  { crib, sortOrder }: { crib: boolean; sortOrder: SortOrder },
 ) => {
   const parts = scoreParts([...counted, starter], crib);
+  const shown = inOrder([...counted, starter], sortOrder);
   return parts.length === 0 ? (
     <p>No points from these cards.</p>
   ) : (
@@ -58,7 +68,9 @@ const renderParts = (
       {parts.map((part) => (
         <li key={`${part.type} ${part.cards.map(serializeCard).join(" ")}`}>
           {partName(part)}:
-          {part.cards.map((card) => renderPartCard(card, starter))}
+          {shown
+            .filter((card) => part.cards.includes(card))
+            .map((card) => renderPartCard(card, starter))}
         </li>
       ))}
     </ul>
@@ -79,7 +91,7 @@ const renderBreakdown = (
   </details>
 );
 
-export function renderCounting(hand: BotHandResult) {
+export function renderCounting(hand: BotHandResult, sortOrder: SortOrder) {
   return (
     <section
       aria-label="Hand complete"
@@ -105,11 +117,16 @@ export function renderCounting(hand: BotHandResult) {
               <>
                 {seatName(seat, hand.playerSeat)} (
                 {seat === PONE ? "pone" : "dealer"}):{" "}
-                {renderMiniCards(seatValue(hand.keeps, seat))} for{" "}
-                {seatValue(hand.handScores, seat).total}. Pegging{" "}
+                {renderMiniCards(
+                  inOrder(seatValue(hand.keeps, seat), sortOrder),
+                )}{" "}
+                for {seatValue(hand.handScores, seat).total}. Pegging{" "}
                 {seatValue(hand.pegging.points, seat)}.
               </>,
-              renderParts(seatValue(hand.keeps, seat), hand.starter, false),
+              renderParts(seatValue(hand.keeps, seat), hand.starter, {
+                crib: false,
+                sortOrder,
+              }),
               seat === hand.playerSeat,
             )}
           </li>
@@ -117,10 +134,10 @@ export function renderCounting(hand: BotHandResult) {
         <li>
           {renderBreakdown(
             <>
-              Dealer crib: {renderMiniCards(hand.crib)} for{" "}
+              Dealer crib: {renderMiniCards(inOrder(hand.crib, sortOrder))} for{" "}
               {hand.cribScore.total}.
             </>,
-            renderParts(hand.crib, hand.starter, true),
+            renderParts(hand.crib, hand.starter, { crib: true, sortOrder }),
             false,
           )}
         </li>

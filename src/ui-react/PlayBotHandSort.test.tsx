@@ -3,9 +3,12 @@ import { botHandDeal, botShard } from "../game/botHand.test.common";
 import {
   button,
   click,
+  countedRowText,
   cut,
   cutAtQueen,
+  finishDealerPegging,
   openDeal,
+  openDealerPegging,
 } from "./PlayBotHand.test.common";
 import { describe, expect, it, jest } from "@jest/globals";
 import { readStoredSortOrder, storeSortOrder } from "../ui/sortOrderPreference";
@@ -44,6 +47,32 @@ const dealtDescending = [
   "3 of hearts",
   "2 of hearts",
 ];
+
+// The dealer's hand, the bot's and the crib, without the scores after them.
+const countedCards = () =>
+  countedRowText(screen.getByRole("region", { name: "Hand complete" }))
+    .slice(0, 3)
+    .map((row) => row?.replace(/^[^:]*: /u, "").replace(/ for .*$/u, ""));
+
+const countedAscending = ["5♣ 5♦ 9♣ Q♣", "6♥ J♥ K♣ K♥", "2♥ 3♥ 4♥ 8♥"];
+
+const sortFromFocus = (name: string) => {
+  const radio = sortRadio(name);
+  radio.focus();
+  radio.click();
+  return radio;
+};
+
+const openSortedPegging = async () => {
+  localStorage.clear();
+  mountSorted();
+  await openDealerPegging();
+};
+
+const finishHand = async () => {
+  click("Play K of hearts");
+  await finishDealerPegging();
+};
 
 describe("play a hand sort order", () => {
   it.each([
@@ -88,10 +117,7 @@ describe("play a hand sort order", () => {
     localStorage.clear();
     mountSorted();
     await openDeal();
-    const ascending = sortRadio("Ascending");
-
-    ascending.focus();
-    ascending.click();
+    const ascending = sortFromFocus("Ascending");
 
     expect(document.activeElement).toBe(ascending);
   });
@@ -160,5 +186,32 @@ describe("play a hand sort order", () => {
       checked: true,
       stored: SortOrder.Ascending,
     });
+  });
+
+  it("keeps the chosen order in the counted hands and crib", async () => {
+    using random = cutAtQueen();
+    await openSortedPegging();
+    sortRadio("Ascending").click();
+
+    await finishHand();
+
+    expect([countedCards(), random.mock.calls.length]).toStrictEqual([
+      countedAscending,
+      1,
+    ]);
+  });
+
+  it("re-sorts from the hand complete view without moving focus", async () => {
+    using random = cutAtQueen();
+    await openSortedPegging();
+    await finishHand();
+
+    const ascending = sortFromFocus("Ascending");
+
+    expect({
+      cards: countedCards(),
+      draws: random.mock.calls.length,
+      focused: document.activeElement === ascending,
+    }).toStrictEqual({ cards: countedAscending, draws: 1, focused: true });
   });
 });

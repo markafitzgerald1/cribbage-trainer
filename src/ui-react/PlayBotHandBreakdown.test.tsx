@@ -3,6 +3,7 @@ import { describe, expect, it } from "@jest/globals";
 import { fireEvent, render, screen, within } from "@testing-library/react";
 import type { BotHandResult } from "../game/botHand";
 import { DEALER } from "../game/pegging";
+import { SortOrder } from "../ui/SortOrder";
 import { parseCard } from "../game/Card";
 import { renderCounting } from "./playBotHandCounting";
 
@@ -43,7 +44,7 @@ describe("play a hand score breakdown", () => {
     { name: /^Bot \(pone\)/u, total: handPoints([...keeps[0], starter]).total },
     { name: /^Dealer crib/u, total: cribPoints([...crib, starter]).total },
   ])("shows parts that add up to $total", ({ name, total }) => {
-    render(renderCounting(hand));
+    render(renderCounting(hand, SortOrder.DealOrder));
 
     const row = openRow(name);
 
@@ -57,7 +58,7 @@ describe("play a hand score breakdown", () => {
   });
 
   it("names each score with its cards and marks the cut", () => {
-    render(renderCounting(hand));
+    render(renderCounting(hand, SortOrder.DealOrder));
 
     const items = within(openRow(/^You \(dealer\)/u))
       .getAllByRole("listitem")
@@ -76,16 +77,45 @@ describe("play a hand score breakdown", () => {
 
   it("says so when the cards score nothing", () => {
     render(
-      renderCounting({
-        ...hand,
-        crib: cards("2D,4H,6S,8C"),
-        cribScore: cribPoints(cards("2D,4H,6S,8C,QD")),
-        starter: parseCard("QD"),
-      }),
+      renderCounting(
+        {
+          ...hand,
+          crib: cards("2D,4H,6S,8C"),
+          cribScore: cribPoints(cards("2D,4H,6S,8C,QD")),
+          starter: parseCard("QD"),
+        },
+        SortOrder.DealOrder,
+      ),
     );
 
     expect(openRow(/^Dealer crib/u).textContent).toContain(
       "No points from these cards.",
     );
+  });
+
+  it.each([
+    {
+      expected: ["Run of 3 for 3: 3♠ 2♠ A♠", "9♥ 3♠ 2♠ A♠"],
+      order: SortOrder.Descending,
+    },
+    {
+      expected: ["Run of 3 for 3: A♠ 2♠ 3♠", "A♠ 2♠ 3♠ 9♥"],
+      order: SortOrder.Ascending,
+    },
+  ])("lists cards in sort order $order", ({ expected, order }) => {
+    render(renderCounting(hand, order));
+    const row = openRow(/^Dealer crib/u);
+
+    const run = within(row)
+      .getAllByRole("listitem")
+      .map((item) => item.textContent)
+      .find((item) => item.startsWith("Run"));
+
+    expect([
+      run,
+      /(?<=: ).+?(?= for )/u.exec(
+        row.querySelector("summary")!.textContent,
+      )![0],
+    ]).toStrictEqual(expected);
   });
 });

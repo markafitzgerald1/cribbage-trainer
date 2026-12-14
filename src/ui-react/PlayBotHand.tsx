@@ -28,7 +28,11 @@ import {
   renderHistory,
   seatValue,
 } from "./playBotHandHistory";
-import { renderCounting, renderMiniCards } from "./playBotHandCounting";
+import {
+  inOrder,
+  renderCounting,
+  renderMiniCards,
+} from "./playBotHandCounting";
 import { useCallback, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { CARDS_PER_DISCARD } from "../game/facts";
 import { CardLabel } from "./CardLabel";
@@ -38,7 +42,6 @@ import { SortOrderInput } from "./SortOrderInput";
 import { createPolicyShardLoader } from "../game/pegPolicyShardLoader";
 import { focusButton } from "./PlayUnavailable";
 import { normalizePlayHandKey } from "../game/expectedPlayPoints";
-import { sortCards } from "../ui/sortCards";
 import { useSortOrder } from "./useSortOrder";
 
 interface PlayBotHandProps {
@@ -126,13 +129,6 @@ function renderCardButton(
   );
 }
 
-// Ties keep the order the cards were dealt in, as on the trainer.
-const inOrder = (cards: readonly Card[], sortOrder: SortOrder) =>
-  sortCards(
-    cards.map((card, dealOrder) => ({ card, dealOrder, rank: card.rank })),
-    sortOrder,
-  ).map(({ card }) => card);
-
 function renderSeatRow(
   screen: Screen,
   sortOrder: SortOrder,
@@ -145,7 +141,9 @@ function renderSeatRow(
         <p className={`${classes.item} ${classes.mine} ${classes.seat}`}>
           You are {seat === DEALER ? "the dealer" : "the pone"}.
         </p>
-        {(screen.kind === "discard" || screen.kind === "pegging") && (
+        {(screen.kind === "discard" ||
+          screen.kind === "pegging" ||
+          screen.kind === "complete") && (
           <SortOrderInput
             onChange={onSort}
             sortOrder={sortOrder}
@@ -476,7 +474,7 @@ export function PlayBotHand({
             screen.tryId,
           ),
         )}
-      {screen.kind === "complete" && renderCounting(screen.hand)}
+      {screen.kind === "complete" && renderCounting(screen.hand, sortOrder)}
       {(screen.kind === "ready" || screen.kind === "complete") && (
         <button
           className={`${practiceClasses.primary} ${classes.action}`}

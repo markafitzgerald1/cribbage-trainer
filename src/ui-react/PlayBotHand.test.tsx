@@ -200,9 +200,9 @@ describe("play a hand against the bot", () => {
         "J of hearts: You last card for 1",
       ],
       scores: [
-        "Bot (pone): 5♣ 5♦ 9♣ Q♣ for 12. Pegging 1.",
-        "You (dealer): K♣ K♥ 6♥ J♥ for 9. Pegging 3.",
-        "Dealer crib: 2♥ 3♥ 4♥ 8♥ for 12.",
+        "Bot (pone): Q♣ 9♣ 5♣ 5♦ for 12. Pegging 1.",
+        "You (dealer): K♣ K♥ J♥ 6♥ for 9. Pegging 3.",
+        "Dealer crib: 8♥ 4♥ 3♥ 2♥ for 12.",
         "Dealer heels: 0.",
       ],
       shardCalls: [
@@ -337,9 +337,9 @@ describe("play a hand against the bot", () => {
         "8 of clubs: Bot last card for 1",
       ],
       scores: [
-        "You (pone): 2♣ 3♣ 4♣ 10♣ for 12. Pegging 4.",
-        "Bot (dealer): 8♣ 9♣ Q♣ K♣ for 8. Pegging 1.",
-        "Dealer crib: 2♥ 3♥ 4♥ 8♥ for 7.",
+        "You (pone): 10♣ 4♣ 3♣ 2♣ for 12. Pegging 4.",
+        "Bot (dealer): K♣ Q♣ 9♣ 8♣ for 8. Pegging 1.",
+        "Dealer crib: 8♥ 4♥ 3♥ 2♥ for 7.",
         "Dealer heels: 2.",
       ],
     });
