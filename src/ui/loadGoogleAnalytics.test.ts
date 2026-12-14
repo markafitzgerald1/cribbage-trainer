@@ -11,6 +11,8 @@ describe("loadGoogleAnalytics", () => {
       .forEach((script) => {
         script.remove();
       });
+    // Stored consent is in place, so each test isolates what it varies.
+    storeFromAnotherTab("true");
   };
 
   const dataLayerEntriesAsArrays = (): unknown[][] =>
@@ -64,7 +66,6 @@ describe("loadGoogleAnalytics", () => {
   const loadWithStoredConsent = () => {
     const navigation = jest.spyOn(console, "error").mockReturnValue();
     clearGoogleAnalytics();
-    storeFromAnotherTab("true");
     loadGoogleAnalytics(true, measurementId);
     return navigation;
   };
@@ -177,6 +178,18 @@ describe("loadGoogleAnalytics", () => {
       ]);
     },
   );
+
+  it("does not initialize when consent was withdrawn after the caller read it", () => {
+    clearGoogleAnalytics();
+    storeFromAnotherTab("false");
+
+    loadGoogleAnalytics(true, measurementId);
+
+    expect(
+      document.head.querySelector(googleAnalyticsScriptSelector),
+    ).toBeNull();
+    expect(window.dataLayer).toBeUndefined();
+  });
 
   it("stays loaded while another tab leaves analytics allowed", () => {
     using navigation = loadWithStoredConsent();

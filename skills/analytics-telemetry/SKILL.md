@@ -615,8 +615,11 @@ be inferred from repository changes.
   reloads. The update alone is not enough, because a denied tag still sends
   cookieless pings, and Google documents `ga-disable-<ID>` only for a flag
   set before any `gtag` call. The listener lives with the loader, so it covers
-  every screen and exists only where the tag does. Test a change with two
-  tabs in real engines: jsdom shares one store and fires no `storage` event.
+  every screen and exists only where the tag does. The loader reads stored
+  consent too: a withdrawal between the first render and the load effect has
+  already delivered its event, and no later one would remove the tag. Test a
+  change with two tabs in real engines: jsdom shares one store, so it cannot
+  show how the event travels between them.
 - A browser blocking site data throws from `window.localStorage` itself, and
   the first render reads consent. Storage that cannot be read counts as
   analytics declined, with nothing to ask. Only a grant is skipped there: a
