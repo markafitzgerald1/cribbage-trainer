@@ -27,15 +27,11 @@
 
 .card {
   align-items: center;
-  background: var(
-    --picker-card-background-color,
-    color-mix(in srgb, white 82%, lightgreen)
-  );
-  border: 2px solid
-    var(--picker-card-border-color, color-mix(in srgb, green 15%, white));
+  background: var(--picker-card-background-color);
+  border: 2px solid var(--picker-card-border-color);
   border-radius: 0.45rem;
   box-sizing: border-box;
-  color: var(--card-black-suit-color, #222);
+  color: var(--card-black-suit-color);
   cursor: pointer;
   display: flex;
 
@@ -69,9 +65,9 @@
 }
 
 .card:focus-visible {
-  background: var(--picker-card-focus-background-color, #f7fcf8);
-  border-color: var(--picker-card-focus-border-color, #145a23);
-  box-shadow: var(--picker-card-focus-shadow, 0 0 0 3px rgb(20 90 35 / 45%));
+  background: var(--picker-card-focus-background-color);
+  border-color: var(--picker-card-focus-border-color);
+  box-shadow: var(--picker-card-focus-shadow);
 }
 
 .card:disabled {
@@ -80,20 +76,14 @@
 }
 
 .card[aria-pressed="true"] {
-  background: var(
-    --picker-card-selected-background-color,
-    color-mix(in srgb, lightgreen 78%, white)
-  );
-  border-color: var(--picker-card-selected-border-color, green);
+  background: var(--picker-card-selected-background-color);
+  border-color: var(--picker-card-selected-border-color);
 }
 
 .card[aria-pressed="true"]:hover,
 .card[aria-pressed="true"]:focus-visible {
-  background: var(
-    --picker-card-selected-hover-background-color,
-    color-mix(in srgb, lightgreen 88%, white)
-  );
-  border-color: var(--picker-card-selected-border-color, green);
+  background: var(--picker-card-selected-hover-background-color);
+  border-color: var(--picker-card-selected-border-color);
 }
 
 @media (aspect-ratio < 6 / 5) {
