@@ -2,7 +2,7 @@ import * as classes from "./PlayBotHand.module.css";
 import * as trainerClasses from "./Trainer.module.css";
 import type { BotHandResult, PlayingBotHand } from "../game/botHand";
 import { type Card, Suit, serializeCard } from "../game/Card";
-import type { PeggingStep, Seat } from "../game/pegging";
+import { DEALER, PONE, type PeggingStep, type Seat } from "../game/pegging";
 import { describeScore, scoreEvents } from "../game/pegScoreMarks";
 import { CardLabel } from "./CardLabel";
 
@@ -24,6 +24,42 @@ export interface PickedScore {
   readonly total: number;
 }
 
+const scoresOf = ({ pegging, plays }: PlayingBotHand | BotHandResult) =>
+  scoreEvents(
+    pegging.steps,
+    plays.map(({ card }) => card.rank),
+  );
+
+const describeLatestScore = (hand: BotHandResult): string => {
+  const events = scoresOf(hand);
+  return events
+    .slice(events.length - 1)
+    .map((event) => describeScore(event, seatName(event.seat, hand.playerSeat)))
+    .join("");
+};
+
+const peggingPointsFor = (
+  { pegging, playerSeat }: PlayingBotHand | BotHandResult,
+  other: boolean,
+) => pegging.points[(playerSeat === PONE) === other ? DEALER : PONE];
+
+// One live region lasts from the first lead to the result, so the last score is heard.
+export function announceHand(
+  screen: { readonly kind: string; readonly busy?: boolean },
+  hand: PlayingBotHand | BotHandResult,
+): string {
+  if (hand.kind === "complete") {
+    const mine = hand.playerSeat === PONE ? hand.totals[0] : hand.totals[1];
+    const theirs = hand.playerSeat === PONE ? hand.totals[1] : hand.totals[0];
+    return `Hand complete. ${describeLatestScore(hand)}. Totals: you ${mine}, bot ${theirs}.`;
+  }
+  if (screen.kind !== "pegging") {
+    return "";
+  }
+  const activity = screen.busy ? "Resolving pegging" : "Your play";
+  return `${activity}. Count ${hand.pegging.count}. Pegging: you ${peggingPointsFor(hand, false)}, bot ${peggingPointsFor(hand, true)}.`;
+}
+
 export function renderHistory(
   hand: PlayingBotHand | BotHandResult,
   picked: PickedScore | null,
@@ -31,10 +67,7 @@ export function renderHistory(
 ) {
   const { pegging, plays, playerSeat } = hand;
   let played = 0;
-  const events = scoreEvents(
-    pegging.steps,
-    plays.map(({ card }) => card.rank),
-  );
+  const events = scoresOf(hand);
   const pickedPlay = picked?.total === events.length ? picked.play : null;
   const shown =
     pickedPlay === null

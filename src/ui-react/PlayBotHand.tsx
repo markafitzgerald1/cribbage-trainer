@@ -23,6 +23,7 @@ import {
 } from "../game/pegging";
 import {
   type PickedScore,
+  announceHand,
   cardName,
   renderHistory,
   seatName,
@@ -192,12 +193,6 @@ function renderPegging(
   return (
     <>
       <div className={`${classes.panel} ${statusClass}`}>
-        <p
-          className={trainerClasses.visuallyHidden}
-          role="status"
-        >
-          {activity}. Count {pegging.count}. Pegging: you {mine}, bot {theirs}.
-        </p>
         <div
           aria-hidden="true"
           className={classes.scoreboard}
@@ -466,6 +461,12 @@ export function PlayBotHand({
             </p>
           </div>
           {renderHistory(sideHand, pickedScore, setPickedScore)}
+          <p
+            className={trainerClasses.visuallyHidden}
+            role="status"
+          >
+            {announceHand(screen, sideHand)}
+          </p>
         </div>
       )}
       {screen.kind === "retry-policy" &&

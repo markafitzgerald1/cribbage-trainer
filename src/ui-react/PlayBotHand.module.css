@@ -234,6 +234,15 @@
   box-shadow: 0 0 0 3px var(--chip-checked-background-color, #34c754);
 }
 
+/* Forced colors drops the shadow, so the badge carries the pressed state. */
+@media (forced-colors: active) {
+  .scored-card[aria-pressed="true"] .score-badge {
+    background: Highlight;
+    color: HighlightText;
+    forced-color-adjust: none;
+  }
+}
+
 /* Bottom right stays clear of this card's index and of its neighbors'. */
 .score-badge {
   background: var(--surface-background-color, #10381b);

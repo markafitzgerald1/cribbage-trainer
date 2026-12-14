@@ -1,6 +1,6 @@
 import { DEALER, type Seat } from "../src/game/pegging";
 import { DECK, Rank, parseHand, serializeCard } from "../src/game/Card";
-import { type Page, expect } from "@playwright/test";
+import { type Locator, type Page, expect } from "@playwright/test";
 import { requireBoundingBox } from "./layoutMeasurements";
 
 const HEADER_BYTES = 8;
@@ -299,4 +299,14 @@ export const expectBadgesClearOfIndexes = async (page: Page) => {
     });
     expect(Math.min(height, width)).toBeGreaterThanOrEqual(MIN_TARGET);
   }
+};
+
+export const expectPressedBadgeToChange = async (card: Locator) => {
+  const badge = () =>
+    card
+      .locator("> span")
+      .evaluate((span) => getComputedStyle(span).backgroundColor);
+  const unpressed = await badge();
+  await card.press("Enter");
+  expect(await badge()).not.toBe(unpressed);
 };

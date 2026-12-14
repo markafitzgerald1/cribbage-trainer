@@ -20,6 +20,8 @@ import {
 } from "./PlayBotHand.test.common";
 import { describe, expect, it, jest } from "@jest/globals";
 import { screen, within } from "@testing-library/react";
+import type { BotHandDeal } from "../game/botHandDeal";
+import type { PolicyShard } from "../game/pegPolicyShard";
 /* jscpd:ignore-end */
 
 jest.mock("../game/botHandDeal");
@@ -28,6 +30,20 @@ const leadKing = async () => {
   mountPlayBotHand(() => botShard);
   await openDealerPegging();
   click("Play K of hearts");
+};
+
+const openPoneHand = async (
+  shard: PolicyShard | null,
+  cards: Partial<Pick<BotHandDeal, "botKeep" | "playerCards">> = {},
+) => {
+  mountCustomBotHandDeal(() => shard, {
+    ...botHandDeal,
+    ...cards,
+    playerSeat: PONE,
+  });
+  await openDeal();
+  cut();
+  await screen.findByText(/^Your play\. Count 0\./u);
 };
 
 describe("play a hand compact pegging table", () => {
@@ -121,6 +137,47 @@ describe("play a hand compact pegging table", () => {
     });
   });
 
+  it("keeps the tapped card's score through a turn that scores nothing", async () => {
+    using random = cutAtQueen();
+    const botRanks = [Rank.ACE, Rank.TWO, Rank.FIVE, Rank.NINE];
+    const shard = policyShardFromRows(
+      new Map([
+        [historyKey([Rank.FIVE]), singlePickRow(botRanks, Rank.FIVE)],
+        [
+          historyKey([Rank.FIVE, Rank.FIVE, Rank.FIVE]),
+          singlePickRow([Rank.ACE, Rank.TWO, Rank.NINE], Rank.ACE),
+        ],
+        [
+          historyKey([Rank.FIVE, Rank.FIVE, Rank.FIVE, Rank.ACE, Rank.KING]),
+          singlePickRow([Rank.TWO, Rank.NINE], Rank.TWO),
+        ],
+      ]),
+    );
+    await openPoneHand(shard, {
+      botKeep: parseHand("5D,AD,2D,9D"),
+      playerCards: parseHand("5C,5H,KC,2C,2H,3H"),
+    });
+    click("Play 5 of clubs");
+    await screen.findByText(/^Your play\. Count 10\./u);
+    click("Play 5 of hearts");
+    await screen.findByText(/^Your play\. Count 16\./u);
+    const card = "5 of diamonds: Bot 10 for 2 (pair)";
+
+    click(card);
+    click("Play K of clubs");
+    await screen.findByText(/^Your play\. Count 28\./u);
+
+    expect({
+      drawCount: random.mock.calls.length,
+      line: scoreLineText(),
+      pressed: button(card).getAttribute("aria-pressed"),
+    }).toStrictEqual({
+      drawCount: 1,
+      line: "Bot 10 for 2 (pair)",
+      pressed: "true",
+    });
+  });
+
   it("assigns bot and player row classes and hides decorative table labels", async () => {
     using random = cutAtQueen();
     await leadKing();
@@ -155,14 +212,7 @@ describe("play a hand compact pegging table", () => {
 
   it("shows zero running count when player opens as pone", async () => {
     using random = cutAtQueen();
-    mountCustomBotHandDeal(() => botShard, {
-      ...botHandDeal,
-      playerSeat: PONE,
-    });
-
-    await openDeal();
-    cut();
-    await screen.findByText(/^Your play\. Count 0\./u);
+    await openPoneHand(botShard);
 
     expect({
       count:

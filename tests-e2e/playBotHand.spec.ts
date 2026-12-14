@@ -31,6 +31,7 @@ import {
   expectBadgesClearOfIndexes,
   expectNoScrollAtPortrait,
   expectPlayTableOrder,
+  expectPressedBadgeToChange,
   installSeededDraws,
   measureNoScroll,
   playCards,
@@ -416,7 +417,9 @@ test("longest eight-card play with go calls fits 412x800 portrait without scroll
   await expect(
     scoredCard(page, "8 of clubs: Bot last card for 1"),
   ).toBeVisible();
-  await expect(page.getByText("Bot last card for 1")).toBeVisible();
+  await expect(
+    page.getByText("Bot last card for 1", { exact: true }),
+  ).toBeVisible();
   await expectPlayTableOrder(page);
   await expectBadgesClearOfIndexes(page);
 
@@ -449,23 +452,23 @@ const landscapeScoringShard = () =>
 const expectLandscapeScoreLine = async (page: Page) => {
   await expect(page.locator("progress + span")).toHaveText("10");
   await playCards(page, ["5 of hearts"]);
-  await expect(page.getByText("You 15 for 2")).toBeVisible();
+  await expect(page.getByText("You 15 for 2", { exact: true })).toBeVisible();
   await playCards(page, ["6 of hearts", "K of hearts"]);
-  await expect(page.getByText("Bot go for 1")).toBeVisible();
+  await expect(page.getByText("Bot go for 1", { exact: true })).toBeVisible();
   await scoredCard(page, "6 of hearts: You 31 for 2").press("Enter");
-  await expect(page.getByText("You 31 for 2")).toBeVisible();
+  await expect(page.getByText("You 31 for 2", { exact: true })).toBeVisible();
   await playCards(page, ["J of hearts"]);
   await expect(
     page.getByRole("region", { name: "Hand complete" }),
   ).toBeVisible();
-  await expect(page.getByText("You last card for 1")).toBeVisible();
+  await expect(
+    page.getByText("You last card for 1", { exact: true }),
+  ).toBeVisible();
   await scoredCard(page, "8 of clubs: Bot go for 1").press("Enter");
-  await expect(page.getByText("Bot go for 1")).toBeVisible();
+  await expect(page.getByText("Bot go for 1", { exact: true })).toBeVisible();
 };
 
-test("landscape and desktop show split pegging table and scoring reasons", async ({
-  page,
-}) => {
+const openLandscapeScoringHand = async (page: Page) => {
   await openSeededPlayHand(page, {
     botSpec: "8C,9C,QC,KC,AH,2H",
     playerSeat: DEALER,
@@ -475,6 +478,12 @@ test("landscape and desktop show split pegging table and scoring reasons", async
     viewport: phoneLandscapeViewport,
   });
   await discardTwo(page, ["2 of diamonds", "3 of diamonds"]);
+};
+
+test("landscape and desktop show split pegging table and scoring reasons", async ({
+  page,
+}) => {
+  await openLandscapeScoringHand(page);
 
   await expectLandscapeScoreLine(page);
   await expectPlayTableOrder(page);
@@ -492,4 +501,16 @@ test("landscape and desktop show split pegging table and scoring reasons", async
   await expectPlayTableOrder(page);
   const desktopScroll = await measureNoScroll(page);
   expect(desktopScroll.timelineOverflowX).toBe(0);
+});
+
+test("forced colors still marks the tapped card", async ({
+  browserName,
+  page,
+}) => {
+  test.skip(browserName === "webkit", "WebKit cannot emulate forced colors");
+  await page.emulateMedia({ forcedColors: "active" });
+  await openLandscapeScoringHand(page);
+  await playCards(page, ["5 of hearts"]);
+  const card = scoredCard(page, "5 of hearts: You 15 for 2");
+  await expectPressedBadgeToChange(card);
 });

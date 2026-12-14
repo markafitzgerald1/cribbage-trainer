@@ -159,8 +159,16 @@ describe("play a hand against the bot", () => {
       kingHeartsRemoved: null,
     });
 
+    const announcer = screen.getByRole("status");
     const result = await finishDealerPegging();
 
+    expect({
+      sameRegion: screen.getByRole("status") === announcer,
+      text: announcer.textContent,
+    }).toStrictEqual({
+      sameRegion: true,
+      text: "Hand complete. You last card for 1. Totals: you 24, bot 13.",
+    });
     expect(
       within(result).getByText(/^Hand score:/u).parentElement?.textContent,
     ).toBe("Hand score: You 24 Bot 13");
