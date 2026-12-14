@@ -95,9 +95,7 @@ export default {
             provider: playwright({}),
           },
           name: "storybook",
-          // Use project root so setupFiles outside ./src are resolved correctly (e.g. .storybook)
           root: dirname,
-          setupFiles: [path.join(dirname, ".storybook/vitest.setup.ts")],
           testTimeout: 15_000,
         },
       },
