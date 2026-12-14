@@ -28,6 +28,7 @@ async function chooseDiscards(canvasElement: HTMLElement) {
   await clickButton("Deal");
   await clickButton("Discard 2 of hearts");
   await clickButton("Discard 3 of hearts");
+  await userEvent.click(canvas.getByRole("radio", { name: "DealOrder" }));
   return canvas;
 }
 

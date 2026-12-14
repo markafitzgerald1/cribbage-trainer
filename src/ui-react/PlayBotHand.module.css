@@ -313,7 +313,13 @@
   place-self: start;
 }
 
-.screen > .seat {
+.seat-row {
+  justify-content: space-between;
+  width: 100%;
+}
+
+.seat-row > .seat {
+  margin: 0;
   border-color: var(--action-border-color, #72d572);
   border-width: 2px;
   font-size: 1.3em;

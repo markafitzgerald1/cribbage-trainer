@@ -28,6 +28,7 @@ export const scoreboard: string;
 export const scoredCard: string;
 export const screen: string;
 export const seat: string;
+export const seatRow: string;
 export const seatLabel: string;
 export const seatLabels: string;
 export const side: string;

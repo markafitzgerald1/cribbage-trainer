@@ -9,8 +9,10 @@ jest.mock<typeof import("./PlayBotHand")>("./PlayBotHand", () => ({
   PlayBotHand: Object.assign(() => mockUse(mockPendingChunk), {
     defaultProps: {
       deal: () => mockPendingChunk,
+      initialSortOrder: null,
       lookupShard: null,
       onReturn: null,
+      onSortOrderChange: () => null,
       playerSeat: null,
       reportEvent: () => null,
     },
