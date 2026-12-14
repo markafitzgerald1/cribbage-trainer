@@ -202,6 +202,67 @@ export const expectSortBesideSeat = async (page: Page) => {
   expect(verticalCenter(sort)).toBeLessThan(seat.y + seat.height);
 };
 
+const NORMAL_TEXT = 1;
+const SLIGHTLY_LARGER_TEXT = 1.1;
+const LARGER_TEXT = 1.3;
+const MUCH_LARGER_TEXT = 1.6;
+const DOUBLE_TEXT = 2;
+// Android's text zoom scales font sizes, so this scales the panel's the same way.
+const TEXT_ZOOMS = [
+  NORMAL_TEXT,
+  SLIGHTLY_LARGER_TEXT,
+  LARGER_TEXT,
+  MUCH_LARGER_TEXT,
+  DOUBLE_TEXT,
+];
+
+// Lists each word and number that landed on two lines, at any of the zooms.
+const findSplitPairs = (panel: HTMLElement, zooms: readonly number[]) => {
+  const range = document.createRange();
+  const glyphsOf = (row: Element) => {
+    const walker = document.createTreeWalker(row, NodeFilter.SHOW_TEXT);
+    const nodes: Text[] = [];
+    while (walker.nextNode() !== null) {
+      nodes.push(walker.currentNode as Text);
+    }
+    return nodes.flatMap((node) =>
+      [...node.data].map((letter, offset) => {
+        range.setStart(node, offset);
+        range.setEnd(node, offset + 1);
+        const box = range.getBoundingClientRect();
+        return { letter, top: Math.round(box.top) };
+      }),
+    );
+  };
+  const splitAt = (zoom: number) =>
+    [...panel.querySelectorAll(":scope > ul > li")].flatMap((row) => {
+      const glyphs = glyphsOf(row);
+      const text = glyphs.map(({ letter }) => letter).join("");
+      return [...text.matchAll(/(?:for|Pegging|heels:) \d+/gu)]
+        .filter((match) => {
+          const tops = glyphs
+            .slice(match.index, match.index + match[0].length)
+            .filter(({ letter }) => letter !== " ")
+            .map(({ top }) => top);
+          return new Set(tops).size > 1;
+        })
+        .map(([pair]) => `${pair} at text zoom ${zoom}`);
+    });
+  const splits = zooms.flatMap((zoom) => {
+    panel.style.fontSize = `${zoom}em`;
+    return splitAt(zoom);
+  });
+  panel.style.fontSize = "";
+  return splits;
+};
+
+export const expectHandCompleteLayout = async (page: Page) => {
+  await expectSortBesideSeat(page);
+  const panel = page.getByRole("region", { name: "Hand complete" });
+  expect(await panel.evaluate(findSplitPairs, TEXT_ZOOMS)).toStrictEqual([]);
+  await expectScoreRowOpens(page);
+};
+
 interface Box {
   readonly height: number;
   readonly width: number;

@@ -29,10 +29,10 @@ import {
   discardTwo,
   encodeShard,
   expectBadgesClearOfIndexes,
+  expectHandCompleteLayout,
   expectNoScrollAtPortrait,
   expectPlayTableOrder,
   expectPressedBadgeToChange,
-  expectScoreRowOpens,
   expectSortBesideSeat,
   installSeededDraws,
   measureNoScroll,
@@ -422,10 +422,9 @@ test("longest eight-card play with go calls fits 412x800 portrait without scroll
   await expect(
     page.getByText("Bot last card for 1", { exact: true }),
   ).toBeVisible();
-  await expectSortBesideSeat(page);
+  await expectHandCompleteLayout(page);
   await expectPlayTableOrder(page);
   await expectBadgesClearOfIndexes(page);
-  await expectScoreRowOpens(page);
 
   const dealBox = await requireBoundingBox(dealButton(page));
   expect(dealBox.y + dealBox.height).toBeLessThanOrEqual(

@@ -31,6 +31,11 @@ export const renderMiniCards = (cards: readonly Card[]) =>
     </span>
   ));
 
+// Text zoom must not part a word from its number.
+const renderPair = (text: string) => (
+  <span className={classes.pair}>{text}</span>
+);
+
 const PART_LABELS = new Map<ScorePart["type"], string>([
   ["fifteen", "Fifteen"],
   ["flush", "Flush"],
@@ -120,8 +125,8 @@ export function renderCounting(hand: BotHandResult, sortOrder: SortOrder) {
                 {renderMiniCards(
                   inOrder(seatValue(hand.keeps, seat), sortOrder),
                 )}{" "}
-                for {seatValue(hand.handScores, seat).total}. Pegging{" "}
-                {seatValue(hand.pegging.points, seat)}.
+                {renderPair(`for ${seatValue(hand.handScores, seat).total}.`)}{" "}
+                {renderPair(`Pegging ${seatValue(hand.pegging.points, seat)}.`)}
               </>,
               renderParts(seatValue(hand.keeps, seat), hand.starter, {
                 crib: false,
@@ -134,8 +139,8 @@ export function renderCounting(hand: BotHandResult, sortOrder: SortOrder) {
         <li>
           {renderBreakdown(
             <>
-              Dealer crib: {renderMiniCards(inOrder(hand.crib, sortOrder))} for{" "}
-              {hand.cribScore.total}.
+              Dealer crib: {renderMiniCards(inOrder(hand.crib, sortOrder))}{" "}
+              {renderPair(`for ${hand.cribScore.total}.`)}
             </>,
             renderParts(hand.crib, hand.starter, { crib: true, sortOrder }),
             false,
