@@ -1,4 +1,4 @@
-import { Rank, CARDS as card } from "../game/Card";
+import { Rank, CARDS as card, parseHand } from "../game/Card";
 import { describe, expect, it } from "@jest/globals";
 import { sortCards, toComparableCards } from "./sortCards";
 import type { HandCard } from "../game/HandCard";
@@ -48,7 +48,44 @@ describe("sortCards", () => {
     });
   });
 
+  describe("cards of equal rank", () => {
+    const tied = parseHand("5D,5S,KC,5C,5H").map((tiedCard, dealOrder) => ({
+      ...tiedCard,
+      dealOrder,
+    }));
+
+    it.each([
+      {
+        expected: "K♣ 5♠ 5♥ 5♦ 5♣",
+        name: "spades first high to low",
+        sortOrder: SortOrder.Descending,
+      },
+      {
+        expected: "5♣ 5♦ 5♥ 5♠ K♣",
+        name: "clubs first low to high",
+        sortOrder: SortOrder.Ascending,
+      },
+      {
+        expected: "5♦ 5♠ K♣ 5♣ 5♥",
+        name: "as dealt in deal order",
+        sortOrder: SortOrder.DealOrder,
+      },
+    ])("lists them $name", ({ expected, sortOrder }) => {
+      expect(
+        sortCards(tied, sortOrder)
+          .map(({ rankLabel, suit }) => `${rankLabel}${suit}`)
+          .join(" "),
+      ).toBe(expected);
+    });
+  });
+
   describe("edge cases and error handling", () => {
+    it("keeps equal ranks without suits as dealt", () => {
+      const cards = toComparableCards([{ rank: Rank.ACE }, { rank: Rank.ACE }]);
+
+      expect(sortCards(cards, SortOrder.Descending)).toStrictEqual(cards);
+    });
+
     it("returns empty array when input is empty", () => {
       expect(sortCards([], SortOrder.Ascending)).toStrictEqual([]);
     });

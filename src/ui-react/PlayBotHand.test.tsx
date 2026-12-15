@@ -200,8 +200,8 @@ describe("play a hand against the bot", () => {
         "J of hearts: You last card for 1",
       ],
       scores: [
-        "Bot (pone): Q♣ 9♣ 5♣ 5♦ for 12. Pegging 1.",
-        "You (dealer): K♣ K♥ J♥ 6♥ for 9. Pegging 3.",
+        "Bot (pone): Q♣ 9♣ 5♦ 5♣ for 12. Pegging 1.",
+        "You (dealer): K♥ K♣ J♥ 6♥ for 9. Pegging 3.",
         "Dealer crib: 8♥ 4♥ 3♥ 2♥ for 12.",
         "Dealer heels: 0.",
       ],
@@ -260,7 +260,7 @@ describe("play a hand against the bot", () => {
     }).toStrictEqual({
       cutDisabled: true,
       deals: [[DEALER], [PONE]],
-      focused: button("Discard K of clubs"),
+      focused: button("Discard K of hearts"),
       later: [
         [
           "play_hand_started",

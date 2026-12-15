@@ -10,10 +10,19 @@ import type { ReactNode } from "react";
 import type { SortOrder } from "../ui/SortOrder";
 import { sortCards } from "../ui/sortCards";
 
-// Ties keep the order the cards were dealt in, as on the trainer.
-export const inOrder = (cards: readonly Card[], sortOrder: SortOrder) =>
+// A starter enters without its suit, so it stays after the hand's same rank.
+export const inOrder = (
+  cards: readonly Card[],
+  sortOrder: SortOrder,
+  starter: Card | null = null,
+) =>
   sortCards(
-    cards.map((card, dealOrder) => ({ card, dealOrder, rank: card.rank })),
+    cards.map((card, dealOrder) => ({
+      card,
+      dealOrder,
+      rank: card.rank,
+      ...(card !== starter && { suit: card.suit }),
+    })),
     sortOrder,
   ).map(({ card }) => card);
 
@@ -78,11 +87,11 @@ const groupByRanks = (
 ): ScorePart[] => {
   const block = ({ type }: ScorePart) =>
     parts.findIndex((other) => other.type === type);
+  const places = (positions: readonly number[]) =>
+    [...positions].sort().join("");
+  // Ranks decide first, then the cards themselves within the same ranks.
   const place = ({ cards }: ScorePart) =>
-    cards
-      .map(({ rank }) => String(shown.findIndex((card) => card.rank === rank)))
-      .sort()
-      .join("");
+    `${places(cards.map(({ rank }) => shown.findIndex((card) => card.rank === rank)))} ${places(cards.map((card) => shown.indexOf(card)))}`;
   return [...parts].sort(
     (first, second) =>
       block(first) - block(second) || place(first).localeCompare(place(second)),
@@ -96,7 +105,7 @@ const renderParts = (
   { crib, sortOrder }: { crib: boolean; sortOrder: SortOrder },
 ) => {
   const parts = scoreParts([...counted, starter], crib);
-  const shown = inOrder([...counted, starter], sortOrder);
+  const shown = inOrder([...counted, starter], sortOrder, starter);
   return parts.length === 0 ? (
     <p>No points from these cards.</p>
   ) : (

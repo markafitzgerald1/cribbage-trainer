@@ -1,4 +1,4 @@
-import { Rank, Suit } from "../game/Card";
+import { Rank, SUITS, Suit } from "../game/Card";
 import { SORT_ORDER_NAMES, getSortOrderName } from "./SortOrderName";
 import { SortOrder } from "./SortOrder";
 
@@ -8,6 +8,12 @@ export interface ComparableCard {
   suit?: Suit | undefined;
 }
 
+// Cribbage does not rank suits, so equal ranks borrow bridge order to stay put.
+const compareSuits = (low: ComparableCard, high: ComparableCard): number =>
+  low.suit && high.suit
+    ? SUITS.indexOf(low.suit) - SUITS.indexOf(high.suit)
+    : 0;
+
 const createCompare =
   (sortOrder: SortOrder) =>
   (first: ComparableCard, second: ComparableCard): number => {
@@ -15,15 +21,15 @@ const createCompare =
     switch (sortOrder) {
       case SortOrder.DealOrder:
         return tieBreak();
-      case SortOrder.Ascending: {
-        const rankDiff = first.rank - second.rank;
-        return rankDiff === 0 ? tieBreak() : rankDiff;
-      }
+      case SortOrder.Ascending:
+        return (
+          first.rank - second.rank || compareSuits(first, second) || tieBreak()
+        );
       case SortOrder.Descending:
-      default: {
-        const rankDiff = second.rank - first.rank;
-        return rankDiff === 0 ? tieBreak() : rankDiff;
-      }
+      default:
+        return (
+          second.rank - first.rank || compareSuits(second, first) || tieBreak()
+        );
     }
   };
 

@@ -169,19 +169,19 @@ describe("play a hand score breakdown", () => {
 
   it.each([
     {
-      expected: ["2♣ 2♠", "2♣ 2♦", "2♠ 2♦", "5♥ 5♦ starter"],
+      expected: ["2♣ 2♠", "2♣ 2♦", "2♠ 2♦", "5♥ 5♠ starter"],
       order: SortOrder.DealOrder,
     },
     {
-      expected: ["2♣ 2♠", "2♣ 2♦", "2♠ 2♦", "5♥ 5♦ starter"],
+      expected: ["2♣ 2♦", "2♣ 2♠", "2♦ 2♠", "5♥ 5♠ starter"],
       order: SortOrder.Ascending,
     },
     {
-      expected: ["5♥ 5♦ starter", "2♣ 2♠", "2♣ 2♦", "2♠ 2♦"],
+      expected: ["5♥ 5♠ starter", "2♠ 2♦", "2♠ 2♣", "2♦ 2♣"],
       order: SortOrder.Descending,
     },
   ])("keeps pairs of one rank together in order $order", (scenario) => {
-    expect(botScoreLines("2C,5H,2S,2D", "5D", scenario.order)).toStrictEqual(
+    expect(botScoreLines("2C,5H,2S,2D", "5S", scenario.order)).toStrictEqual(
       scenario.expected.map((pair) => `Pair for 2: ${pair}`),
     );
   });
@@ -198,9 +198,9 @@ describe("play a hand score breakdown", () => {
       pair: "10♦ 10♠",
     },
     {
-      fifteens: ["Q♦ 5♣", "10♦ 5♣", "10♠ 5♣"],
+      fifteens: ["Q♦ 5♣", "10♠ 5♣", "10♦ 5♣"],
       order: SortOrder.Descending,
-      pair: "10♦ 10♠",
+      pair: "10♠ 10♦",
     },
   ])(
     "keeps fifteens of the same ranks together in order $order",
