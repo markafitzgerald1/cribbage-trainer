@@ -18,9 +18,10 @@ import {
   mountPlayBotHand,
   openDeal,
   openDealerPegging,
-  peggingScoresText,
   policyShardFromRows,
   recordPlayEvents,
+  scoreLineText,
+  scoredCards,
   singlePickRow,
 } from "./PlayBotHand.test.common";
 import { describe, expect, it, jest } from "@jest/globals";
@@ -135,13 +136,13 @@ describe("play a hand against the bot", () => {
       countAtOpening: opening.textContent,
       cribHidden: screen.queryByText(/Dealer crib/u),
       cutDraws: random.mock.calls.length,
-      scoresHidden: screen.queryByRole("list", { name: "Pegging scores" }),
+      scoresHidden: scoredCards(),
       starter: screen.getByText("Starter: Q♥. Heels: 0.").textContent,
     }).toStrictEqual({
       countAtOpening: "Your play. Count 10. Pegging: you 0, bot 0.",
       cribHidden: null,
       cutDraws: 1,
-      scoresHidden: null,
+      scoresHidden: [],
       starter: "Starter: Q♥. Heels: 0.",
     });
 
@@ -158,11 +159,23 @@ describe("play a hand against the bot", () => {
       kingHeartsRemoved: null,
     });
 
+    const announcer = screen.getByRole("status");
     const result = await finishDealerPegging();
 
     expect({
+      sameRegion: screen.getByRole("status") === announcer,
+      text: announcer.textContent,
+    }).toStrictEqual({
+      sameRegion: true,
+      text: "Hand complete. You last card for 1. Totals: you 24, bot 13.",
+    });
+    expect(
+      within(result).getByText(/^Hand score:/u).parentElement?.textContent,
+    ).toBe("Hand score: You 24 Bot 13");
+    expect({
       history: historyText(),
-      peggingScores: peggingScoresText(),
+      scoreLine: scoreLineText(),
+      scoredCards: scoredCards(),
       scores: listItemText(result),
       shardCalls: lookup.mock.calls,
     }).toStrictEqual({
@@ -170,20 +183,25 @@ describe("play a hand against the bot", () => {
         "Bot played Q♣",
         "You played K♥",
         "Bot played 5♣",
-        "You played 6♥",
+        "You played 6♥+2",
         "Reset",
         "Bot played 9♣",
         "You played K♣",
-        "Bot played 5♦",
+        "Bot played 5♦+1",
         "You said go",
         "Bot said go",
         "Reset",
-        "You played J♥",
+        "You played J♥+1",
       ],
-      peggingScores: ["You +2, thirty-one", "Bot +1, go", "You +1, last card"],
+      scoreLine: "You last card for 1",
+      scoredCards: [
+        "6 of hearts: You 31 for 2",
+        "5 of diamonds: Bot go for 1",
+        "J of hearts: You last card for 1",
+      ],
       scores: [
-        "Bot (pone): 5♣ 5♦ 9♣ Q♣ for 12. Pegging 1. Total 13.",
-        "You (dealer): K♣ K♥ 6♥ J♥ for 9. Pegging 3. Total 24.",
+        "Bot (pone): 5♣ 5♦ 9♣ Q♣ for 12. Pegging 1.",
+        "You (dealer): K♣ K♥ 6♥ J♥ for 9. Pegging 3.",
         "Dealer crib: 2♥ 3♥ 4♥ 8♥ for 12.",
         "Dealer heels: 0.",
       ],
@@ -285,7 +303,7 @@ describe("play a hand against the bot", () => {
       "Bot said go",
       "You played 3♣",
       "Bot said go",
-      "You played 2♣",
+      "You played 2♣+4",
       "Bot said go",
       "You said go",
       "Reset",
@@ -293,14 +311,15 @@ describe("play a hand against the bot", () => {
       "You said go",
       "Bot played 9♣",
       "You said go",
-      "Bot played 8♣",
+      "Bot played 8♣+1",
     ]);
     expect({
       completions: events
         .filter(([name]) => name === "play_hand_completed")
         .map(([, parameters]) => parameters),
       cutDraws: random.mock.calls.length,
-      peggingScores: peggingScoresText(),
+      scoreLine: scoreLineText(),
+      scoredCards: scoredCards(),
       scores: listItemText(result),
     }).toStrictEqual({
       completions: [
@@ -312,10 +331,14 @@ describe("play a hand against the bot", () => {
         },
       ],
       cutDraws: 1,
-      peggingScores: ["You +3, run of 3", "You +1, go", "Bot +1, last card"],
+      scoreLine: "Bot last card for 1",
+      scoredCards: [
+        "2 of clubs: You 29 for 3 (run of 3); You go for 1",
+        "8 of clubs: Bot last card for 1",
+      ],
       scores: [
-        "You (pone): 2♣ 3♣ 4♣ 10♣ for 12. Pegging 4. Total 16.",
-        "Bot (dealer): 8♣ 9♣ Q♣ K♣ for 8. Pegging 1. Total 18.",
+        "You (pone): 2♣ 3♣ 4♣ 10♣ for 12. Pegging 4.",
+        "Bot (dealer): 8♣ 9♣ Q♣ K♣ for 8. Pegging 1.",
         "Dealer crib: 2♥ 3♥ 4♥ 8♥ for 7.",
         "Dealer heels: 2.",
       ],

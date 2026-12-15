@@ -16,21 +16,9 @@ import {
   sayGo,
   startPegging,
 } from "./pegging";
+import { after, ranks } from "./pegging.test.common";
 import { describe, expect, it } from "@jest/globals";
 import type { Rank } from "./Card";
-
-const ranks = (...values: number[]): Rank[] => values as Rank[];
-
-const after = (
-  pone: number[],
-  dealer: number[],
-  plays: (number | null)[],
-): PeggingState =>
-  plays.reduce<PeggingState>(
-    (state, play) =>
-      play === null ? sayGo(state) : playRank(state, play as Rank),
-    startPegging(ranks(...pone), ranks(...dealer)),
-  );
 
 const afterReset = (state: PeggingState): object => ({
   count: state.count,

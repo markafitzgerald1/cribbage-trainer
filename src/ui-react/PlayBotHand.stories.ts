@@ -61,11 +61,15 @@ async function expectFinishedPegging(
 
   await expect(firstCardBounds.top).toBeLessThan(secondCardBounds.top);
   await expect(firstCardBounds.left).toBeLessThan(secondCardBounds.left);
-  await expect(
-    within(canvas.getByRole("list", { name: "Pegging scores" }))
-      .getAllByRole("listitem")
-      .map((item) => item.textContent),
-  ).toStrictEqual(["You +2, thirty-one", "Bot +1, go", "You +1, last card"]);
+
+  const scored = canvas.getByRole("button", {
+    name: "6 of hearts: You 31 for 2",
+  });
+  await userEvent.click(scored);
+
+  await expect(scored).toHaveAttribute("aria-pressed", "true");
+  await expect(canvas.getByText("You 31 for 2")).toBeVisible();
+  await expect(result).toHaveTextContent(/Hand score: You \d+ Bot \d+/u);
   await expect(result).toHaveTextContent(/You \(dealer\).*Pegging 3\./u);
   await expect(result).toHaveTextContent(/Dealer crib: 2♥ 3♥ 4♥ 8♥/u);
 }
@@ -116,6 +120,9 @@ export const WholeHand: Story = {
     ).toHaveTextContent("10");
 
     await finishPegging(canvas);
+
+    await expect(canvas.getByRole("button", { name: "Deal" })).toHaveFocus();
+
     await expectFinishedPegging(canvas);
 
     await expect(args.reportEvent).toHaveBeenCalledTimes(4);
@@ -124,8 +131,7 @@ export const WholeHand: Story = {
       expect.objectContaining({ botPeggingPoints: 1, playerPeggingPoints: 3 }),
     );
 
-    await expect(canvas.getByRole("button", { name: "Deal" })).toHaveFocus();
-
+    canvas.getByRole("button", { name: "Deal" }).focus();
     await userEvent.keyboard("{Enter}");
 
     await expect(
