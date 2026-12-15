@@ -9,10 +9,13 @@ export interface ComparableCard {
 }
 
 // Cribbage does not rank suits, so equal ranks borrow bridge order to stay put.
-const compareSuits = (low: ComparableCard, high: ComparableCard): number =>
-  low.suit && high.suit
-    ? SUITS.indexOf(low.suit) - SUITS.indexOf(high.suit)
-    : 0;
+// A card without a suit takes the place that keeps it last in either direction.
+const suitPlace = (
+  { suit }: ComparableCard,
+  placeWithoutSuit: number,
+): number => (suit ? SUITS.indexOf(suit) : placeWithoutSuit);
+
+const PLACE_BELOW_SUITS = -1;
 
 const createCompare =
   (sortOrder: SortOrder) =>
@@ -23,12 +26,17 @@ const createCompare =
         return tieBreak();
       case SortOrder.Ascending:
         return (
-          first.rank - second.rank || compareSuits(first, second) || tieBreak()
+          first.rank - second.rank ||
+          suitPlace(first, SUITS.length) - suitPlace(second, SUITS.length) ||
+          tieBreak()
         );
       case SortOrder.Descending:
       default:
         return (
-          second.rank - first.rank || compareSuits(second, first) || tieBreak()
+          second.rank - first.rank ||
+          suitPlace(second, PLACE_BELOW_SUITS) -
+            suitPlace(first, PLACE_BELOW_SUITS) ||
+          tieBreak()
         );
     }
   };

@@ -93,8 +93,9 @@ const testSubOptimalDiscardScreenshot = () =>
 
 const TIED_OPTIMAL_CARD_INDEX = 5;
 const TIED_OPTIMAL_HAND_QUERY = "?hand=9D,9C,9H,4C,4H,3S&role=pone&seed=e2e";
+// Positions in the default high-to-low hand, where 9♦ follows 9♥.
 const TIED_OPTIMAL_DISCARD_INDICES: readonly [number, number] = [
-  0,
+  1,
   TIED_OPTIMAL_CARD_INDEX,
 ];
 
