@@ -182,6 +182,15 @@ export const expectNoScrollAtPortrait = async (page: Page) => {
 const verticalCenter = (box: { readonly height: number; readonly y: number }) =>
   box.y + box.height / HALF;
 
+export const expectSortBesideSeat = async (page: Page) => {
+  const seat = await requireBoundingBox(page.getByText(/^You are the /u));
+  const sort = await requireBoundingBox(
+    page.getByRole("group", { name: "Sort" }),
+  );
+  expect(verticalCenter(sort)).toBeGreaterThan(seat.y);
+  expect(verticalCenter(sort)).toBeLessThan(seat.y + seat.height);
+};
+
 interface Box {
   readonly height: number;
   readonly width: number;

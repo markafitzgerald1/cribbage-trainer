@@ -32,6 +32,7 @@ import {
   expectNoScrollAtPortrait,
   expectPlayTableOrder,
   expectPressedBadgeToChange,
+  expectSortBesideSeat,
   installSeededDraws,
   measureNoScroll,
   playCards,
@@ -253,7 +254,7 @@ test("a failed shard can be retried after reloading play while its analytics rem
   });
   await dealButton(page).press("Enter");
   await expect(
-    page.getByRole("button", { name: "Discard A of clubs" }),
+    page.getByRole("button", { name: "Discard 6 of clubs" }),
   ).toBeFocused();
   expect(requests.some((url) => PLAY_CHUNK.test(url))).toBe(true);
   expect(requests.some((url) => SHARD_PATH.test(url))).toBe(false);
@@ -404,6 +405,7 @@ test("longest eight-card play with go calls fits 412x800 portrait without scroll
   await expect(page.locator("progress + span")).toHaveText("0");
   await playCards(page, ["10 of clubs", "4 of clubs", "3 of clubs"]);
   await expect(page.locator("progress + span")).toHaveText("27");
+  await expectSortBesideSeat(page);
   await expectPlayTableOrder(page);
   await expectNoScrollAtPortrait(page);
 
@@ -420,6 +422,7 @@ test("longest eight-card play with go calls fits 412x800 portrait without scroll
   await expect(
     page.getByText("Bot last card for 1", { exact: true }),
   ).toBeVisible();
+  await expectSortBesideSeat(page);
   await expectPlayTableOrder(page);
   await expectBadgesClearOfIndexes(page);
 

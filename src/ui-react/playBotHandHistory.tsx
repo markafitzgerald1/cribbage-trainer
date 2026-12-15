@@ -19,6 +19,10 @@ export const cardName = (card: Card) =>
   `${card.rankLabel} of ${suitNames[card.suit]}`;
 
 // A tapped card stays on the score line only until the next score.
+export function seatValue<T>(values: readonly [T, T], seat: Seat): T {
+  return seat === PONE ? values[0] : values[1];
+}
+
 export interface PickedScore {
   readonly play: number;
   readonly total: number;
@@ -49,8 +53,11 @@ export function announceHand(
   hand: PlayingBotHand | BotHandResult,
 ): string {
   if (hand.kind === "complete") {
-    const mine = hand.playerSeat === PONE ? hand.totals[0] : hand.totals[1];
-    const theirs = hand.playerSeat === PONE ? hand.totals[1] : hand.totals[0];
+    const mine = seatValue(hand.totals, hand.playerSeat);
+    const theirs = seatValue(
+      hand.totals,
+      hand.playerSeat === PONE ? DEALER : PONE,
+    );
     return `Hand complete. ${describeLatestScore(hand)}. Totals: you ${mine}, bot ${theirs}.`;
   }
   if (screen.kind !== "pegging") {
