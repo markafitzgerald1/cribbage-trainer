@@ -179,6 +179,17 @@ export const expectNoScrollAtPortrait = async (page: Page) => {
   });
 };
 
+// Opened and closed again by keyboard, so the fit checks that follow see it closed.
+export const expectScoreRowOpens = async (page: Page) => {
+  const row = page.locator("details", { hasText: "Dealer crib" });
+  const summary = row.locator("summary");
+  const parts = row.getByRole("listitem");
+  await summary.press("Enter");
+  await expect(parts.first()).toBeVisible();
+  await summary.press("Enter");
+  await expect(parts.first()).toBeHidden();
+};
+
 const verticalCenter = (box: { readonly height: number; readonly y: number }) =>
   box.y + box.height / HALF;
 
@@ -189,6 +200,132 @@ export const expectSortBesideSeat = async (page: Page) => {
   );
   expect(verticalCenter(sort)).toBeGreaterThan(seat.y);
   expect(verticalCenter(sort)).toBeLessThan(seat.y + seat.height);
+};
+
+const NORMAL_TEXT = 1;
+const SLIGHTLY_LARGER_TEXT = 1.1;
+const LARGER_TEXT = 1.3;
+const MUCH_LARGER_TEXT = 1.6;
+const DOUBLE_TEXT = 2;
+// Android's text zoom scales font sizes, so this scales the panel's the same way.
+const TEXT_ZOOMS = [
+  NORMAL_TEXT,
+  SLIGHTLY_LARGER_TEXT,
+  LARGER_TEXT,
+  MUCH_LARGER_TEXT,
+  DOUBLE_TEXT,
+];
+
+// A wrapped row must keep the space above and below it that a short one has.
+const MIN_ROW_SPACE = 3;
+
+// Lists split pairs, crowded rows and any sideways overflow, at every zoom.
+const findLayoutFaults = (
+  panel: HTMLElement,
+  { space, zooms }: { space: number; zooms: readonly number[] },
+) => {
+  const range = document.createRange();
+  const glyphsOf = (row: Element) => {
+    const walker = document.createTreeWalker(row, NodeFilter.SHOW_TEXT);
+    const nodes: Text[] = [];
+    while (walker.nextNode() !== null) {
+      nodes.push(walker.currentNode as Text);
+    }
+    return nodes.flatMap((node) =>
+      [...node.data].map((letter, offset) => {
+        range.setStart(node, offset);
+        range.setEnd(node, offset + 1);
+        const box = range.getBoundingClientRect();
+        return { letter, top: Math.round(box.top) };
+      }),
+    );
+  };
+  const splitAt = (zoom: number) =>
+    [...panel.querySelectorAll(":scope > ul > li")].flatMap((row) => {
+      const glyphs = glyphsOf(row);
+      const text = glyphs.map(({ letter }) => letter).join("");
+      return [...text.matchAll(/(?:for|Pegging|heels:) \d+/gu)]
+        .filter((match) => {
+          const tops = glyphs
+            .slice(match.index, match.index + match[0].length)
+            .filter(({ letter }) => letter !== " ")
+            .map(({ top }) => top);
+          return new Set(tops).size > 1;
+        })
+        .map(([pair]) => `${pair} at text zoom ${zoom}`);
+    });
+  const crowdedAt = (zoom: number) =>
+    [...panel.querySelectorAll("summary")].flatMap((row) => {
+      range.selectNodeContents(row);
+      const inner = range.getBoundingClientRect();
+      const outer = row.getBoundingClientRect();
+      const least = Math.min(
+        inner.top - outer.top,
+        outer.bottom - inner.bottom,
+      );
+      return least < space
+        ? [`${Math.round(least)}px around a row at text zoom ${zoom}`]
+        : [];
+    });
+  const faults = zooms.flatMap((zoom) => {
+    panel.style.fontSize = `${zoom}em`;
+    const overflows = panel.scrollWidth > panel.clientWidth;
+    return [
+      ...splitAt(zoom),
+      ...crowdedAt(zoom),
+      ...(overflows ? [`sideways overflow at text zoom ${zoom}`] : []),
+    ];
+  });
+  panel.style.fontSize = "";
+  return faults;
+};
+
+// Each outline reaches this far past its card on every side.
+const OUTLINE_REACH = 4;
+const OUTLINES_APART = OUTLINE_REACH + OUTLINE_REACH;
+const KEY_ZOOMS = [NORMAL_TEXT, SLIGHTLY_LARGER_TEXT];
+
+// Lists a tall sample, a wrapped key and rows close enough for outlines to meet.
+const findKeyFaults = (
+  panel: HTMLElement,
+  { apart, zooms }: { apart: number; zooms: readonly number[] },
+) => {
+  const row = panel.querySelector("details") as HTMLDetailsElement;
+  row.open = true;
+  const faults = zooms.flatMap((zoom) => {
+    panel.style.fontSize = `${zoom}em`;
+    const key = row.querySelector("p") as HTMLElement;
+    const sample = (key.firstElementChild as Element).getBoundingClientRect();
+    const range = document.createRange();
+    range.selectNodeContents(key.lastChild as ChildNode);
+    const words = range.getBoundingClientRect();
+    const rows = [...row.querySelectorAll("li")].map((item) =>
+      item.getBoundingClientRect(),
+    );
+    const tight = rows
+      .slice(1)
+      .some(
+        (box, index) => box.top - (rows.at(index) as DOMRect).bottom < apart,
+      );
+    return [
+      ...(sample.bottom > words.bottom ? ["low sample"] : []),
+      ...(words.height > sample.height + sample.height ? ["wrapped key"] : []),
+      ...(tight ? ["outlines meet"] : []),
+    ].map((fault) => `${fault} at text zoom ${zoom}`);
+  });
+  panel.style.fontSize = "";
+  row.open = false;
+  return faults;
+};
+
+export const expectHandCompleteLayout = async (page: Page) => {
+  await expectSortBesideSeat(page);
+  const panel = page.getByRole("region", { name: "Hand complete" });
+  const limits = { space: MIN_ROW_SPACE, zooms: TEXT_ZOOMS };
+  expect(await panel.evaluate(findLayoutFaults, limits)).toStrictEqual([]);
+  const key = { apart: OUTLINES_APART, zooms: KEY_ZOOMS };
+  expect(await panel.evaluate(findKeyFaults, key)).toStrictEqual([]);
+  await expectScoreRowOpens(page);
 };
 
 interface Box {

@@ -3,10 +3,10 @@ import { botHandDeal, botShard } from "../game/botHand.test.common";
 import {
   button,
   click,
+  countedRowText,
   cut,
   cutAtQueen,
   finishDealerPegging,
-  listItemText,
   openDeal,
   openDealerPegging,
 } from "./PlayBotHand.test.common";
@@ -50,11 +50,7 @@ const dealtDescending = [
 
 // The dealer's hand, the bot's and the crib, without the scores after them.
 const countedCards = () =>
-  listItemText(
-    within(screen.getByRole("region", { name: "Hand complete" })).getByRole(
-      "list",
-    ),
-  )
+  countedRowText(screen.getByRole("region", { name: "Hand complete" }))
     .slice(0, 3)
     .map((row) => row?.replace(/^[^:]*: /u, "").replace(/ for .*$/u, ""));
 

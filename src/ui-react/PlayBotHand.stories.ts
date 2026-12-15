@@ -73,6 +73,12 @@ async function expectFinishedPegging(
   await expect(result).toHaveTextContent(/Hand score: You \d+ Bot \d+/u);
   await expect(result).toHaveTextContent(/You \(dealer\).*Pegging 3\./u);
   await expect(result).toHaveTextContent(/Dealer crib: 2♥ 3♥ 4♥ 8♥/u);
+
+  await userEvent.click(canvas.getByText(/^Dealer crib/u));
+
+  await expect(canvas.getByText(/^Dealer crib/u).parentElement).toHaveAttribute(
+    "open",
+  );
 }
 
 export const WholeHand: Story = {

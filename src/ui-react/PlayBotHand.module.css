@@ -98,6 +98,7 @@
 }
 
 .final-score strong {
+  white-space: nowrap;
   border: 1px solid var(--panel-border-color, #43a047);
   border-radius: 6px;
   padding: 0 0.4em;
@@ -295,6 +296,70 @@
 
 .counting {
   flex-direction: column;
+}
+
+.breakdown {
+  background: var(--surface-elevated-background-color, #14361b);
+  border: 1px solid var(--subtle-border-color, #2d6b38);
+  border-radius: 6px;
+  padding: 0 0.45em;
+}
+
+/* The row is the control, so it takes a full touch target. */
+.breakdown summary {
+  align-content: center;
+  cursor: pointer;
+  min-block-size: 44px;
+  padding-block: 0.22em;
+}
+
+.breakdown summary:focus-visible {
+  outline: var(--focus-ring);
+  outline-offset: var(--focus-ring-offset);
+}
+
+/* A wrapped summary fills its touch target, so the room is on the content. */
+.breakdown summary + * {
+  padding-block-start: 6px;
+}
+
+.pair {
+  white-space: nowrap;
+}
+
+.parts {
+  display: flex;
+  flex-direction: column;
+  gap: max(0.65em, 10px);
+  list-style: none;
+  margin: 0;
+  padding: 0.2em 0 0.3em;
+}
+
+/* Dashed, so it cannot be read as the solid focus ring or a selection. */
+.starter {
+  border-radius: 4px;
+  outline: 2px dashed var(--starter-outline-color, #ffd54f);
+  outline-offset: 2px;
+  display: inline-block;
+  margin-inline: 4px;
+}
+
+/* Padding, as .panel p zeroes margins. The starter outline reaches upward. */
+.starter-key {
+  font-size: 0.85em;
+  padding-block-end: 8px;
+}
+
+/* A border, so the sample takes its own room inside the text line. */
+.swatch {
+  block-size: 1em;
+  border: 2px dashed var(--starter-outline-color, #ffd54f);
+  border-radius: 4px;
+  box-sizing: border-box;
+  display: inline-block;
+  inline-size: 0.75em;
+  vertical-align: -0.14em;
 }
 
 .item {
