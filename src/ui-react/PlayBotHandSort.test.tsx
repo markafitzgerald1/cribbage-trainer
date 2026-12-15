@@ -40,8 +40,8 @@ const sortRadio = (name: string): HTMLInputElement =>
   screen.getByRole("radio", { name });
 
 const dealtDescending = [
-  "K of clubs",
   "K of hearts",
+  "K of clubs",
   "J of hearts",
   "6 of hearts",
   "3 of hearts",
