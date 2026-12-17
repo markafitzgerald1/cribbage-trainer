@@ -193,6 +193,16 @@ describe("loadGoogleAnalytics", () => {
     expect(flagAtReload).toStrictEqual([true]);
   });
 
+  it("reloads a restored page that missed the storage event", () => {
+    using navigation = loadWithStoredConsent();
+
+    storeFromAnotherTab("false");
+    window.dispatchEvent(new Event("pageshow"));
+    window.dispatchEvent(new Event("pageshow"));
+
+    expect(navigation).toHaveBeenCalledTimes(1);
+  });
+
   it("does not initialize when consent was withdrawn after the caller read it", () => {
     clearGoogleAnalytics();
     storeFromAnotherTab("false");
