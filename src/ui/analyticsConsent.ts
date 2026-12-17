@@ -224,6 +224,10 @@ export const isQualityGranted = (choice: AnalyticsChoice) =>
   choice.decisionQualityConsented &&
   isCurrentlyGranted(DECISION_QUALITY_MEASUREMENT);
 
+// Storage alone, because another tab's grant reaches this document's cached choice only after a reload or an answer here.
+export const readDecisionTimeConsent = () =>
+  isCurrentlyGranted(DECISION_TIME_MEASUREMENT);
+
 export const readPlayEventsConsent = () =>
   isCurrentlyGranted(PLAY_EVENTS_MEASUREMENT);
 
