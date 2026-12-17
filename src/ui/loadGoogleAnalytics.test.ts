@@ -196,9 +196,11 @@ describe("loadGoogleAnalytics", () => {
   it("reloads a restored page that missed the storage event", () => {
     using navigation = loadWithStoredConsent();
 
+    const restored = new PageTransitionEvent("pageshow", { persisted: true });
+
     storeFromAnotherTab("false");
-    window.dispatchEvent(new Event("pageshow"));
-    window.dispatchEvent(new Event("pageshow"));
+    window.dispatchEvent(restored);
+    window.dispatchEvent(restored);
 
     expect(navigation).toHaveBeenCalledTimes(1);
   });
