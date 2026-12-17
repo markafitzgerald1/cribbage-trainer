@@ -198,6 +198,7 @@ describe("loadGoogleAnalytics", () => {
 
     const restored = new PageTransitionEvent("pageshow", { persisted: true });
 
+    window.dispatchEvent(new PageTransitionEvent("pageshow"));
     storeFromAnotherTab("false");
     window.dispatchEvent(restored);
     window.dispatchEvent(restored);
