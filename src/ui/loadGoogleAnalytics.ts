@@ -45,6 +45,16 @@ const getPageSettings = () => ({
 
 const GOOGLE_TAG_SELECTOR = 'script[src*="googletagmanager.com/gtag/js"]';
 
+// A loaded tag sends one more hit as its page closes, and only Google's opt-out flag stops that.
+export const optOutLoadedGoogleTag = () => {
+  document
+    .querySelectorAll<HTMLScriptElement>(GOOGLE_TAG_SELECTOR)
+    .forEach((script) => {
+      const measurementId = new URL(script.src).searchParams.get("id");
+      Reflect.set(window, `ga-disable-${measurementId}`, true);
+    });
+};
+
 // A withdrawal in another tab reaches this one only through storage.
 const reloadAfterWithdrawal = () => {
   if (hasStoredAnalyticsConsent()) {
@@ -53,6 +63,7 @@ const reloadAfterWithdrawal = () => {
   window.removeEventListener("storage", reloadAfterWithdrawal);
   // A denied tag still sends cookieless pings, so only a reload removes it.
   gtag("consent", "update", getConsentSettings("denied"));
+  optOutLoadedGoogleTag();
   window.location.reload();
 };
 

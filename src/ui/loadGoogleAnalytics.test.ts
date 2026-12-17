@@ -179,6 +179,20 @@ describe("loadGoogleAnalytics", () => {
     },
   );
 
+  it("opts the loaded tag out before reloading after another tab withdraws", () => {
+    using navigation = loadWithStoredConsent();
+    const optOutFlag = `ga-disable-${measurementId}`;
+    Reflect.deleteProperty(window, optOutFlag);
+    const flagAtReload: unknown[] = [];
+    navigation.mockImplementation(() => {
+      flagAtReload.push(Reflect.get(window, optOutFlag));
+    });
+
+    writeFromAnotherTab("false");
+
+    expect(flagAtReload).toStrictEqual([true]);
+  });
+
   it("does not initialize when consent was withdrawn after the caller read it", () => {
     clearGoogleAnalytics();
     storeFromAnotherTab("false");

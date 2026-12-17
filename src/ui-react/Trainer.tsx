@@ -36,6 +36,7 @@ import { dealHand } from "../game/dealHand";
 import { discardIsComplete } from "../game/discardIsComplete";
 import { isFiniteNonNegative } from "../ui/isFiniteNonNegative";
 import { isStableDiscardState } from "../game/isStableDiscardState";
+import { optOutLoadedGoogleTag } from "../ui/loadGoogleAnalytics";
 import { readOwnHandId } from "../ui/ownHandKey";
 import { toDealtCards } from "../game/toDealtCards";
 import { toHandKey } from "../ui/handKey";
@@ -96,6 +97,7 @@ const useAnalyticsConsent = (
     (value: boolean) => {
       setChoice(storeAnalyticsChoice(value));
       if (!value) {
+        optOutLoadedGoogleTag();
         clearGoogleAnalyticsCookies();
         if (analyticsConsented) {
           window.location.reload();
