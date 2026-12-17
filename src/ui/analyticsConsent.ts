@@ -193,9 +193,9 @@ export const readAnalyticsChoice = (): AnalyticsChoice => {
 };
 
 // Reload decisions use the shared value even when this document has withdrawn in memory.
-export const hasPersistedAnalyticsConsent = () => {
+export const hasPersistedAnalyticsConsent = (consented = true) => {
   try {
-    return localStorage.getItem(analyticsConsentKey) === "true";
+    return localStorage.getItem(analyticsConsentKey) === String(consented);
   } catch {
     return false;
   }

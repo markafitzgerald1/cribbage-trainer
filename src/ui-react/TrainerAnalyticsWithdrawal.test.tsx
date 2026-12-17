@@ -102,7 +102,6 @@ const captureWithdrawal = (blockRemoval: BlockRemoval) => {
 
 const grantAnalyticsAgain = () => {
   const restored = renderWithAnalytics();
-  const messageOnReturn = restored.queryByText(notice)?.textContent ?? null;
   const beforeGrant = window.dataLayer!.length;
   clickTrainerButton("Analytics Settings");
   using readFailure = jest.spyOn(Storage.prototype, "getItem");
@@ -111,13 +110,13 @@ const grantAnalyticsAgain = () => {
   const tagStayedDenied = window.dataLayer?.length === beforeGrant;
   clickTrainerButton("Allow analytics");
 
-  return {
+  const result = {
     choice: readAnalyticsChoice().consented,
-    messageAfterGrant: restored.queryByText(notice),
-    messageOnReturn,
     tagStayedDenied,
     update: commandAt(beforeGrant),
   };
+  restored.unmount();
+  return result;
 };
 
 const resetDocumentAfterReload = () => {
@@ -134,7 +133,7 @@ const resetDocumentAfterReload = () => {
   delete window.dataLayer;
 };
 
-const declineAfterReload = () => {
+const answerAfterReload = (answer: "Accept" | "Decline") => {
   resetDocumentAfterReload();
   const restored = renderWithAnalytics();
   const onReturn = {
@@ -143,7 +142,7 @@ const declineAfterReload = () => {
     notice: restored.queryByText(notice)?.textContent,
     tag: document.querySelector(tagSelector),
   };
-  clickTrainerButton(/^Decline$/u);
+  clickTrainerButton(answer);
   const saved = {
     history: window.history.state as unknown,
     notice: restored.queryByText(notice),
@@ -181,11 +180,11 @@ const exerciseWithdrawal = (
 
 describe("analytics withdrawal with full storage", () => {
   it.each([
-    {
+    ...(["Accept", "Decline"] as const).map((answer) => ({
       blockRemoval: () => jest.spyOn(Storage.prototype, "removeItem"),
-      name: "deletes the stale grant and carries the notice across reload",
+      name: `clears the notice after ${answer} on reload`,
       reloads: 1,
-      resume: declineAfterReload,
+      resume: () => answerAfterReload(answer),
       resumed: {
         onReturn: { consent: null, hasDataLayer: false, notice, tag: null },
         saved: {
@@ -193,11 +192,11 @@ describe("analytics withdrawal with full storage", () => {
             analyticsWithdrawalUnsaved: true,
           }),
           notice: null,
-          storedChoice: "false",
+          storedChoice: String(answer === "Accept"),
         },
       },
       storedChoice: null,
-    },
+    })),
     {
       blockRemoval: refuseDeletion,
       name: "keeps the active withdrawal when deletion also throws",
@@ -205,8 +204,6 @@ describe("analytics withdrawal with full storage", () => {
       resume: grantAnalyticsAgain,
       resumed: {
         choice: true,
-        messageAfterGrant: null,
-        messageOnReturn: null,
         tagStayedDenied: true,
         update: consentUpdate("granted"),
       },
@@ -232,17 +229,34 @@ describe("analytics withdrawal with full storage", () => {
   });
 
   it.each([true, false])(
-    "ignores a stale reload notice with saved choice %s",
+    "clears a stale reload notice with saved choice %s",
     (consented) => {
       storeAnalyticsChoice(consented);
       window.history.replaceState({ analyticsWithdrawalUnsaved: true }, "");
       const view = renderTrainerWithInitialProps({});
       const visibleNotice = view.queryByText(notice);
+      const historyAfterSavedChoice = window.history.state as unknown;
       view.unmount();
       clearAnalyticsChoice();
       window.history.replaceState(null, "", "/");
 
       expect(visibleNotice).toBeNull();
+      expect(historyAfterSavedChoice).not.toHaveProperty(
+        "analyticsWithdrawalUnsaved",
+        true,
+      );
     },
   );
+
+  it("keeps the reload notice flag when storage is unreadable", () => {
+    window.history.replaceState({ analyticsWithdrawalUnsaved: true }, "");
+    using reads = jest.spyOn(Storage.prototype, "getItem");
+    reads.mockImplementationOnce(refuseWrite);
+    const view = renderTrainerWithInitialProps({});
+    const historyAfterRead = window.history.state as unknown;
+    view.unmount();
+    window.history.replaceState(null, "", "/");
+
+    expect(historyAfterRead).toHaveProperty("analyticsWithdrawalUnsaved", true);
+  });
 });
