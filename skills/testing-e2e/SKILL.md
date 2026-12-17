@@ -259,7 +259,7 @@ baselines so CI agrees with what was generated locally.
     encodes that sandbox's own rendering rather than CI's, so CI would reject
     it. Measure your own sandbox's noise floor before assuming this applies —
     see your harness's own environment notes (for Claude Code on the web,
-    `CLAUDE.md`'s Cloud sessions section) for numbers measured on a specific
+    `skills/cloud-sessions/SKILL.md`) for numbers measured on a specific
     host, since they do not transfer to a different one.
 - **A guard that scrolls must scroll the thing the bug moves, or it proves
   nothing.** Two versions of the same guard went inert on #793 in the same
