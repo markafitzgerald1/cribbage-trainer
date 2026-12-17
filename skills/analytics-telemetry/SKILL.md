@@ -613,18 +613,19 @@ be inferred from repository changes.
   therefore reads stored consent again at every send, and a tab that loaded
   the tag listens for `storage`, queues `analytics_storage: denied` and
   reloads. The update alone is not enough, because a denied tag still sends
-  cookieless pings. The reload is not enough either: the closing page sends a
-  last `user_engagement` hit, so both withdrawal paths first set
-  `ga-disable-<ID>`. Google documents that flag only for use before any `gtag`
-  call. Set late, it stopped the hit in Chromium (2026-12-17), so re-measure
-  rather than assume it still does. The listener lives with the loader, so it covers
-  every screen and exists only where the tag does. The loader reads stored
-  consent too: a withdrawal between the first render and the load effect may
-  already have delivered its event, and no later one would remove the tag.
-  Both stored-consent reads mask an older check of the document's own choice,
-  so a test of that check has to store consent first. Test a change with two
-  tabs in real engines: jsdom shares one store, so it cannot show how the
-  event travels between them.
+  cookieless pings. The same check runs on `pageshow`, because a page restored
+  by Back may never have received the event. The reload is not enough either:
+  the closing page sends a last `user_engagement` hit, so both withdrawal
+  paths first set `ga-disable-<ID>`. Google documents that flag only for use
+  before any `gtag` call. Set late, it stopped the hit in Chromium
+  (2026-12-17), so re-measure rather than assume it still does. The listener
+  lives with the loader, so it covers every screen and exists only where the
+  tag does. The loader reads stored consent too: a withdrawal between the
+  first render and the load effect may already have delivered its event, and
+  no later one would remove the tag. Both stored-consent reads mask an older
+  check of the document's own choice, so a test of that check has to store
+  consent first. Test a change with two tabs in real engines: jsdom shares one
+  store, so it cannot show how the event travels between them.
 - A browser blocking site data throws from `window.localStorage` itself, and
   the first render reads consent. Storage that cannot be read counts as
   analytics declined, with nothing to ask. If saving a withdrawal fails, the

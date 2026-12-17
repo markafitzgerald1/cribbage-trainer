@@ -63,12 +63,14 @@ export const updateLoadedAnalyticsConsent = (consented: boolean) => {
     });
 };
 
-// A withdrawal in another tab reaches this one only through storage.
+// A withdrawal elsewhere reaches this page only through storage.
+// A page restored by Back may have missed the event, so it checks again.
 const reloadAfterWithdrawal = () => {
   if (hasPersistedAnalyticsConsent()) {
     return;
   }
   window.removeEventListener("storage", reloadAfterWithdrawal);
+  window.removeEventListener("pageshow", reloadAfterWithdrawal);
   // A denied tag still sends cookieless pings, so only a reload removes it.
   updateLoadedAnalyticsConsent(false);
   window.location.reload();
@@ -101,4 +103,5 @@ export function loadGoogleAnalytics(
   script.async = true;
   document.head.appendChild(script);
   window.addEventListener("storage", reloadAfterWithdrawal);
+  window.addEventListener("pageshow", reloadAfterWithdrawal);
 }
