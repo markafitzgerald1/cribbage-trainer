@@ -1,83 +1,36 @@
 import { type BotHandDeal, dealBotHand } from "../game/botHandDeal";
 import { DEALER, GO, PONE, RESET, historyKey } from "../game/pegging";
-import {
-  POLICY_DENOMINATOR,
-  type PolicyRow,
-  type PolicyShard,
-} from "../game/pegPolicyShard";
 import { Rank, parseHand } from "../game/Card";
 import {
   botHandDeal,
   botShard,
   emptyBotShard,
 } from "../game/botHand.test.common";
+import {
+  button,
+  click,
+  countedRowText,
+  cut,
+  cutAtQueen,
+  finishDealerPegging,
+  historyText,
+  mountCustomBotHandDeal,
+  mountPlayBotHand,
+  openDeal,
+  openDealerPegging,
+  policyShardFromRows,
+  recordPlayEvents,
+  scoreLineText,
+  scoredCards,
+  singlePickRow,
+} from "./PlayBotHand.test.common";
 import { describe, expect, it, jest } from "@jest/globals";
-import { fireEvent, render, screen, within } from "@testing-library/react";
+import { render, screen, within } from "@testing-library/react";
 import { type BotShardLookup } from "../game/botHand";
 import { PlayBotHand } from "./PlayBotHand";
-import type { PlayEvent } from "../ui/trackEvent";
+import { type PolicyShard } from "../game/pegPolicyShard";
 
 jest.mock("../game/botHandDeal");
-
-const button = (name: string): HTMLButtonElement =>
-  screen.getByRole("button", { name });
-const click = (name: string) => fireEvent.click(button(name));
-const listItemText = (list: HTMLElement) =>
-  within(list)
-    .getAllByRole("listitem")
-    .map((item) => item.textContent);
-const historyText = () =>
-  listItemText(screen.getByRole("list", { name: "Pegging history" }));
-const cut = () => {
-  click("Discard 2 of hearts");
-  click("Discard 3 of hearts");
-  click("Discard and cut");
-};
-const cutAtQueen = () => jest.spyOn(Math, "random").mockReturnValue(26.5 / 40);
-const recordPlayEvents = () =>
-  jest.fn<(name: PlayEvent[0], parameters: PlayEvent[1]) => void>();
-
-const policyShardFromRows = (
-  rows: ReadonlyMap<number, PolicyRow>,
-): PolicyShard => ({
-  lookup: (key) => rows.get(key) ?? null,
-  rowCount: rows.size,
-});
-
-const mount = (
-  lookupShard: BotShardLookup,
-  playerSeat: BotHandDeal["playerSeat"] = DEALER,
-  deal: typeof dealBotHand = () =>
-    Promise.resolve({ ...botHandDeal, playerSeat }),
-) =>
-  render(
-    <PlayBotHand
-      deal={deal}
-      lookupShard={lookupShard}
-      playerSeat={playerSeat}
-    />,
-  );
-
-const openDeal = async () => {
-  click("Deal");
-  await screen.findByRole("group", { name: "Your deal" });
-};
-
-const openDealerPegging = async () => {
-  await openDeal();
-  cut();
-  return screen.findByText(/^Your play\. Count 10\./u);
-};
-
-const finishDealerPegging = async () => {
-  await screen.findByText(/^Your play\. Count 25\./u);
-  click("Play 6 of hearts");
-  await screen.findByText("Your play. Count 9. Pegging: you 2, bot 0.");
-  click("Play K of clubs");
-  await screen.findByText("Your play. Count 0. Pegging: you 2, bot 1.");
-  click("Play J of hearts");
-  return screen.findByRole("region", { name: "Hand complete" });
-};
 
 const mountPoneHandWithRejectedLookup = () => {
   const deal: BotHandDeal = {
@@ -101,27 +54,15 @@ const mountPoneHandWithRejectedLookup = () => {
   const policyRows = new Map([
     [
       historyKey([Rank.TEN]),
-      {
-        counts: [0, 0, 0, POLICY_DENOMINATOR],
-        ranks: [Rank.EIGHT, Rank.NINE, Rank.QUEEN, Rank.KING],
-        supported: true,
-      },
+      singlePickRow([Rank.EIGHT, Rank.NINE, Rank.QUEEN, Rank.KING], Rank.KING),
     ],
     [
       historyKey(throughReset),
-      {
-        counts: [0, 0, POLICY_DENOMINATOR],
-        ranks: [Rank.EIGHT, Rank.NINE, Rank.QUEEN],
-        supported: true,
-      },
+      singlePickRow([Rank.EIGHT, Rank.NINE, Rank.QUEEN], Rank.QUEEN),
     ],
     [
       historyKey([...throughReset, Rank.QUEEN, GO]),
-      {
-        counts: [0, POLICY_DENOMINATOR],
-        ranks: [Rank.EIGHT, Rank.NINE],
-        supported: true,
-      },
+      singlePickRow([Rank.EIGHT, Rank.NINE], Rank.NINE),
     ],
   ]);
   const shard = policyShardFromRows(policyRows);
@@ -187,54 +128,81 @@ describe("play a hand against the bot", () => {
   it("plays the stored policy, plays by physical card rather than rank and counts the hand", async () => {
     using random = cutAtQueen();
     const lookup = jest.fn<BotShardLookup>().mockResolvedValue(botShard);
-    mount(lookup);
+    mountPlayBotHand(lookup);
 
     const opening = await openDealerPegging();
 
     expect({
+      countAtOpening: opening.textContent,
+      cribHidden: screen.queryByText(/Dealer crib/u),
       cutDraws: random.mock.calls.length,
-      opening: opening.textContent,
+      scoresHidden: scoredCards(),
       starter: screen.getByText("Starter: Q♥. Heels: 0.").textContent,
     }).toStrictEqual({
+      countAtOpening: "Your play. Count 10. Pegging: you 0, bot 0.",
+      cribHidden: null,
       cutDraws: 1,
-      opening: "Your play. Count 10. Pegging: you 0, bot 0.",
+      scoresHidden: [],
       starter: "Starter: Q♥. Heels: 0.",
     });
-    expect(screen.queryByText(/Dealer crib/u)).toBeNull();
 
     click("Play K of hearts");
     await screen.findByText(/^Your play\. Count 25\./u);
 
-    expect(button("Play K of clubs").disabled).toBe(true);
-    expect(
-      screen.queryByRole("button", { name: "Play K of hearts" }),
-    ).toBeNull();
+    expect({
+      kingClubsDisabled: button("Play K of clubs").disabled,
+      kingHeartsRemoved: within(
+        screen.getByRole("group", { name: "Your remaining cards" }),
+      ).queryByRole("button", { name: "Play K of hearts" }),
+    }).toStrictEqual({
+      kingClubsDisabled: true,
+      kingHeartsRemoved: null,
+    });
 
+    const announcer = screen.getByRole("status");
     const result = await finishDealerPegging();
 
     expect({
+      sameRegion: screen.getByRole("status") === announcer,
+      text: announcer.textContent,
+    }).toStrictEqual({
+      sameRegion: true,
+      text: "Hand complete. You last card for 1. Totals: you 24, bot 13.",
+    });
+    expect(
+      within(result).getByText(/^Hand score:/u).parentElement?.textContent,
+    ).toBe("Hand score: You 24 Bot 13");
+    expect({
       history: historyText(),
-      scores: listItemText(result),
+      scoreLine: scoreLineText(),
+      scoredCards: scoredCards(),
+      scores: countedRowText(result),
       shardCalls: lookup.mock.calls,
     }).toStrictEqual({
       history: [
         "Bot played Q♣",
         "You played K♥",
         "Bot played 5♣",
-        "You played 6♥",
+        "You played 6♥+2",
         "Reset",
         "Bot played 9♣",
         "You played K♣",
-        "Bot played 5♦",
-        "Go",
-        "Go",
+        "Bot played 5♦+1",
+        "You said go",
+        "Bot said go",
         "Reset",
-        "You played J♥",
+        "You played J♥+1",
+      ],
+      scoreLine: "You last card for 1",
+      scoredCards: [
+        "6 of hearts: You 31 for 2",
+        "5 of diamonds: Bot go for 1",
+        "J of hearts: You last card for 1",
       ],
       scores: [
-        "Bot (pone): 5♣ 5♦ 9♣ Q♣ for 12. Pegging 1. Total 13.",
-        "You (dealer): K♣ K♥ 6♥ J♥ for 9. Pegging 3. Total 24.",
-        "Dealer crib: 2♥ 3♥ 4♥ 8♥ for 12.",
+        "Bot (pone): Q♣ 9♣ 5♦ 5♣ for 12. Pegging 1.",
+        "You (dealer): K♥ K♣ J♥ 6♥ for 9. Pegging 3.",
+        "Dealer crib: 8♥ 4♥ 3♥ 2♥ for 12.",
         "Dealer heels: 0.",
       ],
       shardCalls: [
@@ -292,7 +260,7 @@ describe("play a hand against the bot", () => {
     }).toStrictEqual({
       cutDisabled: true,
       deals: [[DEALER], [PONE]],
-      focused: button("Discard K of clubs"),
+      focused: button("Discard K of hearts"),
       later: [
         [
           "play_hand_started",
@@ -332,25 +300,27 @@ describe("play a hand against the bot", () => {
       "You played 10♣",
       "Bot played K♣",
       "You played 4♣",
-      "Go",
+      "Bot said go",
       "You played 3♣",
-      "Go",
-      "You played 2♣",
-      "Go",
-      "Go",
+      "Bot said go",
+      "You played 2♣+4",
+      "Bot said go",
+      "You said go",
       "Reset",
       "Bot played Q♣",
-      "Go",
+      "You said go",
       "Bot played 9♣",
-      "Go",
-      "Bot played 8♣",
+      "You said go",
+      "Bot played 8♣+1",
     ]);
     expect({
       completions: events
         .filter(([name]) => name === "play_hand_completed")
         .map(([, parameters]) => parameters),
       cutDraws: random.mock.calls.length,
-      scores: listItemText(result),
+      scoreLine: scoreLineText(),
+      scoredCards: scoredCards(),
+      scores: countedRowText(result),
     }).toStrictEqual({
       completions: [
         {
@@ -361,10 +331,15 @@ describe("play a hand against the bot", () => {
         },
       ],
       cutDraws: 1,
+      scoreLine: "Bot last card for 1",
+      scoredCards: [
+        "2 of clubs: You 29 for 3 (run of 3); You go for 1",
+        "8 of clubs: Bot last card for 1",
+      ],
       scores: [
-        "You (pone): 2♣ 3♣ 4♣ 10♣ for 12. Pegging 4. Total 16.",
-        "Bot (dealer): 8♣ 9♣ Q♣ K♣ for 8. Pegging 1. Total 18.",
-        "Dealer crib: 2♥ 3♥ 4♥ 8♥ for 7.",
+        "You (pone): 10♣ 4♣ 3♣ 2♣ for 12. Pegging 4.",
+        "Bot (dealer): K♣ Q♣ 9♣ 8♣ for 8. Pegging 1.",
+        "Dealer crib: 8♥ 4♥ 3♥ 2♥ for 7.",
         "Dealer heels: 2.",
       ],
     });
@@ -373,7 +348,7 @@ describe("play a hand against the bot", () => {
   it("keeps the active deal and pegging seat when the requested seat changes", async () => {
     const deal = () => Promise.resolve(botHandDeal);
     const lookupShard = () => botShard;
-    const { rerender } = mount(lookupShard, DEALER, deal);
+    const { rerender } = mountPlayBotHand(lookupShard, DEALER, deal);
 
     click("Deal");
     rerender(
@@ -402,12 +377,11 @@ describe("play a hand against the bot", () => {
       delivery.resolve = resolve;
     });
     const lookup = jest.fn<BotShardLookup>().mockReturnValue(pending);
-    const poneDeal: BotHandDeal = {
+    mountCustomBotHandDeal(lookup, {
       ...botHandDeal,
       playerCards: parseHand("KC,KH,6H,QH,2H,3H"),
       playerSeat: PONE,
-    };
-    mount(lookup, PONE, () => Promise.resolve(poneDeal));
+    });
 
     await openDeal();
     cut();
@@ -497,7 +471,7 @@ describe("play a hand against the bot", () => {
       .mockResolvedValueOnce(botShard)
       .mockResolvedValueOnce(null)
       .mockResolvedValueOnce(botShard);
-    mount(lookup, DEALER, deal);
+    mountPlayBotHand(lookup, DEALER, deal);
 
     await openDealerPegging();
     click("Play K of hearts");
