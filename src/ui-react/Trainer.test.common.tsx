@@ -343,9 +343,13 @@ export const tapCrib = async (user: UserEvent) => {
 export const dealNonce = (payload: unknown) =>
   (payload as { readonly deal_nonce: string }).deal_nonce;
 
-export const disableAnalyticsFromSettings = async () => {
+export const disableAnalyticsFromSettings = async (
+  onReload: () => void = () => null,
+) => {
   // The reload after withdrawal is not implemented in jsdom, which logs it.
-  const consoleErrorSpy = jest.spyOn(console, "error").mockReturnValue();
+  const consoleErrorSpy = jest
+    .spyOn(console, "error")
+    .mockImplementation(onReload);
   const user = userEvent.setup();
   const renderResult = renderTrainer();
 

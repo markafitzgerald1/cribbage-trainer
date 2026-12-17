@@ -9,9 +9,13 @@ describe("trainer analytics opt-out", () => {
     script.src = "https://www.googletagmanager.com/gtag/js?id=G-LOADED";
     document.head.appendChild(script);
 
-    await disableAnalyticsFromSettings();
+    const flagAtReload: unknown[] = [];
+
+    await disableAnalyticsFromSettings(() => {
+      flagAtReload.push(Reflect.get(window, "ga-disable-G-LOADED"));
+    });
     script.remove();
 
-    expect(Reflect.get(window, "ga-disable-G-LOADED")).toBe(true);
+    expect(flagAtReload).toStrictEqual([true]);
   });
 });
