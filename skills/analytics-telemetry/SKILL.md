@@ -613,8 +613,11 @@ be inferred from repository changes.
   therefore reads stored consent again at every send, and a tab that loaded
   the tag listens for `storage`, queues `analytics_storage: denied` and
   reloads. The update alone is not enough, because a denied tag still sends
-  cookieless pings, and Google documents `ga-disable-<ID>` only for a flag
-  set before any `gtag` call. The listener lives with the loader, so it covers
+  cookieless pings. The reload is not enough either: the closing page sends a
+  last `user_engagement` hit, so both withdrawal paths first set
+  `ga-disable-<ID>`. Google documents that flag only for use before any `gtag`
+  call. Set late, it stopped the hit in Chromium (2026-12-17), so re-measure
+  rather than assume it still does. The listener lives with the loader, so it covers
   every screen and exists only where the tag does. The loader reads stored
   consent too: a withdrawal between the first render and the load effect may
   already have delivered its event, and no later one would remove the tag.

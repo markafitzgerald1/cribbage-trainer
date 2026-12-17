@@ -1,5 +1,8 @@
 import { describe, expect, it, jest } from "@jest/globals";
-import { loadGoogleAnalytics } from "./loadGoogleAnalytics";
+import {
+  loadGoogleAnalytics,
+  updateLoadedAnalyticsConsent,
+} from "./loadGoogleAnalytics";
 import { storeFromAnotherTab } from "./trackEvent.test.common";
 
 describe("loadGoogleAnalytics", () => {
@@ -178,6 +181,29 @@ describe("loadGoogleAnalytics", () => {
       ]);
     },
   );
+
+  it("opts the loaded tag out before reloading after another tab withdraws", () => {
+    using navigation = loadWithStoredConsent();
+    const optOutFlag = `ga-disable-${measurementId}`;
+    Reflect.deleteProperty(window, optOutFlag);
+    const flagAtReload: unknown[] = [];
+    navigation.mockImplementation(() => {
+      flagAtReload.push(Reflect.get(window, optOutFlag));
+    });
+
+    writeFromAnotherTab("false");
+
+    expect(flagAtReload).toStrictEqual([true]);
+  });
+
+  it("lifts the opt-out when consent is granted again without a reload", () => {
+    loadWithStoredConsent()[Symbol.dispose]();
+    updateLoadedAnalyticsConsent(false);
+
+    updateLoadedAnalyticsConsent(true);
+
+    expect(Reflect.get(window, `ga-disable-${measurementId}`)).toBe(false);
+  });
 
   it("does not initialize when consent was withdrawn after the caller read it", () => {
     clearGoogleAnalytics();

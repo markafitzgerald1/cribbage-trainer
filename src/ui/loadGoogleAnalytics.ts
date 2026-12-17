@@ -48,14 +48,19 @@ const getPageSettings = () => ({
 
 const GOOGLE_TAG_SELECTOR = 'script[src*="googletagmanager.com/gtag/js"]';
 
+// The flag is what stops the tag: denial still pings, and a closing page sends one more hit.
 export const updateLoadedAnalyticsConsent = (consented: boolean) => {
-  if (document.querySelector(GOOGLE_TAG_SELECTOR)) {
-    gtag(
-      "consent",
-      "update",
-      getConsentSettings(consented ? "granted" : "denied"),
-    );
-  }
+  document
+    .querySelectorAll<HTMLScriptElement>(GOOGLE_TAG_SELECTOR)
+    .forEach((script) => {
+      const measurementId = new URL(script.src).searchParams.get("id");
+      Reflect.set(window, `ga-disable-${measurementId}`, !consented);
+      gtag(
+        "consent",
+        "update",
+        getConsentSettings(consented ? "granted" : "denied"),
+      );
+    });
 };
 
 // A withdrawal in another tab reaches this one only through storage.
