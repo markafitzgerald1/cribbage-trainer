@@ -209,3 +209,17 @@ export const DecisionQualityAllowedInSettings: Story = createSettingsStory({
     await expect(onChange).not.toHaveBeenCalled();
   },
 });
+
+const createUnsavedWithdrawalStory = (consent: boolean | null): Story => ({
+  args: { ...sharedArgs, consent, withdrawalUnsaved: true },
+  play: async ({ canvasElement }) => {
+    await expect(canvasElement).toHaveTextContent(
+      "We couldn't save your choice.",
+    );
+  },
+});
+
+export const UnsavedWithdrawalDialog: Story =
+  createUnsavedWithdrawalStory(false);
+export const UnsavedWithdrawalUnansweredDialog: Story =
+  createUnsavedWithdrawalStory(null);
