@@ -50,7 +50,10 @@
 
 .highlighted {
   /* !important is needed to override the specificity of the nth-child row striping in the parent component */
-  background-color: rgb(255 255 255 / 35%) !important;
+  background-color: var(
+    --analysis-highlight-background-color,
+    rgb(255 255 255 / 35%)
+  ) !important;
   box-shadow:
     inset 4px 0 0 0 #fff,
     inset 0 0 0 1px rgb(255 255 255 / 40%);
@@ -81,7 +84,10 @@
 
 .earlier-and-chosen {
   /* Combines the solid white left bar of chosen with the dashed amber border of the earlier mistake */
-  background-color: rgb(255 255 255 / 35%) !important;
+  background-color: var(
+    --analysis-highlight-background-color,
+    rgb(255 255 255 / 35%)
+  ) !important;
   box-shadow:
     inset 4px 0 0 0 #fff,
     inset 0 0 0 1px rgb(255 255 255 / 40%);

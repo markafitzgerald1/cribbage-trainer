@@ -319,16 +319,16 @@ once you are already editing layout or interaction code.
   the queue when the drill starts) goes stale against `localStorage`
   another tab can mutate. `recordPracticeAttempt` merges against the
   stored record as it stands at write time, so the streak it persists is
-  not one more than the snapshot's. Derive anything shown after such a
-  write by re-reading storage for that record, never from the snapshot —
-  otherwise a concurrent miss elsewhere lets this tab show two successes
-  and declare mastery over a stored streak of one. But do not then assume
-  the re-read `find` succeeds: `recordPracticeAttempt` deliberately
-  refuses to write when a newer-build tally is in storage (the version
-  guard), and `readTallyForDisplay()` returns the empty fallback there, so
-  the record is genuinely absent. Fall back to the local estimate rather
-  than asserting the record non-null — the whole tally is read-only in
-  that tab until reload anyway.
+  not one more than the snapshot's. Take anything shown or reported after
+  such a write from the record the writer hands back, never from the
+  snapshot and never from a second read, which can already hold another
+  tab's later attempt. Otherwise a concurrent miss elsewhere lets this tab
+  show two successes over a stored streak of one. The writer hands back
+  nothing when a newer-build tally is in storage (the version guard), so
+  fall back to the local estimate rather than asserting the record
+  non-null; the whole tally is read-only in that tab until reload anyway.
+  It also says whether the write was durable: show the verdict either way,
+  but report a retry only when it was saved.
 - Dark themes must satisfy WCAG 2.1 SC 1.4.11 (non-text contrast) across all
   interactive boundaries: button borders, role chips, and filter options must
   be told apart from the adjacent surface by **some** color at 3:1 or better
@@ -709,6 +709,16 @@ once you are already editing layout or interaction code.
   and the reason sits below it at a desktop and a phone-portrait width. The
   `practiceDrill.spec.ts` caption-height budget (65px) held unchanged.
 
+- **A live region that holds the right text has not necessarily been
+  heard.** #1068 wrote a load failure to the polite status region 2-20ms
+  after the card toggle that started the load, and a screen reader on the
+  preview said nothing about it; every jsdom test passed. The likely cause
+  is that the toggle's own speech displaced it, which is not confirmed. What
+  ships is a persistent `role="alert"` region written half a second late
+  (`useAnalysisAnnouncement`), a Retry button that `aria-describedby`s the
+  failure, and focus returned after Retry (`useRetryFocus`). Before changing
+  an announcement, record in a real browser when the region changes against
+  focus and control changes, and have someone listen: no test here can.
 - **History stays as recorded across a table change.** Tally, trend and
   chart figures use recorded results; show the visible average as
   "Avg recorded loss" (accessible names say "Recorded loss … per discard")
@@ -741,3 +751,9 @@ once you are already editing layout or interaction code.
   below the panel's visible edge. Check the adjacent analysis rows before
   scrolling to provenance text: `scrollIntoViewIfNeeded` can also scroll the
   outer layout and make an uncapped panel pass a rows-in-viewport assertion.
+- **A mark on an overlapping card has to clear the neighbors' indexes too.**
+  In the pegging timeline a scored card is the button and its points badge is
+  decoration, so the touch target is the card and not the badge. The badge
+  sits bottom right, clear of the card's own rank and suit and of the index on
+  the card dealt over it. Check it by rectangles against every glyph, and by
+  `elementFromPoint`, as `expectBadgesClearOfIndexes` does.

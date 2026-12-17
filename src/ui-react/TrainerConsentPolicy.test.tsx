@@ -1,6 +1,7 @@
 /* jscpd:ignore-start */
 import {
   DECISION_QUALITY_MEASUREMENT,
+  acceptedMeasurementsKey,
   analyticsConsentKey,
   declinedMeasurementsKey,
   storePolicyUpdateChoice,
@@ -63,6 +64,25 @@ describe("analytics policy update", () => {
     clickTrainerButton("Accept");
 
     expect(scoredConsentsAfterDiscard(trainer)).toStrictEqual([true]);
+  });
+
+  it("honors Decline on a prompt another tab has since accepted", () => {
+    renderWithEarlierChoice(true);
+    storePolicyUpdateChoice(true);
+
+    clickTrainerButton("Decline");
+
+    expect(localStorage.getItem(declinedMeasurementsKey)).toBe(
+      DECISION_QUALITY_MEASUREMENT,
+    );
+  });
+
+  it("stops scoring in a tab once another has withdrawn the measurement", () => {
+    const trainer = renderWithEarlierChoice(true);
+    clickTrainerButton("Accept");
+    localStorage.setItem(acceptedMeasurementsKey, "");
+
+    expect(scoredConsentsAfterDiscard(trainer)).toStrictEqual([false]);
   });
 
   // The events disclosed by the earlier policy keep flowing under the consent already given to it.

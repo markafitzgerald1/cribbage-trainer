@@ -74,7 +74,7 @@ export const createPolicyShardLoader = (
       const request = requests.get(seat) ?? { pending: null, retry: false };
       requests.set(seat, request);
       const role = seat === PONE ? "pone" : "dealer";
-      // One reload per seat per hand bypasses a cached failure from Pages.
+      // Reload after a failure so retries bypass a cached error from Pages.
       request.pending ??= fetchShard(
         `${baseUrl}${role}/${handKey}.bin.gz`,
         signal,
@@ -85,7 +85,7 @@ export const createPolicyShardLoader = (
           if (signal.aborted) {
             return null;
           }
-          if (shard === null && !request.retry) {
+          if (shard === null) {
             request.pending = null;
             request.retry = true;
           }

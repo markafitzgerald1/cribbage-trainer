@@ -47,12 +47,19 @@ test("standard mobile viewport is specified", async ({ page }) => {
   );
 });
 
-test("meta theme-color is specified with #1f6536", async ({ page }) => {
+test("theme color is felt green, night felt on dark devices", async ({
+  page,
+}) => {
   await page.goto("/");
-  await expect(page.locator('meta[name="theme-color"]')).toHaveAttribute(
-    "content",
-    "#1f6536",
+  const themeColors = page.locator('meta[name="theme-color"]');
+  const darkAndDefault = 2;
+  await expect(themeColors).toHaveCount(darkAndDefault);
+  await expect(themeColors.first()).toHaveAttribute(
+    "media",
+    "(prefers-color-scheme: dark)",
   );
+  await expect(themeColors.first()).toHaveAttribute("content", "#102c19");
+  await expect(themeColors.last()).toHaveAttribute("content", "#1f6536");
 });
 
 test("web app manifest and all its declared icons resolve", async ({

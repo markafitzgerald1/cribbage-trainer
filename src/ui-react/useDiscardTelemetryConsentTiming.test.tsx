@@ -6,6 +6,7 @@ import { CribRole } from "../game/expectedCribPoints";
 import { SortOrder } from "../ui/SortOrder";
 import type { TrackEvent } from "../ui/trackEvent";
 import { parseHand } from "../game/Card";
+import { storeConsent } from "./useDiscardTelemetry.test.common";
 import { toDealtCards } from "../game/toDealtCards";
 import { useDiscardTelemetry } from "./useDiscardTelemetry";
 
@@ -31,10 +32,14 @@ function WithdrawalHarness({
   const [renderCount, setRenderCount] = useState(0);
   const telemetry = useDiscardTelemetry({
     choice: {
+      analysisSortConsented: false,
       consented,
       decisionQualityConsented: consented,
+      decisionTimeConsented: false,
+      discardCardsConsented: false,
       discardSortOrderConsented: false,
       needsPolicyUpdateChoice: false,
+      trainingConsented: false,
     },
     dealtCards: toDealtCards(parseHand(HAND), null),
     isSeededSession: false,
@@ -77,6 +82,8 @@ function WithdrawalHarness({
 describe("useDiscardTelemetry consent timing", () => {
   it("withholds a score from a withdrawal committed with the render", () => {
     const trackEvent = jest.fn<TrackEvent>();
+    // Storage keeps its grant throughout, so only the committed render can withhold the score.
+    storeConsent(true);
     render(<WithdrawalHarness trackEvent={trackEvent} />);
 
     fireEvent.click(screen.getByText("Choose discard"));
