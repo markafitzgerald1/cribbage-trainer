@@ -10,6 +10,7 @@ import {
   hasCurrentDiscardCardsConsent,
   hasCurrentDiscardSortOrderConsent,
   hasCurrentTrainingConsent,
+  hasStoredAnalyticsConsent,
   readPlayEventsConsent,
 } from "./analyticsConsent";
 import type { CribRole } from "../game/expectedCribPoints";
@@ -293,9 +294,9 @@ const allowedParamKeys = (eventName: TrainerEventName): readonly string[] =>
 export const toGoogleAnalyticsKey = (key: string) =>
   key.replace(/[A-Z]/gu, (upper) => `_${upper.toLowerCase()}`);
 
-// Play events require their own live grant even if a caller holds a stale choice.
+// A caller can hold a stale choice, so stored consent is read again here, as is the grant for play events.
 export const trackEvent: TrackEvent = (choice, ...event) => {
-  if (choice.consented !== true) {
+  if (choice.consented !== true || !hasStoredAnalyticsConsent()) {
     return;
   }
   // Taken apart here rather than named as parameters, which widens the pair back into independent types.

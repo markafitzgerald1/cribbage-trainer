@@ -187,13 +187,21 @@ export const readAnalyticsChoice = (): AnalyticsChoice => {
   };
 };
 
-// Another same-origin document can withdraw the grant while this document is open.
-// A grant that cannot be read counts as absent, so telemetry never interrupts what the player is doing.
+// Another same-origin document can withdraw consent while this document is open.
+// Consent that cannot be read counts as absent, so telemetry never interrupts what the player is doing.
+export const hasStoredAnalyticsConsent = () => {
+  try {
+    return localStorage.getItem(analyticsConsentKey) === "true";
+  } catch {
+    return false;
+  }
+};
+
 const isCurrentlyGranted = (measurement: string) => {
   try {
-    return readGrantedMeasurements(
-      localStorage.getItem(analyticsConsentKey) === "true",
-    ).includes(measurement);
+    return readGrantedMeasurements(hasStoredAnalyticsConsent()).includes(
+      measurement,
+    );
   } catch {
     return false;
   }

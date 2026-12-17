@@ -5,6 +5,7 @@ jest.mock<typeof import("./loadGoogleAnalytics")>(
   "./loadGoogleAnalytics",
   () => ({
     loadGoogleAnalytics: jest.fn(),
+    optOutLoadedGoogleTag: jest.fn(),
   }),
 );
 
