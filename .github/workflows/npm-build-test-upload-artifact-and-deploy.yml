@@ -39,9 +39,6 @@ jobs:
         with:
           node-version-file: ".nvmrc"
 
-      - name: Run pages-content merge logic tests
-        run: npm run test:pages-content-merge
-
       # The Dockerfile copies an allowlist that excludes the vendor skill
       # symlinks, so this guard can only run outside the image.
       - name: Run skill path symlink tests
@@ -238,6 +235,11 @@ jobs:
 
       - name: Run vendored expected-points table tests
         run: npm run test:vendored-tables
+
+      # Here rather than in docker-gate, which installs no packages on the
+      # runner and whose image excludes .github/.
+      - name: Run Pages publishing tests
+        run: npm run test:pages-content-merge
 
       - name: Test the policy shard updater with the runner's Python 3
         run: npm run test:policy-shards
