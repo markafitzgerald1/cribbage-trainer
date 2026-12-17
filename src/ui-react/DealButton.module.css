@@ -1,12 +1,12 @@
 @import url("./vars.css");
 
 .deal-button {
-  --bg-color: var(--action-background-color, #197536);
-  --hover-bg-color: var(--action-hover-background-color, #218838);
-  --hover-border-color: var(--action-hover-border-color, #8cee8c);
-  --active-color: var(--action-active-background-color, #0f5527);
+  --bg-color: var(--action-background-color);
+  --hover-bg-color: var(--action-hover-background-color);
+  --hover-border-color: var(--action-hover-border-color);
+  --active-color: var(--action-active-background-color);
   --focus-shadow-color: rgb(52 208 88 / 30%);
-  --border-color: var(--action-border-color, #72d572);
+  --border-color: var(--action-border-color);
   --font-size-portrait: calc(var(--medium-text-font-size-portrait) * 0.6667);
   --font-size-landscape: calc(var(--medium-text-font-size-portrait) * 0.4);
   --vertical-padding-multiplier: 0.425;

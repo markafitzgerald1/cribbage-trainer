@@ -591,6 +591,12 @@ once you are already editing layout or interaction code.
   zero. Both comparisons are exact at the precision the figures are derived
   at; neither gets a tolerance, because a "meaningfully lower" constant would
   be the invented threshold #824 spent its measurement retiring.
+- **A theme color is defined once, by name, in `src/ui-react/vars.css`.** The
+  light value goes in `:root` and the hand-tuned night value in the
+  `prefers-color-scheme: dark` block, which is not derived from the light one.
+  Read it as `var(--name)` with no fallback: fallbacks had drifted into several
+  light values for one token. Two roles that differ in light get two names,
+  even when they share a night value.
 - **A palette shift is not a focus indicator.** Eleven controls on the dark
   grounds _used to_ suppress the native outline and lean on their hover
   treatment to double as focus — they no longer do, so read this as the

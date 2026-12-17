@@ -27,8 +27,8 @@
 
 .panel {
   align-items: flex-start;
-  background: var(--surface-background-color, #10381b);
-  border: 2px solid var(--panel-border-color, #43a047);
+  background: var(--surface-background-color);
+  border: 2px solid var(--panel-border-color);
   border-radius: 10px;
   box-sizing: border-box;
   display: flex;
@@ -57,8 +57,8 @@
 
 .panel .action:focus-visible:not(:disabled),
 .screen > .action:focus-visible:not(:disabled) {
-  background-color: var(--action-background-color, #197536);
-  border-color: var(--action-border-color, #72d572);
+  background-color: var(--action-background-color);
+  border-color: var(--action-border-color);
 }
 
 .card:focus-visible {
@@ -125,7 +125,7 @@
 }
 
 .meter {
-  accent-color: var(--chip-checked-background-color, #34c754);
+  accent-color: var(--chip-checked-background-color);
   block-size: 0.4rem;
   flex: 1;
   min-width: 0;
@@ -364,8 +364,8 @@
 
 .item {
   align-items: center;
-  background: var(--surface-elevated-background-color, #14361b);
-  border: 1px solid var(--subtle-border-color, #2d6b38);
+  background: var(--play-item-background-color);
+  border: 1px solid var(--subtle-border-color);
   border-radius: 6px;
   display: inline-flex;
   flex-wrap: wrap;
@@ -392,9 +392,9 @@
 }
 
 .mine {
-  background: var(--surface-tint-background-color, #164322);
-  border-color: var(--panel-border-color, #43a047);
-  color: var(--surface-tint-text-color, #eafaf1);
+  background: var(--surface-tint-background-color);
+  border-color: var(--panel-border-color);
+  color: var(--surface-tint-text-color);
 }
 
 .score-line {
