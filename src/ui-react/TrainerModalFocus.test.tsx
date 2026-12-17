@@ -1,3 +1,4 @@
+/* jscpd:ignore-start */
 import "@testing-library/jest-dom";
 import { describe, expect, it, jest } from "@jest/globals";
 import { render, screen, within } from "@testing-library/react";
@@ -5,6 +6,7 @@ import { DecisionQualityTrendDialog } from "./DecisionQualityTrendDialog";
 import dialogFixtures from "./DecisionQualityTrendDialog.test.common";
 import { startTrainerWithEmptyTally } from "./Trainer.test.common";
 import userEvent from "@testing-library/user-event";
+/* jscpd:ignore-end */
 
 const dialog = () => screen.getByRole("dialog", { name: "Enter cards" });
 
