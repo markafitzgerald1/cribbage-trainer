@@ -1,6 +1,6 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import Modal, { type ModalProps } from "./Modal";
-import { expect, fireEvent } from "storybook/test";
+import { expect, fireEvent, userEvent } from "storybook/test";
 import { PrivacyPolicy as PrivacyPolicyNode } from "./PrivacyPolicy";
 import { useState } from "react";
 
@@ -19,6 +19,7 @@ type Story = StoryObj<typeof meta>;
 export const Default: Story = {
   args: {
     children: <p>Sample modal content.</p>,
+    label: "Sample",
     onClose: () => null,
     show: true,
   },
@@ -33,6 +34,7 @@ export const Default: Story = {
 
 const privacyPolicyArgs = {
   children: <PrivacyPolicyNode />,
+  label: "Privacy policy",
   onClose: () => null,
   show: true,
 };
@@ -43,6 +45,23 @@ export const ShownPrivacyPolicy: Story = {
     await expect(canvasElement).toHaveTextContent(
       "Privacy Policy for Cribbage Trainer",
     );
+  },
+};
+
+export const KeyboardStaysInside: Story = {
+  args: privacyPolicyArgs,
+  play: async ({ canvas }) => {
+    await expect(canvas.getByRole("dialog")).toHaveFocus();
+
+    await userEvent.tab({ shift: true });
+
+    await expect(canvas.getAllByRole("link").at(-1)).toHaveFocus();
+
+    await userEvent.tab();
+
+    await expect(
+      canvas.getByRole("button", { name: "Close modal" }),
+    ).toHaveFocus();
   },
 };
 
@@ -61,6 +80,7 @@ export const ClosedPrivacyPolicy: Story = {
     const [show, setShow] = useState(true);
     return (
       <Modal
+        label="Privacy policy"
         onClose={() => setShow(false)}
         show={show}
       >

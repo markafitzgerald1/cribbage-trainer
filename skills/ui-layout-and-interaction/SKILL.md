@@ -254,6 +254,18 @@ once you are already editing layout or interaction code.
   indistinguishable. Review both entering and leaving hover in the rendered UI
   and use a target color with a perceptible contrast change consistent with
   peer controls.
+- `Modal` owns dialog focus (`useModalFocus`): it moves focus to the panel,
+  wraps Tab at both ends, and hands focus back to the opener only while the
+  dialog or `body` still holds it, because starting a drill from the Practice
+  queue moves focus to a card on purpose.
+- Do not treat focus on `body` as strayed on `keydown`: a button that disables
+  itself leaves it there while the browser keeps its place in the tab order.
+  The trap lets that Tab run and pulls focus back as it arrives if it landed
+  outside every dialog. A browser test of this has to wait a frame, or Tab
+  arrives before focus has left the button.
+- A box that scrolls and holds no control needs its own tab stop, a named
+  `role="region"` with `tabIndex={0}`: some browsers Tab into it natively, so
+  the wrap would otherwise treat the control before it as the last one.
 - On short screens, place a modal's primary and secondary actions before a
   long scrolling picker and keep the action row sticky. Users should see how
   to complete the dialog without first discovering an off-screen footer.
