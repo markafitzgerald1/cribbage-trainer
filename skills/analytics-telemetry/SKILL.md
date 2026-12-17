@@ -624,8 +624,13 @@ be inferred from repository changes.
   event travels between them.
 - A browser blocking site data throws from `window.localStorage` itself, and
   the first render reads consent. Storage that cannot be read counts as
-  analytics declined, with nothing to ask. Only a grant is skipped there: a
-  withdrawal that cannot be saved still throws, so it never looks saved.
+  analytics declined, with nothing to ask. If saving a withdrawal fails, the
+  trainer denies consent in memory and in the loaded tag, clears analytics
+  cookies, and tells the player. Removing the old grant needs no extra quota
+  and sends the storage event other loaded tabs already handle. Reload after
+  this removal, which leaves the next document unanswered. If removal also
+  fails, keep the current document and its in-memory withdrawal. Reloading
+  would let the surviving grant activate the tag again.
 - Discard fluency (#735) measures visible time from a fresh hand's committed
   render to its first completed selection. It uses the monotonic clock and
   visibility changes, so table loading after selection adds no time. Raw

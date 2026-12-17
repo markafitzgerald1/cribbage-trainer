@@ -1,5 +1,8 @@
+import {
+  hasPersistedAnalyticsConsent,
+  hasStoredAnalyticsConsent,
+} from "./analyticsConsent";
 import { gtag } from "./gtag";
-import { hasStoredAnalyticsConsent } from "./analyticsConsent";
 
 type AnalyticsStorageConsent = "denied" | "granted";
 
@@ -45,14 +48,24 @@ const getPageSettings = () => ({
 
 const GOOGLE_TAG_SELECTOR = 'script[src*="googletagmanager.com/gtag/js"]';
 
+export const updateLoadedAnalyticsConsent = (consented: boolean) => {
+  if (document.querySelector(GOOGLE_TAG_SELECTOR)) {
+    gtag(
+      "consent",
+      "update",
+      getConsentSettings(consented ? "granted" : "denied"),
+    );
+  }
+};
+
 // A withdrawal in another tab reaches this one only through storage.
 const reloadAfterWithdrawal = () => {
-  if (hasStoredAnalyticsConsent()) {
+  if (hasPersistedAnalyticsConsent()) {
     return;
   }
   window.removeEventListener("storage", reloadAfterWithdrawal);
   // A denied tag still sends cookieless pings, so only a reload removes it.
-  gtag("consent", "update", getConsentSettings("denied"));
+  updateLoadedAnalyticsConsent(false);
   window.location.reload();
 };
 
