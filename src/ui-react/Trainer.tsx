@@ -103,7 +103,9 @@ const useAnalyticsConsent = (
   const [choice, setChoice] = useState<AnalyticsChoice>(choiceOnFirstRender);
   const analyticsConsented = choice.consented;
   const [withdrawalUnsaved, setWithdrawalUnsaved] = useState(
-    () => getHistoryEntryState()?.analyticsWithdrawalUnsaved === true,
+    () =>
+      choiceOnFirstRender.consented === null &&
+      getHistoryEntryState()?.analyticsWithdrawalUnsaved === true,
   );
   const setConsented = useCallback(
     (value: boolean) => {
@@ -123,8 +125,11 @@ const useAnalyticsConsent = (
       clearGoogleAnalyticsCookies();
       const unsaved = withdrawal.result !== "saved";
       setWithdrawalUnsaved(unsaved);
-      if (analyticsConsented && withdrawal.result !== "in-memory") {
+      const reload = analyticsConsented && withdrawal.result !== "in-memory";
+      if (!unsaved || reload) {
         saveWithdrawalNoticeForReload(unsaved);
+      }
+      if (reload) {
         window.location.reload();
       }
     },

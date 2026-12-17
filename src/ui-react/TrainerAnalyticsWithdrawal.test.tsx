@@ -15,6 +15,7 @@ import { trackEvent } from "../ui/trackEvent";
 
 const notice = "Your analytics choice could not be saved.";
 const measurementId = "G-TEST";
+const tagSelector = `script[src$="id=${measurementId}"]`;
 const renderWithAnalytics = () =>
   renderTrainerWithInitialProps({
     loadGoogleAnalytics: (choice) => loadGoogleAnalytics(choice, measurementId),
@@ -118,7 +119,43 @@ const grantAnalyticsAgain = () => {
   };
 };
 
-const exerciseWithdrawal = (blockRemoval: BlockRemoval) => {
+const resetDocumentAfterReload = () => {
+  // Keep the stored choices while resetting this document's withdrawal.
+  const removals = jest
+    .spyOn(Storage.prototype, "removeItem")
+    .mockReturnValue();
+  try {
+    clearAnalyticsChoice();
+  } finally {
+    removals.mockRestore();
+  }
+  document.querySelector(tagSelector)?.remove();
+  delete window.dataLayer;
+};
+
+const declineAfterReload = () => {
+  resetDocumentAfterReload();
+  const restored = renderWithAnalytics();
+  const onReturn = {
+    consent: readAnalyticsChoice().consented,
+    hasDataLayer: Reflect.has(window, "dataLayer"),
+    notice: restored.queryByText(notice)?.textContent,
+    tag: document.querySelector(tagSelector),
+  };
+  clickTrainerButton(/^Decline$/u);
+  const saved = {
+    history: window.history.state as unknown,
+    notice: restored.queryByText(notice),
+    storedChoice: localStorage.getItem(analyticsConsentKey),
+  };
+  restored.unmount();
+  return { onReturn, saved };
+};
+
+const exerciseWithdrawal = (
+  blockRemoval: BlockRemoval,
+  resume: () => unknown,
+) => {
   using navigation = jest.spyOn(console, "error").mockReturnValue();
   try {
     const { result, unmount } = captureWithdrawal(blockRemoval);
@@ -128,15 +165,15 @@ const exerciseWithdrawal = (blockRemoval: BlockRemoval) => {
     unmount();
     return {
       listenerReloads,
-      newGrant: grantAnalyticsAgain(),
       reloads,
       result,
+      resumed: resume(),
     };
   } finally {
     clearAnalyticsChoice();
     window.history.replaceState(null, "", "/");
     window.dispatchEvent(new StorageEvent("storage"));
-    document.querySelector(`script[src$="id=${measurementId}"]`)?.remove();
+    document.querySelector(tagSelector)?.remove();
     delete window.dataLayer;
   }
 };
@@ -147,18 +184,35 @@ describe("analytics withdrawal with full storage", () => {
       blockRemoval: () => jest.spyOn(Storage.prototype, "removeItem"),
       name: "deletes the stale grant and carries the notice across reload",
       reloads: 1,
-      restoredNotice: notice,
+      resume: declineAfterReload,
+      resumed: {
+        onReturn: { consent: null, hasDataLayer: false, notice, tag: null },
+        saved: {
+          history: expect.not.objectContaining({
+            analyticsWithdrawalUnsaved: true,
+          }),
+          notice: null,
+          storedChoice: "false",
+        },
+      },
       storedChoice: null,
     },
     {
       blockRemoval: refuseDeletion,
       name: "keeps the active withdrawal when deletion also throws",
       reloads: 0,
-      restoredNotice: null,
+      resume: grantAnalyticsAgain,
+      resumed: {
+        choice: true,
+        messageAfterGrant: null,
+        messageOnReturn: null,
+        tagStayedDenied: true,
+        update: consentUpdate("granted"),
+      },
       storedChoice: "true",
     },
-  ])("$name", ({ blockRemoval, reloads, restoredNotice, storedChoice }) => {
-    const outcome = exerciseWithdrawal(blockRemoval);
+  ])("$name", ({ blockRemoval, reloads, resume, resumed, storedChoice }) => {
+    const outcome = exerciseWithdrawal(blockRemoval, resume);
 
     expect(outcome.result).toStrictEqual({
       attemptedRemoval: true,
@@ -173,12 +227,21 @@ describe("analytics withdrawal with full storage", () => {
     });
     expect(outcome.reloads).toBe(reloads);
     expect(outcome.listenerReloads).toBe(reloads);
-    expect(outcome.newGrant).toStrictEqual({
-      choice: true,
-      messageAfterGrant: null,
-      messageOnReturn: restoredNotice,
-      tagStayedDenied: true,
-      update: consentUpdate("granted"),
-    });
+    expect(outcome.resumed).toStrictEqual(resumed);
   });
+
+  it.each([true, false])(
+    "ignores a stale reload notice with saved choice %s",
+    (consented) => {
+      storeAnalyticsChoice(consented);
+      window.history.replaceState({ analyticsWithdrawalUnsaved: true }, "");
+      const view = renderTrainerWithInitialProps({});
+      const visibleNotice = view.queryByText(notice);
+      view.unmount();
+      clearAnalyticsChoice();
+      window.history.replaceState(null, "", "/");
+
+      expect(visibleNotice).toBeNull();
+    },
+  );
 });
