@@ -13,7 +13,8 @@ import { describe, expect, it, jest } from "@jest/globals";
 import { loadGoogleAnalytics } from "../ui/loadGoogleAnalytics";
 import { trackEvent } from "../ui/trackEvent";
 
-const notice = "Your analytics choice could not be saved.";
+const notice =
+  "Trainer analytics is off in this tab. We couldn't save your choice.";
 const measurementId = "G-TEST";
 const tagSelector = `script[src$="id=${measurementId}"]`;
 const renderWithAnalytics = () =>

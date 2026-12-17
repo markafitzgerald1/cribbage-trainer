@@ -10,6 +10,9 @@ import {
 import Modal from "./Modal";
 import { PrivacyPolicy } from "./PrivacyPolicy";
 
+const unsavedChoiceNotice =
+  "Trainer analytics is off in this tab. We couldn't save your choice.";
+
 const FADE_DELAY_MS = 5000;
 
 type AnalyticsConsentDialogProps = {
@@ -381,7 +384,7 @@ export function AnalyticsConsentDialog({
   return (
     <div className={dialogClassName}>
       {withdrawalUnsaved ? (
-        <p aria-live="polite">Your analytics choice could not be saved.</p>
+        <p aria-live="polite">{unsavedChoiceNotice}</p>
       ) : null}
       {renderConsentMessage()}
       <Modal
