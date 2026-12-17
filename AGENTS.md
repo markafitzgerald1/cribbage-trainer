@@ -524,22 +524,23 @@
   with `!== null`. Its canonical key order is derived from the contract
   (`CANONICAL_PLAY_HAND_KEYS`), never from the means table, for the reason the
   sidecar section gives. `joint_policy_converged` is checked for type only.
-- **The updater runs this reader on Vite's own decoding, and checks the
-  tokens neither can see.** Vite hands the reader a parsed object, and
-  parsing rounds: `-1e-400` reads as `-0` and `13000.0000000000001` as
-  `13000`. So the updater first refuses a token whose decimal is not the
-  shortest spelling of its parsed double, or, for an integer token, not
-  that double's exact integer (`assertExactNumbers` in
-  `scripts/artifactJson.mjs`). It then imports the published bytes as JSON
-  and `pegLines.ts` itself, both through Vite's `runnerImport`, so it cannot
-  write a file the app would refuse and there is no second copy of the
-  contract to drift. Vite's JSON parser is not Node's: it refuses a lone
-  surrogate escape that `JSON.parse` accepts. Last, counts, ranks and the
-  seed must be JSON integer lexemes, as `decode_lines` requires (it accepts
-  `3.0` for precision, so the updater does too). Negative zero is the one
-  rounding the reader can see; the contract publishes rounded mean zeros
-  positive, so it rejects a `-0` mean but keeps a `-0` standard error, which
-  the producer can emit. Because of `runnerImport`, the table tests need
+- **The updater runs this reader on Vite's own decoding, and checks the tokens
+  neither can see.** Vite hands the reader a parsed object, and parsing
+  rounds: `-1e-400` reads as `-0` and `13000.0000000000001` as `13000`. So the
+  updater first refuses a token whose decimal is not the shortest spelling of
+  its parsed double, or, for an integer token, not that double's exact integer
+  (`assertExactNumbers` in `scripts/artifactJson.mjs`). It then imports the
+  published bytes as JSON and `pegLines.ts` itself, both through Vite's
+  `runnerImport`, so it refuses what that reader refuses and there is no
+  second copy of the contract to drift. The app decodes the file with
+  `response.json()`, so the Vite import is an extra compatibility check, not
+  the app's own path. Vite's JSON parser is not Node's and can differ by
+  version: it refused a lone surrogate escape until Vite 8.4. Last, counts,
+  ranks and the seed must be JSON integer lexemes, as `decode_lines` requires
+  (it accepts `3.0` for precision, so the updater does too). Negative zero is
+  the one rounding the reader can see; the contract publishes rounded mean
+  zeros positive, so it rejects a `-0` mean but keeps a `-0` standard error,
+  which the producer can emit. Because of `runnerImport`, the table tests need
   `npm clean-install`, so CI runs them in their own `vendored-tables` job.
 - **A validator must not coerce or normalize what it validates.** Review
   found `String(value)` before a digest regex (a one-element array holding a
@@ -729,6 +730,17 @@ they bind any PR that makes a claim about a phone or ships a guard.
   negative-check the guard against a build that does consume a draw. Keep
   the practice drill out of that comparison, or it fails on shipped
   behavior instead of on the feature under test.
+
+- The private play entry leaves the URL and history state intact while play
+  is showing. Returning removes the flag in place and normalizes the trainer
+  URL. A reload must preserve an incoming ownership token and advance a
+  seed-only session to deal two after the player sees and leaves deal one.
+  Serializing before the trainer opens makes the hidden deal look shared on
+  reload and bypasses the initial seeded draws. The play seat, cards and
+  starter use their own draws. Mount the trainer on return so its initial
+  deal, sort capture, telemetry and tally start together. Test a rejected
+  play module request separately from a failed policy shard request. A module
+  failure still needs a path back.
 
 ## Lint gauntlet interplay (agent checklist)
 

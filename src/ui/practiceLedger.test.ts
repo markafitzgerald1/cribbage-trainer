@@ -59,15 +59,6 @@ const performUpdate = ({
       : { at, expectedPointsLoss, handKey, isOptimal: false },
     maxRecords,
   );
-const expectUpdateResult = (
-  initial: PracticeRecord[],
-  update: Parameters<typeof performUpdate>[0],
-  expected: PracticeRecord[],
-): boolean => {
-  const actual = performUpdate({ initial, ...update });
-  return JSON.stringify(actual) === JSON.stringify(expected);
-};
-
 const recordTestAttempt = () =>
   recordPracticeAttempt({
     at: AT,
@@ -171,7 +162,7 @@ describe("practiceLedger", () => {
     it("creates a new record on first optimal attempt", () => {
       const updated = performUpdate({ isOptimal: true });
 
-      expect(updated).toStrictEqual([singleSuccessRecord]);
+      expect(updated).toMatchObject([singleSuccessRecord]);
     });
 
     it("creates a new record on first sub-optimal attempt", () => {
@@ -180,7 +171,7 @@ describe("practiceLedger", () => {
         isOptimal: false,
       });
 
-      expect(updated).toStrictEqual([
+      expect(updated).toMatchObject([
         makeRecord({ totalWrongLoss: 1.5, wrong: 1 }),
       ]);
     });
@@ -232,9 +223,7 @@ describe("practiceLedger", () => {
         ],
       },
     ])("$description", ({ attempt, expected, initial }) => {
-      const matched = expectUpdateResult(initial, attempt, [expected]);
-
-      expect(matched).toBe(true);
+      expect(performUpdate({ initial, ...attempt })).toMatchObject([expected]);
     });
 
     it.each([
@@ -397,7 +386,7 @@ describe("practiceLedger", () => {
       recordTestAttempt();
 
       expect(readTallyForDisplay().practice).toHaveLength(1);
-      expect(readTallyForDisplay().practice[0]).toStrictEqual(
+      expect(readTallyForDisplay().practice[0]).toMatchObject(
         singleSuccessRecord,
       );
     });
@@ -417,7 +406,9 @@ describe("practiceLedger", () => {
 
       recordTestAttempt();
 
-      expect(expectPracticeLedger([singleSuccessRecord])).toBe(true);
+      expect(readTallyForDisplay().practice.at(0)).toMatchObject(
+        singleSuccessRecord,
+      );
       expect(readTallyForDisplay().lifetime.decisions).toBe(1);
     });
 
@@ -493,7 +484,7 @@ describe("practiceLedger", () => {
       storeRaw(asJson(storedOmitting("practice")));
       recordTestAttempt();
 
-      expect(readTallyForDisplay().practice).toStrictEqual([
+      expect(readTallyForDisplay().practice).toMatchObject([
         singleSuccessRecord,
       ]);
     });

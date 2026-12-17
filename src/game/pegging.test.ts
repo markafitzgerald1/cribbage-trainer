@@ -3,7 +3,9 @@ import {
   GO,
   PONE,
   type PeggingEvent,
+  type PeggingScore,
   type PeggingState,
+  type PeggingStep,
   RESET,
   historyKey,
   isPolicyDecision,
@@ -14,21 +16,9 @@ import {
   sayGo,
   startPegging,
 } from "./pegging";
+import { after, ranks } from "./pegging.test.common";
 import { describe, expect, it } from "@jest/globals";
 import type { Rank } from "./Card";
-
-const ranks = (...values: number[]): Rank[] => values as Rank[];
-
-const after = (
-  pone: number[],
-  dealer: number[],
-  plays: (number | null)[],
-): PeggingState =>
-  plays.reduce<PeggingState>(
-    (state, play) =>
-      play === null ? sayGo(state) : playRank(state, play as Rank),
-    startPegging(ranks(...pone), ranks(...dealer)),
-  );
 
 const afterReset = (state: PeggingState): object => ({
   count: state.count,
@@ -167,6 +157,11 @@ describe("pegging", () => {
     expect(state.finished).toBe(true);
     expect(state.count).toBe(31);
     expect(state.points).toStrictEqual([0, 4]);
+    expect(state.steps.at(-1)).toStrictEqual({
+      kind: "play",
+      score: { points: 2, reasons: ["thirty-one"], seat: DEALER },
+      seat: DEALER,
+    });
   });
 
   it("refuses an illegal card and an illegal go", () => {
@@ -223,5 +218,47 @@ describe("pegging", () => {
     };
 
     expect(() => sayGo(blocked)).toThrow("card played since the reset");
+  });
+
+  it("records each play, go, reset and scoring reason on steps", () => {
+    expect.hasAssertions();
+
+    const step = (
+      kind: PeggingStep["kind"],
+      seat: PeggingStep["seat"],
+      score: PeggingScore | null = null,
+    ): PeggingStep => ({ kind, score, seat });
+    const state = after(
+      [4, 4, 9, 3],
+      [4, 4, 2, 1],
+      [4, 4, 4, 4, 9, null, null, 2, 3, 1],
+    );
+
+    expect(state.points).toStrictEqual([9, 18]);
+    expect(state.steps).toStrictEqual([
+      step("play", PONE),
+      step("play", DEALER, { points: 2, reasons: ["pair"], seat: DEALER }),
+      step("play", PONE, {
+        points: 8,
+        reasons: ["fifteen", "three of a kind"],
+        seat: PONE,
+      }),
+      step("play", DEALER, {
+        points: 12,
+        reasons: ["four of a kind"],
+        seat: DEALER,
+      }),
+      step("play", PONE),
+      step("go", DEALER),
+      step("go", PONE, { points: 1, reasons: ["go"], seat: PONE }),
+      step("reset", null),
+      step("play", DEALER),
+      step("play", PONE),
+      step("play", DEALER, {
+        points: 4,
+        reasons: ["run of 3", "last card"],
+        seat: DEALER,
+      }),
+    ]);
   });
 });

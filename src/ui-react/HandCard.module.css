@@ -62,10 +62,12 @@
 }
 
 .discarded {
-  background-color: #ababab;
-  border-color: #616161;
+  --card-red-suit-color: var(--card-discarded-red-suit-color, #c41e3a);
+
+  background-color: var(--card-discarded-background-color, #ababab);
+  border-color: var(--card-discarded-border-color, #616161);
   box-shadow: 0 0.02em 0.06em rgb(0 0 0 / 25%);
-  color: #5c5c5c;
+  color: var(--card-discarded-text-color, #5c5c5c);
   margin-top: 0;
   margin-bottom: 0.4em;
 }
