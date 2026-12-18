@@ -1,5 +1,8 @@
+import {
+  hasPersistedAnalyticsConsent,
+  hasStoredAnalyticsConsent,
+} from "./analyticsConsent";
 import { gtag } from "./gtag";
-import { hasStoredAnalyticsConsent } from "./analyticsConsent";
 
 type AnalyticsStorageConsent = "denied" | "granted";
 
@@ -45,27 +48,31 @@ const getPageSettings = () => ({
 
 const GOOGLE_TAG_SELECTOR = 'script[src*="googletagmanager.com/gtag/js"]';
 
-// A loaded tag sends one more hit as its page closes, and only Google's opt-out flag stops that.
-export const optOutLoadedGoogleTag = () => {
+// The flag is what stops the tag: denial still pings, and a closing page sends one more hit.
+export const updateLoadedAnalyticsConsent = (consented: boolean) => {
   document
     .querySelectorAll<HTMLScriptElement>(GOOGLE_TAG_SELECTOR)
     .forEach((script) => {
       const measurementId = new URL(script.src).searchParams.get("id");
-      Reflect.set(window, `ga-disable-${measurementId}`, true);
+      Reflect.set(window, `ga-disable-${measurementId}`, !consented);
+      gtag(
+        "consent",
+        "update",
+        getConsentSettings(consented ? "granted" : "denied"),
+      );
     });
 };
 
 // A withdrawal elsewhere reaches this page only through storage.
 // A page restored by Back may have missed the event, so it checks again.
 const reloadAfterWithdrawal = () => {
-  if (hasStoredAnalyticsConsent()) {
+  if (hasPersistedAnalyticsConsent()) {
     return;
   }
   window.removeEventListener("storage", reloadAfterWithdrawal);
   window.removeEventListener("pageshow", reloadAfterWithdrawal);
   // A denied tag still sends cookieless pings, so only a reload removes it.
-  gtag("consent", "update", getConsentSettings("denied"));
-  optOutLoadedGoogleTag();
+  updateLoadedAnalyticsConsent(false);
   window.location.reload();
 };
 

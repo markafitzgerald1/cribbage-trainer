@@ -1,5 +1,8 @@
 import { describe, expect, it, jest } from "@jest/globals";
-import { loadGoogleAnalytics } from "./loadGoogleAnalytics";
+import {
+  loadGoogleAnalytics,
+  updateLoadedAnalyticsConsent,
+} from "./loadGoogleAnalytics";
 import { storeFromAnotherTab } from "./trackEvent.test.common";
 
 describe("loadGoogleAnalytics", () => {
@@ -179,31 +182,45 @@ describe("loadGoogleAnalytics", () => {
     },
   );
 
-  it("opts the loaded tag out before reloading after another tab withdraws", () => {
-    using navigation = loadWithStoredConsent();
-    const optOutFlag = `ga-disable-${measurementId}`;
-    Reflect.deleteProperty(window, optOutFlag);
-    const flagAtReload: unknown[] = [];
-    navigation.mockImplementation(() => {
-      flagAtReload.push(Reflect.get(window, optOutFlag));
+  describe("after a withdrawal", () => {
+    it("opts the loaded tag out before reloading after another tab withdraws", () => {
+      using navigation = loadWithStoredConsent();
+      const optOutFlag = `ga-disable-${measurementId}`;
+      Reflect.deleteProperty(window, optOutFlag);
+      const flagAtReload: unknown[] = [];
+      navigation.mockImplementation(() => {
+        flagAtReload.push(Reflect.get(window, optOutFlag));
+      });
+
+      writeFromAnotherTab("false");
+
+      expect(flagAtReload).toStrictEqual([true]);
     });
 
-    writeFromAnotherTab("false");
+    it("lifts the opt-out when consent is granted again without a reload", () => {
+      loadWithStoredConsent()[Symbol.dispose]();
+      updateLoadedAnalyticsConsent(false);
 
-    expect(flagAtReload).toStrictEqual([true]);
-  });
+      updateLoadedAnalyticsConsent(true);
 
-  it("reloads a restored page that missed the storage event", () => {
-    using navigation = loadWithStoredConsent();
+      expect(Reflect.get(window, `ga-disable-${measurementId}`)).toBe(false);
+    });
 
-    const restored = new PageTransitionEvent("pageshow", { persisted: true });
+    it("reloads a restored page that missed the storage event", () => {
+      using navigation = loadWithStoredConsent();
+      const restored = new PageTransitionEvent("pageshow", { persisted: true });
 
-    window.dispatchEvent(new PageTransitionEvent("pageshow"));
-    storeFromAnotherTab("false");
-    window.dispatchEvent(restored);
-    window.dispatchEvent(restored);
+      window.dispatchEvent(new PageTransitionEvent("pageshow"));
+      storeFromAnotherTab("false");
+      window.dispatchEvent(restored);
+      window.dispatchEvent(restored);
 
-    expect(navigation).toHaveBeenCalledTimes(1);
+      storeFromAnotherTab("false");
+      window.dispatchEvent(new Event("pageshow"));
+      window.dispatchEvent(new Event("pageshow"));
+
+      expect(navigation).toHaveBeenCalledTimes(1);
+    });
   });
 
   it("does not initialize when consent was withdrawn after the caller read it", () => {
