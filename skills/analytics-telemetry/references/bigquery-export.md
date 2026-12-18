@@ -617,23 +617,41 @@ SELECT
     SELECT ANY_VALUE(param.value.string_value)
     FROM UNNEST(event_params) AS param
     WHERE param.key = 'source'
-  ) AS source
+  ) AS source,
+  (
+    SELECT ANY_VALUE(param.value.string_value)
+    FROM UNNEST(event_params) AS param
+    WHERE param.key = 'hand_start_source'
+  ) AS hand_start_source
 FROM `PROJECT_ID.analytics_PROPERTY_ID.events_YYYYMMDD`
 WHERE event_name IN (
   'analysis_shown',
+  'analysis_sorted',
   'analysis_unshown',
   'card_selected',
   'card_unselected',
   'deal_clicked',
+  'discard_scored',
   'hand_started'
 )
 ORDER BY event_time DESC;
 ```
 
-Values should match the production interaction. The boolean flags should be
-non-null and match the sent `true` or `false` string. `deal_nonce` should join
-the events from one hand; Deal should create a new nonce whose `hand_started`
-precedes `deal_clicked`.
+Values should match the production interaction. Where an event carries a
+boolean flag, the value should match the sent `true` or `false` string.
+Use `deal_nonce` to join events from one hand. Deal should create a new nonce
+whose `hand_started` precedes `deal_clicked`.
+
+For the practice consent check, use a known session and time window. With
+analytics on and practice tracking declined, expect zero rows for a drill
+hand, including after Back, Forward or reload. The next regular deal should
+produce a fresh nonce and its usual events. With practice tracking accepted,
+expect the drill start's `source` and any score's `hand_start_source` to be
+`drill`. If consent changes during the hand, compare event times with the
+actions and the change. A mid-hand grant opens the scope before future
+interactions. A withdrawal stops new rows for that drill. For builds with
+this gate, `manual` identifies typed-in hands. Older exports used `manual`
+for both typed-in and drill hands, so source alone cannot distinguish them.
 
 **Evidence, 2026-08-22.** The query ran against `events_20260821`, a partial
 day covering activity after the link was created. Five of the six #250 events
@@ -790,9 +808,10 @@ GROUP BY schema_version
 ORDER BY schema_version;
 ```
 
-Success is schema version `1`, a nonzero eligible count after eligible traffic
-exists, equal optimal and zero-loss counts, and no missing expected fields in a
-raw-row inspection. The population filter is exactly:
+Expect schema version `1` from older builds and `2` from the #869 release.
+Check for a nonzero eligible count after eligible traffic exists, equal optimal
+and zero-loss counts, and no missing required fields in a raw-row inspection.
+The population filter is exactly:
 
 ```sql
 is_first_analysis = TRUE
@@ -803,8 +822,9 @@ AND hand_start_source IN ('initial', 'deal')
 Do not weaken it to the first two clauses: that silently admits manually typed
 hands. More than one exposure per hand can legitimately carry
 `is_first_analysis = TRUE` when earlier results never rendered, so the query
-then keeps only the lowest `analysis_index` for each `deal_nonce`. Keep other
-sources as separately segmented practice data.
+then keeps only the lowest `analysis_index` for each `deal_nonce`. Report
+other sources separately. Drill scores require both training and discard
+quality consent.
 
 **Evidence, 2026-08-23.** The query ran against `events_20260821` and returned
 no rows, which is the expected result while `discard_scored` does not yet
@@ -833,6 +853,55 @@ awk '/^### 9\./,/^### 10\./' \
   skills/analytics-telemetry/references/bigquery-export.md |
   grep -oE "param\.key = '[a-z_]+'" | grep -oE "'[a-z_]+'" | tr -d "'" | sort -u
 ```
+
+**Verify the #869 additions on one daily table.** Compare the results with
+known consented activity on that date. Check both numeric slots even for
+times and counts. The version alone says nothing about optional grants.
+A missing field is different from a recorded zero. The query reports only
+observed keys. An event with none of them, such as `enter_cards_opened`,
+shows as one row with a null key. Check for absent events too.
+
+```sql
+SELECT
+  event_name,
+  param.key,
+  COUNT(*) AS occurrences,
+  COUNT(param.value.string_value) AS strings,
+  COUNTIF(SAFE_CAST(param.value.string_value AS BOOL) IS NOT NULL) AS flags,
+  COUNT(COALESCE(
+    param.value.double_value,
+    CAST(param.value.int_value AS FLOAT64)
+  )) AS numbers,
+  COUNTIF(COALESCE(
+    param.value.double_value,
+    CAST(param.value.int_value AS FLOAT64)
+  ) = 0) AS zeros
+FROM `PROJECT_ID.analytics_PROPERTY_ID.events_YYYYMMDD`
+LEFT JOIN UNNEST(event_params) AS param
+  ON param.key IN (
+  'schema_version', 'sort_order', 'opposite_role_expected_points_loss',
+  'decision_active_ms', 'analysis_sort', 'analysis_order', 'deal_nonce',
+  'is_installed', 'hand_start_source', 'source', 'target',
+  'decisions', 'skipped_hands', 'crib_role_filter', 'queue_size',
+  'mastered_count', 'hand_attempt_index', 'practice_nonce', 'outcome',
+  'consecutive_successes', 'expected_points_loss', 'is_optimal',
+  'attempts_to_mastery', 'seconds_to_mastery', 'initial_expected_points_loss',
+  'total_wrong_loss', 'kept_cards', 'discarded_cards'
+)
+WHERE event_name IN (
+  'discard_scored', 'hand_started', 'analysis_sorted', 'enter_cards_opened',
+  'load_failed', 'tally_shown', 'trend_opened', 'mistake_queue_opened',
+  'drill_started', 'practice_hand_requested', 'drill_attempt_scored',
+  'hand_mastered'
+)
+GROUP BY event_name, param.key
+ORDER BY event_name, param.key;
+```
+
+Neither card key should appear. Compare practice events with the actions
+taken. A chart request, a load failure and first mastery need their own
+triggers. Elapsed seconds can be absent when the first attempt is unknown.
+Keep both `practice_nonce` and `deal_nonce` out of GA4 custom definitions.
 
 ### 10. Create a daily canary and alert on its absence
 

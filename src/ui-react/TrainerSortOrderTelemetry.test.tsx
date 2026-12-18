@@ -22,15 +22,9 @@ import {
   prepareTelemetry,
   startWithDecisionQuality,
 } from "./TrainerSortOrderTelemetry.test.common";
-import { describe, expect, it, jest } from "@jest/globals";
+import { describe, expect, it } from "@jest/globals";
 import { fireEvent, screen, waitFor } from "@testing-library/react";
 /* jscpd:ignore-end */
-
-// Stand in for the batch release while exercising the real consent stores and sender.
-jest.mock<typeof import("../ui/privacyPolicyVersion")>(
-  "../ui/privacyPolicyVersion",
-  () => ({ PRIVACY_POLICY_VERSION: "9999-12-31" }),
-);
 
 const renderScoredHand = (sort: string, complete = true) => {
   const query = `?hand=${SIX_HEARTS_HAND}&role=dealer&sort=${sort}${complete ? "&discard=AH,2H" : ""}`;
@@ -65,7 +59,7 @@ const keepOnlyDecisionQuality = () =>
     DECISION_QUALITY_MEASUREMENT,
   );
 
-describe("sort order at the planned policy version", () => {
+describe("sort order under the updated policy", () => {
   it.each([
     { entry: null, order: "deal-order" },
     {
@@ -121,7 +115,7 @@ describe("sort order at the planned policy version", () => {
         is_first_analysis: false,
         is_optimal: expect.any(Boolean),
         opposite_role_expected_points_loss: 0,
-        schema_version: 1,
+        schema_version: 2,
         sort_order: order,
         source: "deeplink",
       });
@@ -132,7 +126,7 @@ describe("sort order at the planned policy version", () => {
     prepareTelemetry(answerUpdate(false));
     renderScoredHand("ascending");
 
-    expect(lastScore()).toHaveProperty("schema_version", 1);
+    expect(lastScore()).toHaveProperty("schema_version", 2);
     expect(lastScore()).not.toHaveProperty("sort_order");
   });
 
@@ -174,7 +168,7 @@ describe("sort order at the planned policy version", () => {
       expect(localStorage.getItem(acceptedMeasurementsKey)).toContain(
         DISCARD_SORT_ORDER_MEASUREMENT,
       );
-      expect(score).toMatchObject({ schema_version: 1, source });
+      expect(score).toMatchObject({ schema_version: 2, source });
       expect(score).not.toHaveProperty("sort_order");
     },
   );
@@ -212,7 +206,7 @@ describe("sort order at the planned policy version", () => {
     const score = await reach();
 
     expect(localStorage.getItem(analyticsConsentKey)).toBe("true");
-    expect(score).toHaveProperty("schema_version", 1);
+    expect(score).toHaveProperty("schema_version", 2);
     expect(sortFields(score)).toStrictEqual({});
   });
 

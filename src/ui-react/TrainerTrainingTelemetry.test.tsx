@@ -68,11 +68,6 @@ const renderTraining = (
   });
 };
 
-jest.mock<typeof import("../ui/privacyPolicyVersion")>(
-  "../ui/privacyPolicyVersion",
-  () => Object.freeze({ PRIVACY_POLICY_VERSION: "9999-12-31" }),
-);
-
 const changeSharedTrainingGrant = (granted: boolean) =>
   writeInSameOriginFrame(
     acceptedMeasurementsKey,

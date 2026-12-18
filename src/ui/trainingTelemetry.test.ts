@@ -13,11 +13,6 @@ const bindTraining = () => {
   return { layer, unbind: bindTrainingChoice(storeAnalyticsChoice(true)) };
 };
 
-jest.mock<typeof import("./privacyPolicyVersion")>(
-  "./privacyPolicyVersion",
-  () => Object.freeze({ PRIVACY_POLICY_VERSION: "9999-12-31" }),
-);
-
 describe("watchTableLoad", () => {
   it("reports a failed table load with only the fixed target", async () => {
     clearAnalyticsChoice();

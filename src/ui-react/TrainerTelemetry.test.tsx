@@ -1,10 +1,17 @@
 /* jscpd:ignore-start */
+import {
+  ANALYSIS_SORT_MEASUREMENT,
+  DECISION_QUALITY_MEASUREMENT,
+  acceptedMeasurementsKey,
+} from "../ui/analyticsConsent";
 import type { AnalysisSource, CardToggleEventName } from "../ui/trackEvent";
 import {
   SIX_HEARTS_HAND,
   SIX_SPADES_HAND,
+  eventPayloads,
   lastEventParams,
   mathRandom,
+  renderCurrentTrainerWithTelemetry,
   renderTrainerWithGenerator,
   renderTrainerWithInitialProps,
   setAnalysisTables,
@@ -160,12 +167,15 @@ describe("trainer telemetry wiring", () => {
       analysisIndex: 1,
       cribRole: expect.any(String),
       dealNonce: expect.any(String),
+      decisionActiveMs: expect.any(Number),
       expectedPointsLoss: expect.any(Number),
       generatedFromSeed: false,
       handStartSource: "initial",
       isFirstAnalysis: true,
       isOptimal: expect.any(Boolean),
-      schemaVersion: 1,
+      oppositeRoleExpectedPointsLoss: expect.any(Number),
+      schemaVersion: 2,
+      sortOrder: expect.any(String),
       source: "interactive",
     });
   });
@@ -182,14 +192,67 @@ describe("trainer telemetry wiring", () => {
     },
   );
 
+  const restoredSearch = `?hand=${SIX_HEARTS_HAND}&discard=AH,2H`;
+
   const hydrateFromHistory = (entryState: unknown) => {
-    window.history.replaceState(
-      entryState,
-      "",
-      `?hand=${SIX_HEARTS_HAND}&discard=AH,2H`,
-    );
+    window.history.replaceState(entryState, "", restoredSearch);
     fireEvent.popState(window);
   };
+
+  const legacyEntry = {
+    handScope: { generatedFromSeed: false, handId: "older-hand" },
+  };
+
+  const restoreLegacyHistory = (entry: typeof legacyEntry | null) => {
+    renderCurrentTrainerWithTelemetry();
+    window.dataLayer = [];
+    hydrateFromHistory(entry);
+  };
+
+  const reloadLegacyHand = () => {
+    window.history.replaceState(legacyEntry, "", restoredSearch);
+    window.dataLayer = [];
+    renderCurrentTrainerWithTelemetry().unmount();
+    renderCurrentTrainerWithTelemetry();
+  };
+
+  it.each([
+    { path: "reload", restore: reloadLegacyHand },
+    { path: "history", restore: () => restoreLegacyHistory(legacyEntry) },
+    {
+      path: "history without a scope",
+      restore: () => restoreLegacyHistory(null),
+    },
+  ])(
+    "keeps a legacy hand silent without training consent after $path",
+    async ({ restore }) => {
+      startTelemetryCapture(true);
+      localStorage.setItem(
+        acceptedMeasurementsKey,
+        [DECISION_QUALITY_MEASUREMENT, ANALYSIS_SORT_MEASUREMENT].join(","),
+      );
+      setAnalysisTables();
+      restore();
+      await screen.findByRole("table", {}, { timeout: 8000 });
+      fireEvent.click(screen.getByRole("button", { name: /^Net:/u }));
+      const selected = screen.getAllByRole("checkbox")[0]!;
+      fireEvent.click(selected);
+      fireEvent.click(selected);
+
+      const handEvents = [
+        "hand_started",
+        "analysis_shown",
+        "discard_scored",
+        "analysis_sorted",
+        "analysis_unshown",
+        "card_selected",
+        "card_unselected",
+      ].filter((name) => eventPayloads(name).length > 0);
+
+      expect(handEvents).toStrictEqual([]);
+      expect(window.history.state).not.toHaveProperty("handScope.isDrill");
+    },
+  );
 
   it("stamps the current hand's provenance onto its history entry", () => {
     setupInitialPropsTrainer({ isSeededSession: true });
@@ -199,7 +262,11 @@ describe("trainer telemetry wiring", () => {
       decisionActiveMs: null,
       decisionTimeConsented: false,
       discardSortOrderConsented: false,
-      handScope: { generatedFromSeed: true, handId: expect.any(String) },
+      handScope: {
+        generatedFromSeed: true,
+        handId: expect.any(String),
+        isDrill: false,
+      },
       trainingConsented: false,
     });
   });
@@ -207,8 +274,13 @@ describe("trainer telemetry wiring", () => {
   // A restored entry outranks the session default, which is the only way to tell a seeded deal from a later hand-entry of the same cards.
   it("reports a restored entry with the provenance that entry recorded", () => {
     const { trackEvent } = setupTelemetryTrainer(true);
+    localStorage.setItem(acceptedMeasurementsKey, DECISION_QUALITY_MEASUREMENT);
     hydrateFromHistory({
-      handScope: { generatedFromSeed: true, handId: "another-hand" },
+      handScope: {
+        generatedFromSeed: true,
+        handId: "another-hand",
+        isDrill: false,
+      },
     });
 
     expectLastAnalysisShown(trackEvent, {
@@ -287,6 +359,7 @@ describe("trainer telemetry wiring", () => {
       {
         dealNonce: expect.any(String),
         generatedFromSeed: true,
+        isInstalled: false,
         source: "initial",
       },
     );

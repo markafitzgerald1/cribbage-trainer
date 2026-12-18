@@ -1,4 +1,5 @@
 import { describe, expect, it } from "@jest/globals";
+import { PRIVACY_POLICY_VERSION } from "../ui/privacyPolicyVersion";
 import { PrivacyPolicy } from "./PrivacyPolicy";
 import { render } from "@testing-library/react";
 
@@ -26,6 +27,35 @@ describe("privacy policy component", () => {
     "IP address",
     "screen resolution",
     "URL query",
+    `Effective date: ${PRIVACY_POLICY_VERSION}`,
+    "how your cards were sorted",
+    "if you switched roles",
+    "milliseconds the page was visible",
+    "Reloading a hand does not send its saved time",
+    "column and direction",
+    "installed app",
+    "We report a drill hand or a restored hand whose drill status is unknown only while you allow practice tracking",
+    "manually entered hands",
+    "decisions and skipped hands",
+    "starting crib role filter",
+    "Enter cards or the Practice queue",
+    "chart or queue",
+    "current success streak",
+    "the original discard's expected loss and the total expected loss on failed retries, even if you declined discard quality",
+    "seconds since the first try",
+    "we try to remove this ID",
+    "such as a preview, keeps its own tally",
+    "scoring tables, uncertainty estimates and opening plays",
+    "10,000 decisions",
+    "1,000 recent retries",
+    "or before you accepted these measurements",
+    "browser history",
+    "even if you declined discard quality",
+    "when you commit the retry and when we send the result",
+    "already in progress",
+    "before you confirm a practice discard",
+    "try to remove",
+    "does not send card identities",
   ])("contains the text %s", (substring) => {
     expect(renderPolicyText()).toContain(substring.toLocaleLowerCase());
   });

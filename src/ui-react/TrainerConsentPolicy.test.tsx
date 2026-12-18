@@ -4,6 +4,7 @@ import {
   acceptedMeasurementsKey,
   analyticsConsentKey,
   declinedMeasurementsKey,
+  readAnalyticsChoice,
   storePolicyUpdateChoice,
 } from "../ui/analyticsConsent";
 import {
@@ -72,7 +73,7 @@ describe("analytics policy update", () => {
 
     clickTrainerButton("Decline");
 
-    expect(localStorage.getItem(declinedMeasurementsKey)).toBe(
+    expect(localStorage.getItem(declinedMeasurementsKey)?.split(",")).toContain(
       DECISION_QUALITY_MEASUREMENT,
     );
   });
@@ -128,6 +129,23 @@ describe("analytics policy update", () => {
         name: "Allow decision-quality measurements",
       }),
     ).toBeTruthy();
+  });
+
+  it("allows the additions in Settings without granting quality or cards", () => {
+    renderWithEarlierChoice(true, true);
+    clickTrainerButton("Analytics Settings");
+    const label = "Allow these additions";
+    clickTrainerButton(label);
+
+    expect(readAnalyticsChoice()).toMatchObject({
+      analysisSortConsented: true,
+      decisionQualityConsented: false,
+      decisionTimeConsented: true,
+      discardCardsConsented: false,
+      discardSortOrderConsented: true,
+      trainingConsented: true,
+    });
+    expect(screen.queryByText(label)).toBeNull();
   });
 
   it("turns the declined measurement on again from analytics settings", () => {

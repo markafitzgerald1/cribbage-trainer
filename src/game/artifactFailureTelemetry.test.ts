@@ -10,11 +10,6 @@ import { createUncertaintyLoader } from "./uncertaintyLoader";
 import { loadTable as loadCribTable } from "./expectedCribPointsTableLoader";
 import { loadTable as loadPlayTable } from "./expectedPlayPointsTableLoader";
 
-jest.mock<typeof import("../ui/privacyPolicyVersion")>(
-  "../ui/privacyPolicyVersion",
-  () => ({ PRIVACY_POLICY_VERSION: "9999-12-31" }),
-);
-
 const unavailable = () => {
   throw new Error("Offline");
 };

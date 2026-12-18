@@ -357,5 +357,7 @@ export const disableAnalyticsFromSettings = async (
   await user.click(
     renderResult.getByRole("button", { name: "Disable analytics" }),
   );
+  const reportedErrors = String(consoleErrorSpy.mock.calls);
   consoleErrorSpy.mockRestore();
+  return reportedErrors;
 };

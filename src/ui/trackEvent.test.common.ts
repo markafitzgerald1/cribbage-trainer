@@ -18,7 +18,7 @@ export const discardScore = {
   isFirstAnalysis: true,
   isOptimal: false,
   oppositeRoleExpectedPointsLoss: 0,
-  schemaVersion: 1,
+  schemaVersion: 2,
   sortOrder: "deal-order",
   source: "interactive",
 } as const;

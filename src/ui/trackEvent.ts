@@ -128,7 +128,7 @@ export type TrainerEventName = keyof TrainerEventParamsByName;
 export type CardToggleEventName = "card_selected" | "card_unselected";
 
 // Raised whenever the decision-quality payload's meaning changes, never for an unrelated event.
-export const DISCARD_SCORED_SCHEMA_VERSION = 1;
+export const DISCARD_SCORED_SCHEMA_VERSION = 2;
 
 type TrainerEventParamKey = {
   [Name in TrainerEventName]: keyof TrainerEventParamsByName[Name];
@@ -301,9 +301,12 @@ export const trackEvent: TrackEvent = (choice, ...event) => {
   }
   // Taken apart here rather than named as parameters, which widens the pair back into independent types.
   const [eventName, params] = event;
+  const isDrill =
+    (eventName === "hand_started" && params.source === "drill") ||
+    (eventName === "discard_scored" && params.handStartSource === "drill");
   if (
     (eventName.startsWith("play_") && !readPlayEventsConsent()) ||
-    (trainingParamKeys.some(([name]) => name === eventName) &&
+    ((isDrill || trainingParamKeys.some(([name]) => name === eventName)) &&
       !hasCurrentTrainingConsent(choice)) ||
     (eventName === "load_failed" && !loadTargets.includes(params.target)) ||
     gatedEvents.some(
@@ -324,14 +327,7 @@ export const trackEvent: TrackEvent = (choice, ...event) => {
         .filter(
           ([key]) => allowedKeys.includes(key) && !withheldKeys.includes(key),
         )
-        .map(([key, value]) => [
-          toGoogleAnalyticsKey(key),
-          (key === "source" || key === "handStartSource") &&
-          value === "drill" &&
-          !hasCurrentTrainingConsent(choice)
-            ? "manual"
-            : value,
-        ]),
+        .map(([key, value]) => [toGoogleAnalyticsKey(key), value]),
     ),
   );
 };

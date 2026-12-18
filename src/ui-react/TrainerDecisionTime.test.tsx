@@ -32,13 +32,6 @@ import { SortOrder } from "../ui/SortOrder";
 import { trackEvent } from "../ui/trackEvent";
 /* jscpd:ignore-end */
 
-jest.mock<typeof import("../ui/privacyPolicyVersion")>(
-  "../ui/privacyPolicyVersion",
-  () => ({
-    PRIVACY_POLICY_VERSION: "9999-12-31",
-  }),
-);
-
 const start = (
   consent: boolean,
   seedTally?: () => void,
@@ -347,32 +340,53 @@ describe("discard fluency", () => {
     expectDeepLinkScoreWithoutDuration();
   });
 
-  it.each<{ complete: () => void | Promise<void>; timing?: number }>([
-    { complete: selectBeforeScoring, timing: 0 },
-    { complete: withdrawBeforeCompletion },
+  it("reports the time only once across reloads of a scored hand", () => {
+    const board = start(true);
+    board.setTime(1250);
+    selectFirstTwoCards();
+
+    expect(lastDiscardScorePayload()).toMatchObject({
+      decision_active_ms: 1250,
+      source: "interactive",
+    });
+
+    board.view.unmount();
+    const reload = renderCurrentTrainerWithTelemetry();
+    expectDeepLinkScoreWithoutDuration();
+    reload.unmount();
+    renderCurrentTrainerWithTelemetry();
+    expectDeepLinkScoreWithoutDuration();
+
+    expect(firstRecordedTime()).toBe(1250);
+    expect(window.history.state).toHaveProperty("decisionActiveMs", 1250);
+  });
+
+  it.each<{ complete: () => void | Promise<void>; granted: boolean }>([
+    { complete: selectBeforeScoring, granted: true },
+    { complete: withdrawBeforeCompletion, granted: false },
   ])(
-    "honors the completion's timing grant after repeated reloads (timing: $timing)",
-    async ({ complete, timing }) => {
+    "keeps time local when reloading before scoring (grant: $granted)",
+    async ({ complete, granted }) => {
       const board = startHidden();
       await finishScoringAfter(async () => {
         await complete();
-
         fireEvent.click(screen.getByRole("radio", { name: "DealOrder" }));
         board.view.unmount();
         renderCurrentTrainerWithTelemetry().unmount();
         renderCurrentTrainerWithTelemetry();
       });
 
-      const score = lastDiscardScorePayload() as {
-        readonly decision_active_ms?: number;
-      };
+      expectDeepLinkScoreWithoutDuration();
 
-      expect(score).toMatchObject({
-        is_first_analysis: false,
-        source: "deeplink",
-      });
-      expect(score.decision_active_ms).toBe(timing);
+      expect(lastDiscardScorePayload()).toHaveProperty(
+        "is_first_analysis",
+        false,
+      );
       expect(window.history.state).toHaveProperty("decisionActiveMs", 0);
+      expect(window.history.state).toHaveProperty(
+        "decisionTimeConsented",
+        granted,
+      );
     },
   );
 

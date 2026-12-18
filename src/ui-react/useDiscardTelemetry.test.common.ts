@@ -186,7 +186,7 @@ export const scoredParams = (
   generatedFromSeed: false,
   handStartSource: "initial",
   isFirstAnalysis,
-  schemaVersion: 1,
+  schemaVersion: 2,
   source,
 });
 
@@ -224,6 +224,7 @@ export const entryForAnotherHand = (
 ): HistoryHandScope => ({
   generatedFromSeed,
   handId: "another-hand",
+  isDrill: false,
 });
 
 export const shownParams = (

@@ -1,15 +1,25 @@
 /* jscpd:ignore-start */
 import "@testing-library/jest-dom";
 import {
+  ANALYSIS_SORT_MEASUREMENT,
+  DECISION_QUALITY_MEASUREMENT,
+  acceptedMeasurementsKey,
+} from "../ui/analyticsConsent";
+import {
   DEALER_RANDOM_VALUE,
   clickIndices,
+  clickTrainerButton,
   createRoleRandomValues,
   createSequenceGenerator,
+  eventPayloads,
   getHandText,
   lastEventParams,
+  renderCurrentTrainerWithTelemetry,
   renderTrainerWithInitialProps,
+  selectFirstTwoCards,
   setAnalysisTables,
   startTelemetryCapture,
+  writeInSameOriginFrame,
 } from "./Trainer.test.common";
 import {
   clearDiscardTally,
@@ -17,10 +27,12 @@ import {
   recordDiscardDecision,
 } from "../ui/discardTally";
 import { describe, expect, it, jest } from "@jest/globals";
-import { fireEvent, screen } from "@testing-library/react";
+import { fireEvent, screen, waitFor } from "@testing-library/react";
 import { CribRole } from "../game/expectedCribPoints";
 import type { TrainerProps } from "./Trainer";
+import { answerUpdate } from "./TrainerSortOrderTelemetry.test.common";
 import { parseHand } from "../game/Card";
+import { trackEvent as sendTrainerEvent } from "../ui/trackEvent";
 import userEvent from "@testing-library/user-event";
 /* jscpd:ignore-end */
 
@@ -96,6 +108,7 @@ const openDrillFromQueue = async (
    * `skills/testing-e2e/SKILL.md` states for Playwright.
    */
   await findAnalysisTable(view);
+  const originalUrl = window.location.search;
   if (options.openCardEntry) {
     await clickDrillButton(view, user, "Enter cards");
   }
@@ -107,7 +120,7 @@ const openDrillFromQueue = async (
     await clickDrillButton(view, user, "Practice this");
   }
 
-  return { user, view };
+  return { originalUrl, user, view };
 };
 
 const chooseDrillDiscard = (
@@ -121,6 +134,36 @@ const commitDrillChoice = async (
 ) => {
   await chooseDrillDiscard(view, user);
   await clickDrillButton(view, user, "Check discard");
+};
+
+const handEventNames = () =>
+  (window.dataLayer ?? []).flatMap((entry) => {
+    const [, name, payload] = Array.from(entry as ArrayLike<unknown>);
+    return typeof payload === "object" &&
+      payload !== null &&
+      Object.hasOwn(payload, "deal_nonce")
+      ? [name]
+      : [];
+  });
+
+const WITHOUT_TRAINING = [
+  DECISION_QUALITY_MEASUREMENT,
+  ANALYSIS_SORT_MEASUREMENT,
+].join(",");
+
+const openTrackedDrill = async (accepted = true) => {
+  const sender =
+    startTelemetryCapture(true).mockImplementation(sendTrainerEvent);
+  if (!accepted) {
+    localStorage.setItem(acceptedMeasurementsKey, WITHOUT_TRAINING);
+  }
+  window.dataLayer = [];
+  return openDrillFromQueue(sender);
+};
+
+const visitHistory = async (offset: -1 | 1, search: string) => {
+  window.history.go(offset);
+  await waitFor(() => expect(window.location.search).toBe(search));
 };
 
 const commitDrillReviewAndFindEarlierRow = async (indices: number[]) => {
@@ -289,33 +332,132 @@ describe("trainer practice drill", () => {
     expect(screen.queryByLabelText("Practice drill")).toBeNull();
   });
 
-  it("names the practice queue as why the drilled hand is not counted, and keeps telemetry on manual", async () => {
-    const trackEvent = startTelemetryCapture(true);
-    const { user, view } = await openDrillFromQueue(trackEvent);
-    trackEvent.mockClear();
+  it.each([
+    { accepted: false, analysisSources: [], scoreSources: [] },
+    {
+      accepted: true,
+      analysisSources: ["interactive"],
+      scoreSources: ["drill"],
+    },
+  ])(
+    "names the practice queue locally and reports its score only with training consent ($accepted)",
+    async ({ accepted, analysisSources, scoreSources }) => {
+      const trackEvent = startTelemetryCapture(null);
+      answerUpdate(accepted)();
+      const { user, view } = await openDrillFromQueue(trackEvent);
+      trackEvent.mockClear();
 
+      await chooseDrillDiscard(view, user);
+
+      expect(lastEventParams(trackEvent, "analysis_shown")?.source).toBe(
+        analysisSources.at(0),
+      );
+      expect(lastEventParams(trackEvent, "discard_scored")).toBeUndefined();
+
+      await clickDrillButton(view, user, "Check discard");
+      await findAnalysisTable(view);
+
+      expect(screen.queryByText(/Not counted/u)).toBeNull();
+
+      expect(
+        lastEventParams(trackEvent, "discard_scored")?.handStartSource,
+      ).toBe(scoreSources.at(0));
+
+      // The drill's own board and history entry, so only exiting the drill can end it.
+      fireEvent.popState(window);
+
+      expect(screen.getByText(/Not counted/u).textContent).toBe(
+        "Not counted: this hand is from your practice queue.",
+      );
+    },
+  );
+
+  it("keeps the drill silent across Back, Forward and a completed reload", async () => {
+    const { originalUrl, user, view } = await openTrackedDrill(false);
+    const drillUrl = window.location.search;
+    await commitDrillChoice(view, user);
+    await findAnalysisTable(view);
+    const completedUrl = window.location.search;
+
+    // These events belong to the original, non-drill deep link.
+    expect(handEventNames()).toStrictEqual([
+      "hand_started",
+      "analysis_shown",
+      "discard_scored",
+      "analysis_unshown",
+    ]);
+
+    await visitHistory(-1, drillUrl);
+    await visitHistory(-1, originalUrl);
+    window.dataLayer = [];
+    await visitHistory(1, drillUrl);
+    await visitHistory(1, completedUrl);
+    await findAnalysisTable(view);
+    view.unmount();
+    await findAnalysisTable(renderCurrentTrainerWithTelemetry());
+
+    // Forward closes the restored non-drill analysis before showing the drill.
+    expect(handEventNames()).toStrictEqual(["analysis_unshown"]);
+
+    window.dataLayer = [];
+    clickTrainerButton(/^Deal$/u);
+    selectFirstTwoCards();
+    await screen.findByRole("table", {}, waitForAnalysis);
+
+    expect(handEventNames()).toStrictEqual([
+      "hand_started",
+      "deal_clicked",
+      "card_selected",
+      "card_selected",
+      "analysis_shown",
+      "discard_scored",
+    ]);
+  });
+
+  it("keeps an incomplete drill silent after reloading", async () => {
+    const { view } = await openTrackedDrill(false);
+    view.unmount();
+    window.dataLayer = [];
+    const restored = renderCurrentTrainerWithTelemetry();
+    selectFirstTwoCards();
+    await findAnalysisTable(restored);
+
+    expect(handEventNames()).toStrictEqual([]);
+  });
+
+  it("does not send a pending score, sorting or unshown after training is withdrawn", async () => {
+    const { user, view } = await openTrackedDrill();
     await chooseDrillDiscard(view, user);
 
-    expect(lastEventParams(trackEvent, "analysis_shown")?.source).toBe(
-      "interactive",
-    );
-    expect(lastEventParams(trackEvent, "discard_scored")).toBeUndefined();
+    expect(handEventNames().at(-1)).toBe("analysis_shown");
 
+    window.dataLayer = [];
+    await writeInSameOriginFrame(acceptedMeasurementsKey, WITHOUT_TRAINING);
+    await clickDrillButton(view, user, "Check discard");
+    await findAnalysisTable(view);
+    clickTrainerButton(/^Net:/u);
+    fireEvent.popState(window);
+    fireEvent.click(screen.getAllByRole("checkbox").at(0)!);
+
+    expect(handEventNames()).toStrictEqual([]);
+  });
+
+  it("starts reporting prospectively when training is granted mid-drill", async () => {
+    const { user, view } = await openTrackedDrill(false);
+    await chooseDrillDiscard(view, user);
+    window.dataLayer = [];
+    clickTrainerButton("Analytics Settings");
+    clickTrainerButton("Allow these additions");
+    fireEvent.keyDown(window, { key: "Escape" });
     await clickDrillButton(view, user, "Check discard");
     await findAnalysisTable(view);
 
-    expect(screen.queryByText(/Not counted/u)).toBeNull();
+    expect(handEventNames()).toStrictEqual(["hand_started"]);
+    expect(eventPayloads("hand_started")).toMatchObject([{ source: "drill" }]);
 
-    expect(lastEventParams(trackEvent, "discard_scored")?.handStartSource).toBe(
-      "manual",
-    );
+    clickTrainerButton(/^Net:/u);
 
-    // The drill's own board and history entry, so only exiting the drill can end it.
-    fireEvent.popState(window);
-
-    expect(screen.getByText(/Not counted/u).textContent).toBe(
-      "Not counted: this hand is from your practice queue.",
-    );
+    expect(handEventNames()).toStrictEqual(["hand_started", "analysis_sorted"]);
   });
 
   it("marks earlier choice row distinctly from chosen row in drill review", async () => {
