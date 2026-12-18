@@ -642,6 +642,11 @@ be inferred from repository changes.
   as unknown. The tally averages only timed authentic decisions. The queue's
   Longest time sort also admits timed best choices for manual drills.
   Accuracy, timing and the practice mastery rule remain independent.
+- The time is sent only if the decision-time grant already stood when the hand
+  appeared, so a banner accepted mid-hand sends none for that hand (#1073).
+  Telemetry stamps this on the hand's state, which is created with the clock.
+  It reads storage, not the tab's cached choice, so another tab's earlier
+  grant counts. The stamp gates the send alone; the tally keeps the time.
 - The optional `decision_active_ms` is stamped with its own consent on the
   same `discard_scored` exposure as the loss. Measure unaided, unseeded
   `initial` or `deal` decisions. Capture and send both check the stored timing

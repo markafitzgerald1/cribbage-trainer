@@ -14,6 +14,7 @@ import {
   hasCurrentDecisionTimeConsent,
   hasCurrentTrainingConsent,
   isQualityGranted,
+  readDecisionTimeConsent,
 } from "../ui/analyticsConsent";
 import {
   type CompletionConsent,
@@ -97,6 +98,8 @@ interface HandScope {
 interface DealTelemetryState {
   analysisCount: number;
   completionConsent: CompletionConsent;
+  // Read as the hand appears, which is when its decision clock starts.
+  readonly decisionTimeGrantedAtStart: boolean;
   readonly dealNonce: string;
   readonly generatedFromSeed: boolean;
   handStarted: boolean;
@@ -117,6 +120,7 @@ const createDealTelemetryState = (
   analysisCount: 0,
   completionConsent,
   dealNonce: createDealNonce(),
+  decisionTimeGrantedAtStart: readDecisionTimeConsent(),
   generatedFromSeed,
   handStartSource,
   handStarted: false,
@@ -357,6 +361,7 @@ export const useDiscardTelemetry = ({
         !state.generatedFromSeed &&
         (state.handStartSource === "initial" ||
           state.handStartSource === "deal") &&
+        state.decisionTimeGrantedAtStart &&
         hasCurrentDecisionTimeConsent(liveChoice)
           ? decisionActiveMs
           : null;
