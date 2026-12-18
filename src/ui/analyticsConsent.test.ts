@@ -23,6 +23,7 @@ import {
 } from "./analyticsConsent";
 import { DISCARD_SCORED_SCHEMA_VERSION, trackEvent } from "./trackEvent";
 import { describe, expect, it, jest } from "@jest/globals";
+import { ANALYTICS_RELEASE_DATE } from "./analyticsRelease";
 
 const additions = [
   DISCARD_SORT_ORDER_MEASUREMENT,
@@ -438,9 +439,16 @@ describe("a stale answer after consent was cleared", () => {
 });
 
 describe("the training policy release", () => {
+  it("uses a zero-padded ship date after both older policies and before dormant grants", () => {
+    // Replace the placeholder with the actual ship date at merge.
+    // Run this test again to check the format and comparison boundaries.
+    expect(ANALYTICS_RELEASE_DATE).toMatch(/^\d{4}-\d{2}-\d{2}$/u);
+    expect(ANALYTICS_RELEASE_DATE > "2026-07-23").toBe(true);
+    expect(ANALYTICS_RELEASE_DATE > "2026-08-22").toBe(true);
+    expect(ANALYTICS_RELEASE_DATE < "9999-12-31").toBe(true);
+  });
+
   it("dates only the four additions to the new policy and leaves cards dormant", () => {
-    expect(PRIVACY_POLICY_VERSION > "2026-08-22").toBe(true);
-    expect(PRIVACY_POLICY_VERSION < "9999-12-31").toBe(true);
     expect(gatedMeasurements).toStrictEqual([
       { introducedIn: "2026-08-22", name: DECISION_QUALITY_MEASUREMENT },
       ...additions.map((name) => ({

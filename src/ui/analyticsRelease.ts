@@ -3,14 +3,16 @@ export const ANALYTICS_RELEASE_DATE = "9999-12-30";
 
 const practiceDisclosure =
   "Practice results can include expected points lost on your first discard, even if you decline discard quality.";
+const discardQualityRequirement =
+  "Card sorting, decision time and loss in the other role also require permission to measure discard quality.";
 
 export const consentCopy = {
-  additions: `Add timing, sorting, loss in the other role, linked practice results, feature use, installed mode and load failures? ${practiceDisclosure}`,
+  additions: `Add decision time, card and analysis sorting, loss in the other role, linked practice results, feature use, installed mode and load failures? ${discardQualityRequirement} ${practiceDisclosure}`,
   disabled: "Analytics is disabled on this page.",
   enable:
     "Turning it on allows cookies and measurements in this policy, except those you declined separately.",
-  firstVisit: `Google Analytics stays off unless you accept. We use cookies to measure discards in both roles, decision time, sorting, linked practice results, feature use, installed mode and load failures. ${practiceDisclosure} No cards are sent.`,
-  update: `May Google Analytics measure discard results for both roles, decision time, sorting, linked practice results, feature use, installed mode and load failures? ${practiceDisclosure} No cards are sent. Declining keeps your earlier choices.`,
+  firstVisit: `Google Analytics stays off unless you accept. We use cookies to measure discards in both roles, decision time, sorting, linked practice results, feature use, installed mode and load failures. ${discardQualityRequirement} ${practiceDisclosure} No cards are sent.`,
+  update: `May Google Analytics measure discard results for both roles, decision time, sorting, linked practice results, feature use, installed mode and load failures? ${discardQualityRequirement} ${practiceDisclosure} No cards are sent. Declining keeps your earlier choices.`,
 };
 
 export const analyticsCopy = {
@@ -19,7 +21,7 @@ export const analyticsCopy = {
   choice:
     "You can use the trainer without analytics. Google Analytics stays off until you accept or turn it on in Analytics Settings.",
   interactions:
-    "We record when you start a hand, use Deal, select or deselect cards, and enter or leave a two-card discard selection. We report a drill hand only while you allow practice tracking. This includes selections before you confirm a practice discard, even if the answers never appear. If you turn on analytics during a hand or allow practice tracking during a drill, we can report the hand already in progress and your interactions from that point on. We send a random ID for the hand, discard counts and the order of analyses. We report how the hand and analysis started. We say whether a seed generated the hand and whether you chose interactively before this hand's answers appeared in the current view. The analysis count can include earlier choices made before you gave permission.",
+    "We record when you start a hand, use Deal, select or deselect cards, and enter or leave a two-card discard selection. We report a drill hand or a restored hand whose drill status is unknown only while you allow practice tracking. This includes selections before you confirm a practice discard, even if the answers never appear. If you turn on analytics during a hand or allow practice tracking during a drill, we can report the hand already in progress and your interactions from that point on. We send a random ID for the hand, discard counts and the order of analyses. We report how the hand and analysis started. We say whether a seed generated the hand and whether you chose interactively before this hand's answers appeared in the current view. The analysis count can include earlier choices made before you gave permission.",
   measurements: [
     "We report how your cards were sorted when you finished a discard or opened a link with a discard selected. We also report how many expected points the same choice would cost if you switched roles.",
     "For your first unaided discard on a random deal, we measure how many milliseconds the page was visible before you chose. We send this time only if you had already allowed decision-time measurement when the hand appeared. Reloading a hand does not send its saved time.",
@@ -36,8 +38,7 @@ export const analyticsCopy = {
   ],
   quality:
     "If you allow discard quality measurements, we can report your role (dealer or pone) and whether you chose a top discard. We include the expected points lost compared with the best discard and the measurement version. We report this when results appear.",
-  scope:
-    "If you accept the new measurements, Google Analytics may also receive the details below. Card sorting, decision time and loss in the other role also require permission to measure discard quality.",
+  scope: `If you accept the new measurements, Google Analytics may also receive the details below. ${discardQualityRequirement}`,
   storage:
     "Even with analytics off, we try to save your tally in this browser. It includes hands, discards, results, decision times, card sorting and dates of retries. While practice tracking is allowed, it also includes practice identifiers and dates of first attempts and mastery. We keep lifetime totals and up to 10,000 decisions, 10,000 skips, 10,000 practice records and details of 1,000 recent retries. If storage fills up, progress may be lost on reload. Turning analytics off keeps the tally. Clearing site data removes the stored tally and choices. Game links and browser history can still contain hands and discards. History entries can also indicate that a hand came from a drill and hold decision times, sorting choices, a random hand ID and permission flags.",
   updateChoice:

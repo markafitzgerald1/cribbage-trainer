@@ -224,6 +224,7 @@ export const entryForAnotherHand = (
 ): HistoryHandScope => ({
   generatedFromSeed,
   handId: "another-hand",
+  isDrill: false,
 });
 
 export const shownParams = (

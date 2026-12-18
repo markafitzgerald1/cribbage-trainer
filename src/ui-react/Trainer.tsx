@@ -151,7 +151,10 @@ export function Trainer({
     return {
       restoredCompletion:
         initialDiscards !== null && entry.handScope !== null ? entry : null,
-      restoredDrill: initialCards !== null && entry.handScope?.isDrill === true,
+      restoredDrill:
+        initialCards === null || entry.handScope === null
+          ? false
+          : (entry.handScope.isDrill ?? null),
     };
   }, [initialCards, initialDiscards]);
   const {

@@ -14,6 +14,7 @@ export interface HandEventScope {
   readonly dealNonce: string;
   readonly generatedFromSeed: boolean;
   readonly handStartSource: HandStartSource;
+  readonly isDrill: boolean | null;
   handStarted: boolean;
 }
 
@@ -33,7 +34,7 @@ export const useDiscardHandEvents = (
     const trainingConsented = hasCurrentTrainingConsent(liveChoice);
     if (
       liveChoice.consented !== true ||
-      (state.handStartSource === "drill" && !trainingConsented)
+      (state.isDrill !== false && !trainingConsented)
     ) {
       return false;
     }
@@ -63,9 +64,9 @@ export const useDiscardHandEvents = (
 
   const emitAs = useCallback(
     (eligible: boolean, ...event: TrainerEvent) => {
-      // A later grant can open the scope. Every drill send also checks shared storage.
+      // A restored hand with unknown origin could be a drill.
       if (
-        stateRef.current.handStartSource === "drill" &&
+        stateRef.current.isDrill !== false &&
         (!eligible || !reportHandStarted())
       ) {
         return false;

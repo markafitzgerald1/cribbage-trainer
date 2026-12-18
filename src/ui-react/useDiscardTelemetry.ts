@@ -6,7 +6,6 @@ import {
 import {
   type AnalysisSource,
   DISCARD_SCORED_SCHEMA_VERSION,
-  type HandStartSource,
   type TrackEvent,
 } from "../ui/trackEvent";
 import {
@@ -43,7 +42,7 @@ export type HandReplacementCause = "deal" | "drill" | "manual";
 export interface HistoryHandScope {
   readonly generatedFromSeed: boolean;
   readonly handId: string;
-  readonly isDrill?: true;
+  readonly isDrill?: boolean;
 }
 
 // One telemetry hand is identified globally, not merely within a browser session, so warehouse analysis may treat the value as a key.
@@ -92,9 +91,10 @@ export interface RenderedAnalysis {
 }
 
 // Provenance is fixed when the hand is created, because the URL at emit time no longer says where the cards came from.
-interface HandScope {
-  readonly generatedFromSeed: boolean;
-  readonly handStartSource: HandStartSource;
+interface HandScope extends Pick<
+  HandEventScope,
+  "generatedFromSeed" | "handStartSource" | "isDrill"
+> {
   readonly source: AnalysisSource;
 }
 
@@ -113,7 +113,7 @@ interface DealTelemetryState extends HandEventScope {
 
 const createDealTelemetryState = (
   dealtCards: readonly DealtCard[],
-  { generatedFromSeed, handStartSource, source }: HandScope,
+  { generatedFromSeed, handStartSource, isDrill, source }: HandScope,
   completionConsent = NO_COMPLETION_CONSENT,
 ): DealTelemetryState => ({
   analysisCount: 0,
@@ -124,6 +124,7 @@ const createDealTelemetryState = (
   handStartSource,
   handStarted: false,
   hasRenderedAnalysis: false,
+  isDrill,
   pendingAnalysis: null,
   pendingCards: dealtCards,
   shown: null,
@@ -137,7 +138,7 @@ export interface DiscardTelemetryProps {
   readonly choice: AnalyticsChoice;
   readonly dealtCards: readonly DealtCard[];
   readonly restoredCompletion?: RestoredCompletion | null;
-  readonly restoredDrill?: boolean;
+  readonly restoredDrill?: boolean | null;
   // Only whether a seed exists crosses into telemetry; the seed value itself never does.
   readonly isSeededSession: boolean;
   readonly sortOrder: SortOrder;
@@ -194,6 +195,7 @@ export const useDiscardTelemetry = ({
         // A deep link supplies its own cards, so the seed did not generate them.
         generatedFromSeed: isSeededSession && !wasDeepLinked,
         handStartSource: restoredDrill ? "drill" : initialHandStartSource,
+        isDrill: restoredDrill,
         source: wasDeepLinked ? "deeplink" : "interactive",
       },
       restoredCompletion === null
@@ -378,6 +380,7 @@ export const useDiscardTelemetry = ({
         // A hand the user typed in is theirs, not the seed's, but typing one leaves the seeded generator untouched, so later deals are seed-derived again.
         generatedFromSeed: cause === "deal" && isSeededSession,
         handStartSource: cause,
+        isDrill: cause === "drill",
         source: "interactive",
       });
       // The event that opens a hand scope is the first one carrying its identifier, so deal_clicked follows the scope it caused rather than preceding it.
@@ -417,14 +420,14 @@ export const useDiscardTelemetry = ({
     },
     [emit],
   );
-  const currentHandScope = useCallback(
-    (): HistoryHandScope => ({
-      generatedFromSeed: stateRef.current.generatedFromSeed,
-      handId: stateRef.current.dealNonce,
-      ...(stateRef.current.handStartSource === "drill" && { isDrill: true }),
-    }),
-    [],
-  );
+  const currentHandScope = useCallback((): HistoryHandScope => {
+    const { dealNonce, generatedFromSeed, isDrill } = stateRef.current;
+    return {
+      generatedFromSeed,
+      handId: dealNonce,
+      ...(isDrill !== null && { isDrill }),
+    };
+  }, []);
   const currentCompletionConsent = useCallback(
     () => ({
       decisionTimeConsented:
@@ -452,6 +455,7 @@ export const useDiscardTelemetry = ({
           // An entry written before this document loaded states nothing, and a seeded session assumes its own seed there, which can only over-exclude.
           generatedFromSeed: entry?.generatedFromSeed ?? isSeededSession,
           handStartSource: entry?.isDrill === true ? "drill" : "history",
+          isDrill: entry?.isDrill ?? null,
           source: "history",
         });
         reportHandStarted();

@@ -415,6 +415,8 @@ describe("analytics consent dialog fade-out behavior", () => {
     const { rendered } = renderSettingsWithDecisionQuality(false, jest.fn());
 
     expect(rendered.getByText("Allow these additions")).toBeTruthy();
-    expect(rendered.getByText(additionsDisclosure)).toBeTruthy();
+    expect(rendered.getByText(additionsDisclosure)).toHaveTextContent(
+      "Card sorting, decision time and loss in the other role also require permission to measure discard quality.",
+    );
   });
 });

@@ -530,6 +530,9 @@ be inferred from repository changes.
   The #869 preview has the opposite problem. Its placeholder date sorts
   after the ship date. Treat a later preview answer as covering at most
   the August policy, or Decline on release leaves all four additions on.
+  A later preview can overwrite the production answer and make the release
+  prompt appear again. The shared answer date cannot distinguish that case
+  from someone who only answered in a preview.
   Testing only for a name would then send the addition while the prompt is
   still asking about it. Test this by keeping the grants from a full
   acceptance and changing only the answer date to August 22, 2026.
@@ -731,10 +734,14 @@ be inferred from repository changes.
   the exposure. Keep counting local exposures so a later grant preserves which
   choices were informed. The `isDrill` history marker belongs to the hand
   occurrence and survives clearing the drill UI on navigation or reload.
-  Entries from before the marker lack that provenance. Use `drill` for
-  permitted drill events and reserve `manual` for typed-in hands. Older
-  exports can contain drill rows labeled `manual`. Report installed status
-  from standalone display mode or Safari's standalone flag.
+  New hands write either `true` or `false`. Older entries without the marker
+  require current training consent for every hand event. Keep the marker
+  absent on subsequent writes for those hands, since reload and Back cannot
+  recover their drill status. A fresh link with no saved hand scope has its
+  usual deep-link provenance. Use `drill` for permitted drill events and
+  reserve `manual` for typed-in hands. Older exports can contain drill rows
+  labeled `manual`. Report installed status from standalone display mode or
+  Safari's standalone flag.
 - Save `practiceNonce`, `firstAttemptAt`, and `masteredAt` only while shared
   storage holds training consent; the drill itself never reads them. The
   trainer drops saved ones whenever it loads or the answer changes without

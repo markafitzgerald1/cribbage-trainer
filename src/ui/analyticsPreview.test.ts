@@ -22,10 +22,10 @@ const withoutAdditions = {
 
 const pending = { ...withoutAdditions, needsPolicyUpdateChoice: true };
 
-const returnFromPreview = () => {
+const returnFromPreview = (previewVersion = "9999-12-30") => {
   clearAnalyticsChoice();
   storeAnalyticsChoice(true);
-  localStorage.setItem(answeredPolicyVersionKey, "9999-12-30");
+  localStorage.setItem(answeredPolicyVersionKey, previewVersion);
   return readAnalyticsChoice();
 };
 
@@ -40,9 +40,12 @@ const blockGrantWrite = () => {
 };
 
 describe("a release after accepting the preview policy", () => {
-  it("withholds the preview grants while asking about the release", () => {
-    expect(returnFromPreview()).toMatchObject(pending);
-  });
+  it.each(["9999-12-30", "9999-12-31"])(
+    "withholds preview grants at %s while asking about the release",
+    (previewVersion) => {
+      expect(returnFromPreview(previewVersion)).toMatchObject(pending);
+    },
+  );
 
   it("keeps the release unanswered when saving Decline fails", () => {
     const shown = returnFromPreview();
