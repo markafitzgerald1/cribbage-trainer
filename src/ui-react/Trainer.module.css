@@ -204,7 +204,7 @@
    * WebKit, which renders this surface tallest.
    */
   .dynamic-ui > :last-child > :is(h2, p) {
-    margin-block: 0.3em;
+    margin-block: 0.2em;
   }
 
   .dynamic-ui > :nth-child(n + 2):nth-last-child(n + 2) {

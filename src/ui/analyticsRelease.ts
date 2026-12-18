@@ -2,17 +2,17 @@
 export const ANALYTICS_RELEASE_DATE = "9999-12-30";
 
 const practiceDisclosure =
-  "Practice results can include expected points lost on your first discard, even if you decline discard quality.";
+  "Practice results can include loss on your first discard, even if you decline discard quality.";
 const discardQualityRequirement =
-  "Card sorting, decision time and loss in the other role also require permission to measure discard quality.";
+  "Sorting, decision time and other-role loss also need discard-quality permission.";
 
 export const consentCopy = {
-  additions: `Add decision time, card and analysis sorting, loss in the other role, linked practice results, feature use, installed mode and load failures? ${discardQualityRequirement} ${practiceDisclosure}`,
+  additions: `Add decision time, sorting, other-role loss, linked practice results, feature use, installed mode and load failures? ${discardQualityRequirement} ${practiceDisclosure}`,
   disabled: "Analytics is disabled on this page.",
   enable:
     "Turning it on allows cookies and measurements in this policy, except those you declined separately.",
-  firstVisit: `Google Analytics stays off unless you accept. We use cookies to measure discards in both roles, decision time, sorting, linked practice results, feature use, installed mode and load failures. ${discardQualityRequirement} ${practiceDisclosure} No cards are sent.`,
-  update: `May Google Analytics measure discard results for both roles, decision time, sorting, linked practice results, feature use, installed mode and load failures? ${discardQualityRequirement} ${practiceDisclosure} No cards are sent. Declining keeps your earlier choices.`,
+  firstVisit: `Google Analytics stays off unless you accept. We use cookies to measure discards in both roles, decision time, sorting, linked practice results, feature use, installed mode and load failures. ${practiceDisclosure} No cards are sent.`,
+  update: `May Google Analytics measure discard results for both roles, decision time, sorting, linked practice results, feature use, installed mode and load failures? ${practiceDisclosure} No cards are sent. Declining keeps your earlier choices.`,
 };
 
 export const analyticsCopy = {

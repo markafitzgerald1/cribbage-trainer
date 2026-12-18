@@ -12,7 +12,7 @@ const analyticsSettingsLinkText = "Analytics Settings";
 const distinctPrivacyPolicyText = "Analytics is optional";
 const ENTER_KEY_CODE = "Enter";
 const additionsDisclosure =
-  /feature use.*expected points lost on your first discard, even if you decline discard quality/u;
+  /feature use.*loss on your first discard, even if you decline discard quality/u;
 
 const createMockOnChange = () => jest.fn();
 
@@ -416,7 +416,7 @@ describe("analytics consent dialog fade-out behavior", () => {
 
     expect(rendered.getByText("Allow these additions")).toBeTruthy();
     expect(rendered.getByText(additionsDisclosure)).toHaveTextContent(
-      "Card sorting, decision time and loss in the other role also require permission to measure discard quality.",
+      "Sorting, decision time and other-role loss also need discard-quality permission.",
     );
   });
 });
