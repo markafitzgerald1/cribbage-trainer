@@ -28,11 +28,12 @@ import { type DealtCard } from "../game/DealtCard";
 import type { DiscardQuality } from "../analysis/discardQuality";
 import type { ScoredKeepDiscardSortKey } from "../analysis/compareByExpectedScoreDescending";
 import type { SortOrder } from "../ui/SortOrder";
+import { captureExposureCards } from "./discardCardsExposure";
 import { discardIsComplete } from "../game/discardIsComplete";
 import { serializeHand } from "../game/Card";
 import { useEventEmitter } from "./useEventEmitter";
 
-export type HandReplacementCause = "deal" | "manual";
+export type HandReplacementCause = "deal" | "drill" | "manual";
 
 // What a history entry has to store for a restore to know which hand it is returning to.
 // Cards cannot serve as that identity: one seeded deal and a later hand-entry of the same six cards are two hands under one key.
@@ -47,6 +48,7 @@ const createDealNonce = () => crypto.randomUUID();
 
 interface ShownAnalysis {
   readonly analysisIndex: number;
+  readonly cards: ReturnType<typeof captureExposureCards>;
   readonly consentedSortOrder: SortOrder | null;
   readonly decisionActiveMs: number | null;
   readonly discardKey: string;
@@ -60,6 +62,7 @@ interface ShownAnalysis {
    * never saw begin — the same pairing analysis_unshown keeps.
    */
   readonly qualityConsented: boolean;
+  readonly trainingConsented: boolean;
   qualityReported: boolean;
   // Stamped like the flag above, because the hand's source can change after this exposure opens: a history move onto the same discard keeps the exposure while making the state history-sourced, and the score must not disagree with the analysis_shown it belongs to.
   readonly source: AnalysisSource;
@@ -76,8 +79,7 @@ export interface RenderedAnalysis {
    * (#824). Null when no discard is complete, or before the expected-points
    * tables have loaded; null means unknown and is never recorded as zero,
    * because zero is a real value here. A points figure rather than card
-   * data, so it may travel inside the type telemetry consumes even though
-   * nothing emits it yet - see #789. Optional as well as null-valued: a caller
+   * data, so it may travel inside the type telemetry consumes. A caller
    * that never computed it is as uninformative as one that could not, and
    * both must stay distinguishable from a measured zero.
    */
@@ -99,7 +101,7 @@ interface DealTelemetryState {
   readonly generatedFromSeed: boolean;
   handStarted: boolean;
   hasRenderedAnalysis: boolean;
-  readonly handStartSource: HandStartSource;
+  handStartSource: HandStartSource;
   // Held when answers reach the screen before the exposure that reports them exists, which is the order effects run in on a deep-linked first render.
   pendingAnalysis: RenderedAnalysis | null;
   pendingCards: readonly DealtCard[];
@@ -162,6 +164,7 @@ export interface DiscardTelemetry {
   readonly currentCompletionConsent: () => {
     readonly decisionTimeConsented: boolean;
     readonly discardSortOrderConsented: boolean;
+    readonly trainingConsented: boolean;
   };
   // Callers stamp this onto the history entry they write and hand it back on a restore, so an entry states which hand it holds and where those cards came from.
   readonly currentHandScope: () => HistoryHandScope;
@@ -200,6 +203,9 @@ export const useDiscardTelemetry = ({
       }
       state.handStarted = true;
       const trainingConsented = hasCurrentTrainingConsent(currentChoice());
+      if (!trainingConsented && state.handStartSource === "drill") {
+        state.handStartSource = "manual";
+      }
       emit("hand_started", {
         dealNonce: state.dealNonce,
         generatedFromSeed: state.generatedFromSeed,
@@ -235,8 +241,9 @@ export const useDiscardTelemetry = ({
     (
       state: DealTelemetryState,
       shown: ShownAnalysis,
-      { cribRole, quality }: RenderedAnalysis,
+      analysis: RenderedAnalysis,
     ) => {
+      const { cribRole, oppositeRoleExpectedPointsLoss, quality } = analysis;
       if (shown.qualityReported || !quality) {
         return;
       }
@@ -253,6 +260,7 @@ export const useDiscardTelemetry = ({
         "discard_scored",
         {
           analysisIndex: shown.analysisIndex,
+          ...shown.cards,
           cribRole,
           dealNonce: state.dealNonce,
           ...(shown.decisionActiveMs !== null &&
@@ -262,6 +270,11 @@ export const useDiscardTelemetry = ({
             }),
           generatedFromSeed: state.generatedFromSeed,
           handStartSource: state.handStartSource,
+          ...(shown.trainingConsented &&
+            state.completionConsent.trainingConsented &&
+            typeof oppositeRoleExpectedPointsLoss === "number" && {
+              oppositeRoleExpectedPointsLoss,
+            }),
           isFirstAnalysis: shown.isFirstAnalysis,
           schemaVersion: DISCARD_SCORED_SCHEMA_VERSION,
           ...(shown.consentedSortOrder !== null &&
@@ -305,6 +318,7 @@ export const useDiscardTelemetry = ({
       });
       const shown = {
         analysisIndex: state.analysisCount,
+        cards: captureExposureCards(currentChoice(), state, isFirstAnalysis),
         consentedSortOrder: consent.consentedSortOrder,
         decisionActiveMs:
           state.source === "history" ? null : consent.consentedDecisionTime,
@@ -314,6 +328,7 @@ export const useDiscardTelemetry = ({
         qualityReported: false,
         reported,
         source: state.source,
+        trainingConsented: consent.trainingConsented,
       };
       state.shown = shown;
       const { pendingAnalysis } = state;
@@ -428,6 +443,7 @@ export const useDiscardTelemetry = ({
         stateRef.current.completionConsent.consentedDecisionTime !== null,
       discardSortOrderConsented:
         stateRef.current.completionConsent.consentedSortOrder !== null,
+      trainingConsented: stateRef.current.completionConsent.trainingConsented,
     }),
     [],
   );

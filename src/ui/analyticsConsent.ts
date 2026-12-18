@@ -5,7 +5,9 @@ export { PRIVACY_POLICY_VERSION };
 export const ANALYSIS_SORT_MEASUREMENT = "analysisSort";
 export const DECISION_QUALITY_MEASUREMENT = "decisionQuality";
 export const DECISION_TIME_MEASUREMENT = "decisionTime";
+export const DISCARD_CARDS_MEASUREMENT = "discardCards";
 export const DISCARD_SORT_ORDER_MEASUREMENT = "discardSortOrder";
+export const PLAY_EVENTS_MEASUREMENT = "playEvents";
 export const TRAINING_MEASUREMENT = "training";
 
 /*
@@ -20,9 +22,14 @@ const gatedMeasurements = [
   { introducedIn: "2026-08-22", name: DECISION_QUALITY_MEASUREMENT },
   { introducedIn: "9999-12-31", name: DISCARD_SORT_ORDER_MEASUREMENT },
   { introducedIn: "9999-12-31", name: DECISION_TIME_MEASUREMENT },
+  { introducedIn: "9999-12-31", name: PLAY_EVENTS_MEASUREMENT },
   { introducedIn: "9999-12-31", name: ANALYSIS_SORT_MEASUREMENT },
   { introducedIn: "9999-12-31", name: TRAINING_MEASUREMENT },
+  { introducedIn: "9999-12-31", name: DISCARD_CARDS_MEASUREMENT },
 ] as const;
+
+// Granted only by name, so neither accepting analytics nor accepting a policy update ever sends cards.
+const separateOptIns = new Set<string>([DISCARD_CARDS_MEASUREMENT]);
 
 const disclosedMeasurements = gatedMeasurements.filter(
   ({ introducedIn }) => introducedIn <= PRIVACY_POLICY_VERSION,
@@ -45,6 +52,7 @@ export interface AnalyticsChoice {
   // Consent to the decision-quality collection this policy version adds.
   readonly decisionQualityConsented: boolean;
   readonly decisionTimeConsented: boolean;
+  readonly discardCardsConsented: boolean;
   readonly discardSortOrderConsented: boolean;
   /*
    * True only when analytics is on under an answer given to an earlier
@@ -113,12 +121,46 @@ const recordMeasurementChoices = (
   ]);
 };
 
-const readGrantedMeasurements = (consented: boolean | null) =>
-  consented === true
-    ? readMeasurements(acceptedMeasurementsKey).filter((name) =>
-        disclosedMeasurementNames.has(name),
-      )
-    : [];
+const addedSince = (answeredVersion: string) =>
+  disclosedMeasurements
+    .filter(({ introducedIn }) => introducedIn > answeredVersion)
+    .map(({ name }): string => name);
+
+const readAnsweredVersion = () =>
+  localStorage.getItem(answeredPolicyVersionKey) ?? "";
+
+// An older build that answered last may have turned analytics off and on, so a separate opt-in waits for an answer at least as new as itself.
+const readGrantedMeasurements = (consented: boolean | null) => {
+  if (consented !== true) {
+    return [];
+  }
+  const unanswered = addedSince(readAnsweredVersion());
+  return readMeasurements(acceptedMeasurementsKey).filter(
+    (name) =>
+      disclosedMeasurementNames.has(name) &&
+      !(separateOptIns.has(name) && unanswered.includes(name)),
+  );
+};
+
+// Any bulk answer keeps a separate opt-in only if it is in effect now, so a grant that lapsed in storage never comes back unasked.
+const forgetSeparateOptInsExcept = (inEffect: readonly string[]) => {
+  const accepted = readMeasurements(acceptedMeasurementsKey);
+  const kept = accepted.filter(
+    (name) => !separateOptIns.has(name) || inEffect.includes(name),
+  );
+  if (kept.length < accepted.length) {
+    writeMeasurements(acceptedMeasurementsKey, kept);
+  }
+};
+
+// The withdrawal is already saved, and a failure here must not keep the page from acting on it.
+const forgetSeparateOptInsAfterWithdrawal = () => {
+  try {
+    forgetSeparateOptInsExcept([]);
+  } catch {
+    // The next grant clears these again, because it starts from a withdrawn answer.
+  }
+};
 
 export const readAnalyticsChoice = (): AnalyticsChoice => {
   const consented = readConsent();
@@ -136,6 +178,7 @@ export const readAnalyticsChoice = (): AnalyticsChoice => {
     consented,
     decisionQualityConsented: accepted.includes(DECISION_QUALITY_MEASUREMENT),
     decisionTimeConsented: accepted.includes(DECISION_TIME_MEASUREMENT),
+    discardCardsConsented: accepted.includes(DISCARD_CARDS_MEASUREMENT),
     discardSortOrderConsented: accepted.includes(
       DISCARD_SORT_ORDER_MEASUREMENT,
     ),
@@ -144,13 +187,21 @@ export const readAnalyticsChoice = (): AnalyticsChoice => {
   };
 };
 
-// Another same-origin document can withdraw the grant while this document is open.
-// A grant that cannot be read counts as absent, so telemetry never interrupts what the player is doing.
+// Another same-origin document can withdraw consent while this document is open.
+// Consent that cannot be read counts as absent, so telemetry never interrupts what the player is doing.
+export const hasStoredAnalyticsConsent = () => {
+  try {
+    return localStorage.getItem(analyticsConsentKey) === "true";
+  } catch {
+    return false;
+  }
+};
+
 const isCurrentlyGranted = (measurement: string) => {
   try {
-    return readGrantedMeasurements(
-      localStorage.getItem(analyticsConsentKey) === "true",
-    ).includes(measurement);
+    return readGrantedMeasurements(hasStoredAnalyticsConsent()).includes(
+      measurement,
+    );
   } catch {
     return false;
   }
@@ -166,17 +217,30 @@ export const hasCurrentDiscardSortOrderConsent = (choice: AnalyticsChoice) =>
 export const hasCurrentDecisionTimeConsent = (choice: AnalyticsChoice) =>
   choice.decisionTimeConsented && isCurrentlyGranted(DECISION_TIME_MEASUREMENT);
 
+export const hasCurrentDiscardCardsConsent = (choice: AnalyticsChoice) =>
+  choice.discardCardsConsented && isCurrentlyGranted(DISCARD_CARDS_MEASUREMENT);
+
 export const isQualityGranted = (choice: AnalyticsChoice) =>
   choice.decisionQualityConsented &&
   isCurrentlyGranted(DECISION_QUALITY_MEASUREMENT);
 
+export const readPlayEventsConsent = () =>
+  isCurrentlyGranted(PLAY_EVENTS_MEASUREMENT);
+
+export const hasStoredTrainingConsent = (): boolean =>
+  isCurrentlyGranted(TRAINING_MEASUREMENT);
+
 export const hasCurrentTrainingConsent = (choice: AnalyticsChoice): boolean =>
-  choice.trainingConsented && isCurrentlyGranted(TRAINING_MEASUREMENT);
+  choice.trainingConsented && hasStoredTrainingConsent();
 
 export const storeAnalyticsChoice = (consented: boolean): AnalyticsChoice => {
   // Only a grant is skipped: a withdrawal that cannot be saved has to throw rather than look saved.
   if (consented && isStorageBlocked()) {
     return readAnalyticsChoice();
+  }
+  // A grant clears lapsed opt-ins first, so a failed clear grants nothing.
+  if (consented) {
+    forgetSeparateOptInsExcept(readGrantedMeasurements(readConsent()));
   }
   localStorage.setItem(analyticsConsentKey, JSON.stringify(consented));
   localStorage.setItem(answeredPolicyVersionKey, PRIVACY_POLICY_VERSION);
@@ -189,9 +253,13 @@ export const storeAnalyticsChoice = (consented: boolean): AnalyticsChoice => {
      */
     const declined = readMeasurements(declinedMeasurementsKey);
     recordMeasurementChoices(
-      [...disclosedMeasurementNames].filter((name) => !declined.includes(name)),
+      [...disclosedMeasurementNames].filter(
+        (name) => !declined.includes(name) && !separateOptIns.has(name),
+      ),
       [],
     );
+  } else {
+    forgetSeparateOptInsAfterWithdrawal();
   }
   return readAnalyticsChoice();
 };
@@ -223,10 +291,10 @@ export const storePolicyUpdateChoice = (
    * the question for good. The comparison selects what to ask about; the
    * answer is still recorded against each measurement by name.
    */
+  const unanswered = addedSince(previouslyAnswered);
+  forgetSeparateOptInsExcept(readGrantedMeasurements(consented));
   localStorage.setItem(answeredPolicyVersionKey, PRIVACY_POLICY_VERSION);
-  const added = disclosedMeasurements
-    .filter(({ introducedIn }) => introducedIn > previouslyAnswered)
-    .map(({ name }) => name);
+  const added = unanswered.filter((name) => !separateOptIns.has(name));
   // An Accept never overturns a decline, nor grants anything while analytics is off.
   const declined = readMeasurements(declinedMeasurementsKey);
   recordMeasurementChoices(
@@ -240,7 +308,10 @@ export const storePolicyUpdateChoice = (
 
 // Accepting one measurement from Analytics Settings grants that measurement and no other.
 export const storeMeasurementAccepted = (name: string): AnalyticsChoice => {
-  if (disclosedMeasurementNames.has(name)) {
+  if (
+    disclosedMeasurementNames.has(name) &&
+    (!separateOptIns.has(name) || readConsent() === true)
+  ) {
     recordMeasurementChoices([name], []);
   }
   return readAnalyticsChoice();

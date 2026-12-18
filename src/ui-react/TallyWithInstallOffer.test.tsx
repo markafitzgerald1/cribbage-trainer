@@ -23,6 +23,20 @@ import { describe, expect, it, jest } from "@jest/globals";
 import { render, screen } from "@testing-library/react";
 /* jscpd:ignore-end */
 
+const withFailingStorage = async (
+  method: "getItem" | "setItem",
+  act: () => unknown,
+) => {
+  const spy = jest.spyOn(Storage.prototype, method).mockImplementation(() => {
+    throw new Error("storage refused");
+  });
+  try {
+    await act();
+  } finally {
+    spy.mockRestore();
+  }
+};
+
 describe("install banner", () => {
   it("installs through the browser's own prompt and stops asking", async () => {
     mount(desktop);
@@ -83,35 +97,21 @@ describe("install banner", () => {
     },
   );
 
-  it("offers install when it cannot read the stored dismissal", () => {
+  it("offers install when it cannot read the stored dismissal", async () => {
     mount(desktop);
-    const spy = jest
-      .spyOn(Storage.prototype, "getItem")
-      .mockImplementation(() => {
-        throw new Error("denied");
-      });
-    try {
+    await withFailingStorage("getItem", () => {
       fireInstallPrompt("accepted");
-    } finally {
-      spy.mockRestore();
-    }
+    });
 
     expectInstallOffered();
   });
 
   it("closes the banner when storage refuses to save the dismissal", async () => {
     mount(desktop);
-    const spy = jest
-      .spyOn(Storage.prototype, "setItem")
-      .mockImplementation(() => {
-        throw new Error("full");
-      });
-    try {
+    await withFailingStorage("setItem", async () => {
       fireInstallPrompt("accepted");
       await clickButton("Not now");
-    } finally {
-      spy.mockRestore();
-    }
+    });
 
     expectNoBanner();
   });

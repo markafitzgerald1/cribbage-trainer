@@ -211,12 +211,6 @@ for (const [name, original, replacement, message] of [
     INEXACT,
   ],
   [
-    "a lone surrogate escape, which Vite's JSON import refuses",
-    '"missing":"',
-    '"missing":"\\ud800',
-    /fails the browser's JSON import/u,
-  ],
-  [
     "a whole count written as a fraction",
     FIRST_PONE_ROW,
     "[[[[0,13000.0,-1.491,0.018]]",

@@ -1,8 +1,11 @@
 import {
   ANALYSIS_SORT_MEASUREMENT,
   type AnalyticsChoice,
+  DECISION_QUALITY_MEASUREMENT,
   DECISION_TIME_MEASUREMENT,
+  DISCARD_CARDS_MEASUREMENT,
   DISCARD_SORT_ORDER_MEASUREMENT,
+  PLAY_EVENTS_MEASUREMENT,
   TRAINING_MEASUREMENT,
   acceptedMeasurementsKey,
   answeredPolicyVersionKey,
@@ -12,6 +15,19 @@ import {
   storeMeasurementAccepted,
   storePolicyUpdateChoice,
 } from "./analyticsConsent";
+import {
+  FULL_PAYLOADS,
+  acceptEverything,
+  acceptWithoutCards,
+  analysisSortEvent,
+  cards,
+  discardScore,
+  queuedName,
+  sendAndCapture,
+  sentParams,
+  setupDataLayer,
+  storeFromAnotherTab,
+} from "./trackEvent.test.common";
 import {
   type TrainerEvent,
   toGoogleAnalyticsKey,
@@ -30,51 +46,18 @@ const consentingChoice = {
   consented: true,
   decisionQualityConsented: true,
   decisionTimeConsented: false,
+  discardCardsConsented: false,
   discardSortOrderConsented: true,
   needsPolicyUpdateChoice: false,
   trainingConsented: true,
-};
-
-const analysisSortEvent = [
-  "analysis_sorted",
-  { analysisOrder: "ascending", analysisSort: "show", dealNonce: "n" },
-] as const satisfies TrainerEvent;
-
-const discardScore = {
-  analysisIndex: 1,
-  cribRole: "Dealer",
-  dealNonce: "n",
-  expectedPointsLoss: 1.25,
-  generatedFromSeed: false,
-  handStartSource: "deal",
-  isFirstAnalysis: true,
-  isOptimal: false,
-  schemaVersion: 1,
-  sortOrder: "deal-order",
-  source: "interactive",
-} as const;
-
-const setupDataLayer = () => {
-  window.dataLayer = [];
-  return window.dataLayer;
-};
-
-const sentParams = (dataLayer: readonly unknown[]) =>
-  Array.from(dataLayer[0] as IArguments)[2] as Record<string, unknown>;
-
-const sendAndCapture = (
-  event: TrainerEvent,
-  choice = storeAnalyticsChoice(true),
-) => {
-  const dataLayer = setupDataLayer();
-  trackEvent(choice, ...event);
-  return sentParams(dataLayer);
 };
 
 describe("trackEvent", () => {
   it.each([null, false])(
     "pushes nothing to the data layer when consent is %s",
     (consented) => {
+      // Stored consent leaves the caller's own choice as the only thing blocking.
+      storeAnalyticsChoice(true);
       const dataLayer = setupDataLayer();
 
       trackEvent({ ...consentingChoice, consented }, "card_selected", {
@@ -86,7 +69,21 @@ describe("trackEvent", () => {
     },
   );
 
+  it.each(["false", null])(
+    "pushes nothing once another tab leaves %s stored",
+    (storedConsent) => {
+      const staleChoice = storeAnalyticsChoice(true);
+      const dataLayer = setupDataLayer();
+      storeFromAnotherTab(storedConsent);
+
+      trackEvent(staleChoice, "deal_clicked", { dealNonce: "nonce" });
+
+      expect(dataLayer).toHaveLength(0);
+    },
+  );
+
   it("does not throw when consented before the data layer exists", () => {
+    storeAnalyticsChoice(true);
     delete window.dataLayer;
 
     expect(() => {
@@ -94,55 +91,37 @@ describe("trackEvent", () => {
     }).not.toThrow();
   });
 
-  const FULL_PAYLOADS = [
-    [
-      "analysis_shown",
-      {
-        analysisIndex: 1,
-        dealNonce: "n",
-        generatedFromSeed: false,
-        isFirstAnalysis: true,
-        source: "interactive",
-      },
-    ],
-    analysisSortEvent,
-    ["analysis_unshown", { analysisIndex: 2, dealNonce: "n" }],
-    ["card_selected", { dealNonce: "n", discardCount: 1 }],
-    ["card_unselected", { dealNonce: "n", discardCount: 0 }],
-    ["deal_clicked", { dealNonce: "n" }],
-    ["discard_scored", discardScore],
-    [
-      "hand_started",
-      {
-        dealNonce: "n",
-        generatedFromSeed: true,
-        isInstalled: false,
-        source: "deal",
-      },
-    ],
-    ["enter_cards_opened", {}],
-    ["load_failed", { target: "tables" }],
-    ["mistake_queue_opened", { masteredCount: 1, queueSize: 2 }],
-    ["tally_shown", { decisions: 2, skippedHands: 1 }],
-    ["trend_opened", { cribRoleFilter: "all", decisions: 2 }],
-  ] as const satisfies readonly TrainerEvent[];
-
-  it("preserves the earlier hand payload when training is declined", () => {
+  it("preserves the earlier hand and score contracts when training is declined", () => {
+    storeAnalyticsChoice(true);
     const layer = setupDataLayer();
     const choice = { ...consentingChoice, trainingConsented: false };
     trackEvent(choice, "hand_started", {
       dealNonce: "n",
       generatedFromSeed: false,
       isInstalled: false,
-      source: "initial",
+      source: "drill",
     });
+    trackEvent(choice, "discard_scored", {
+      ...discardScore,
+      handStartSource: "drill",
+    });
+    trackEvent(choice, "enter_cards_opened", {});
 
-    expect(layer).toHaveLength(1);
+    expect(
+      layer.map((entry) => Array.from(entry as ArrayLike<unknown>).at(1)),
+    ).toStrictEqual(["hand_started", "discard_scored"]);
     expect(sentParams(layer)).toStrictEqual({
       deal_nonce: "n",
       generated_from_seed: false,
-      source: "initial",
+      source: "manual",
     });
+    expect(sentParams(layer.slice(1))).toMatchObject({
+      expected_points_loss: 1.25,
+      hand_start_source: "manual",
+    });
+    expect(sentParams(layer.slice(1))).not.toHaveProperty(
+      "opposite_role_expected_points_loss",
+    );
   });
 
   it.each([["load_failed", { target: "fetch failed: AH" }]])(
@@ -168,6 +147,7 @@ describe("trackEvent", () => {
     { accepted: DECISION_TIME_MEASUREMENT, granted: false },
     { accepted: ANALYSIS_SORT_MEASUREMENT, granted: false },
     { accepted: DISCARD_SORT_ORDER_MEASUREMENT, granted: false },
+    { accepted: PLAY_EVENTS_MEASUREMENT, granted: false },
   ])(
     "isolates the training grant from $accepted at capture and send",
     ({ accepted, granted }) => {
@@ -198,21 +178,73 @@ describe("trackEvent", () => {
     },
   );
 
+  const everyOtherGrant = [
+    DECISION_QUALITY_MEASUREMENT,
+    ANALYSIS_SORT_MEASUREMENT,
+    DISCARD_SORT_ORDER_MEASUREMENT,
+    DECISION_TIME_MEASUREMENT,
+    TRAINING_MEASUREMENT,
+    PLAY_EVENTS_MEASUREMENT,
+  ].join(",");
+
+  it.each([
+    { documentGrant: true, sharedGrant: everyOtherGrant },
+    { documentGrant: false, sharedGrant: DISCARD_CARDS_MEASUREMENT },
+  ])(
+    "withholds cards unless document and storage both grant them ($documentGrant)",
+    ({ documentGrant, sharedGrant }) => {
+      const choice = {
+        ...acceptEverything(),
+        discardCardsConsented: documentGrant,
+      };
+      localStorage.setItem(acceptedMeasurementsKey, sharedGrant);
+      const sent = sendAndCapture(
+        ["discard_scored", { ...discardScore, ...cards }],
+        choice,
+      );
+
+      expect(sent).not.toHaveProperty("kept_cards");
+      expect(sent).not.toHaveProperty("discarded_cards");
+    },
+  );
+
+  // Spread rather than taken apart, because splitting the pair widens the name and the payload independently, which the event type exists to prevent.
   it("covers every event this module can send", () => {
     expect(FULL_PAYLOADS.map(([eventName]) => eventName)).toStrictEqual(
       trainerEventNames,
     );
   });
 
-  it("sends every parameter each event declares", () => {
-    const sentCounts = FULL_PAYLOADS.map(
-      (event) => Object.keys(sendAndCapture(event)).length,
-    );
-
-    expect(sentCounts).toStrictEqual(
-      FULL_PAYLOADS.map((event) => Object.keys(event[1]).length),
+  it("queues each event under its own name", () => {
+    expect(FULL_PAYLOADS.map(queuedName)).toStrictEqual(
+      trainerEventNames.map((eventName) => ["event", eventName]),
     );
   });
+
+  it.each([
+    {
+      choose: acceptWithoutCards,
+      grant: "without",
+      withheld: Object.keys(cards),
+    },
+    { choose: acceptEverything, grant: "with", withheld: [] as string[] },
+  ])(
+    "sends every parameter each event declares $grant the card grant",
+    ({ choose, withheld }) => {
+      const choice = choose();
+      const sentCounts = FULL_PAYLOADS.map(
+        (event) => Object.keys(sendAndCapture(event, choice)).length,
+      );
+
+      expect(sentCounts).toStrictEqual(
+        FULL_PAYLOADS.map(
+          (event) =>
+            Object.keys(event[1]).filter((key) => !withheld.includes(key))
+              .length,
+        ),
+      );
+    },
+  );
 
   // A payload built from a widened source defeats the declared types, so the runtime keeps its own list — and it has to be exact rather than a superset, since anything it lets through reaches Google Analytics under an event that never declared it.
   it("sends an event only the parameters it declares", () => {
@@ -220,29 +252,48 @@ describe("trackEvent", () => {
       analysisIndex: 9,
       analysisOrder: "ascending",
       analysisSort: "show",
+      attemptsToMastery: 2,
+      botPeggingPoints: 1,
       cards: "AH,2H",
+      consecutiveSuccesses: 2,
       cribRole: "Pone",
       cribRoleFilter: "all",
+      cribTotal: 12,
       dealNonce: "n",
       decisions: 1,
       discardCount: 4,
+      discardedCards: "AH,2H",
       expectedPointsLoss: 0.5,
       generatedFromSeed: true,
+      handAttemptIndex: 2,
       handStartSource: "manual",
+      handTotal: 29,
+      initialExpectedPointsLoss: 1,
       isFirstAnalysis: true,
       isInstalled: true,
       isOptimal: true,
+      keptCards: "3H,4H,5H,6H",
       masteredCount: 1,
+      oppositeRoleExpectedPointsLoss: 0,
+      outcome: "failure",
+      playerPeggingPoints: 3,
+      practiceNonce: "n",
       queueSize: 3,
       schemaVersion: 1,
+      seat: "dealer",
+      secondsToMastery: 2,
       skippedHands: 1,
       sortOrder: "descending",
       source: "deal",
+      stage: "bot_policy",
       target: "tables",
+      totalWrongLoss: 0,
+      tryId: "t",
       url: "?hand=AH,2H",
     };
+    const choice = acceptEverything();
     const sent = FULL_PAYLOADS.map((event) =>
-      sendAndCapture([event[0], everyParam] as unknown as TrainerEvent),
+      sendAndCapture([event[0], everyParam] as unknown as TrainerEvent, choice),
     );
 
     expect(sent).toStrictEqual(
@@ -258,6 +309,7 @@ describe("trackEvent", () => {
   });
 
   it("pushes a gtag event with snake_case parameter keys when consented", () => {
+    storeAnalyticsChoice(true);
     const dataLayer = setupDataLayer();
 
     trackEvent(consentingChoice, "analysis_shown", {
@@ -280,6 +332,49 @@ describe("trackEvent", () => {
       },
     ]);
   });
+
+  it.each([
+    {
+      setConsent: () =>
+        localStorage.setItem(
+          acceptedMeasurementsKey,
+          DECISION_QUALITY_MEASUREMENT,
+        ),
+      state: "base only",
+    },
+    {
+      setConsent: () =>
+        localStorage.setItem(
+          acceptedMeasurementsKey,
+          [DECISION_QUALITY_MEASUREMENT, TRAINING_MEASUREMENT].join(","),
+        ),
+      state: "training only",
+    },
+    { setConsent: () => storeAnalyticsChoice(false), state: "withdrawn" },
+    {
+      setConsent: () =>
+        localStorage.setItem(
+          acceptedMeasurementsKey,
+          DISCARD_CARDS_MEASUREMENT,
+        ),
+      state: "card sharing only",
+    },
+  ])(
+    "blocks a play event at the sender with a stale choice and $state consent",
+    ({ setConsent }) => {
+      const dataLayer = setupDataLayer();
+      const choice = storeAnalyticsChoice(true);
+      setConsent();
+
+      FULL_PAYLOADS.filter(([name]) => name.startsWith("play_")).forEach(
+        (event) => {
+          trackEvent(choice, ...(event as unknown as TrainerEvent));
+        },
+      );
+
+      expect(dataLayer).toHaveLength(0);
+    },
+  );
 
   it.each([
     { decisionTimeConsented: false, expected: {} },
@@ -341,16 +436,20 @@ describe("independent training parameters", () => {
     {
       accepted: TRAINING_MEASUREMENT,
       installed: { is_installed: true },
+      source: "drill",
+      trainingGranted: true,
     },
     {
       accepted: DECISION_TIME_MEASUREMENT,
       installed: {},
+      source: "manual",
+      trainingGranted: false,
     },
   ];
 
   it.each(independentTrainingGrants)(
     "filters the installed flag when only $accepted is granted",
-    ({ accepted, installed }) => {
+    ({ accepted, installed, source }) => {
       const params = sendAndCapture(
         [
           "hand_started",
@@ -358,7 +457,7 @@ describe("independent training parameters", () => {
             dealNonce: "n",
             generatedFromSeed: false,
             isInstalled: true,
-            source: "initial",
+            source: "drill",
           },
         ],
         choiceForOnlyMeasurement(accepted),
@@ -368,8 +467,23 @@ describe("independent training parameters", () => {
         deal_nonce: "n",
         generated_from_seed: false,
         ...installed,
-        source: "initial",
+        source,
       });
+    },
+  );
+
+  it.each(independentTrainingGrants)(
+    "filters drill attribution and opposite-role loss when only $accepted is granted",
+    ({ accepted, source, trainingGranted }) => {
+      const params = sendAndCapture(
+        ["discard_scored", { ...discardScore, handStartSource: "drill" }],
+        choiceForOnlyMeasurement(accepted),
+      );
+
+      expect(params).toHaveProperty("hand_start_source", source);
+      expect(Object.hasOwn(params, "opposite_role_expected_points_loss")).toBe(
+        trainingGranted,
+      );
     },
   );
 });

@@ -26,6 +26,7 @@
     "appinstalled",
     "beforeinstallprompt",
     "reoffer",
+    "pageshow",
     "combobox",
     "rng",
     "precut",

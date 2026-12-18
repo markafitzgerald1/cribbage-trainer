@@ -141,7 +141,18 @@ be inferred from repository changes.
   scope should be the first one carrying that scope's identifier, so "first
   event per hand" is a question about the data rather than about which call
   site ran first (#689). Payloads stay card-free: counts, indices, source,
-  provenance, and the identifier only.
+  provenance, and the identifier only. The one exception is the staged
+  `discardCards` measurement, below.
+- `discardCards` sends the dealt six and discarded two on `discard_scored`,
+  only for an unaided, unseeded `initial` or `deal` hand. It is a separate
+  opt-in: bulk grants skip it, so only `storeMeasurementAccepted` grants it,
+  only while analytics is on, and turning analytics off forgets it. It also
+  needs a policy answer at least as new as itself, so the release must record
+  the card tick after the banner answer.
+  Its release needs its own unchecked control and a way to withdraw it, in the
+  banner and Analytics Settings, plus policy text that drops every card-free
+  promise it breaks. Keep the card values out of GA4 custom dimensions; query
+  them in BigQuery.
 - `TrainerEventParams` is keyed by event name, so each event carries exactly
   its own parameters and `TrainerEventName` is `keyof` that map — a new event
   cannot be declared without declaring what it sends (#688). This is what
@@ -507,6 +518,23 @@ be inferred from repository changes.
   and banner copy updated together. `storePolicyUpdateChoice` grants only
   measurements added since the browser's last answer. Verify the release
   dates match and bump `DISCARD_SCORED_SCHEMA_VERSION` once for the batch.
+- The Play entry mounts without Trainer, so `TrainerEntry` initializes the
+  tag before its first consented Play report. The reporter checks the live
+  named grant before loading. The sender checks it again before queuing the
+  event. On return, Trainer uses the same tag loader, whose script check
+  keeps initialization to one per document. Test the released path with
+  Trainer absent and test the shipped policy with a future grant in storage.
+  Returning to Trainer under base consent gives the dormant test a positive
+  control for the tag request.
+- The opening event has its own UUID because a visit can end before Deal.
+  Each Deal mints its try ID before calling the loader so a failed deal can
+  still be joined to its start. Carry that ID through policy retries and
+  use only started attempts for per-hand joins on `try_id`. Count
+  completion when the results commit and report only pegging-engine points.
+- Assert the exact completion payload for both player seats, with unequal
+  pegging scores and nonzero heels in at least one fixture. A dealer-only
+  assertion lets hardcoded seat indexes pass, and zero heels hides leakage
+  into the dealer's pegging points.
 - Declining the addition must not travel through the dialog's `onChange`.
   That callback is also withdrawal: `onChange(false)` from Analytics
   Settings turns analytics off and reloads the page, whereas declining the
@@ -566,14 +594,14 @@ be inferred from repository changes.
 - The e2e build gets a test measurement ID from `playwright.config.ts`'s
   `webServer.env`, and `tests-e2e/blockGoogleAnalytics.ts` aborts every
   request to the Google hosts. Both halves are load-bearing. Without an ID
-  `loadGoogleAnalytics` returns at its `!measurementId` check before reaching
-  the consent check, so a "nothing was sent" assertion passes even when
-  consent gating is completely broken; without the blocking, any test that
-  stores consent would send CI traffic to Google. `analyticsConsent.spec.ts`
-  therefore also asserts the tag _does_ load after Accept, which is what
-  makes its silence assertions meaningful. Negative-check any change here by
-  deleting the `consented !== true` condition and confirming the unanswered
-  and declined tests fail.
+  `loadGoogleAnalytics` never loads the tag, so a "nothing was sent"
+  assertion passes even when consent gating is completely broken; without the
+  blocking, any test that stores consent would send CI traffic to Google.
+  `analyticsConsent.spec.ts` therefore also asserts the tag _does_ load after
+  Accept, which is what makes its silence assertions meaningful. Negative-check
+  any change here by deleting both consent conditions in the loader, the
+  caller's and the stored one, and confirming the unanswered and declined tests
+  fail.
 - Analytics Settings must remain available after the first choice. Withdrawal
   stores `false`, removes visible `_ga*` cookies, and reloads the page so the
   previously loaded Google runtime is gone. Verifying events end to end needs a
@@ -581,6 +609,23 @@ be inferred from repository changes.
   verify there is no tag, data layer, Google request, or analytics cookie.
   After accepting, verify the consent update precedes `/g/collect` trainer
   events and an analytics cookie may be created.
+- A withdrawal reaches only its own tab's React state (#1054). `trackEvent`
+  therefore reads stored consent again at every send, and a tab that loaded
+  the tag listens for `storage`, queues `analytics_storage: denied` and
+  reloads. The update alone is not enough, because a denied tag still sends
+  cookieless pings. The same check runs on `pageshow`, because a page restored
+  by Back may never have received the event. The reload is not enough either:
+  the closing page sends a last `user_engagement` hit, so both withdrawal
+  paths first set `ga-disable-<ID>`. Google documents that flag only for use
+  before any `gtag` call. Set late, it stopped the hit in Chromium
+  (2026-12-17), so re-measure rather than assume it still does. The listener
+  lives with the loader, so it covers every screen and exists only where the
+  tag does. The loader reads stored consent too: a withdrawal between the
+  first render and the load effect may already have delivered its event, and
+  no later one would remove the tag. Both stored-consent reads mask an older
+  check of the document's own choice, so a test of that check has to store
+  consent first. Test a change with two tabs in real engines: jsdom shares one
+  store, so it cannot show how the event travels between them.
 - A browser blocking site data throws from `window.localStorage` itself, and
   the first render reads consent. Storage that cannot be read counts as
   analytics declined, with nothing to ask. Only a grant is skipped there: a
@@ -608,6 +653,22 @@ be inferred from repository changes.
   schema-version bump.
   Register the field as an event-scoped metric and read it through both
   numeric slots in the warehouse.
+- Drill attempts join on the random `practice_nonce` stored with the
+  local practice record, with `hand_attempt_index` as the order. The nonce
+  comes from browser crypto independently of the cards and the seeded deal
+  stream. Keep it out of GA4 custom dimensions. Missing attempt events can
+  reflect consent or ledger retention, so a series can have gaps. The local
+  hand key and discard remain on the device.
+- Grade the attempt through the existing retry path and read the ordinal and
+  mastery transition from that write's actual ledger basis. A second storage
+  read can describe a different retry, so the writer supplies its own result.
+  A record saved before mastery was dated reports no mastery when its counts
+  allow an earlier one, since that would not be a first mastery.
+  The score carries both exact optimality and the recorded success or failure.
+  Keep raw commit times separate from recency, which can advance to preserve
+  order after clock rollback. Omit elapsed time when either endpoint is
+  unknown or the clock moved behind the first attempt. Capture the grant at
+  commit, including for a deferred grade, and check it again when sending.
 - Report artifact failures from the promise the loader caches. A consumer
   effect may subscribe again to the same failed promise, including when
   the visible verdict begins waiting, and multiple rows can share one
@@ -619,6 +680,24 @@ be inferred from repository changes.
   predates it, and a same-origin withdrawal takes effect at send time. Test
   the training grant with the other staged measurements declined and with
   each of them accepted on its own.
-- Report installed status from standalone display mode or Safari's standalone
-  flag. Test Safari with the display-mode query returning false so either
-  observation can independently establish the installed state.
+- The opposite-role loss also needs the training grant captured on its exposure.
+  Reload and history restore use the completed entry's grant, so accepting
+  later cannot attach the field to an earlier decision. Entries written
+  before the training stamp have no capture-time grant. Same-hand Back can
+  preserve the exposure while changing its completion. Test both directions
+  of a grant mismatch with the same discard and the tables held until Back.
+- A queue card starts a drill with the dialog's candidate count before
+  filters and pagination. Longest time can include timed best choices. The
+  automatic sampler and Draw another still draw from mistakes only, and Draw
+  another continues the session without emitting a new drill start.
+- Validate persisted practice times and the random nonce before reading the
+  ledger. Exercise the validator with an otherwise valid row so an earlier
+  field cannot mask a missing check.
+- A drill reports as `manual` under the earlier policy. Keep that attribution
+  on the hand's score if the player grants training consent after its
+  `hand_started` event. Report installed status from standalone display mode
+  or Safari's standalone flag.
+- Save `practiceNonce`, `firstAttemptAt`, and `masteredAt` only while shared
+  storage holds training consent; the drill itself never reads them. The
+  trainer drops saved ones whenever it loads or the answer changes without
+  that consent, so a later grant starts a new ID.

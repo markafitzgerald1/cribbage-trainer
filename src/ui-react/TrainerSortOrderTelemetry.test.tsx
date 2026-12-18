@@ -11,6 +11,7 @@ import {
   clickTrainerButton,
   renderCurrentTrainerWithTelemetry,
   withHeldCribTable,
+  withPlayFlag,
   writeInSameOriginFrame,
 } from "./Trainer.test.common";
 import {
@@ -46,9 +47,7 @@ const showDealOrder = () => {
   fireEvent.click(screen.getByRole("radio", { name: "DealOrder" }));
 };
 
-const acceptAddition = (): void => {
-  clickTrainerButton(/^Accept$/u);
-};
+const acceptAddition = (): void => clickTrainerButton(/^Accept$/u);
 
 const scoreAfterTableLoads = async () => {
   await screen.findByRole("table", {}, { timeout: 8000 });
@@ -68,6 +67,41 @@ const keepOnlyDecisionQuality = () =>
 
 describe("sort order at the planned policy version", () => {
   it.each([
+    { entry: null, order: "deal-order" },
+    {
+      entry: {
+        completionSortOrder: "ascending",
+        discardSortOrderConsented: true,
+        handScope: { generatedFromSeed: false, handId: "prior-hand" },
+      },
+      order: "ascending",
+    },
+  ])(
+    "leaves $order discard metadata alone during play",
+    async ({ entry, order }) => {
+      prepareTelemetry(acceptFullPolicy);
+      const search = `?play=1&hand=${SIX_HEARTS_HAND}&role=dealer&sort=deal-order&discard=AH,2H`;
+      const score = await withPlayFlag(async () => {
+        window.history.replaceState(entry, "", search);
+        renderCurrentTrainerWithTelemetry();
+        await screen.findByRole(
+          "region",
+          { name: "Play a hand" },
+          { timeout: 8000 },
+        );
+
+        expect(lastScore()).toBeUndefined();
+        expect(window.history.state).toStrictEqual(entry);
+
+        clickTrainerButton("Back to trainer");
+        return scoreAfterTableLoads();
+      }, search);
+
+      expect(score).toHaveProperty("sort_order", order);
+    },
+  );
+
+  it.each([
     { answer: answerUpdate(true), order: "deal-order" },
     { answer: acceptFullPolicy, order: "ascending" },
     { answer: acceptFullPolicy, order: "descending" },
@@ -86,6 +120,7 @@ describe("sort order at the planned policy version", () => {
         hand_start_source: "deeplink",
         is_first_analysis: false,
         is_optimal: expect.any(Boolean),
+        opposite_role_expected_points_loss: 0,
         schema_version: 1,
         sort_order: order,
         source: "deeplink",
@@ -205,6 +240,13 @@ describe("sort order at the planned policy version", () => {
     {
       name: "when consent is withdrawn before its score",
       reach: () => scoreAfterInteraction(() => withdrawInSameOriginFrame()),
+    },
+    {
+      name: "when decision quality alone is withdrawn before its score",
+      reach: () =>
+        scoreAfterInteraction(() =>
+          withdrawInSameOriginFrame(acceptedMeasurementsKey, ""),
+        ),
     },
   ])("sends no score for a discard $name", async ({ reach }) => {
     prepareTelemetry(acceptFullPolicy);

@@ -9,12 +9,16 @@
 .panel {
   /* Side padding keeps the cue clear of text; local covers hide it at each resting edge. */
   background:
-    linear-gradient(#1f6536 50%, transparent) right 2px top / 4px 12px local,
-    linear-gradient(transparent, #1f6536 50%) right 2px bottom / 4px 12px local,
-    linear-gradient(#a7c7ad, transparent) right 2px top / 4px 6px scroll,
-    linear-gradient(transparent, #a7c7ad) right 2px bottom / 4px 6px scroll;
+    linear-gradient(var(--felt-background-color, #1f6536) 50%, transparent)
+      right 2px top / 4px 12px local,
+    linear-gradient(transparent, var(--felt-background-color, #1f6536) 50%)
+      right 2px bottom / 4px 12px local,
+    linear-gradient(var(--secondary-border-color, #a7c7ad), transparent) right
+      2px top / 4px 6px scroll,
+    linear-gradient(transparent, var(--secondary-border-color, #a7c7ad)) right
+      2px bottom / 4px 6px scroll;
   background-repeat: no-repeat;
-  border: 1.5px solid #43a047;
+  border: 1.5px solid var(--panel-border-color, #43a047);
   border-radius: 10px;
   box-sizing: border-box;
   color: var(--text-color);
@@ -25,7 +29,8 @@
   margin-top: 0.35rem;
   max-height: 24dvh;
   overflow-y: auto;
-  scrollbar-color: #a7c7ad #143b18;
+  scrollbar-color: var(--secondary-border-color, #a7c7ad)
+    var(--surface-elevated-background-color, #143b18);
   min-width: 0;
   padding: min(0.1rem, 0.25vh) 0.35rem;
   width: 100%;
@@ -36,17 +41,17 @@
 }
 
 .panel::-webkit-scrollbar-track {
-  background-color: #143b18;
+  background-color: var(--surface-elevated-background-color, #143b18);
 }
 
 .panel::-webkit-scrollbar-thumb {
-  background-color: #a7c7ad;
+  background-color: var(--secondary-border-color, #a7c7ad);
   border-radius: 4px;
 }
 
 .badge {
   align-self: center;
-  background-color: #2f7d3a;
+  background-color: var(--practice-badge-background-color, #2f7d3a);
   border-radius: 4px;
   color: #fff;
   font-size: 0.75rem;
@@ -132,9 +137,9 @@
   --card-red-suit-color: #8c1228;
 
   align-items: center;
-  background-color: #dfe8e1;
+  background-color: var(--card-pill-background-color, #dfe8e1);
   border-radius: 4px;
-  color: #143b18;
+  color: var(--card-pill-text-color, #143b18);
   display: inline-flex;
   font-weight: 700;
   gap: 0.2rem;
@@ -145,10 +150,10 @@
   --card-red-suit-color: #8c1228;
 
   align-items: center;
-  background-color: #dfe8e1;
-  border: 1px solid #a7c7ad;
+  background-color: var(--card-pill-background-color, #dfe8e1);
+  border: 1px solid var(--secondary-border-color, #a7c7ad);
   border-radius: 4px;
-  color: #143b18;
+  color: var(--card-pill-text-color, #143b18);
   cursor: pointer;
   display: inline-flex;
   font-family: inherit;
@@ -162,8 +167,8 @@
 }
 
 .locate-earlier-button:hover {
-  background-color: #eaf1eb;
-  border-color: #72d572;
+  background-color: var(--card-pill-hover-background-color, #eaf1eb);
+  border-color: var(--action-border-color, #72d572);
 }
 
 .locate-earlier-button:focus-visible {
@@ -202,7 +207,7 @@
 
 .outcome-good,
 .outcome-mastered {
-  color: #7ff0a0;
+  color: var(--positive-text-color, #7ff0a0);
 }
 
 .outcome-miss {
@@ -230,8 +235,8 @@
 }
 
 .primary {
-  background-color: #197536;
-  border: 2px solid #72d572;
+  background-color: var(--action-background-color, #197536);
+  border: 2px solid var(--action-border-color, #72d572);
   color: #fff;
 }
 
@@ -242,8 +247,8 @@
 
 .primary:hover:not(:disabled),
 .primary:focus-visible:not(:disabled) {
-  background-color: #218838;
-  border-color: #8cee8c;
+  background-color: var(--action-hover-background-color, #218838);
+  border-color: var(--action-hover-border-color, #8cee8c);
 }
 
 .primary:focus-visible:not(:disabled) {
@@ -253,8 +258,8 @@
 
 /* Keeps the light border while pressed; the darker fill alone would hide it. */
 .primary:active:not(:disabled) {
-  background-color: #0f5527;
-  border-color: #8cee8c;
+  background-color: var(--action-active-background-color, #0f5527);
+  border-color: var(--action-hover-border-color, #8cee8c);
 }
 
 /*
@@ -266,14 +271,14 @@
  */
 .secondary {
   background-color: transparent;
-  border: 2px solid #a7c7ad;
+  border: 2px solid var(--secondary-border-color, #a7c7ad);
   color: var(--text-color);
 }
 
 .secondary:hover,
 .secondary:focus-visible {
   background-color: color-mix(in srgb, #28a745 20%, transparent);
-  border-color: #def8e2;
+  border-color: var(--link-hover-color, #def8e2);
 }
 
 .secondary:focus-visible {

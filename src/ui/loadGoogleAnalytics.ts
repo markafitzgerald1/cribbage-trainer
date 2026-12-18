@@ -1,4 +1,5 @@
 import { gtag } from "./gtag";
+import { hasStoredAnalyticsConsent } from "./analyticsConsent";
 
 type AnalyticsStorageConsent = "denied" | "granted";
 
@@ -44,14 +45,40 @@ const getPageSettings = () => ({
 
 const GOOGLE_TAG_SELECTOR = 'script[src*="googletagmanager.com/gtag/js"]';
 
+// A loaded tag sends one more hit as its page closes, and only Google's opt-out flag stops that.
+export const optOutLoadedGoogleTag = () => {
+  document
+    .querySelectorAll<HTMLScriptElement>(GOOGLE_TAG_SELECTOR)
+    .forEach((script) => {
+      const measurementId = new URL(script.src).searchParams.get("id");
+      Reflect.set(window, `ga-disable-${measurementId}`, true);
+    });
+};
+
+// A withdrawal elsewhere reaches this page only through storage.
+// A page restored by Back may have missed the event, so it checks again.
+const reloadAfterWithdrawal = () => {
+  if (hasStoredAnalyticsConsent()) {
+    return;
+  }
+  window.removeEventListener("storage", reloadAfterWithdrawal);
+  window.removeEventListener("pageshow", reloadAfterWithdrawal);
+  // A denied tag still sends cookieless pings, so only a reload removes it.
+  gtag("consent", "update", getConsentSettings("denied"));
+  optOutLoadedGoogleTag();
+  window.location.reload();
+};
+
 export function loadGoogleAnalytics(
   consented: boolean | null,
   measurementId: string | null,
 ) {
   // Our own injected tag is the only sound record of having initialized.
   // A data layer can belong to an extension or another tag, and treating that as initialized would silently leave accepted consent with no analytics.
+  // The caller's choice can predate a withdrawal in another tab, whose storage event may already have passed.
   if (
     consented !== true ||
+    !hasStoredAnalyticsConsent() ||
     !measurementId ||
     document.querySelector(GOOGLE_TAG_SELECTOR)
   ) {
@@ -68,4 +95,6 @@ export function loadGoogleAnalytics(
   script.src = `https://www.googletagmanager.com/gtag/js?id=${measurementId}`;
   script.async = true;
   document.head.appendChild(script);
+  window.addEventListener("storage", reloadAfterWithdrawal);
+  window.addEventListener("pageshow", reloadAfterWithdrawal);
 }

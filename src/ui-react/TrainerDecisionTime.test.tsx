@@ -122,7 +122,7 @@ const waitForBack = (landed: () => void) => {
 };
 
 const firstScoreFrom = (
-  handStartSource: "initial" | "manual",
+  handStartSource: "drill" | "initial" | "manual",
   generatedFromSeed: boolean,
 ) => {
   const score = lastDiscardScorePayload();
@@ -180,7 +180,7 @@ describe("discard fluency", () => {
     clickTrainerButton(/^Check discard$/u);
 
     expect(window.history.state).toHaveProperty("decisionActiveMs", 1250);
-    expect(firstScoreFrom("manual", false)).not.toHaveProperty(
+    expect(firstScoreFrom("drill", false)).not.toHaveProperty(
       "decision_active_ms",
     );
   });
