@@ -235,6 +235,13 @@ describe("sort order under the updated policy", () => {
       name: "when consent is withdrawn before its score",
       reach: () => scoreAfterInteraction(() => withdrawInSameOriginFrame()),
     },
+    {
+      name: "when decision quality alone is withdrawn before its score",
+      reach: () =>
+        scoreAfterInteraction(() =>
+          withdrawInSameOriginFrame(acceptedMeasurementsKey, ""),
+        ),
+    },
   ])("sends no score for a discard $name", async ({ reach }) => {
     prepareTelemetry(acceptFullPolicy);
 

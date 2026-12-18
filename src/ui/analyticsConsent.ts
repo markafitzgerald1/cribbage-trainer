@@ -49,6 +49,8 @@ export const acceptedMeasurementsKey = "analyticsAcceptedMeasurements";
 export const declinedMeasurementsKey = "analyticsDeclinedMeasurements";
 export const answeredPolicyVersionKey = "analyticsPolicyAnswered";
 
+let withdrawalInMemory = false;
+
 export interface AnalyticsChoice {
   readonly analysisSortConsented: boolean;
   // Consent to analytics itself, which every event from #250 follows.
@@ -81,6 +83,9 @@ const isStorageBlocked = () => {
 };
 
 const readConsent = (): boolean | null => {
+  if (withdrawalInMemory) {
+    return false;
+  }
   try {
     localStorage.removeItem(legacyAnalyticsConsentKey);
     const storedConsent = localStorage.getItem(analyticsConsentKey);
@@ -191,13 +196,24 @@ export const readAnalyticsChoice = (): AnalyticsChoice => {
   };
 };
 
-// Another same-origin document can withdraw the grant while this document is open.
-// A grant that cannot be read counts as absent, so telemetry never interrupts what the player is doing.
+// Reload decisions use the shared value even when this document has withdrawn in memory.
+export const hasPersistedAnalyticsConsent = (consented = true) => {
+  try {
+    return localStorage.getItem(analyticsConsentKey) === String(consented);
+  } catch {
+    return false;
+  }
+};
+
+// A local withdrawal also blocks senders still holding a choice from an earlier render.
+export const hasStoredAnalyticsConsent = () =>
+  !withdrawalInMemory && hasPersistedAnalyticsConsent();
+
 const isCurrentlyGranted = (measurement: string) => {
   try {
-    return readGrantedMeasurements(
-      localStorage.getItem(analyticsConsentKey) === "true",
-    ).includes(measurement);
+    return readGrantedMeasurements(hasStoredAnalyticsConsent()).includes(
+      measurement,
+    );
   } catch {
     return false;
   }
@@ -220,6 +236,10 @@ export const isQualityGranted = (choice: AnalyticsChoice) =>
   choice.decisionQualityConsented &&
   isCurrentlyGranted(DECISION_QUALITY_MEASUREMENT);
 
+// Storage alone, because another tab's grant reaches this document's cached choice only after a reload or an answer here.
+export const readDecisionTimeConsent = () =>
+  isCurrentlyGranted(DECISION_TIME_MEASUREMENT);
+
 export const readPlayEventsConsent = () =>
   isCurrentlyGranted(PLAY_EVENTS_MEASUREMENT);
 
@@ -239,8 +259,9 @@ export const storeAnalyticsChoice = (consented: boolean): AnalyticsChoice => {
     forgetSeparateOptInsExcept(readGrantedMeasurements(readConsent()));
   }
   localStorage.setItem(analyticsConsentKey, JSON.stringify(consented));
-  localStorage.setItem(answeredPolicyVersionKey, PRIVACY_POLICY_VERSION);
+  // A saved denial needs no policy version. A second write could fail after the denial is already durable.
   if (consented) {
+    localStorage.setItem(answeredPolicyVersionKey, PRIVACY_POLICY_VERSION);
     /*
      * Turning analytics on accepts what this policy describes, except a
      * measurement the user has already declined on its own: that answer
@@ -254,10 +275,26 @@ export const storeAnalyticsChoice = (consented: boolean): AnalyticsChoice => {
       ),
       [],
     );
+    withdrawalInMemory = false;
   } else {
     forgetSeparateOptInsAfterWithdrawal();
   }
   return readAnalyticsChoice();
+};
+
+export const withdrawAnalyticsConsent = () => {
+  try {
+    return { choice: storeAnalyticsChoice(false), result: "saved" } as const;
+  } catch {
+    withdrawalInMemory = true;
+    try {
+      // Deleting the old grant needs no extra quota and notifies other tabs.
+      localStorage.removeItem(analyticsConsentKey);
+      return { choice: readAnalyticsChoice(), result: "removed" } as const;
+    } catch {
+      return { choice: readAnalyticsChoice(), result: "in-memory" } as const;
+    }
+  }
 };
 
 /*
@@ -325,9 +362,10 @@ export const storeMeasurementAccepted = (name: string): AnalyticsChoice => {
 
 /*
  * Exported for the specs and stories that need a browser which has never
- * answered; the trainer itself only ever replaces a choice, never forgets one.
+ * answered. The trainer removes the base grant if storing a denial fails.
  */
 export const clearAnalyticsChoice = () => {
+  withdrawalInMemory = false;
   localStorage.removeItem(analyticsConsentKey);
   localStorage.removeItem(acceptedMeasurementsKey);
   localStorage.removeItem(declinedMeasurementsKey);

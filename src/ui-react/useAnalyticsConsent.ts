@@ -1,12 +1,18 @@
 import {
   type AnalyticsChoice,
   DECISION_QUALITY_MEASUREMENT,
+  hasPersistedAnalyticsConsent,
   readAnalyticsChoice,
   storeAdditionsAccepted,
   storeAnalyticsChoice,
   storeMeasurementAccepted,
   storePolicyUpdateChoice,
+  withdrawAnalyticsConsent,
 } from "../ui/analyticsConsent";
+import {
+  getHistoryEntryState,
+  saveWithdrawalNoticeForReload,
+} from "./trainerHistoryEntry";
 import {
   useCallback,
   useEffect,
@@ -16,6 +22,7 @@ import {
 } from "react";
 import { clearGoogleAnalyticsCookies } from "../ui/clearGoogleAnalyticsCookies";
 import { dropPracticeTiming } from "../ui/discardTally";
+import { updateLoadedAnalyticsConsent } from "../ui/loadGoogleAnalytics";
 
 export const useAnalyticsConsent = (
   loadGoogleAnalytics: (consented: boolean | null) => void,
@@ -23,14 +30,44 @@ export const useAnalyticsConsent = (
   const choiceOnFirstRender = useMemo(() => readAnalyticsChoice(), []);
   const [choice, setChoice] = useState<AnalyticsChoice>(choiceOnFirstRender);
   const analyticsConsented = choice.consented;
+  const [withdrawalUnsaved, setWithdrawalUnsaved] = useState(
+    () =>
+      choiceOnFirstRender.consented === null &&
+      getHistoryEntryState()?.analyticsWithdrawalUnsaved === true,
+  );
+  useEffect(() => {
+    if (
+      choiceOnFirstRender.consented !== null &&
+      getHistoryEntryState()?.analyticsWithdrawalUnsaved === true &&
+      hasPersistedAnalyticsConsent(choiceOnFirstRender.consented)
+    ) {
+      saveWithdrawalNoticeForReload(false);
+    }
+  }, [choiceOnFirstRender]);
   const setConsented = useCallback(
     (value: boolean) => {
-      setChoice(storeAnalyticsChoice(value));
-      if (!value) {
-        clearGoogleAnalyticsCookies();
-        if (analyticsConsented) {
-          window.location.reload();
+      if (value) {
+        const granted = storeAnalyticsChoice(true);
+        setChoice(granted);
+        if (granted.consented === true) {
+          updateLoadedAnalyticsConsent(true);
+          setWithdrawalUnsaved(false);
+          saveWithdrawalNoticeForReload(false);
         }
+        return;
+      }
+      const withdrawal = withdrawAnalyticsConsent();
+      setChoice(withdrawal.choice);
+      updateLoadedAnalyticsConsent(false);
+      clearGoogleAnalyticsCookies();
+      const unsaved = withdrawal.result !== "saved";
+      setWithdrawalUnsaved(unsaved);
+      const reload = analyticsConsented && withdrawal.result !== "in-memory";
+      if (!unsaved || reload) {
+        saveWithdrawalNoticeForReload(unsaved);
+      }
+      if (reload) {
+        window.location.reload();
       }
     },
     [analyticsConsented],
@@ -68,5 +105,6 @@ export const useAnalyticsConsent = (
     choosePolicyUpdate,
     setConsented,
     wasAnsweredOnFirstRender: choiceOnFirstRender.consented !== null,
+    withdrawalUnsaved,
   };
 };

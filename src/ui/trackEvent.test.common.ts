@@ -1,6 +1,7 @@
 import {
   type AnalyticsChoice,
   DISCARD_CARDS_MEASUREMENT,
+  analyticsConsentKey,
   clearAnalyticsChoice,
   storeAnalyticsChoice,
   storeMeasurementAccepted,
@@ -21,6 +22,14 @@ export const discardScore = {
   sortOrder: "deal-order",
   source: "interactive",
 } as const;
+
+export const storeFromAnotherTab = (storedConsent: string | null) => {
+  if (storedConsent === null) {
+    localStorage.removeItem(analyticsConsentKey);
+  } else {
+    localStorage.setItem(analyticsConsentKey, storedConsent);
+  }
+};
 
 export const setupDataLayer = () => {
   window.dataLayer = [];

@@ -104,7 +104,7 @@ export const AnalyticsDisabled = {
     await fireEvent.click(declineButton);
 
     await expect(canvasElement).toHaveTextContent(
-      "Analytics is disabled on this page. Reload other tabs too.",
+      "Analytics is disabled on this page.",
     );
   },
 };

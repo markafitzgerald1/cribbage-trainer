@@ -14,10 +14,13 @@ import {
   readPlayEventsConsent,
 } from "../ui/analyticsConsent";
 import type { PlayEvent } from "../ui/trackEvent";
+import type { SortOrder } from "../ui/SortOrder";
 
 const PlayBotHand = lazy<
   ComponentType<{
+    readonly initialSortOrder: SortOrder | null;
     readonly onReturn: () => void;
+    readonly onSortOrderChange: (sortOrder: SortOrder) => void;
     readonly reportEvent: (...event: PlayEvent) => void;
   }>
 >(() =>
@@ -35,6 +38,10 @@ export function TrainerEntry(props: Omit<TrainerProps, "headingRef">) {
   const [mode, setMode] = useState(() =>
     hasPlayFlag(window.location.search) ? "play" : "trainer",
   );
+  const { initialSortOrder } = props;
+  // The address is left alone in play, so a choice made there is handed back here.
+  const [playSortOrder, setPlaySortOrder] = useState<SortOrder | null>(null);
+  const sortOrder = playSortOrder ?? initialSortOrder ?? null;
   const handleReturn = useCallback(() => {
     const { hash, pathname, search } = window.location;
     window.history.replaceState(
@@ -71,7 +78,9 @@ export function TrainerEntry(props: Omit<TrainerProps, "headingRef">) {
         })}
       >
         <PlayBotHand
+          initialSortOrder={sortOrder}
           onReturn={handleReturn}
+          onSortOrderChange={setPlaySortOrder}
           reportEvent={reportPlayEvent}
         />
       </Suspense>
@@ -81,5 +90,6 @@ export function TrainerEntry(props: Omit<TrainerProps, "headingRef">) {
   return createElement(Trainer, {
     ...props,
     headingRef: mode === "returned" ? focusTrainerHeading : null,
+    initialSortOrder: sortOrder,
   });
 }

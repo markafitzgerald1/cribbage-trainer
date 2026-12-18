@@ -342,3 +342,22 @@ export const tapCrib = async (user: UserEvent) => {
 
 export const dealNonce = (payload: unknown) =>
   (payload as { readonly deal_nonce: string }).deal_nonce;
+
+export const disableAnalyticsFromSettings = async (
+  onReload: () => void = () => null,
+) => {
+  // The reload after withdrawal is not implemented in jsdom, which logs it.
+  const consoleErrorSpy = jest
+    .spyOn(console, "error")
+    .mockImplementation(onReload);
+  const user = userEvent.setup();
+  const renderResult = renderTrainer();
+
+  await user.click(renderResult.getByText("Analytics Settings"));
+  await user.click(
+    renderResult.getByRole("button", { name: "Disable analytics" }),
+  );
+  const reportedErrors = String(consoleErrorSpy.mock.calls);
+  consoleErrorSpy.mockRestore();
+  return reportedErrors;
+};

@@ -31,7 +31,6 @@ describe("privacy policy component", () => {
     "how your cards were sorted",
     "if you switched roles",
     "milliseconds the page was visible",
-    "includes time before you accepted",
     "Reloading a hand does not send its saved time",
     "column and direction",
     "installed app",

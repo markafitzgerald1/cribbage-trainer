@@ -4,7 +4,7 @@ export const ANALYTICS_RELEASE_DATE = "9999-12-30";
 export const consentCopy = {
   additions:
     "Add timing, sorting, loss in the other role, linked practice results, installed mode and load failures?",
-  disabled: "Analytics is disabled on this page. Reload other tabs too.",
+  disabled: "Analytics is disabled on this page.",
   enable:
     "Turning it on allows cookies and measurements in this policy, except those you declined separately.",
   firstVisit:
@@ -22,7 +22,7 @@ export const analyticsCopy = {
     "We record when you start a hand, use Deal, select or deselect cards, and enter or leave a two-card discard selection. This includes selections before you confirm a practice discard, even if the answers never appear. If you turn analytics on during a hand, we can report the hand already in progress. We send a random ID for the hand, discard counts and the order of analyses. We report how the hand and analysis started. We say whether a seed generated the hand and whether you chose interactively before this hand's answers appeared in the current view. The analysis count can include earlier choices made with analytics off.",
   measurements: [
     "We report how your cards were sorted when you finished a discard or opened a link with a discard selected. We also report how many expected points the same choice would cost if you switched roles.",
-    "For your first unaided discard on a random deal, we measure how many milliseconds the page was visible before you chose. If you accept mid-hand, this includes time before you accepted. Reloading a hand does not send its saved time.",
+    "For your first unaided discard on a random deal, we measure how many milliseconds the page was visible before you chose. We send this time only if you had already allowed decision-time measurement when the hand appeared. Reloading a hand does not send its saved time.",
     "When you sort the analysis, we report the column and direction with the hand's random ID.",
     "When we report a hand starting, we include whether the browser shows the trainer in standalone mode, as in an installed app. We identify hands started by a drill. Without practice tracking, those starts count as manually entered hands.",
     "When the tally appears, we report the numbers of decisions and skipped hands. When you open Quality trend, we report the decision count and the starting crib role filter.",
@@ -30,7 +30,7 @@ export const analyticsCopy = {
     "We report when you request a practice hand from the chart. When you start a drill, we report whether you came from the chart or queue and the queue size.",
     "For a saved retry, we check practice permission when you commit the retry and when we send the result. We report the attempt number, success or failure and current success streak. This includes expected points lost and whether you chose a top discard, even if you declined discard quality for regular play.",
     "When we can identify first mastery of a practice record, we report the number of tries, the original discard's expected loss and the total expected loss on failed retries. We include seconds since the first try when known. The number of tries counts retries only.",
-    "A random ID for each practice record links retries and mastery. When you turn analytics off, we try to remove this ID so later reports are not linked to earlier ones. Another copy of the trainer on this site, such as a preview, keeps its own tally and may still hold its ID. Counts, losses and times can include play and practice while analytics was off, or before you accepted these measurements.",
+    "A random ID for each practice record links retries and mastery. When you turn analytics off, we try to remove this ID so later reports are not linked to earlier ones. Another copy of the trainer on this site, such as a preview, keeps its own tally and may still hold its ID. Practice counts, losses and elapsed times can include play and practice while analytics was off, or before you accepted these measurements.",
     "If data fails to load, we report which kind failed. The categories are scoring tables, uncertainty estimates and opening plays.",
     // Play a hand (#1043) can join this version only if its events and disclosure ship together.
   ],
@@ -43,5 +43,5 @@ export const analyticsCopy = {
   updateChoice:
     "If you already use analytics, we ask about additions since your last answer. Declining keeps your earlier choices. You can allow the additions later in Analytics Settings. If you declined analytics, we leave it off.",
   withdrawal:
-    "Use Disable analytics in Analytics Settings. We try to remove visible Google Analytics cookies and reload this page without analytics. Reload other open tabs too. They can keep sending events until you do. This does not delete data already received. Turning analytics back on can resume measurements you allowed before.",
+    "Use Disable analytics in Analytics Settings. We try to remove visible Google Analytics cookies and reload this page without analytics. Other open tabs with analytics loaded also reload when they detect the change in browser storage. If this tab cannot save your choice, it turns analytics off here and shows a notice. This does not delete data already received. Turning analytics back on can resume measurements you allowed before.",
 };

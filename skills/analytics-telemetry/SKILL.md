@@ -611,14 +611,14 @@ be inferred from repository changes.
 - The e2e build gets a test measurement ID from `playwright.config.ts`'s
   `webServer.env`, and `tests-e2e/blockGoogleAnalytics.ts` aborts every
   request to the Google hosts. Both halves are load-bearing. Without an ID
-  `loadGoogleAnalytics` returns at its `!measurementId` check before reaching
-  the consent check, so a "nothing was sent" assertion passes even when
-  consent gating is completely broken; without the blocking, any test that
-  stores consent would send CI traffic to Google. `analyticsConsent.spec.ts`
-  therefore also asserts the tag _does_ load after Accept, which is what
-  makes its silence assertions meaningful. Negative-check any change here by
-  deleting the `consented !== true` condition and confirming the unanswered
-  and declined tests fail.
+  `loadGoogleAnalytics` never loads the tag, so a "nothing was sent"
+  assertion passes even when consent gating is completely broken; without the
+  blocking, any test that stores consent would send CI traffic to Google.
+  `analyticsConsent.spec.ts` therefore also asserts the tag _does_ load after
+  Accept, which is what makes its silence assertions meaningful. Negative-check
+  any change here by deleting both consent conditions in the loader, the
+  caller's and the stored one, and confirming the unanswered and declined tests
+  fail.
 - Analytics Settings must remain available after the first choice. Withdrawal
   stores `false`, removes visible `_ga*` cookies, and reloads the page so the
   previously loaded Google runtime is gone. Verifying events end to end needs a
@@ -626,10 +626,32 @@ be inferred from repository changes.
   verify there is no tag, data layer, Google request, or analytics cookie.
   After accepting, verify the consent update precedes `/g/collect` trainer
   events and an analytics cookie may be created.
+- A withdrawal reaches only its own tab's React state (#1054). `trackEvent`
+  therefore reads stored consent again at every send, and a tab that loaded
+  the tag listens for `storage`, queues `analytics_storage: denied` and
+  reloads. The update alone is not enough, because a denied tag still sends
+  cookieless pings. The same check runs on `pageshow`, because a page restored
+  by Back may never have received the event. The reload is not enough either:
+  the closing page sends a last `user_engagement` hit, so both withdrawal
+  paths first set `ga-disable-<ID>`. Google documents that flag only for use
+  before any `gtag` call. Set late, it stopped the hit in Chromium
+  (2026-12-17), so re-measure rather than assume it still does. The listener
+  lives with the loader, so it covers every screen and exists only where the
+  tag does. The loader reads stored consent too: a withdrawal between the
+  first render and the load effect may already have delivered its event, and
+  no later one would remove the tag. Both stored-consent reads mask an older
+  check of the document's own choice, so a test of that check has to store
+  consent first. Test a change with two tabs in real engines: jsdom shares one
+  store, so it cannot show how the event travels between them.
 - A browser blocking site data throws from `window.localStorage` itself, and
   the first render reads consent. Storage that cannot be read counts as
-  analytics declined, with nothing to ask. Only a grant is skipped there: a
-  withdrawal that cannot be saved still throws, so it never looks saved.
+  analytics declined, with nothing to ask. If saving a withdrawal fails, the
+  trainer denies consent in memory and in the loaded tag, clears analytics
+  cookies, and tells the player. Removing the old grant needs no extra quota
+  and sends the storage event other loaded tabs already handle. Reload after
+  this removal, which leaves the next document unanswered. If removal also
+  fails, keep the current document and its in-memory withdrawal. Reloading
+  would let the surviving grant activate the tag again.
 - Discard fluency (#735) measures visible time from a fresh hand's committed
   render to its first completed selection. It uses the monotonic clock and
   visibility changes, so table loading after selection adds no time. Raw
@@ -637,6 +659,11 @@ be inferred from repository changes.
   as unknown. The tally averages only timed authentic decisions. The queue's
   Longest time sort also admits timed best choices for manual drills.
   Accuracy, timing and the practice mastery rule remain independent.
+- The time is sent only if the decision-time grant already stood when the hand
+  appeared, so a banner accepted mid-hand sends none for that hand (#1073).
+  Telemetry stamps this on the hand's state, which is created with the clock.
+  It reads storage, not the tab's cached choice, so another tab's earlier
+  grant counts. The stamp gates the send alone; the tally keeps the time.
 - The optional `decision_active_ms` is stamped with its own consent on the
   same `discard_scored` exposure as the loss. Measure unaided, unseeded
   `initial` or `deal` decisions. Capture and send both check the stored timing
@@ -651,8 +678,7 @@ be inferred from repository changes.
   still belongs to that exposure and needs the same consented duration on
   the restored entry. Back onto another hand cancels the clock for the hand
   being left. Earlier entries can restore local time without a grant. The
-  timing grant is checked at completion. Accepting during a hand can
-  therefore include visible time from before the grant.
+  timing grant must also have been present when the hand appeared.
   Register the field as an event-scoped metric and read it through both
   numeric slots in the warehouse.
 - Drill attempts join on the random `practice_nonce` stored with the
