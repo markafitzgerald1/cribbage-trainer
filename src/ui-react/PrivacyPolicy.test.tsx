@@ -40,7 +40,7 @@ describe("privacy policy component", () => {
     "Enter cards or the Practice queue",
     "chart or queue",
     "current success streak",
-    "total expected loss on failed retries",
+    "the original discard's expected loss and the total expected loss on failed retries, even if you declined discard quality",
     "seconds since the first try",
     "we try to remove this ID",
     "such as a preview, keeps its own tally",

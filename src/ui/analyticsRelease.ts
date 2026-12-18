@@ -1,16 +1,16 @@
 // Mark: replace this placeholder with the ISO ship date at merge, then freeze it for these grants.
 export const ANALYTICS_RELEASE_DATE = "9999-12-30";
 
+const practiceDisclosure =
+  "Practice results can include expected points lost on your first discard, even if you decline discard quality.";
+
 export const consentCopy = {
-  additions:
-    "Add timing, sorting, loss in the other role, linked practice results, installed mode and load failures?",
+  additions: `Add timing, sorting, loss in the other role, linked practice results, feature use, installed mode and load failures? ${practiceDisclosure}`,
   disabled: "Analytics is disabled on this page.",
   enable:
     "Turning it on allows cookies and measurements in this policy, except those you declined separately.",
-  firstVisit:
-    "Google Analytics stays off unless you accept. We use cookies to measure discards in both roles, decision time, sorting, linked practice results, installed mode and load failures. No cards are sent.",
-  update:
-    "May Google Analytics measure discard results for both roles, decision time, sorting, linked practice results, installed mode and load failures? No cards are sent. Declining keeps your earlier choices.",
+  firstVisit: `Google Analytics stays off unless you accept. We use cookies to measure discards in both roles, decision time, sorting, linked practice results, feature use, installed mode and load failures. ${practiceDisclosure} No cards are sent.`,
+  update: `May Google Analytics measure discard results for both roles, decision time, sorting, linked practice results, feature use, installed mode and load failures? ${practiceDisclosure} No cards are sent. Declining keeps your earlier choices.`,
 };
 
 export const analyticsCopy = {
@@ -29,7 +29,7 @@ export const analyticsCopy = {
     "We report when you open Enter cards or the Practice queue. For the queue we count the hands and how many you have mastered.",
     "We report when you request a practice hand from the chart. When you start a drill, we report whether you came from the chart or queue and the queue size.",
     "For a saved retry, we check practice permission when you commit the retry and when we send the result. We report the attempt number, success or failure and current success streak. This includes expected points lost and whether you chose a top discard, even if you declined discard quality for regular play.",
-    "When we can identify first mastery of a practice record, we report the number of tries, the original discard's expected loss and the total expected loss on failed retries. We include seconds since the first try when known. The number of tries counts retries only.",
+    "When we can identify first mastery of a practice record, we report the number of tries, the original discard's expected loss and the total expected loss on failed retries, even if you declined discard quality. We include seconds since the first try when known. The number of tries counts retries only.",
     "A random ID for each practice record links retries and mastery. When you turn analytics off, we try to remove this ID so later reports are not linked to earlier ones. Another copy of the trainer on this site, such as a preview, keeps its own tally and may still hold its ID. Practice counts, losses and elapsed times can include play and practice while analytics was off, or before you accepted these measurements.",
     "If data fails to load, we report which kind failed. The categories are scoring tables, uncertainty estimates and opening plays.",
     // Play a hand (#1043) can join this version only if its events and disclosure ship together.
