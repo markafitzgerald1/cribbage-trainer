@@ -87,6 +87,15 @@ const drillBoardProps = (
       }
     : null;
 
+const consentLayoutClass = (
+  choice: ReturnType<typeof useAnalyticsConsent>["choice"],
+  isAnalysisVisible: boolean,
+) =>
+  !isAnalysisVisible &&
+  (choice.consented === null || choice.needsPolicyUpdateChoice)
+    ? classes.withConsentPrompt
+    : "";
+
 export function Trainer({
   generateRandomNumber: generator,
   loadGoogleAnalytics,
@@ -337,7 +346,7 @@ export function Trainer({
         statusText={live.liveRegionStatus}
       />
       <div
-        className={`${classes.dynamicUi} ${hasTallyToShow(tallySummary) ? classes.withTally : ""}`}
+        className={`${classes.dynamicUi} ${hasTallyToShow(tallySummary) ? classes.withTally : ""} ${consentLayoutClass(choice, live.isAnalysisVisible)}`}
       >
         <InteractiveHand
           cribRole={cribRole}

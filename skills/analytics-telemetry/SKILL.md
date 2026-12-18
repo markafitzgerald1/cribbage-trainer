@@ -576,17 +576,15 @@ be inferred from repository changes.
   believed it over the code, and filed the code as the defect. Documentation
   drift here reads as a spec, so fix this file in the same commit as the
   behavior.)
-- The consent banner's **policy-update** and **settings** states are taller
-  than the first-run one and land in the same height-tight side-by-side grid
-  cell, so both need their own phone-landscape guard: the existing one opens
-  an unanswered browser and never renders either. The first version of the
-  update banner carried two paragraphs and pushed Accept to y+height 401.5 in
-  a 390px-tall viewport on WebKit, Firefox, and Mobile Safari while Chromium
-  passed — so the Chromium-only screenshots could never have caught it
-  (Codex, on #732). Keep each of these messages to roughly the first-run
-  message's length, and measure rather than assume. The guards live in
-  `tests-e2e/consentLayout.spec.ts`, split out when `index.spec.ts` reached
-  the 520-line cap.
+- The **policy update** and **settings** each need a phone-landscape guard.
+  The first-run test exercises neither state. On #1072 the update disclosure
+  pushed its actions below the 390px viewport at a 28px root font in all
+  five Playwright projects, with or without a tally. The first-run prompt
+  also clipped its actions at the default font size on a seeded link: the
+  practice notice takes space that an ordinary deal leaves free. Before
+  analysis opens, both prompts use the width of both columns in short
+  landscape windows. Keep the seeded and enlarged-font cases in
+  `tests-e2e/consentLayout.spec.ts` across all projects.
 - Seeding stored consent in an e2e test now means seeding the answered and
   accepted policy versions too (`tests-e2e/renderThenSelectTwoDiscards.ts`).
   Setting only the consent key produces a browser that answered an earlier

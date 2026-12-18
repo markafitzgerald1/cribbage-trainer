@@ -230,3 +230,20 @@
     align-self: start;
   }
 }
+
+@media (aspect-ratio >= 6 / 5) and (height <= 30rem) {
+  /* Use the space below both columns for the disclosure so its text needs
+   * fewer lines and the two choices fit on a short landscape screen. */
+  .dynamic-ui.with-consent-prompt > :last-child {
+    grid-column: 1 / -1;
+    grid-row: 2 / 3;
+  }
+
+  .dynamic-ui.with-consent-prompt > :last-child :is(h2, p) {
+    margin-block: 0 0.2em;
+  }
+
+  .dynamic-ui.with-consent-prompt.with-tally > :nth-last-child(2) {
+    grid-row: 1 / 2;
+  }
+}

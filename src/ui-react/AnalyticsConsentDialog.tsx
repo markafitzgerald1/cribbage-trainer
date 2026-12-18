@@ -122,7 +122,6 @@ const renderPolicyUpdate = (
 ) => (
   <>
     <h2>Analytics Consent Update</h2>
-    {/* Kept to roughly the first-run message's length: both land in the same height-tight side-by-side grid cell, where the extra lines push these buttons off a phone-landscape screen. */}
     <p>
       {consentCopy.update} {privacyPolicyLink}
     </p>

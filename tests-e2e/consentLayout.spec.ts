@@ -38,10 +38,25 @@ test("first-run consent controls stay within the phone-landscape viewport", asyn
   );
 });
 
+test("first-run consent actions fit below the seeded-hand notice in landscape", async ({
+  page,
+}) => {
+  await applyViewportSize(page, phoneLandscapeViewport);
+  await page.goto(`/${constantHandQuery}`);
+
+  await expect(page.getByText(/hands from a seeded link/u)).toBeVisible();
+  await Promise.all(
+    ["Accept", "Decline"].map((name) =>
+      expect(page.getByRole("button", { exact: true, name })).toBeInViewport({
+        ratio: 1,
+      }),
+    ),
+  );
+});
+
 /*
- * The policy-update banner carries more text than the first-run one and lands
- * in the same height-tight cell, so it needs its own measurement: the guard
- * above opens an unanswered browser and never renders this path.
+ * The policy update has its own disclosure. The first-run guard
+ * opens an unanswered browser and never renders this path.
  */
 test("policy update controls stay within the phone-landscape viewport", async ({
   page,
@@ -64,10 +79,8 @@ test("policy update controls stay within the phone-landscape viewport", async ({
 });
 
 /*
- * Mobile browsers scale rem with the device font-size setting, and the
- * side-by-side consent cell is sized in rem, so an emulator at the default
- * scale passes while a real phone has to scroll — which is what happened on
- * hardware for the update banner in landscape.
+ * An enlarged root font changes the height available for the disclosure
+ * and actions. A passing result at the default root size cannot cover it.
  */
 test("the policy update fits the phone-landscape viewport at an enlarged root font", async ({
   page,
@@ -420,17 +433,8 @@ test("the privacy policy modal can be closed via the Escape key", async ({
 });
 
 /*
- * A returning player asked to answer a policy update has very likely also
- * built a tally, and every guard above starts from a browser with no history,
- * so none of them renders the two together.
- *
- * This cannot fail against the current stylesheet, and that was checked
- * rather than assumed: with the tally's margin inflated to 6em the actions
- * still sit inside the viewport, because side-by-side mode puts the tally in
- * column two as a middle child while the banner is a last child pinned to
- * column one. It is kept as a guard on that separation — a later change that
- * moved the tally into the banner's column would fail here — and not as
- * evidence that today's code was ever at risk.
+ * A returning player can have a tally in column two. The disclosure needs
+ * room below both columns while keeping the tally and actions visible.
  */
 test("the policy update fits beside a tally at an enlarged root font", async ({
   page,
