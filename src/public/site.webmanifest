@@ -16,5 +16,11 @@
   "start_url": "./",
   "theme_color": "#1f6536",
   "background_color": "#1f6536",
-  "display": "standalone"
+  "display": "standalone",
+  "related_applications": [
+    {
+      "platform": "webapp",
+      "url": "https://markafitzgerald1.github.io/cribbage-trainer/site.webmanifest"
+    }
+  ]
 }
