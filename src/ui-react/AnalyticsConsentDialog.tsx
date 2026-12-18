@@ -10,6 +10,9 @@ import {
 import Modal from "./Modal";
 import { PrivacyPolicy } from "./PrivacyPolicy";
 
+const unsavedChoiceNotice =
+  "Trainer analytics is off in this tab. We couldn't save your choice.";
+
 const FADE_DELAY_MS = 5000;
 
 type AnalyticsConsentDialogProps = {
@@ -26,6 +29,7 @@ type AnalyticsConsentDialogProps = {
   readonly onAllowDecisionQuality: () => void;
   // eslint-disable-next-line react/require-default-props
   readonly wasInitiallyConsented?: boolean;
+  readonly withdrawalUnsaved?: boolean;
 };
 
 const useModalEventListeners = (
@@ -163,6 +167,7 @@ export function AnalyticsConsentDialog({
   onChange,
   onPolicyUpdateChoice,
   wasInitiallyConsented = false,
+  withdrawalUnsaved,
 }: AnalyticsConsentDialogProps) {
   const [showModal, setShowModal] = useState(false);
   const [isSettingsOpen, setIsSettingsOpen] = useState(false);
@@ -338,8 +343,9 @@ export function AnalyticsConsentDialog({
       case false:
         return (
           <>
-            Analytics is disabled. Nothing is sent to Google Analytics. You can
-            find more information in our {PrivacyPolicyLink}.
+            Analytics is disabled.{" "}
+            {withdrawalUnsaved ? "" : "Nothing is sent to Google Analytics. "}
+            You can find more information in our {PrivacyPolicyLink}.
           </>
         );
       case null:
@@ -377,6 +383,9 @@ export function AnalyticsConsentDialog({
 
   return (
     <div className={dialogClassName}>
+      {withdrawalUnsaved ? (
+        <p aria-live="polite">{unsavedChoiceNotice}</p>
+      ) : null}
       {renderConsentMessage()}
       <Modal
         onClose={hideModal}
@@ -388,3 +397,5 @@ export function AnalyticsConsentDialog({
     </div>
   );
 }
+
+AnalyticsConsentDialog.defaultProps = { withdrawalUnsaved: false };

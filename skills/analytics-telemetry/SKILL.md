@@ -628,8 +628,13 @@ be inferred from repository changes.
   store, so it cannot show how the event travels between them.
 - A browser blocking site data throws from `window.localStorage` itself, and
   the first render reads consent. Storage that cannot be read counts as
-  analytics declined, with nothing to ask. Only a grant is skipped there: a
-  withdrawal that cannot be saved still throws, so it never looks saved.
+  analytics declined, with nothing to ask. If saving a withdrawal fails, the
+  trainer denies consent in memory and in the loaded tag, clears analytics
+  cookies, and tells the player. Removing the old grant needs no extra quota
+  and sends the storage event other loaded tabs already handle. Reload after
+  this removal, which leaves the next document unanswered. If removal also
+  fails, keep the current document and its in-memory withdrawal. Reloading
+  would let the surviving grant activate the tag again.
 - Discard fluency (#735) measures visible time from a fresh hand's committed
   render to its first completed selection. It uses the monotonic clock and
   visibility changes, so table loading after selection adds no time. Raw
@@ -637,6 +642,11 @@ be inferred from repository changes.
   as unknown. The tally averages only timed authentic decisions. The queue's
   Longest time sort also admits timed best choices for manual drills.
   Accuracy, timing and the practice mastery rule remain independent.
+- The time is sent only if the decision-time grant already stood when the hand
+  appeared, so a banner accepted mid-hand sends none for that hand (#1073).
+  Telemetry stamps this on the hand's state, which is created with the clock.
+  It reads storage, not the tab's cached choice, so another tab's earlier
+  grant counts. The stamp gates the send alone; the tally keeps the time.
 - The optional `decision_active_ms` is stamped with its own consent on the
   same `discard_scored` exposure as the loss. Measure unaided, unseeded
   `initial` or `deal` decisions. Capture and send both check the stored timing

@@ -1,7 +1,6 @@
 import * as classes from "./Trainer.module.css";
 import {
   type AnalysisOrder,
-  parseSortParam,
   parseUrlAnalysisState,
   serializeUrlAnalysisState,
   sortUrlValue,
@@ -9,23 +8,28 @@ import {
 import {
   type AnalyticsChoice,
   DECISION_QUALITY_MEASUREMENT,
+  hasPersistedAnalyticsConsent,
   readAnalyticsChoice,
   storeAnalyticsChoice,
   storeMeasurementAccepted,
   storePolicyUpdateChoice,
+  withdrawAnalyticsConsent,
 } from "../ui/analyticsConsent";
 import { type Card, serializeHand } from "../game/Card";
 import { type CribRole, randomCribRole } from "../game/expectedCribPoints";
 import { type DealState, useDealHand } from "./useDealHand";
 import { dropPracticeTiming, hasTallyToShow } from "../ui/discardTally";
+import {
+  getHistoryEntryState,
+  getRestoredHistoryEntry,
+  saveWithdrawalNoticeForReload,
+} from "./trainerHistoryEntry";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { AnalyticsConsentDialog } from "./AnalyticsConsentDialog";
 import type { DealtCard } from "../game/DealtCard";
 import { EnterCardsDialog } from "./EnterCardsDialog";
-import type { HistoryHandScope } from "./useDiscardTelemetry";
 import { InteractiveHand } from "./InteractiveHand";
 import { LiveRegions } from "./LiveRegions";
-import type { RestoredCompletion } from "./discardTelemetryCompletion";
 import type { ScoredKeepDiscardSortKey } from "../analysis/compareByExpectedScoreDescending";
 import { ScoredPossibleKeepDiscards } from "./ScoredPossibleKeepDiscards";
 import { SortOrder } from "../ui/SortOrder";
@@ -34,12 +38,11 @@ import type { TrackEvent } from "../ui/trackEvent";
 import { clearGoogleAnalyticsCookies } from "../ui/clearGoogleAnalyticsCookies";
 import { dealHand } from "../game/dealHand";
 import { discardIsComplete } from "../game/discardIsComplete";
-import { isFiniteNonNegative } from "../ui/isFiniteNonNegative";
 import { isStableDiscardState } from "../game/isStableDiscardState";
-import { optOutLoadedGoogleTag } from "../ui/loadGoogleAnalytics";
 import { readOwnHandId } from "../ui/ownHandKey";
 import { toDealtCards } from "../game/toDealtCards";
 import { toHandKey } from "../ui/handKey";
+import { updateLoadedAnalyticsConsent } from "../ui/loadGoogleAnalytics";
 import { useAnalysisReporting } from "./useAnalysisReporting";
 import { useAnalysisSort } from "./useAnalysisSort";
 import { useDiscardLiveRegion } from "./useDiscardLiveRegion";
@@ -63,45 +66,50 @@ export interface TrainerProps {
   readonly isSeededSession?: boolean;
 }
 
-interface HistoryEntryState extends Readonly<
-  Partial<Record<keyof RestoredCompletion, unknown>>
-> {
-  readonly handScope?: HistoryHandScope;
-  readonly previousUrl?: string;
-}
-
-const getHistoryEntryState = () =>
-  window.history.state as HistoryEntryState | null;
-
-const getRestoredHistoryEntry = () => {
-  const entry = getHistoryEntryState();
-  const tag = entry?.completionSortOrder;
-  const elapsed = entry?.decisionActiveMs;
-  return {
-    completionSortOrder: typeof tag === "string" ? parseSortParam(tag) : null,
-    decisionActiveMs: isFiniteNonNegative(elapsed) ? elapsed : null,
-    decisionTimeConsented: entry?.decisionTimeConsented === true,
-    discardSortOrderConsented: entry?.discardSortOrderConsented === true,
-    handScope: entry?.handScope ?? null,
-    trainingConsented: entry?.trainingConsented === true,
-  } satisfies RestoredCompletion & { handScope: HistoryHandScope | null };
-};
-
 const useAnalyticsConsent = (
   loadGoogleAnalytics: (consented: boolean | null) => void,
 ) => {
   const choiceOnFirstRender = useMemo(() => readAnalyticsChoice(), []);
   const [choice, setChoice] = useState<AnalyticsChoice>(choiceOnFirstRender);
   const analyticsConsented = choice.consented;
+  const [withdrawalUnsaved, setWithdrawalUnsaved] = useState(
+    () =>
+      choiceOnFirstRender.consented === null &&
+      getHistoryEntryState()?.analyticsWithdrawalUnsaved === true,
+  );
+  useEffect(() => {
+    if (
+      choiceOnFirstRender.consented !== null &&
+      getHistoryEntryState()?.analyticsWithdrawalUnsaved === true &&
+      hasPersistedAnalyticsConsent(choiceOnFirstRender.consented)
+    ) {
+      saveWithdrawalNoticeForReload(false);
+    }
+  }, [choiceOnFirstRender]);
   const setConsented = useCallback(
     (value: boolean) => {
-      setChoice(storeAnalyticsChoice(value));
-      if (!value) {
-        optOutLoadedGoogleTag();
-        clearGoogleAnalyticsCookies();
-        if (analyticsConsented) {
-          window.location.reload();
+      if (value) {
+        const granted = storeAnalyticsChoice(true);
+        setChoice(granted);
+        if (granted.consented === true) {
+          updateLoadedAnalyticsConsent(true);
+          setWithdrawalUnsaved(false);
+          saveWithdrawalNoticeForReload(false);
         }
+        return;
+      }
+      const withdrawal = withdrawAnalyticsConsent();
+      setChoice(withdrawal.choice);
+      updateLoadedAnalyticsConsent(false);
+      clearGoogleAnalyticsCookies();
+      const unsaved = withdrawal.result !== "saved";
+      setWithdrawalUnsaved(unsaved);
+      const reload = analyticsConsented && withdrawal.result !== "in-memory";
+      if (!unsaved || reload) {
+        saveWithdrawalNoticeForReload(unsaved);
+      }
+      if (reload) {
+        window.location.reload();
       }
     },
     [analyticsConsented],
@@ -127,6 +135,7 @@ const useAnalyticsConsent = (
     choosePolicyUpdate,
     setConsented,
     wasAnsweredOnFirstRender: choiceOnFirstRender.consented !== null,
+    withdrawalUnsaved,
   };
 };
 
@@ -201,6 +210,7 @@ export function Trainer({
     choosePolicyUpdate,
     setConsented,
     wasAnsweredOnFirstRender,
+    withdrawalUnsaved,
   } = useAnalyticsConsent(loadGoogleAnalytics);
   const historyFlags = useRef({ isMerging: false, shouldPush: false });
   // Replace transient single-card selections so Back skips them.
@@ -467,6 +477,7 @@ export function Trainer({
           onChange={setConsented}
           onPolicyUpdateChoice={choosePolicyUpdate}
           wasInitiallyConsented={wasAnsweredOnFirstRender}
+          withdrawalUnsaved={withdrawalUnsaved}
         />
       </div>
     </div>
