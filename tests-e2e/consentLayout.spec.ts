@@ -13,6 +13,10 @@ import {
   requireBoundingBox,
   rightEdge,
 } from "./layoutMeasurements";
+import {
+  expectTallyAbovePrompt,
+  openPolicyUpdateWithTally,
+} from "./consentTally";
 import { DISCARD_TALLY_KEY_PREFIX } from "../src/ui/discardTallyKeyPrefix";
 
 const consentActionBottom = async (page: Page, name: string) => {
@@ -440,37 +444,7 @@ test("the policy update fits beside a tally at an enlarged root font", async ({
   page,
 }) => {
   await applyViewportSize(page, phoneLandscapeViewport);
-  await page.addInitScript(
-    /*
-     * The tally key is built in the browser, because it carries the
-     * deployment's own base path and only the page knows what that is.
-     */
-    (stored: {
-      readonly consentKey: string;
-      readonly tallyPrefix: string;
-      readonly tally: string;
-    }) => {
-      window.localStorage.setItem(stored.consentKey, "true");
-      window.localStorage.setItem(
-        stored.tallyPrefix + new URL(document.baseURI).pathname,
-        stored.tally,
-      );
-    },
-    {
-      consentKey: analyticsConsentKey,
-      tally: JSON.stringify({
-        lifetime: {
-          decisions: 128,
-          expectedPointsLossTotal: 157.44,
-          optimalDecisions: 61,
-        },
-        records: [],
-        version: 1,
-      }),
-      tallyPrefix: DISCARD_TALLY_KEY_PREFIX,
-    },
-  );
-  await page.goto("/");
+  await openPolicyUpdateWithTally(page);
   await page.addStyleTag({ content: "html { font-size: 28px; }" });
 
   await expect(
@@ -482,6 +456,30 @@ test("the policy update fits beside a tally at an enlarged root font", async ({
   expect(await consentActionBottom(page, "Decline")).toBeLessThanOrEqual(
     phoneLandscapeViewport.height,
   );
+  await expectTallyAbovePrompt(page, false);
+  await expectTallyAbovePrompt(page, true);
+});
+
+test("expanded tally actions stay above the policy update at 1024 by 480", async ({
+  page,
+}) => {
+  await applyViewportSize(page, { height: 480, width: 1024 });
+  await openPolicyUpdateWithTally(page);
+  await expectTallyAbovePrompt(page, true);
+});
+
+test("the privacy policy keeps its own spacing inside the landscape consent prompt", async ({
+  page,
+}) => {
+  await applyViewportSize(page, phoneLandscapeViewport);
+  await page.goto("/");
+  const panel = await openPrivacyPolicyModalPanel(page);
+  const heading = panel.getByRole("heading", { name: "Who is responsible" });
+  const paragraph = panel.locator("p").first();
+  await expect(heading).toHaveCSS("margin-top", "15px");
+  await expect(heading).toHaveCSS("margin-bottom", "10px");
+  await expect(paragraph).toHaveCSS("margin-top", "10px");
+  await expect(paragraph).toHaveCSS("margin-bottom", "5px");
 });
 
 /*

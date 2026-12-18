@@ -203,7 +203,7 @@
    * longest of these messages — the policy update — off a scrollbar in
    * WebKit, which renders this surface tallest.
    */
-  .dynamic-ui > :last-child :is(h2, p) {
+  .dynamic-ui > :last-child > :is(h2, p) {
     margin-block: 0.3em;
   }
 
@@ -239,11 +239,14 @@
     grid-row: 2 / 3;
   }
 
-  .dynamic-ui.with-consent-prompt > :last-child :is(h2, p) {
+  .dynamic-ui.with-consent-prompt > :last-child > :is(h2, p) {
     margin-block: 0 0.2em;
   }
 
+  /* Keep expanded help scrolling inside row one, with room for focus rings. */
   .dynamic-ui.with-consent-prompt.with-tally > :nth-last-child(2) {
+    align-self: stretch;
+    padding: 4px;
     grid-row: 1 / 2;
   }
 }
