@@ -137,10 +137,14 @@ export function Trainer({
     initialSortOrder,
     markHistoryUpdate,
   );
-  const initialHistoryEntry = useMemo(() => {
+  const initialHistoryTelemetry = useMemo(() => {
     const entry = getRestoredHistoryEntry();
-    return initialDiscards !== null && entry.handScope !== null ? entry : null;
-  }, [initialDiscards]);
+    return {
+      restoredCompletion:
+        initialDiscards !== null && entry.handScope !== null ? entry : null,
+      restoredDrill: initialCards !== null && entry.handScope?.isDrill === true,
+    };
+  }, [initialCards, initialDiscards]);
   const {
     completionSortOrder,
     currentCompletionConsent,
@@ -160,7 +164,7 @@ export function Trainer({
     isResumedOwnHand,
     isSeededSession,
     resetResumedOwnHand: setIsResumedOwnHand,
-    restoredCompletion: initialHistoryEntry,
+    ...initialHistoryTelemetry,
     sortOrder,
     trackEvent,
     wasDeepLinked: initialCards !== null,

@@ -134,9 +134,10 @@ be inferred from repository changes.
   about the pre-consent interaction itself.
 - The identifier resets on any hand replacement. Consent-gated `hand_started`
   records each new telemetry scope, including the initial hand, with its
-  `initial`/`deal`/`manual`/`deeplink`/`history` source; if consent is granted
-  after the initial hand appears, it records the current hand once at that
-  point. `deal_clicked` remains specific to the Deal button, and is emitted
+  `initial`/`deal`/`manual`/`deeplink`/`history`/`drill` source. A grant
+  after the hand appears can open its scope at that point. Drill scopes also
+  require training consent. A fresh deal has its own scope, including when
+  the player exits a drill to a fresh hand. `deal_clicked` is emitted
   **after** the `hand_started` it belongs to: the event that opens a hand
   scope should be the first one carrying that scope's identifier, so "first
   event per hand" is a question about the data rather than about which call
@@ -245,12 +246,12 @@ be inferred from repository changes.
   cards answers one of them wrongly — both a card-keyed provenance record and
   the "same hand, keep the identifier" fast path in
   `reportHistoryNavigation`. `Trainer` therefore stamps the hook's
-  `currentHandScope()` — `{ generatedFromSeed, handId }`, the handId being
-  the hand's `deal_nonce` — into `history.state` beside `previousUrl` on
-  every push and replace, and the `popstate` handler hands that record back
-  to `reportHistoryNavigation`. A restore continues the current hand only
-  when the entry names it (`entry.handId === state.dealNonce`); otherwise it
-  starts a new scope carrying the entry's own provenance.
+  `currentHandScope()` — `{ generatedFromSeed, handId, isDrill? }`, with
+  the hand's `deal_nonce` as `handId` — into `history.state` beside
+  `previousUrl` on every push and replace. The `popstate` handler hands that
+  record back to `reportHistoryNavigation`. A restore continues the current
+  hand only when the entry names it (`entry.handId === state.dealNonce`).
+  Otherwise it starts a new scope carrying the entry's own provenance.
 - Codex caught both halves of this on PR #728, one per review round: first
   the card-keyed provenance record, then the card-keyed fast path, which
   attributed a restored seeded hand to the manual scope that had replaced it.
@@ -297,8 +298,9 @@ be inferred from repository changes.
   first-instinct population and must carry its true provenance.
 - Filtering contract for #665: population performance statistics take only
   rows with `is_first_analysis` true, `generated_from_seed` false, **and**
-  `hand_start_source` in `initial`/`deal`. Seeded, deep-linked, manual, and
-  history-restored hands are kept only as separately segmented practice data.
+  `hand_start_source` in `initial`/`deal`. Seeded, deep-linked, manual,
+  history-restored, and consented drill hands are kept only as separately
+  segmented data.
   The first two conditions alone do not express that: a typed-in hand reaches
   its first discard unaided, unseeded, and interactive, so it is
   indistinguishable from a dealt one on those two flags — which is why
@@ -723,10 +725,18 @@ be inferred from repository changes.
 - Validate persisted practice times and the random nonce before reading the
   ledger. Exercise the validator with an otherwise valid row so an earlier
   field cannot mask a missing check.
-- A drill reports as `manual` under the earlier policy. Keep that attribution
-  on the hand's score if the player grants training consent after its
-  `hand_started` event. Report installed status from standalone display mode
-  or Safari's standalone flag.
+- All drill hand events require current training consent in the document and
+  shared storage, including card toggles, analysis sorting, and closing an
+  earlier analysis. A mid-hand grant opens the scope with `hand_started`
+  before further events. A score requires a reported exposure. A restored
+  completion also needs the training grant it held at completion to report
+  the exposure. Keep counting local exposures so a later grant preserves which
+  choices were informed. The `isDrill` history marker belongs to the hand
+  occurrence and survives clearing the drill UI on navigation or reload.
+  Entries from before the marker lack that provenance. Use `drill` for
+  permitted drill events and reserve `manual` for typed-in hands. Older
+  exports can contain drill rows labeled `manual`. Report installed status
+  from standalone display mode or Safari's standalone flag.
 - Save `practiceNonce`, `firstAttemptAt`, and `masteredAt` only while shared
   storage holds training consent; the drill itself never reads them. The
   trainer drops saved ones whenever it loads or the answer changes without

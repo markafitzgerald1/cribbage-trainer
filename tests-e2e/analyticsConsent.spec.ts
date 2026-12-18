@@ -183,11 +183,6 @@ test("asks about the policy update without disturbing the consent already given"
   ).toBe("true");
 });
 
-const expectHandWithoutTraining = (hand: unknown) => {
-  expect(hand).toHaveProperty("deal_nonce", expect.any(String));
-  expect(hand).not.toHaveProperty("is_installed");
-};
-
 const expectTraining = async (page: Page) => {
   const attempts = () => readEvents(page, "drill_attempt_scored");
   await expect
@@ -218,30 +213,17 @@ const expectOnlyEarlierEvents = async (page: Page) => {
       ?.map((entry) => Array.from(entry as ArrayLike<unknown>))
       .filter(([kind]) => kind === "event"),
   );
-  const [, , latestHand] =
-    events?.filter(([, name]) => name === "hand_started").pop() ?? [];
-  expect(latestHand).toMatchObject({ source: "manual" });
-  expectHandWithoutTraining(latestHand);
-  const [, , score] =
-    events?.filter(([, name]) => name === "discard_scored").pop() ?? [];
-  expect(score).toMatchObject({ hand_start_source: "manual" });
-  expect(score).not.toHaveProperty("opposite_role_expected_points_loss");
-  expect(
-    events
-      ?.map(([, name]) => name)
-      .filter((name) =>
-        [
-          "enter_cards_opened",
-          "drill_started",
-          "drill_attempt_scored",
-          "hand_mastered",
-          "practice_hand_requested",
-          "tally_shown",
-          "trend_opened",
-          "mistake_queue_opened",
-        ].includes(String(name)),
-      ),
-  ).toStrictEqual([]);
+  expect(events).toStrictEqual([
+    [
+      "event",
+      "hand_started",
+      {
+        deal_nonce: expect.any(String),
+        generated_from_seed: false,
+        source: "initial",
+      },
+    ],
+  ]);
 };
 
 const openEachTrainingView = async (page: Page) => {

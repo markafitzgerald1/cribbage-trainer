@@ -34,6 +34,7 @@ describe("privacy policy component", () => {
     "Reloading a hand does not send its saved time",
     "column and direction",
     "installed app",
+    "We report a drill hand only while you allow practice tracking",
     "manually entered hands",
     "decisions and skipped hands",
     "starting crib role filter",

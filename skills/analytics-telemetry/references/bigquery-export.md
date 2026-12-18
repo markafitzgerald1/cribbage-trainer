@@ -617,23 +617,41 @@ SELECT
     SELECT ANY_VALUE(param.value.string_value)
     FROM UNNEST(event_params) AS param
     WHERE param.key = 'source'
-  ) AS source
+  ) AS source,
+  (
+    SELECT ANY_VALUE(param.value.string_value)
+    FROM UNNEST(event_params) AS param
+    WHERE param.key = 'hand_start_source'
+  ) AS hand_start_source
 FROM `PROJECT_ID.analytics_PROPERTY_ID.events_YYYYMMDD`
 WHERE event_name IN (
   'analysis_shown',
+  'analysis_sorted',
   'analysis_unshown',
   'card_selected',
   'card_unselected',
   'deal_clicked',
+  'discard_scored',
   'hand_started'
 )
 ORDER BY event_time DESC;
 ```
 
-Values should match the production interaction. The boolean flags should be
-non-null and match the sent `true` or `false` string. `deal_nonce` should join
-the events from one hand; Deal should create a new nonce whose `hand_started`
-precedes `deal_clicked`.
+Values should match the production interaction. Where an event carries a
+boolean flag, the value should match the sent `true` or `false` string.
+Use `deal_nonce` to join events from one hand. Deal should create a new nonce
+whose `hand_started` precedes `deal_clicked`.
+
+For the practice consent check, use a known session and time window. With
+analytics on and practice tracking declined, expect zero rows for a drill
+hand, including after Back, Forward or reload. The next regular deal should
+produce a fresh nonce and its usual events. With practice tracking accepted,
+expect the drill start's `source` and any score's `hand_start_source` to be
+`drill`. If consent changes during the hand, compare event times with the
+actions and the change. A mid-hand grant opens the scope before future
+interactions. A withdrawal stops new rows for that drill. For builds with
+this gate, `manual` identifies typed-in hands. Older exports used `manual`
+for both typed-in and drill hands, so source alone cannot distinguish them.
 
 **Evidence, 2026-08-22.** The query ran against `events_20260821`, a partial
 day covering activity after the link was created. Five of the six #250 events
@@ -804,8 +822,9 @@ AND hand_start_source IN ('initial', 'deal')
 Do not weaken it to the first two clauses: that silently admits manually typed
 hands. More than one exposure per hand can legitimately carry
 `is_first_analysis = TRUE` when earlier results never rendered, so the query
-then keeps only the lowest `analysis_index` for each `deal_nonce`. Keep other
-sources as separately segmented practice data.
+then keeps only the lowest `analysis_index` for each `deal_nonce`. Report
+other sources separately. Drill scores require both training and discard
+quality consent.
 
 **Evidence, 2026-08-23.** The query ran against `events_20260821` and returned
 no rows, which is the expected result while `discard_scored` does not yet
