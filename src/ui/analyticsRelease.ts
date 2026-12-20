@@ -4,10 +4,10 @@ export const ANALYTICS_RELEASE_DATE = "9999-12-30";
 const practiceDisclosure =
   "Practice results include points lost, even if you decline discard quality.";
 const discardQualityRequirement =
-  "Discard results, card sorting, timing and loss in the other role also need discard-quality permission.";
+  "Discard results, card sorting, timing and other-role loss need discard-quality permission.";
 
 export const consentCopy = {
-  additions: `Add decision time, card and analysis sorting, loss in the other role, linked practice retries, feature use, installed mode and load failures? ${discardQualityRequirement} ${practiceDisclosure}`,
+  additions: `Add decision time, sorting, other-role loss, practice retries, feature use, installed mode and load failures? ${discardQualityRequirement} ${practiceDisclosure}`,
   disabled: "Analytics is disabled on this page.",
   enable:
     "Turning it on allows cookies and measurements in this policy, except those you declined separately.",
