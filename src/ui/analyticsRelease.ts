@@ -2,17 +2,17 @@
 export const ANALYTICS_RELEASE_DATE = "9999-12-30";
 
 const practiceDisclosure =
-  "Practice results include the points lost on each retry, and on your original discard when you master a hand, even if you decline discard quality.";
+  "Practice results include points lost, even if you decline discard quality.";
 const discardQualityRequirement =
-  "The points each discard costs you, card sorting, decision time and what you would have lost in the other role also need discard-quality permission.";
+  "Discard results, sorting, timing and loss in the other role also need discard-quality permission.";
 
 export const consentCopy = {
-  additions: `Add decision time, sorting, what you would have lost as dealer or pone, practice retries, feature use, installed mode and load failures? ${discardQualityRequirement} ${practiceDisclosure}`,
+  additions: `Add decision time, sorting, loss in the other role, practice retries, feature use, installed mode and load failures? ${discardQualityRequirement} ${practiceDisclosure}`,
   disabled: "Analytics is disabled on this page.",
   enable:
     "Turning it on allows cookies and measurements in this policy, except those you declined separately.",
-  firstVisit: `Google Analytics stays off unless you accept. If you accept, Google sets cookies (about 13 months) and receives how you play: the points each discard costs you, how long your first discard takes, how you sort cards, your practice results, which features you use, whether the app runs as an installed app, and load errors. ${practiceDisclosure} Your cards are never sent.`,
-  update: `We'd like to add measurements to Google Analytics: the points each discard costs you, how long your first discard takes, how you sort, what you would have lost as dealer or pone, practice retries, which features you use, whether the app runs as an installed app, and load errors. ${discardQualityRequirement} ${practiceDisclosure} Your cards are never sent. Declining keeps your earlier choices.`,
+  firstVisit: `Google Analytics stays off unless you accept. If you do, Google sets 13-month cookies and receives: the points each discard costs you, how long your first discard takes, sorting, practice results, feature use, installed-app use and load errors. ${practiceDisclosure} Your cards are never sent.`,
+  update: `May Google Analytics also measure the points each discard costs you, how long your first discard takes, sorting, loss in the other role, practice retries, feature use, installed-app use and load errors? ${discardQualityRequirement} ${practiceDisclosure} Your cards are never sent. Declining keeps your earlier choices.`,
 };
 
 export const analyticsCopy = {
