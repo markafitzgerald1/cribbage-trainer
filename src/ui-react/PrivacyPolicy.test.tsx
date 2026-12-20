@@ -45,7 +45,7 @@ describe("privacy policy component", () => {
     "seconds since the first try",
     "we try to remove this ID",
     "such as a preview, keeps its own tally",
-    "the discard tables, the pegging tables (expected points from play), uncertainty estimates and opening plays",
+    "scoring tables (discard and pegging), uncertainty estimates and opening plays",
     "10,000 decisions",
     "1,000 recent retries",
     "or before you accepted these measurements",
@@ -71,4 +71,22 @@ describe("privacy policy component", () => {
       expect(renderPolicyText()).not.toContain(substring.toLocaleLowerCase());
     },
   );
+
+  it("keeps the summary open and collapses the long sections", () => {
+    const { container } = render(<PrivacyPolicy />);
+    const collapsed = [...container.querySelectorAll("details")];
+    const summary = [...container.querySelectorAll("h2")].find(
+      (heading) => heading.textContent === "In short",
+    );
+
+    expect(collapsed.map((details) => details.open)).toStrictEqual([
+      false,
+      false,
+      false,
+    ]);
+    expect(summary?.nextElementSibling?.closest("details")).toBeNull();
+    expect(summary?.nextElementSibling?.textContent).toContain(
+      "on your original discard when you master a hand",
+    );
+  });
 });

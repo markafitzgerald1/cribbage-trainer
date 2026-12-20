@@ -355,6 +355,11 @@ describe("analytics consent dialog fade-out behavior", () => {
     expect(
       getParagraph("Declining keeps your earlier choices"),
     ).toHaveTextContent(additionsDisclosure);
+    expect(
+      getParagraph("Declining keeps your earlier choices"),
+    ).toHaveTextContent(
+      /points each discard costs you.*card and analysis sorting/u,
+    );
   });
 
   /*
@@ -416,7 +421,7 @@ describe("analytics consent dialog fade-out behavior", () => {
 
     expect(rendered.getByText("Allow these additions")).toBeTruthy();
     expect(rendered.getByText(additionsDisclosure)).toHaveTextContent(
-      "Discard results, sorting, timing and loss in the other role also need discard-quality permission.",
+      "Discard results, card sorting, timing and loss in the other role also need discard-quality permission.",
     );
   });
 });
