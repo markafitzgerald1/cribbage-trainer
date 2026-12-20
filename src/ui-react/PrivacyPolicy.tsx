@@ -42,12 +42,16 @@ export const PrivacyPolicy = forwardRef<HTMLDivElement>((_, ref) => (
       <li>
         If you accept, Google receives how you play: the points each discard
         costs you as dealer (who owns the crib) or pone (who does not), how long
-        you take, how you sort cards, your practice results, which features you
-        open, whether the app is installed, and load errors.
+        your first discard takes, how you sort cards, your practice results,
+        which features you open, whether the app runs as an installed app, and
+        load errors. It also receives your device and browser details, your
+        language, your approximate location, and a random ID for each practice
+        record.
       </li>
       <li>
-        Practice results always include the points lost on your first try, even
-        if you decline discard quality.
+        Practice results include the points lost on each retry, and on your
+        original discard when you master a hand, even if you decline discard
+        quality.
       </li>
       <li>
         Your cards, hands, discards, names and email addresses are never sent.
