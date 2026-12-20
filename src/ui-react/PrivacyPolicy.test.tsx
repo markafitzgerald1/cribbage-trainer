@@ -29,7 +29,7 @@ describe("privacy policy component", () => {
     "URL query",
     `Effective date: ${PRIVACY_POLICY_VERSION}`,
     "how your cards were sorted",
-    "if you switched roles",
+    "the other of dealer and pone",
     "milliseconds the page was visible",
     "Reloading a hand does not send its saved time",
     "column and direction",
@@ -37,7 +37,7 @@ describe("privacy policy component", () => {
     "We report a drill hand or a restored hand whose drill status is unknown only while you allow practice tracking",
     "manually entered hands",
     "decisions and skipped hands",
-    "starting crib role filter",
+    "filtered to dealer, pone or both",
     "Enter cards or the Practice queue",
     "chart or queue",
     "current success streak",
@@ -45,7 +45,7 @@ describe("privacy policy component", () => {
     "seconds since the first try",
     "we try to remove this ID",
     "such as a preview, keeps its own tally",
-    "scoring tables, uncertainty estimates and opening plays",
+    "the discard tables, the pegging tables (expected points from play), uncertainty estimates and opening plays",
     "10,000 decisions",
     "1,000 recent retries",
     "or before you accepted these measurements",
@@ -56,6 +56,11 @@ describe("privacy policy component", () => {
     "before you confirm a practice discard",
     "try to remove",
     "does not send card identities",
+    "In short",
+    "Every measurement, in detail",
+    "What the trainer saves in your browser",
+    "Earlier updates",
+    "dealer (who owns the crib) or pone (who does not)",
   ])("contains the text %s", (substring) => {
     expect(renderPolicyText()).toContain(substring.toLocaleLowerCase());
   });

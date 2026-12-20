@@ -33,32 +33,61 @@ export const PrivacyPolicy = forwardRef<HTMLDivElement>((_, ref) => (
       user data, and advertising personalization remain disabled.
     </p>
 
+    <h2>In short</h2>
+    <ul>
+      <li>
+        Nothing goes to Google Analytics until you accept. You can turn it off
+        again in Analytics Settings.
+      </li>
+      <li>
+        If you accept, Google receives how you play: the points each discard
+        costs you as dealer (who owns the crib) or pone (who does not), how long
+        you take, how you sort cards, your practice results, which features you
+        open, whether the app is installed, and load errors.
+      </li>
+      <li>
+        Practice results always include the points lost on your first try, even
+        if you decline discard quality.
+      </li>
+      <li>
+        Your cards, hands, discards, names and email addresses are never sent.
+      </li>
+      <li>
+        Google’s cookies last about 13 months. Google keeps event data for 14
+        months, and so does our own copy in BigQuery, in Canada.
+      </li>
+      <li>Advertising is off, and nothing is sold.</li>
+    </ul>
+
     <h2>Information collected after acceptance</h2>
-    <p>After you accept analytics, Google Analytics may receive:</p>
-    <ul>
-      <li>
-        The site origin and path, without URL query parameters or fragments, and
-        the referring site’s origin. We leave game details out of these page
-        addresses. We report some choices separately as described below.
-      </li>
-      <li>
-        The page title, timestamp, browser, operating system, device type,
-        language, and screen resolution.
-      </li>
-      <li>
-        Approximate location derived from the connection’s IP address. Google
-        necessarily receives the IP address during transmission but states that
-        Google Analytics does not log or store it.
-      </li>
-      <li>{analyticsCopy.interactions}</li>
-      <li>{analyticsCopy.quality}</li>
-    </ul>
-    <p>{analyticsCopy.scope}</p>
-    <ul>
-      {analyticsCopy.measurements.map((measurement) => (
-        <li key={measurement}>{measurement}</li>
-      ))}
-    </ul>
+    <details>
+      <summary>Every measurement, in detail</summary>
+      <p>After you accept analytics, Google Analytics may receive:</p>
+      <ul>
+        <li>
+          The site origin and path, without URL query parameters or fragments,
+          and the referring site’s origin. We leave game details out of these
+          page addresses. We report some choices separately as described below.
+        </li>
+        <li>
+          The page title, timestamp, browser, operating system, device type,
+          language, and screen resolution.
+        </li>
+        <li>
+          Approximate location derived from the connection’s IP address. Google
+          necessarily receives the IP address during transmission but states
+          that Google Analytics does not log or store it.
+        </li>
+        <li>{analyticsCopy.interactions}</li>
+        <li>{analyticsCopy.quality}</li>
+      </ul>
+      <p>{analyticsCopy.scope}</p>
+      <ul>
+        {analyticsCopy.measurements.map((measurement) => (
+          <li key={measurement}>{measurement}</li>
+        ))}
+      </ul>
+    </details>
     <p>
       Cribbage Trainer does not send card identities, hand contents, discard
       contents, game links, names, email addresses, account identifiers, or a
@@ -107,7 +136,7 @@ export const PrivacyPolicy = forwardRef<HTMLDivElement>((_, ref) => (
     <p>
       Cribbage Trainer also receives a daily copy of these analytics events in
       its own Google BigQuery dataset, hosted in Canada. That copy holds the
-      same card-free information listed above, is used for the same purposes,
+      same card-free information listed above, is used for the purposes above,
       and is kept for the same 14 months. It exists so those measurements can be
       analyzed in more detail than Google Analytics’ own reports allow.
     </p>
@@ -118,7 +147,10 @@ export const PrivacyPolicy = forwardRef<HTMLDivElement>((_, ref) => (
       update requires a new choice.
     </p>
 
-    <p>{analyticsCopy.storage}</p>
+    <details>
+      <summary>What the trainer saves in your browser</summary>
+      <p>{analyticsCopy.storage}</p>
+    </details>
 
     <h2>Changing or withdrawing your choice</h2>
     <p>{analyticsCopy.withdrawal}</p>
@@ -160,24 +192,27 @@ export const PrivacyPolicy = forwardRef<HTMLDivElement>((_, ref) => (
       {PRIVACY_POLICY_VERSION} &mdash; {analyticsCopy.changes}
     </p>
     <p>{analyticsCopy.updateChoice}</p>
-    <p>
-      The August 22, 2026 update added discard quality measurements to help
-      report aggregate skill statistics. You can still allow these separately in
-      Analytics Settings.
-    </p>
-    <p>
-      The August 21, 2026 update disclosed that analytics events are also copied
-      daily into Cribbage Trainer’s own BigQuery dataset in Canada and kept
-      there for the same 14 months. What is collected, and how long it is kept,
-      did not change.
-    </p>
-    <p>
-      The July 23, 2026 update made analytics entirely opt-in, added persistent
-      Analytics Settings, documented the operator and private contact, clarified
-      legal basis, international processing, retention, and privacy rights, and
-      preserved the card-free telemetry boundary. Choices saved under the
-      earlier policy are not reused.
-    </p>
+    <details>
+      <summary>Earlier updates</summary>
+      <p>
+        The August 22, 2026 update added discard quality measurements to help
+        report aggregate skill statistics. You can still allow these separately
+        in Analytics Settings.
+      </p>
+      <p>
+        The August 21, 2026 update disclosed that analytics events are also
+        copied daily into Cribbage Trainer’s own BigQuery dataset in Canada and
+        kept there for the same 14 months. What is collected, and how long it is
+        kept, did not change.
+      </p>
+      <p>
+        The July 23, 2026 update made analytics entirely opt-in, added
+        persistent Analytics Settings, documented the operator and private
+        contact, clarified legal basis, international processing, retention, and
+        privacy rights, and preserved the card-free telemetry boundary. Choices
+        saved under the earlier policy are not reused.
+      </p>
+    </details>
   </div>
 ));
 

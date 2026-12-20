@@ -237,6 +237,29 @@
   .dynamic-ui.with-consent-prompt > :last-child {
     grid-column: 1 / -1;
     grid-row: 2 / 3;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.2em 0.5em;
+  }
+
+  /*
+   * Accept and Decline sit on the heading's row, above the text: mobile Chrome
+   * in landscape covers the bottom of the page with its own toolbar, which
+   * hid them when they followed the paragraph.
+   */
+  .dynamic-ui.with-consent-prompt > :last-child > h2 {
+    flex: 1 1 auto;
+    order: 0;
+  }
+
+  .dynamic-ui.with-consent-prompt > :last-child > button {
+    order: 1;
+  }
+
+  .dynamic-ui.with-consent-prompt > :last-child > p {
+    flex-basis: 100%;
+    order: 2;
   }
 
   .dynamic-ui.with-consent-prompt > :last-child > :is(h2, p) {

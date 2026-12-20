@@ -2,38 +2,38 @@
 export const ANALYTICS_RELEASE_DATE = "9999-12-30";
 
 const practiceDisclosure =
-  "Practice results can include loss on your first discard, even if you decline discard quality.";
+  "Practice results always include the points lost on your first try, even if you decline discard quality.";
 const discardQualityRequirement =
-  "Card sorting, decision time and other-role loss also need discard-quality permission.";
+  "Card sorting, decision time and what you would have lost in the other role also need discard-quality permission.";
 
 export const consentCopy = {
-  additions: `Add decision time, sorting, other-role loss, linked practice results, feature use, installed mode and load failures? ${discardQualityRequirement} ${practiceDisclosure}`,
+  additions: `Add decision time, sorting, what you would have lost as dealer or pone, practice retries, feature use, installed mode and load failures? ${discardQualityRequirement} ${practiceDisclosure}`,
   disabled: "Analytics is disabled on this page.",
   enable:
     "Turning it on allows cookies and measurements in this policy, except those you declined separately.",
-  firstVisit: `Google Analytics stays off unless you accept. We use cookies to measure discards in both roles, decision time, sorting, linked practice results, feature use, installed mode and load failures. ${practiceDisclosure} No cards are sent.`,
-  update: `May Google Analytics measure discard results for both roles, decision time, sorting, linked practice results, feature use, installed mode and load failures? ${discardQualityRequirement} ${practiceDisclosure} No cards are sent. Declining keeps your earlier choices.`,
+  firstVisit: `Google Analytics stays off unless you accept. If you accept, Google sets cookies (about 13 months) and receives how you play: the points each discard costs you, how long you take, how you sort cards, your practice results, which features you use, whether the app is installed, and load errors. ${practiceDisclosure} Your cards are never sent.`,
+  update: `We'd like to add a few measurements to Google Analytics: how long each discard takes, how you sort, what you would have lost as dealer or pone, practice retries, which features you use, whether the app is installed, and load errors. ${practiceDisclosure} Your cards are never sent. Declining keeps your earlier choices.`,
 };
 
 export const analyticsCopy = {
   changes:
-    "This update adds decision time, card and analysis sorting, and expected loss in the other role. It also adds practice activity, linked retries, installed mode and load failures.",
+    "This update adds decision time, card and analysis sorting, and the expected loss you would have had as dealer or pone. It also adds practice activity, practice retries, installed mode and load failures.",
   choice:
     "You can use the trainer without analytics. Google Analytics stays off until you accept or turn it on in Analytics Settings.",
   interactions:
-    "We record when you start a hand, use Deal, select or deselect cards, and enter or leave a two-card discard selection. We report a drill hand or a restored hand whose drill status is unknown only while you allow practice tracking. This includes selections before you confirm a practice discard, even if the answers never appear. If you turn on analytics during a hand or allow practice tracking during a drill, we can report the hand already in progress and your interactions from that point on. We send a random ID for the hand, discard counts and the order of analyses. We report how the hand and analysis started. We say whether a seed generated the hand and whether you chose interactively before this hand's answers appeared in the current view. The analysis count can include earlier choices made before you gave permission.",
+    "We record when you start a hand, use Deal, select or deselect cards, and enter or leave a two-card discard selection. We report a drill hand or a restored hand whose drill status is unknown only while you allow practice tracking. This includes selections before you confirm a practice discard, even if the answers never appear. If you turn on analytics during a hand or allow practice tracking during a drill, we can report the hand already in progress and your interactions from that point on. We send a random ID for the hand (it does not identify you), how many cards are selected, and how many analyses have been shown in that hand. We report how the hand and analysis started. We say whether a seed generated the hand and whether you chose interactively before this hand's answers appeared in the current view. The analysis count can include earlier choices made before you gave permission.",
   measurements: [
-    "We report how your cards were sorted when you finished a discard or opened a link with a discard selected. We also report how many expected points the same choice would cost if you switched roles.",
+    "We report how your cards were sorted when you finished a discard or opened a link with a discard selected. We also report how many expected points the same choice would cost if you had been the other of dealer and pone.",
     "For your first unaided discard on a random deal, we measure how many milliseconds the page was visible before you chose. We send this time only if you had already allowed decision-time measurement when the hand appeared. Reloading a hand does not send its saved time.",
     "When you sort the analysis, we report the column and direction with the hand's random ID.",
     "When we report a hand starting, we include whether the browser shows the trainer in standalone mode, as in an installed app. We identify drill hands and manually entered hands by how they started.",
-    "When the tally appears, we report the numbers of decisions and skipped hands. When you open Quality trend, we report the decision count and the starting crib role filter.",
+    "When the tally appears, we report the numbers of decisions and skipped hands. When you open Quality trend, we report the decision count and whether it is filtered to dealer, pone or both.",
     "We report when you open Enter cards or the Practice queue. For the queue we count the hands and how many you have mastered.",
     "We report when you request a practice hand from the chart. When you start a drill, we report whether you came from the chart or queue and the queue size.",
     "For a saved retry, we check practice permission when you commit the retry and when we send the result. We report the attempt number, success or failure and current success streak. This includes expected points lost and whether you chose a top discard, even if you declined discard quality for regular play.",
     "When we can identify first mastery of a practice record, we report the number of tries, the original discard's expected loss and the total expected loss on failed retries, even if you declined discard quality. We include seconds since the first try when known. The number of tries counts retries only.",
-    "A random ID for each practice record links retries and mastery. When you turn analytics off, we try to remove this ID so later reports are not linked to earlier ones. Another copy of the trainer on this site, such as a preview, keeps its own tally and may still hold its ID. Practice counts, losses and elapsed times can include play and practice while analytics was off, or before you accepted these measurements.",
-    "If data fails to load, we report which kind failed. The categories are scoring tables, uncertainty estimates and opening plays.",
+    "A random ID for each practice record joins its retries and its mastery. When you turn analytics off, we try to remove this ID so later reports are not linked to earlier ones. Another copy of the trainer on this site, such as a preview, keeps its own tally and may still hold its ID. Practice counts, losses and elapsed times can include play and practice while analytics was off, or before you accepted these measurements.",
+    "If data fails to load, we report which kind failed. The categories are the discard tables, the pegging tables (expected points from play), uncertainty estimates and opening plays.",
     // Play a hand (#1043) can join this version only if its events and disclosure ship together.
   ],
   quality:
