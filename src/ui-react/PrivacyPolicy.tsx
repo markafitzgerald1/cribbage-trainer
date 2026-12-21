@@ -50,8 +50,8 @@ export const PrivacyPolicy = forwardRef<HTMLDivElement>((_, ref) => (
       </li>
       <li>
         Practice results include the points lost on each retry, and on your
-        original discard the first time you master a hand, even if you decline
-        discard quality.
+        original discard the first time you master a hand, whatever you chose
+        for discard quality.
       </li>
       <li>
         Your cards, hands, discards, names and email addresses are never sent.

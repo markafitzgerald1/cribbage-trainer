@@ -12,7 +12,10 @@ const analyticsSettingsLinkText = "Analytics Settings";
 const distinctPrivacyPolicyText = "Analytics is optional";
 const ENTER_KEY_CODE = "Enter";
 const additionsDisclosure =
-  /(?:feature use|features you use).*Practice results include points lost, even if you decline discard quality/u;
+  /(?:feature use|features you use).*Practice results include points lost, whatever you chose for discard quality/u;
+
+const firstVisitDisclosure =
+  /(?:feature use|features you use).*Practice results include points lost\. Your cards are never sent/u;
 
 const createMockOnChange = () => jest.fn();
 
@@ -124,7 +127,7 @@ describe("analytics consent dialog", () => {
 
     expect(
       getParagraph("Google Analytics stays off unless you accept"),
-    ).toHaveTextContent(additionsDisclosure);
+    ).toHaveTextContent(firstVisitDisclosure);
   });
 
   it.each<[boolean | "unexpected"]>([[true], [false], ["unexpected"]])(
