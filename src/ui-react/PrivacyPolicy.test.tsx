@@ -61,13 +61,13 @@ describe("privacy policy component", () => {
     "What the trainer saves in your browser",
     "Earlier updates",
     "dealer (who owns the crib) or pone (who does not)",
-    "why: to see where players lose points, which sorts they choose, whether practice helps, and what breaks",
-    "we use this to see which sorts players choose",
-    "we use this to see how quickly players decide as they learn",
-    "we use this to see which analysis views players use",
-    "we use this to see how many people use the installed app",
-    "to see whether practice helps and where players give up",
-    "we use this to find and fix loading failures",
+    "why: to see where players lose points, which sorts they choose, whether practice helps, and what breaks, so the trainer gets better for you",
+    "we use this to see which sorts players choose, so the defaults can fit how people play",
+    "we use this to see how quickly players decide as they learn, so practice can target what is still slow",
+    "we use this to see which analysis views players use, so the useful ones are easy to reach",
+    "we use this to see how many people use the installed app, so we keep it working well",
+    "to see whether practice helps and where players give up, so practice can improve",
+    "we use this to find and fix loading failures sooner, so the trainer works when you open it",
   ])("contains the text %s", (substring) => {
     expect(renderPolicyText()).toContain(substring.toLocaleLowerCase());
   });

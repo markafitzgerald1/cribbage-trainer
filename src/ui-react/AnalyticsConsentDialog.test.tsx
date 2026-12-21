@@ -15,7 +15,7 @@ const additionsDisclosure =
   /(?:feature use|features you use).*Practice results include points lost, whatever you chose for discard quality/u;
 
 const firstVisitDisclosure =
-  /(?:feature use|features you use).*Practice results include points lost\. Why: to see where players lose points and what breaks\. Your cards are never sent/u;
+  /(?:feature use|features you use).*Practice results include points lost\. Why: to fix bugs and improve practice for you\. Your cards are never sent/u;
 
 const createMockOnChange = () => jest.fn();
 
@@ -366,7 +366,7 @@ describe("analytics consent dialog fade-out behavior", () => {
     expect(
       getParagraph("Declining keeps your earlier choices"),
     ).toHaveTextContent(
-      "Why: to see where players lose points, whether practice helps and what breaks.",
+      "Why: to see where players lose points, whether practice helps and what breaks, so the trainer improves for you.",
     );
   });
 
