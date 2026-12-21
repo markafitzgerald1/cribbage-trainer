@@ -49,6 +49,12 @@ export const PrivacyPolicy = forwardRef<HTMLDivElement>((_, ref) => (
         record.
       </li>
       <li>
+        Why: to see where players lose points, which sorts they choose, whether
+        practice helps, and what breaks, so the trainer can improve. The device,
+        language and location details come with every Google Analytics event,
+        and the random ID links one practice record&rsquo;s retries.
+      </li>
+      <li>
         Practice results include the points lost on each retry, and on your
         original discard the first time you master a hand, whatever you chose
         for discard quality.
