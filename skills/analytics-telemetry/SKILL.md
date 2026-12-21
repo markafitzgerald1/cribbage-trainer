@@ -520,8 +520,9 @@ be inferred from repository changes.
   first time, answers a policy update, or revisits a measurement in Settings.
   For #869, set `ANALYTICS_RELEASE_DATE` in `src/ui/analyticsRelease.ts` to
   the ship date at merge. Its placeholder sorts before the separate
-  `discardCards` sentinel. It already enables the four additions on acceptance
-  in this build. The policy and those four introduction dates share that
+  `discardCards` sentinel. It already enables the three additions on acceptance
+  in this build; decision time is dormant. The policy and those three
+  dates share that
   constant. Freeze it after release. A later update changes
   `PRIVACY_POLICY_VERSION` independently. A version 2 `discard_scored` can
   still lack all three new fields when only decision quality was accepted.
@@ -529,7 +530,7 @@ be inferred from repository changes.
   build can write an older date while leaving newer names in shared storage.
   The #869 preview has the opposite problem. Its placeholder date sorts
   after the ship date. Treat a later preview answer as covering at most
-  the August policy, or Decline on release leaves all four additions on.
+  the August policy, or Decline on release leaves all three additions on.
   A later preview can overwrite the production answer and make the release
   prompt appear again. The shared answer date cannot distinguish that case
   from someone who only answered in a preview.

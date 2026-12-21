@@ -71,12 +71,14 @@ describe("privacy policy component", () => {
     expect(renderPolicyText()).toContain(substring.toLocaleLowerCase());
   });
 
-  it.each(["Mark Fitzgerald", "Ontario"])(
-    "does not publish the personal detail %s",
-    (substring) => {
-      expect(renderPolicyText()).not.toContain(substring.toLocaleLowerCase());
-    },
-  );
+  it.each([
+    "Mark Fitzgerald",
+    "Ontario",
+    "milliseconds the page was visible",
+    "how long your first discard takes",
+  ])("does not publish %s", (substring) => {
+    expect(renderPolicyText()).not.toContain(substring.toLocaleLowerCase());
+  });
 
   it("keeps the summary open and collapses the long sections", () => {
     const { container } = render(<PrivacyPolicy />);
