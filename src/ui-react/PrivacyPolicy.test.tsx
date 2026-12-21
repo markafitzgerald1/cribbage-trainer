@@ -86,7 +86,7 @@ describe("privacy policy component", () => {
     ]);
     expect(summary?.nextElementSibling?.closest("details")).toBeNull();
     expect(summary?.nextElementSibling?.textContent).toContain(
-      "on your original discard the first time you master a hand",
+      "on your original discard the first time you master a hand, whatever you chose for discard quality",
     );
   });
 });
