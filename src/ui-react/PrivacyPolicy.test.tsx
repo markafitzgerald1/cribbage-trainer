@@ -61,10 +61,12 @@ describe("privacy policy component", () => {
     "What the trainer saves in your browser",
     "Earlier updates",
     "dealer (who owns the crib) or pone (who does not)",
+    "google may also receive device, language and approximate-location details with these events",
+    "the random id links one practice record",
     "why: to see which features people use and which data fails to load, so we build and fix what helps",
     "we use this to see which sorting features people use",
     "we use this to see which analysis features people use",
-    "we use this to see how many people use the installed app",
+    "we use this to see how often people use the trainer as an installed app",
     "to see how much people use practice",
     "we use this to find loading failures sooner",
   ])("contains the text %s", (substring) => {

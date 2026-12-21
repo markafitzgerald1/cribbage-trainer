@@ -50,9 +50,9 @@ export const PrivacyPolicy = forwardRef<HTMLDivElement>((_, ref) => (
       </li>
       <li>
         Why: to see which features people use and which data fails to load, so
-        we build and fix what helps. The device, language and location details
-        come with every Google Analytics event, and the random ID links one
-        practice record&rsquo;s retries.
+        we build and fix what helps. Google may also receive device, language
+        and approximate-location details with these events, and the random ID
+        links one practice record&rsquo;s retries.
       </li>
       <li>
         Practice results include the points lost on each retry, and on your
