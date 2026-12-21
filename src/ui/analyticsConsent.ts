@@ -25,9 +25,9 @@ export const gatedMeasurements = [
     introducedIn: ANALYTICS_RELEASE_DATE,
     name: DISCARD_SORT_ORDER_MEASUREMENT,
   },
-  { introducedIn: ANALYTICS_RELEASE_DATE, name: DECISION_TIME_MEASUREMENT },
   { introducedIn: ANALYTICS_RELEASE_DATE, name: ANALYSIS_SORT_MEASUREMENT },
   { introducedIn: ANALYTICS_RELEASE_DATE, name: TRAINING_MEASUREMENT },
+  { introducedIn: "9999-12-31", name: DECISION_TIME_MEASUREMENT },
   { introducedIn: "9999-12-31", name: PLAY_EVENTS_MEASUREMENT },
   { introducedIn: "9999-12-31", name: DISCARD_CARDS_MEASUREMENT },
 ] as const;

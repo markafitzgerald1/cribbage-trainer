@@ -140,7 +140,7 @@ describe("analytics policy update", () => {
     expect(readAnalyticsChoice()).toMatchObject({
       analysisSortConsented: true,
       decisionQualityConsented: false,
-      decisionTimeConsented: true,
+      decisionTimeConsented: false,
       discardCardsConsented: false,
       discardSortOrderConsented: true,
       trainingConsented: true,

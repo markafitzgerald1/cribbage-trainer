@@ -94,7 +94,6 @@ export const useAnalyticsConsent = (
   return {
     allowAdditions: [
       choice.analysisSortConsented,
-      choice.decisionTimeConsented,
       choice.discardSortOrderConsented,
       choice.trainingConsented,
     ].every(Boolean)

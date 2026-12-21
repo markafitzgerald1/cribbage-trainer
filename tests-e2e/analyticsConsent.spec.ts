@@ -143,10 +143,10 @@ for (const answer of ["Pending", "Decline", "Accept"] as const) {
     const { score, sorted } = await scoreAndSort(page);
     if (answer === "Accept") {
       expect(score).toMatchObject({
-        decision_active_ms: expect.any(Number),
         opposite_role_expected_points_loss: expect.any(Number),
         sort_order: expect.any(String),
       });
+      expect(score).not.toHaveProperty("decision_active_ms");
       expect(sorted).toMatchObject([
         { analysis_order: "descending", analysis_sort: "show" },
       ]);

@@ -167,7 +167,6 @@ describe("trainer telemetry wiring", () => {
       analysisIndex: 1,
       cribRole: expect.any(String),
       dealNonce: expect.any(String),
-      decisionActiveMs: expect.any(Number),
       expectedPointsLoss: expect.any(Number),
       generatedFromSeed: false,
       handStartSource: "initial",

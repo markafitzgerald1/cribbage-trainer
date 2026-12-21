@@ -8,27 +8,26 @@ const whyDisclosure =
 const firstVisitWhy =
   "Why: to see which features get used and fix load errors.";
 const discardQualityRequirement =
-  "Discard results, card sorting, timing and other-role loss need discard-quality permission.";
+  "Discard results, card sorting and other-role loss need discard-quality permission.";
 
 export const consentCopy = {
-  additions: `Add decision time, sorting, other-role loss, practice retries, feature use, installed mode and load failures? ${discardQualityRequirement} ${practiceDisclosure}`,
+  additions: `Add sorting, other-role loss, practice retries, feature use, installed mode and load failures? ${discardQualityRequirement} ${practiceDisclosure}`,
   disabled: "Analytics is disabled on this page.",
   enable:
     "Turning it on allows cookies and measurements in this policy, except those you declined separately.",
-  firstVisit: `Google Analytics stays off unless you accept. If you do, Google sets 13-month cookies and receives: the points each discard costs you (also in the other role), how long your first discard takes, sorting, practice results joined by a random ID, feature use, installed-app use and load errors. Practice results include points lost. ${firstVisitWhy} Your cards are never sent.`,
-  update: `May Google Analytics also measure the points each discard costs you, how long your first discard takes, card and analysis sorting, loss in the other role, practice retries joined by a random ID, feature use, installed-app use and load errors? ${discardQualityRequirement} ${practiceDisclosure} ${whyDisclosure} Your cards are never sent. Declining keeps your earlier choices.`,
+  firstVisit: `Google Analytics stays off unless you accept. If you do, Google sets 13-month cookies and receives: the points each discard costs you (also in the other role), sorting, practice results joined by a random ID, feature use, installed-app use and load errors. Practice results include points lost. ${firstVisitWhy} Your cards are never sent.`,
+  update: `May Google Analytics also measure the points each discard costs you, card and analysis sorting, loss in the other role, practice retries joined by a random ID, feature use, installed-app use and load errors? ${discardQualityRequirement} ${practiceDisclosure} ${whyDisclosure} Your cards are never sent. Declining keeps your earlier choices.`,
 };
 
 export const analyticsCopy = {
   changes:
-    "This update adds decision time, card and analysis sorting, and the expected loss you would have had as dealer or pone. It also adds practice activity, practice retries, installed mode and load failures.",
+    "This update adds card and analysis sorting, and the expected loss you would have had as dealer or pone. It also adds practice activity, practice retries, installed mode and load failures.",
   choice:
     "You can use the trainer without analytics. Google Analytics stays off until you accept or turn it on in Analytics Settings.",
   interactions:
     "We record when you start a hand, use Deal, select or deselect cards, and enter or leave a two-card discard selection. We report a drill hand or a restored hand whose drill status is unknown only while you allow practice tracking. This includes selections before you confirm a practice discard, even if the answers never appear. If you turn on analytics during a hand or allow practice tracking during a drill, we can report the hand already in progress and your interactions from that point on. We send a random ID for the hand (it does not identify you), how many cards are selected, and how many two-card selections have been counted in that hand, including any restored from a link or history. We report how the hand and analysis started. We say whether a seed generated the hand and whether you chose interactively before this hand's answers appeared in the current view. The analysis count can include earlier choices made before you gave permission.",
   measurements: [
     "We report how your cards were sorted when you finished a discard or opened a link with a discard selected. We use this to see which sorting features people use. We also report how many expected points the same choice would cost if you had been the other of dealer and pone.",
-    "For your first unaided discard on a random deal, we measure how many milliseconds the page was visible before you chose. We send this time only if you had already allowed decision-time measurement when the hand appeared. Reloading a hand does not send its saved time.",
     "When you sort the analysis, we report the column and direction with the hand's random ID. We use this to see which analysis features people use.",
     "When we report a hand starting, we include whether the browser shows the trainer in standalone mode, as in an installed app. We identify drill hands and manually entered hands by how they started. We use this to see how often people use the trainer as an installed app.",
     "When the tally appears, we report the numbers of decisions and skipped hands. When you open Quality trend, we report the decision count and whether it is filtered to dealer, pone or both.",

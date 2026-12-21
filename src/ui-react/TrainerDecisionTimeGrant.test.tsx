@@ -19,7 +19,6 @@ import {
   writeInSameOriginFrame,
 } from "./Trainer.test.common";
 import { describe, expect, it, jest } from "@jest/globals";
-import { ANALYTICS_RELEASE_DATE } from "../ui/analyticsRelease";
 import { screen } from "@testing-library/react";
 import { trackEvent } from "../ui/trackEvent";
 
@@ -141,10 +140,7 @@ describe("decision time when the grant arrives mid-hand", () => {
       acceptedMeasurementsKey,
       [DECISION_QUALITY_MEASUREMENT, DECISION_TIME_MEASUREMENT].join(","),
     );
-    await writeInSameOriginFrame(
-      answeredPolicyVersionKey,
-      ANALYTICS_RELEASE_DATE,
-    );
+    await writeInSameOriginFrame(answeredPolicyVersionKey, "9999-12-31");
     deal();
     board.clock.mockReturnValue(2500);
     accept();

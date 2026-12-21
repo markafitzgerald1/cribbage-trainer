@@ -27,7 +27,6 @@ import { ANALYTICS_RELEASE_DATE } from "./analyticsRelease";
 
 const additions = [
   DISCARD_SORT_ORDER_MEASUREMENT,
-  DECISION_TIME_MEASUREMENT,
   ANALYSIS_SORT_MEASUREMENT,
   TRAINING_MEASUREMENT,
 ];
@@ -53,7 +52,7 @@ const choiceOf = (
   analysisSortConsented: updated,
   consented,
   decisionQualityConsented,
-  decisionTimeConsented: updated,
+  decisionTimeConsented: false,
   discardCardsConsented: false,
   discardSortOrderConsented: updated,
   needsPolicyUpdateChoice,
@@ -448,14 +447,18 @@ describe("the training policy release", () => {
     expect(ANALYTICS_RELEASE_DATE < "9999-12-31").toBe(true);
   });
 
-  it("dates only the four additions to the new policy and leaves cards dormant", () => {
+  it("dates only the three additions to the new policy and leaves cards dormant", () => {
     expect(gatedMeasurements).toStrictEqual([
       { introducedIn: "2026-08-22", name: DECISION_QUALITY_MEASUREMENT },
       ...additions.map((name) => ({
         introducedIn: PRIVACY_POLICY_VERSION,
         name,
       })),
-      ...[PLAY_EVENTS_MEASUREMENT, DISCARD_CARDS_MEASUREMENT].map((name) => ({
+      ...[
+        DECISION_TIME_MEASUREMENT,
+        PLAY_EVENTS_MEASUREMENT,
+        DISCARD_CARDS_MEASUREMENT,
+      ].map((name) => ({
         introducedIn: "9999-12-31",
         name,
       })),

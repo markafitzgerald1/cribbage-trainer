@@ -667,8 +667,12 @@ be inferred from repository changes.
   Telemetry stamps this on the hand's state, which is created with the clock.
   It reads storage, not the tab's cached choice, so another tab's earlier
   grant counts. The stamp gates the send alone; the tally keeps the time.
-- The optional `decision_active_ms` is stamped with its own consent on the
-  same `discard_scored` exposure as the loss. Measure unaided, unseeded
+- The optional `decision_active_ms` is dormant in this release: its
+  `decisionTime` measurement is dated `9999-12-31`, so no banner discloses it
+  and no choice grants it, and it is not sent. The tally keeps the time
+  locally. The path stays so a later release can disclose it. When enabled it
+  is stamped with its own consent on the same `discard_scored` exposure as
+  the loss. Measure unaided, unseeded
   `initial` or `deal` decisions. Capture and send both check the stored timing
   grant alongside the document's choice, including a withdrawal visible
   from another same-origin document. A completed history entry carries the

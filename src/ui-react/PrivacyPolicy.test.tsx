@@ -30,8 +30,6 @@ describe("privacy policy component", () => {
     `Effective date: ${PRIVACY_POLICY_VERSION}`,
     "how your cards were sorted",
     "the other of dealer and pone",
-    "milliseconds the page was visible",
-    "Reloading a hand does not send its saved time",
     "column and direction",
     "installed app",
     "We report a drill hand or a restored hand whose drill status is unknown only while you allow practice tracking",
