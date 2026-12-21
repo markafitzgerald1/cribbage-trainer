@@ -15,7 +15,7 @@ const additionsDisclosure =
   /(?:feature use|features you use).*Practice results include points lost, whatever you chose for discard quality/u;
 
 const firstVisitDisclosure =
-  /(?:feature use|features you use).*Practice results include points lost\. Why: to see where players lose points, whether practice helps and what breaks\. Your cards are never sent/u;
+  /(?:feature use|features you use).*Practice results include points lost\. Why: to see where players lose points and what breaks\. Your cards are never sent/u;
 
 const createMockOnChange = () => jest.fn();
 

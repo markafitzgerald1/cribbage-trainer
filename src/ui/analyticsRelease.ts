@@ -5,6 +5,7 @@ const practiceDisclosure =
   "Practice results include points lost, whatever you chose for discard quality.";
 const whyDisclosure =
   "Why: to see where players lose points, whether practice helps and what breaks.";
+const firstVisitWhy = "Why: to see where players lose points and what breaks.";
 const discardQualityRequirement =
   "Discard results, card sorting, timing and other-role loss need discard-quality permission.";
 
@@ -13,7 +14,7 @@ export const consentCopy = {
   disabled: "Analytics is disabled on this page.",
   enable:
     "Turning it on allows cookies and measurements in this policy, except those you declined separately.",
-  firstVisit: `Google Analytics stays off unless you accept. If you do, Google sets 13-month cookies and receives: the points each discard costs you (also in the other role), how long your first discard takes, sorting, practice results joined by a random ID, feature use, installed-app use and load errors. Practice results include points lost. ${whyDisclosure} Your cards are never sent.`,
+  firstVisit: `Google Analytics stays off unless you accept. If you do, Google sets 13-month cookies and receives: the points each discard costs you (also in the other role), how long your first discard takes, sorting, practice results joined by a random ID, feature use, installed-app use and load errors. Practice results include points lost. ${firstVisitWhy} Your cards are never sent.`,
   update: `May Google Analytics also measure the points each discard costs you, how long your first discard takes, card and analysis sorting, loss in the other role, practice retries joined by a random ID, feature use, installed-app use and load errors? ${discardQualityRequirement} ${practiceDisclosure} ${whyDisclosure} Your cards are never sent. Declining keeps your earlier choices.`,
 };
 
