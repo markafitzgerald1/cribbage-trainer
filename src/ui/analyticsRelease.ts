@@ -4,9 +4,9 @@ export const ANALYTICS_RELEASE_DATE = "9999-12-30";
 const practiceDisclosure =
   "Practice results include points lost, whatever you chose for discard quality.";
 const whyDisclosure =
-  "Why: to see which features people use and find load errors, so we build and fix what helps.";
+  "Why: to see whether discards improve, which features people use and which data fails to load, so we build and fix what helps.";
 const firstVisitWhy =
-  "Why: to see which features get used and fix load errors.";
+  "Why: to see if discards improve, what gets used, and fix load errors.";
 const discardQualityRequirement =
   "Discard results, card sorting and other-role loss need discard-quality permission.";
 

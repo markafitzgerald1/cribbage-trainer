@@ -15,7 +15,7 @@ const additionsDisclosure =
   /(?:feature use|features you use).*Practice results include points lost, whatever you chose for discard quality/u;
 
 const firstVisitDisclosure =
-  /(?:feature use|features you use).*Practice results include points lost\. Why: to see which features get used and fix load errors\. Your cards are never sent/u;
+  /(?:feature use|features you use).*Practice results include points lost\. Why: to see if discards improve, what gets used, and fix load errors\. Your cards are never sent/u;
 
 const createMockOnChange = () => jest.fn();
 
@@ -366,7 +366,7 @@ describe("analytics consent dialog fade-out behavior", () => {
     expect(
       getParagraph("Declining keeps your earlier choices"),
     ).toHaveTextContent(
-      "Why: to see which features people use and find load errors, so we build and fix what helps.",
+      "Why: to see whether discards improve, which features people use and which data fails to load, so we build and fix what helps.",
     );
   });
 

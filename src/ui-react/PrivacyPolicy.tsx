@@ -41,17 +41,19 @@ export const PrivacyPolicy = forwardRef<HTMLDivElement>((_, ref) => (
       </li>
       <li>
         If you accept, Google receives how you play: the points each discard
-        costs you as dealer (who owns the crib) or pone (who does not), how you
-        sort cards, your practice results, which features you open, whether the
-        app runs as an installed app, and load errors. It also receives your
-        device and browser details, your language, your approximate location,
-        and a random ID for each practice record.
+        costs you as dealer or pone, how you sort cards, your practice results,
+        which features you open, whether the app runs as an installed app, and
+        load errors. It also receives your device and browser details, your
+        language, your approximate location, and a random ID for each practice
+        record.
       </li>
       <li>
-        Why: to see which features people use and which data fails to load, so
-        we build and fix what helps. Google may also receive device, language
-        and approximate-location details with these events, and the random ID
-        links one practice record&rsquo;s retries.
+        Why: to see whether discards improve, which features people use and
+        which data fails to load, so we build and fix what helps. Google may
+        also receive device, language and approximate-location details with
+        these events, and the random ID links one practice record&rsquo;s
+        retries. Device and screen details help us decide which layouts to fix.
+        Language and approximate location show us where the trainer is used.
       </li>
       <li>
         Practice results include the points lost on each retry, and on your
