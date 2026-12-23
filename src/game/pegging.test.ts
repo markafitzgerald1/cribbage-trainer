@@ -35,11 +35,11 @@ const resetFor = (next: number, points: number[]): object => ({
 });
 
 // Both seats hold ten through king, so any ranks named can be played by either.
-const afterTensAndCourts = (plays: (number | null)[]): PeggingState =>
+const afterTensAndFaceCards = (plays: (number | null)[]): PeggingState =>
   after([9, 10, 11, 12], [9, 10, 11, 12], plays);
 
 const thirtyThenTwoGoes = (): PeggingState =>
-  afterTensAndCourts([9, 10, 11, null, null]);
+  afterTensAndFaceCards([9, 10, 11, null, null]);
 
 describe("pegging", () => {
   it("scores fifteen-two for the player who makes it", () => {
@@ -122,8 +122,8 @@ describe("pegging", () => {
     expect.hasAssertions();
 
     const afterGoPair = [9, 10, 11, null, null, 11];
-    const queen = afterTensAndCourts(afterGoPair);
-    const newGo = afterTensAndCourts([...afterGoPair, 12, 12, null]);
+    const queen = afterTensAndFaceCards(afterGoPair);
+    const newGo = afterTensAndFaceCards([...afterGoPair, 12, 12, null]);
 
     expect(queen.points).toStrictEqual([4, 0]);
     expect(newGo.count).toBe(30);
