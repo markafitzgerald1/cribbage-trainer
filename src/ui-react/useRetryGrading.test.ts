@@ -10,6 +10,7 @@ import {
   elapse,
   storedGrades,
   withFakeTimers,
+  withRefusedKey,
 } from "./usePracticeDrill.test.common";
 import { SIDECAR_SETTLE_TIMEOUT_MS } from "./useUncertainty";
 import type { SettledAdmission } from "../ui/recordedAdmission";
@@ -49,23 +50,6 @@ const grading = (...left: readonly PendingRetry[]) => {
   clearDiscardTally();
   left.forEach(savePendingRetry);
   return renderHook(() => useRetryGrading()).result.current;
-};
-
-const withRefusedKey = (key: string, run: () => void) => {
-  const write = localStorage.setItem.bind(localStorage);
-  const setItem = jest
-    .spyOn(Storage.prototype, "setItem")
-    .mockImplementation((name, value) => {
-      if (name === key) {
-        throw new Error("quota");
-      }
-      write(name, value);
-    });
-  try {
-    run();
-  } finally {
-    setItem.mockRestore();
-  }
 };
 
 // Two of one hand's retries, made just now, so a recovering page waits out their owner.

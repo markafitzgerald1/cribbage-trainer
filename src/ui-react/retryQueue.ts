@@ -208,6 +208,10 @@ export const createRetryQueue = () => {
       return;
     }
     entry.isStored = savePendingRetry(retry);
+    // No withdrawal can reach one that storage refused, so it reports nothing.
+    if (!entry.isStored && !isSettled) {
+      entry.retry = { ...retry, consented: false, qualityConsented: false };
+    }
     if (!isSettled) {
       awaitDeadline(entry, judge);
     }

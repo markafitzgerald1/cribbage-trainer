@@ -385,3 +385,21 @@ export const gradeLosingRetryAfter = (between: () => void) => {
     drill.render(quality);
   });
 };
+
+// Storage that will not take one key, and takes everything else.
+export const withRefusedKey = (key: string, run: () => void) => {
+  const write = localStorage.setItem.bind(localStorage);
+  const setItem = jest
+    .spyOn(Storage.prototype, "setItem")
+    .mockImplementation((name, value) => {
+      if (name === key) {
+        throw new Error("quota");
+      }
+      write(name, value);
+    });
+  try {
+    run();
+  } finally {
+    setItem.mockRestore();
+  }
+};

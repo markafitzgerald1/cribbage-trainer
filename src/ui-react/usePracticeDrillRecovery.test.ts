@@ -5,12 +5,13 @@ import {
   reload,
   renderVerdict,
   withFakeTimers,
+  withRefusedKey,
 } from "./usePracticeDrill.test.common";
 import { describe, expect, it } from "@jest/globals";
+import { pendingRetriesKey, revokePendingConsent } from "../ui/pendingRetries";
 import { bindTrainingChoice } from "../ui/trainingTelemetry";
 import { eventPayloads } from "./Trainer.test.common";
 import { exactAdmission } from "../ui/recordedAdmission";
-import { revokePendingConsent } from "../ui/pendingRetries";
 import { storeAnalyticsChoice } from "../ui/analyticsConsent";
 
 const bindChoice = (consented: boolean) => {
@@ -39,22 +40,38 @@ describe("a retry recovered after a reload", () => {
   );
 });
 
-describe("a waiting retry whose permission another tab withdrew", () => {
+// The pending retry's permission is withdrawn before it settles.
+const withdrawThen = (settle: (harness: Harness) => void) => () => {
+  const harness = pendingRetry(() => exactAdmission(false));
+  revokePendingConsent();
+  settle(harness);
+};
+
+describe("a waiting retry that a withdrawal did or could not reach", () => {
   it.each([
     {
-      name: "its verdict arrives on screen",
-      settle: (harness: Harness) => {
+      name: "another tab withdrew before its verdict arrived on screen",
+      run: withdrawThen((harness) => {
         renderVerdict(harness, exactAdmission(false));
+      }),
+    },
+    {
+      name: "another tab withdrew before its deadline passed",
+      run: withdrawThen(elapseDeadline),
+    },
+    {
+      // No withdrawal could reach it.
+      name: "storage refused to hold it",
+      run: () => {
+        withRefusedKey(pendingRetriesKey, () => {
+          pendingRetry(() => exactAdmission(false));
+          elapseDeadline();
+        });
       },
     },
-    { name: "its deadline passes", settle: elapseDeadline },
-  ])("is not reported when $name", ({ settle }) => {
+  ])("is not reported when $name", ({ run }) => {
     const unbind = bindChoice(true);
-    withFakeTimers(() => {
-      const harness = pendingRetry(() => exactAdmission(false));
-      revokePendingConsent();
-      settle(harness);
-    });
+    withFakeTimers(run);
     unbind();
 
     expect(eventPayloads("drill_attempt_scored")).toStrictEqual([]);
