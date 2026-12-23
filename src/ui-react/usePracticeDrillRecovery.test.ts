@@ -69,6 +69,15 @@ describe("a waiting retry that a withdrawal did or could not reach", () => {
         });
       },
     },
+    {
+      name: "storage refused it and its verdict arrived on screen",
+      run: () => {
+        withRefusedKey(pendingRetriesKey, () => {
+          const harness = pendingRetry(() => exactAdmission(false));
+          renderVerdict(harness, exactAdmission(false));
+        });
+      },
+    },
   ])("is not reported when $name", ({ run }) => {
     const unbind = bindChoice(true);
     withFakeTimers(run);

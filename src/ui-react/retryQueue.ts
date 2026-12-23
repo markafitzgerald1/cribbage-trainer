@@ -102,6 +102,8 @@ type GradedHandler = (retry: PendingRetry, streak: number | null) => void;
 interface QueuedRetry {
   // Null for one left behind by an earlier page, which no drill here made.
   readonly drillId: number | null;
+  // No withdrawal can reach one that storage refused, so it reports nothing.
+  isRefused: boolean;
   isStored: boolean;
   // Null for the same ones: there is no screen to tell.
   readonly onGraded: GradedHandler | null;
@@ -138,7 +140,9 @@ export const createRetryQueue = () => {
       queue.delete(entry);
       stopTimer(entry);
       // Read before the claim removes the stored copy.
-      entry.retry = withStoredPermissions(entry.retry);
+      entry.retry = entry.isRefused
+        ? { ...entry.retry, consented: false, qualityConsented: false }
+        : withStoredPermissions(entry.retry);
       const streak =
         !entry.isStored ||
         (claimPendingRetry(entry.retry) && !isLogged(entry.retry))
@@ -197,6 +201,7 @@ export const createRetryQueue = () => {
     const isBlocked = waitingFor(retry.handKey).length > 0;
     const entry: QueuedRetry = {
       drillId: currentDrillId,
+      isRefused: false,
       isStored: false,
       onGraded,
       retry,
@@ -208,10 +213,7 @@ export const createRetryQueue = () => {
       return;
     }
     entry.isStored = savePendingRetry(retry);
-    // No withdrawal can reach one that storage refused, so it reports nothing.
-    if (!entry.isStored && !isSettled) {
-      entry.retry = { ...retry, consented: false, qualityConsented: false };
-    }
+    entry.isRefused = !entry.isStored;
     if (!isSettled) {
       awaitDeadline(entry, judge);
     }
@@ -230,6 +232,7 @@ export const createRetryQueue = () => {
     )) {
       const entry: QueuedRetry = {
         drillId: null,
+        isRefused: false,
         isStored: true,
         onGraded: null,
         retry,

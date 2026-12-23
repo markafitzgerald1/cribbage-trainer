@@ -14,8 +14,11 @@ import {
 } from "./usePracticeDrill.test.common";
 import { SIDECAR_SETTLE_TIMEOUT_MS } from "./useUncertainty";
 import type { SettledAdmission } from "../ui/recordedAdmission";
+import { bindTrainingChoice } from "../ui/trainingTelemetry";
 import { clearDiscardTally } from "../ui/discardTally";
+import { eventPayloads } from "./Trainer.test.common";
 import { renderHook } from "@testing-library/react";
+import { storeAnalyticsChoice } from "../ui/analyticsConsent";
 import { useRetryGrading } from "./useRetryGrading";
 
 const WITHIN_NOISE: SettledAdmission = {
@@ -87,6 +90,28 @@ describe("useRetryGrading", () => {
     });
 
     expect(storedGrades()).toHaveLength(0);
+  });
+
+  // Graded already, but queued behind an earlier retry of its hand.
+  it("reports no queued retry that storage refused to hold", () => {
+    const unbind = bindTrainingChoice(storeAnalyticsChoice(true));
+    window.dataLayer = [];
+    withFakeTimers(() => {
+      const retries = grading();
+      const submit = (retry: PendingRetry) => {
+        retries.submit(retry, () => EXACT_MISS, jest.fn());
+      };
+      const granted = { ...dealerRetry, consented: true };
+      submit(granted);
+      retries.reset();
+      withRefusedKey(pendingRetriesKey, () => {
+        submit({ ...granted, admission: EXACT_MISS, discardKey: "7H,8H" });
+      });
+      elapse(AFTER_GRACE_MS * 2);
+    });
+    unbind();
+
+    expect(eventPayloads("drill_attempt_scored")).toHaveLength(1);
   });
 
   it("starts with a stored time that is not a number", () => {
