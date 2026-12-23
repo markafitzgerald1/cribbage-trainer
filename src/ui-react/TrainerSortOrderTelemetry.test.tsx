@@ -1,71 +1,35 @@
+import "@testing-library/jest-dom";
 /* jscpd:ignore-start */
 import {
   DECISION_QUALITY_MEASUREMENT,
   DISCARD_SORT_ORDER_MEASUREMENT,
   acceptedMeasurementsKey,
   analyticsConsentKey,
-  answeredPolicyVersionKey,
-  clearAnalyticsChoice,
-  storeAnalyticsChoice,
-  storePolicyUpdateChoice,
 } from "../ui/analyticsConsent";
 import {
   SIX_HEARTS_HAND,
   clickTrainerButton,
-  renderTrainerWithInitialProps,
-  setAnalysisTables,
+  renderCurrentTrainerWithTelemetry,
   withHeldCribTable,
+  withPlayFlag,
+  writeInSameOriginFrame,
 } from "./Trainer.test.common";
-import { describe, expect, it, jest } from "@jest/globals";
+import {
+  acceptFullPolicy,
+  answerUpdate,
+  completeDiscard,
+  lastScore,
+  prepareTelemetry,
+  startWithDecisionQuality,
+} from "./TrainerSortOrderTelemetry.test.common";
+import { describe, expect, it } from "@jest/globals";
 import { fireEvent, screen, waitFor } from "@testing-library/react";
-import { getInitialProps } from "../ui/getInitialProps";
-import { trackEvent } from "../ui/trackEvent";
 /* jscpd:ignore-end */
-
-// Stand in for the batch release while exercising the real consent stores and sender.
-jest.mock<typeof import("../ui/privacyPolicyVersion")>(
-  "../ui/privacyPolicyVersion",
-  () => ({ PRIVACY_POLICY_VERSION: "9999-12-31" }),
-);
-
-const startWithDecisionQuality = () => {
-  localStorage.setItem(analyticsConsentKey, "true");
-  localStorage.setItem(answeredPolicyVersionKey, "2026-08-22");
-  localStorage.setItem(acceptedMeasurementsKey, DECISION_QUALITY_MEASUREMENT);
-};
-
-const answerUpdate = (accepted: boolean) => () => {
-  startWithDecisionQuality();
-  storePolicyUpdateChoice(accepted);
-};
-
-const acceptFullPolicy = () => storeAnalyticsChoice(true);
-
-const prepareTelemetry = (answer: () => unknown) => {
-  clearAnalyticsChoice();
-  answer();
-  setAnalysisTables();
-  window.dataLayer = [];
-};
-
-const renderCurrentHand = () =>
-  renderTrainerWithInitialProps({
-    ...getInitialProps(window.location.search),
-    trackEvent,
-  });
 
 const renderScoredHand = (sort: string, complete = true) => {
   const query = `?hand=${SIX_HEARTS_HAND}&role=dealer&sort=${sort}${complete ? "&discard=AH,2H" : ""}`;
   window.history.replaceState(null, "", query);
-  return renderCurrentHand();
-};
-
-const lastScore = () => {
-  const last = window.dataLayer
-    ?.map((entry) => Array.from(entry as ArrayLike<unknown>))
-    .findLast(([, name]) => name === "discard_scored");
-  const [, , score] = last ?? [];
-  return score as { readonly sort_order?: string } | undefined;
+  return renderCurrentTrainerWithTelemetry();
 };
 
 const sortFields = (score: ReturnType<typeof lastScore>) =>
@@ -73,46 +37,65 @@ const sortFields = (score: ReturnType<typeof lastScore>) =>
     Object.entries(score ?? {}).filter(([key]) => key === "sort_order"),
   );
 
-const completeDiscard = (view: ReturnType<typeof renderScoredHand>) => {
-  view
-    .getAllByRole("checkbox")
-    .slice(0, 2)
-    .forEach((checkbox) => {
-      fireEvent.click(checkbox);
-    });
-};
-
 const showDealOrder = () => {
   fireEvent.click(screen.getByRole("radio", { name: "DealOrder" }));
 };
 
-const acceptAddition = (): void => {
-  clickTrainerButton(/^Accept$/u);
-};
+const acceptAddition = (): void => clickTrainerButton(/^Accept$/u);
 
 const scoreAfterTableLoads = async () => {
   await screen.findByRole("table", {}, { timeout: 8000 });
   return lastScore();
 };
 
-const withdrawInSameOriginFrame = async (
+const withdrawInSameOriginFrame = (
   key = analyticsConsentKey,
   value = "false",
-) => {
-  const frame = document.createElement("iframe");
-  document.body.append(frame);
-  try {
-    const withdrawal = new Promise<void>((resolve) => {
-      window.addEventListener("storage", () => resolve(), { once: true });
-    });
-    frame.contentWindow!.localStorage.setItem(key, value);
-    await withdrawal;
-  } finally {
-    frame.remove();
-  }
-};
+) => writeInSameOriginFrame(key, value);
 
-describe("sort order at the planned policy version", () => {
+const keepOnlyDecisionQuality = () =>
+  withdrawInSameOriginFrame(
+    acceptedMeasurementsKey,
+    DECISION_QUALITY_MEASUREMENT,
+  );
+
+describe("sort order under the updated policy", () => {
+  it.each([
+    { entry: null, order: "deal-order" },
+    {
+      entry: {
+        completionSortOrder: "ascending",
+        decisionQualityConsented: true,
+        discardSortOrderConsented: true,
+        handScope: { generatedFromSeed: false, handId: "prior-hand" },
+      },
+      order: "ascending",
+    },
+  ])(
+    "leaves $order discard metadata alone during play",
+    async ({ entry, order }) => {
+      prepareTelemetry(acceptFullPolicy);
+      const search = `?play=1&hand=${SIX_HEARTS_HAND}&role=dealer&sort=deal-order&discard=AH,2H`;
+      const score = await withPlayFlag(async () => {
+        window.history.replaceState(entry, "", search);
+        renderCurrentTrainerWithTelemetry();
+        await screen.findByRole(
+          "region",
+          { name: "Play a hand" },
+          { timeout: 8000 },
+        );
+
+        expect(lastScore()).toBeUndefined();
+        expect(window.history.state).toStrictEqual(entry);
+
+        clickTrainerButton("Back to trainer");
+        return scoreAfterTableLoads();
+      }, search);
+
+      expect(score).toHaveProperty("sort_order", order);
+    },
+  );
+
   it.each([
     { answer: answerUpdate(true), order: "deal-order" },
     { answer: acceptFullPolicy, order: "ascending" },
@@ -132,7 +115,8 @@ describe("sort order at the planned policy version", () => {
         hand_start_source: "deeplink",
         is_first_analysis: false,
         is_optimal: expect.any(Boolean),
-        schema_version: 1,
+        opposite_role_expected_points_loss: 0,
+        schema_version: 2,
         sort_order: order,
         source: "deeplink",
       });
@@ -143,7 +127,7 @@ describe("sort order at the planned policy version", () => {
     prepareTelemetry(answerUpdate(false));
     renderScoredHand("ascending");
 
-    expect(lastScore()).toHaveProperty("schema_version", 1);
+    expect(lastScore()).toHaveProperty("schema_version", 2);
     expect(lastScore()).not.toHaveProperty("sort_order");
   });
 
@@ -185,7 +169,7 @@ describe("sort order at the planned policy version", () => {
       expect(localStorage.getItem(acceptedMeasurementsKey)).toContain(
         DISCARD_SORT_ORDER_MEASUREMENT,
       );
-      expect(score).toMatchObject({ schema_version: 1, source });
+      expect(score).toMatchObject({ schema_version: 2, source });
       expect(score).not.toHaveProperty("sort_order");
     },
   );
@@ -197,31 +181,72 @@ describe("sort order at the planned policy version", () => {
     expect(score?.sort_order).toBeUndefined();
   });
 
-  it("withholds sort order after another same-origin context withdraws only that measurement", async () => {
+  const completeDuringWithdrawal = (
+    withdraw: () => Promise<void>,
+    afterwards: () => unknown,
+  ) =>
+    withHeldCribTable(async () => {
+      const view = renderScoredHand("ascending", false);
+      await withdraw();
+      completeDiscard(view);
+      afterwards();
+    }, scoreAfterTableLoads);
+
+  it.each([
+    {
+      name: "after another same-origin context withdraws only that measurement",
+      reach: () => scoreAfterInteraction(() => keepOnlyDecisionQuality()),
+    },
+    {
+      name: "for a discard completed during its withdrawal, even after a new grant",
+      reach: () =>
+        completeDuringWithdrawal(keepOnlyDecisionQuality, acceptFullPolicy),
+    },
+  ])("withholds sort order $name", async ({ reach }) => {
     prepareTelemetry(acceptFullPolicy);
-    const score = await scoreAfterInteraction(() =>
-      withdrawInSameOriginFrame(
-        acceptedMeasurementsKey,
-        DECISION_QUALITY_MEASUREMENT,
-      ),
-    );
+    const score = await reach();
 
     expect(localStorage.getItem(analyticsConsentKey)).toBe("true");
-    expect(score).toHaveProperty("schema_version", 1);
+    expect(score).toHaveProperty("schema_version", 2);
     expect(sortFields(score)).toStrictEqual({});
   });
 
-  it("withholds the order of a discard completed during withdrawal even after a new grant", async () => {
+  it.each([
+    {
+      name: "completed during a withdrawal, even after a new grant",
+      reach: () =>
+        completeDuringWithdrawal(
+          () => withdrawInSameOriginFrame(),
+          acceptFullPolicy,
+        ),
+    },
+    {
+      name: "completed while only decision quality was withdrawn",
+      reach: () =>
+        completeDuringWithdrawal(
+          () =>
+            withdrawInSameOriginFrame(
+              acceptedMeasurementsKey,
+              DISCARD_SORT_ORDER_MEASUREMENT,
+            ),
+          acceptFullPolicy,
+        ),
+    },
+    {
+      name: "when consent is withdrawn before its score",
+      reach: () => scoreAfterInteraction(() => withdrawInSameOriginFrame()),
+    },
+    {
+      name: "when decision quality alone is withdrawn before its score",
+      reach: () =>
+        scoreAfterInteraction(() =>
+          withdrawInSameOriginFrame(acceptedMeasurementsKey, ""),
+        ),
+    },
+  ])("sends no score for a discard $name", async ({ reach }) => {
     prepareTelemetry(acceptFullPolicy);
-    const score = await withHeldCribTable(async () => {
-      const view = renderScoredHand("ascending", false);
-      await withdrawInSameOriginFrame();
-      completeDiscard(view);
-      acceptFullPolicy();
-    }, scoreAfterTableLoads);
 
-    expect(score).toHaveProperty("schema_version", 1);
-    expect(score).not.toHaveProperty("sort_order");
+    await expect(reach()).resolves.toBeUndefined();
   });
 
   it.each([
@@ -317,7 +342,10 @@ describe("sort order at the planned policy version", () => {
         prepareTelemetry(acceptFullPolicy);
         const query = `?hand=${SIX_HEARTS_HAND}&role=dealer&sort=deal-order&discard=AH,2H`;
         window.history.replaceState(
-          { handScope: { generatedFromSeed: false, handId: "older-hand" } },
+          {
+            decisionQualityConsented: true,
+            handScope: { generatedFromSeed: false, handId: "older-hand" },
+          },
           "",
           query,
         );
@@ -336,7 +364,7 @@ describe("sort order at the planned policy version", () => {
   ])("withholds sort order when reloading $history", ({ prepareEntry }) => {
     prepareEntry();
     window.dataLayer = [];
-    renderCurrentHand();
+    renderCurrentTrainerWithTelemetry();
 
     expect(lastScore()).toHaveProperty("source", "deeplink");
     expect(lastScore()).not.toHaveProperty("sort_order");
@@ -355,8 +383,8 @@ describe("sort order at the planned policy version", () => {
       });
 
       view.unmount();
-      renderCurrentHand().unmount();
-      renderCurrentHand();
+      renderCurrentTrainerWithTelemetry().unmount();
+      renderCurrentTrainerWithTelemetry();
     }, scoreAfterTableLoads);
 
     expect(score).toHaveProperty("sort_order", "ascending");

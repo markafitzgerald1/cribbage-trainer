@@ -1,8 +1,10 @@
 /* jscpd:ignore-start */
 import {
   DECISION_QUALITY_MEASUREMENT,
+  acceptedMeasurementsKey,
   analyticsConsentKey,
   declinedMeasurementsKey,
+  readAnalyticsChoice,
   storePolicyUpdateChoice,
 } from "../ui/analyticsConsent";
 import {
@@ -65,6 +67,25 @@ describe("analytics policy update", () => {
     expect(scoredConsentsAfterDiscard(trainer)).toStrictEqual([true]);
   });
 
+  it("honors Decline on a prompt another tab has since accepted", () => {
+    renderWithEarlierChoice(true);
+    storePolicyUpdateChoice(true);
+
+    clickTrainerButton("Decline");
+
+    expect(localStorage.getItem(declinedMeasurementsKey)?.split(",")).toContain(
+      DECISION_QUALITY_MEASUREMENT,
+    );
+  });
+
+  it("stops scoring in a tab once another has withdrawn the measurement", () => {
+    const trainer = renderWithEarlierChoice(true);
+    clickTrainerButton("Accept");
+    localStorage.setItem(acceptedMeasurementsKey, "");
+
+    expect(scoredConsentsAfterDiscard(trainer)).toStrictEqual([false]);
+  });
+
   // The events disclosed by the earlier policy keep flowing under the consent already given to it.
   it("keeps analytics running and the new measurement off when declined", () => {
     const { completeDiscard, trackEvent } = renderWithEarlierChoice(true);
@@ -108,6 +129,23 @@ describe("analytics policy update", () => {
         name: "Allow decision-quality measurements",
       }),
     ).toBeTruthy();
+  });
+
+  it("allows the additions in Settings without granting quality or cards", () => {
+    renderWithEarlierChoice(true, true);
+    clickTrainerButton("Analytics Settings");
+    const label = "Allow these additions";
+    clickTrainerButton(label);
+
+    expect(readAnalyticsChoice()).toMatchObject({
+      analysisSortConsented: true,
+      decisionQualityConsented: false,
+      decisionTimeConsented: false,
+      discardCardsConsented: false,
+      discardSortOrderConsented: true,
+      trainingConsented: true,
+    });
+    expect(screen.queryByText(label)).toBeNull();
   });
 
   it("turns the declined measurement on again from analytics settings", () => {

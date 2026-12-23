@@ -1,20 +1,19 @@
 import * as cribLoader from "../game/expectedCribPointsTableLoader";
 import * as playLoader from "../game/expectedPlayPointsTableLoader";
+import {
+  type ChosenDiagnosticInput,
+  useChosenDiagnosticInfo,
+} from "./useChosenDiagnosticInfo";
 import type {
   DeadlineJudgment,
   RecordedAdmission,
 } from "../ui/recordedAdmission";
 import { type LoadCribTable, type LoadPlayTable } from "./expectedTables";
 import { useEffect, useMemo } from "react";
-import type { CribRole } from "../game/expectedCribPoints";
-import type { DealtCard } from "../game/DealtCard";
-import type { RenderedAnalysis } from "./useDiscardTelemetry";
+import { type RenderedAnalysis } from "./useDiscardTelemetry";
 import type { TableIdentity } from "../game/tableIdentity";
-import { type UncertaintySource } from "../game/uncertaintyLoader";
-import { allScoredKeepDiscardsByExpectedNetScoreDescending } from "../analysis/analysis";
 import { shippedCribUncertainty } from "../game/cribUncertaintyLoader";
 import { shippedPlayUncertainty } from "../game/playUncertaintyLoader";
-import { useChosenDiagnosticInfo } from "./useChosenDiagnosticInfo";
 import { useExpectedTables } from "./useExpectedTables";
 
 // A rest tuple rather than four parameters, the same shape as the tally's ReportAnalysisRendered.
@@ -30,14 +29,15 @@ export type AnalysisRenderedHandler = (
 // What a scored discard actually reports, with nothing left out.
 export type ScoredAnalysisArgs = Required<Parameters<AnalysisRenderedHandler>>;
 
-interface ScoredDiscardInput {
-  readonly cribRole: CribRole;
-  readonly dealtCards: readonly DealtCard[];
-  readonly cribUncertaintySource?: UncertaintySource;
+interface ScoredDiscardInput extends Pick<
+  ChosenDiagnosticInput,
+  "cribRole" | "dealtCards"
+> {
+  readonly cribUncertaintySource?: ChosenDiagnosticInput["cribUncertaintySource"];
   readonly loadCribTable?: LoadCribTable;
   readonly loadPlayTable?: LoadPlayTable;
   readonly onAnalysisRendered: (...args: ScoredAnalysisArgs) => void;
-  readonly playUncertaintySource?: UncertaintySource;
+  readonly playUncertaintySource?: ChosenDiagnosticInput["playUncertaintySource"];
   readonly tableIdentity?: TableIdentity | null;
 }
 
@@ -55,29 +55,18 @@ export const useScoredDiscard = ({
   playUncertaintySource = shippedPlayUncertainty,
   tableIdentity = null,
 }: ScoredDiscardInput) => {
-  const { handleRetry, loadError, tables } = useExpectedTables(
+  const tableState = useExpectedTables(
     loadCribTable,
     loadPlayTable,
     tableIdentity,
   );
+  const { tables } = tableState;
 
-  const scoredKeepDiscardsByNetScore = useMemo(
-    () =>
-      tables
-        ? allScoredKeepDiscardsByExpectedNetScoreDescending(
-            dealtCards,
-            cribRole,
-            tables,
-          )
-        : [],
-    [cribRole, dealtCards, tables],
-  );
   const diagnostics = useChosenDiagnosticInfo({
     cribRole,
     cribUncertaintySource,
     dealtCards,
     playUncertaintySource,
-    scoredOptions: scoredKeepDiscardsByNetScore,
     tables,
   });
   const {
@@ -114,10 +103,8 @@ export const useScoredDiscard = ({
 
   return {
     ...diagnostics,
-    handleRetry,
-    loadError,
+    ...tableState,
     renderedAnalysis,
-    scoredKeepDiscardsByNetScore,
-    tables,
+    scoredKeepDiscardsByNetScore: diagnostics.scoredOptions,
   };
 };

@@ -3,8 +3,6 @@ import {
   type DiscardTelemetryProps,
   type HandReplacementCause,
   type HistoryHandScope,
-  type RestoredCompletion,
-  restoreConsentedSortOrder,
   useDiscardTelemetry,
 } from "./useDiscardTelemetry";
 import { type ReactNode, createElement, useCallback, useState } from "react";
@@ -16,6 +14,7 @@ import type { CribRole } from "../game/expectedCribPoints";
 import type { DealtCard } from "../game/DealtCard";
 import type { DiscardTallySummary } from "../ui/discardTally";
 import { HeldDiscardScorer } from "./HeldDiscardScorer";
+import type { RestoredCompletion } from "./discardTelemetryCompletion";
 import type { SortOrder } from "../ui/SortOrder";
 import type { UncountedReason } from "./uncountedReason";
 import { discardIsComplete } from "../game/discardIsComplete";
@@ -41,7 +40,7 @@ export interface AnalysisReportingProps extends DiscardTelemetryProps {
  */
 export type ReportHandReplaced = (
   cards: readonly DealtCard[],
-  cause: HandReplacementCause | "drill",
+  cause: HandReplacementCause,
   cribRole: CribRole,
 ) => void;
 
@@ -160,7 +159,7 @@ export const useAnalysisReporting = (
       }
       setDecisionActiveMs(elapsed);
       holdFirstChoice(cards, elapsed);
-      reportToggleToTelemetry(cards, kept);
+      reportToggleToTelemetry(cards, kept, elapsed);
     },
     [holdFirstChoice, reportToggleToTelemetry, stopDecisionTime],
   );
@@ -169,13 +168,12 @@ export const useAnalysisReporting = (
   const reportHandReplaced: ReportHandReplaced = useCallback(
     (cards, cause, role) => {
       resetResumedOwnHand?.(false);
-      // Telemetry's hand sources stay deal and manual: a drill load is a manual replacement there, and only the tally's note tells the two apart.
-      const telemetryCause = cause === "drill" ? "manual" : cause;
-      reportHandToTelemetry(cards, telemetryCause);
+      const tallyCause = cause === "drill" ? "manual" : cause;
+      reportHandToTelemetry(cards, cause);
       const { handId } = currentHandScope();
       setTimedHandId(handId);
       setDecisionActiveMs(null);
-      reportHandOrigin(cards, telemetryCause, {
+      reportHandOrigin(cards, tallyCause, {
         cribRole: role,
         handId,
         isDrillLoad: cause === "drill",
@@ -197,11 +195,7 @@ export const useAnalysisReporting = (
       setDecisionActiveMs(
         discardIsComplete(cards) ? entry.decisionActiveMs : null,
       );
-      reportHistoryNavigationToTelemetry(
-        cards,
-        entry.handScope,
-        restoreConsentedSortOrder(entry),
-      );
+      reportHistoryNavigationToTelemetry(cards, entry.handScope, entry);
       const { handId } = currentHandScope();
       reportHandRestored(cards, {
         completionSortOrder: entry.completionSortOrder,

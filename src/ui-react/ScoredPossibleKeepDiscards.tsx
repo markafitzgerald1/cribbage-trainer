@@ -6,10 +6,14 @@ import {
   useScoredDiscard,
 } from "./useScoredDiscard";
 import {
+  type AnnouncementHandler,
+  useAnalysisAnnouncement,
+} from "./useAnalysisAnnouncement";
+import {
   CribRole,
   type ExpectedCribPointsTable,
 } from "../game/expectedCribPoints";
-import { type MouseEvent, useCallback, useEffect, useMemo } from "react";
+import { type MouseEvent, useCallback, useMemo } from "react";
 import {
   ScoredKeepDiscardSortKey,
   compareByExpectedScoreThenRank,
@@ -17,13 +21,12 @@ import {
 import type { AnalysisOrder } from "../ui/urlAnalysisState";
 import type { DealtCard } from "../game/DealtCard";
 import { type ExpectedPlayPointsTable } from "../game/expectedPlayPoints";
-import { NoiseVerdictBadge } from "./NoiseVerdictBadge";
 import { SCORE_COLUMN_NAMES } from "./analysisSpeech";
 import { ScoredPossibleKeepDiscard } from "./ScoredPossibleKeepDiscard";
 import { SortOrder } from "../ui/SortOrder";
 import type { TableIdentity } from "../game/tableIdentity";
 import { type UncertaintySource } from "../game/uncertaintyLoader";
-import { renderRoleLossPairText } from "./RoleLossPairText";
+import { renderDiscardVerdict } from "./discardVerdict";
 import { shippedCribUncertainty } from "../game/cribUncertaintyLoader";
 import { shippedPlayUncertainty } from "../game/playUncertaintyLoader";
 import { useScoredKeepDiscardRows } from "./useScoredKeepDiscardRows";
@@ -66,11 +69,13 @@ export interface ScoredPossibleKeepDiscardsProps {
     scoreSortKey: ScoredKeepDiscardSortKey,
   ) => void;
 
+  /** Receives a load failure for the page's alert region. */
+  readonly onFailureChange?: AnnouncementHandler | null;
   /**
    * Receives the discard verdict for the page's live region; an empty string
    * clears it.
    */
-  readonly onStatusChange?: ((statusText: string) => void) | null;
+  readonly onStatusChange?: AnnouncementHandler | null;
   readonly scoreSortKey: ScoredKeepDiscardSortKey;
   readonly sortOrder: SortOrder;
 }
@@ -131,19 +136,23 @@ export function ScoredPossibleKeepDiscards({
   tableIdentity = null,
   playUncertaintySource = shippedPlayUncertainty,
   onAnalysisRendered,
+  onFailureChange,
   onScoreSortKeyChange,
   onStatusChange,
   scoreSortKey,
   sortOrder,
 }: ScoredPossibleKeepDiscardsProps) {
   const {
+    analysisRef,
     captionAriaLabel,
     chosenClassification,
+    failureId,
     handleRetry,
     loadError,
     noiseBadgeTitle,
     optimalMargin,
     renderedAnalysis,
+    retryButtonRef,
     rolePair,
     scoredKeepDiscardsByNetScore,
     sidecars,
@@ -159,22 +168,15 @@ export function ScoredPossibleKeepDiscards({
     playUncertaintySource,
     tableIdentity,
   });
-  /*
-   * Separate from the analysis report: a sub-optimal verdict now arrives after
-   * the sidecars settle (#774), and sharing one effect re-sent the analysis
-   * each time the caption changed. The rendered analysis stays a dependency
-   * even though the body never reads it: Back and Forward can swap in a hand
-   * whose verdict reads identically, and only clearing and re-setting the
-   * live region makes a screen reader announce the new hand's verdict.
-   */
-  useEffect(() => {
-    if (captionAriaLabel !== null) {
-      onStatusChange?.(captionAriaLabel);
-    }
-    return () => {
-      onStatusChange?.("");
-    };
-  }, [captionAriaLabel, onStatusChange, renderedAnalysis]);
+  // Separate from the report above: a sub-optimal verdict now arrives after the sidecars settle (#774), and sharing one effect re-sent the analysis each time the caption changed.
+  useAnalysisAnnouncement({
+    captionAriaLabel,
+    hasFailed: loadError,
+    isLoaded: tables !== null,
+    onFailureChange: onFailureChange ?? null,
+    onStatusChange: onStatusChange ?? null,
+    renderedAnalysis,
+  });
 
   const scoredKeepDiscards = useMemo(
     () =>
@@ -209,10 +211,12 @@ export function ScoredPossibleKeepDiscards({
   if (loadError) {
     return (
       <div className={classes.error}>
-        <span>Failed to load analysis.</span>
+        <span id={failureId}>Failed to load analysis.</span>
         <button
+          aria-describedby={failureId}
           className={classes.retryButton}
           onClick={handleRetry}
+          ref={retryButtonRef}
           type="button"
         >
           Retry
@@ -278,40 +282,13 @@ export function ScoredPossibleKeepDiscards({
         className={classes.diagnosticCaption}
         role="group"
       >
-        {chosenClassification === null ? (
-          <span className={classes.optimalBadge}>{optimalMargin.label}</span>
-        ) : (
-          <>
-            {withinNoiseThreshold === null ? (
-              <span className={classes.subOptimalBadge}>
-                Sub-optimal: {renderRoleLossPairText(rolePair)}
-              </span>
-            ) : (
-              <NoiseVerdictBadge
-                rolePair={rolePair}
-                threshold={withinNoiseThreshold}
-                title={noiseBadgeTitle}
-              />
-            )}
-            <span className={classes.diagnosticReason}>
-              {chosenClassification.gainPart === null ? (
-                <span className={classes.diagnosticSide}>
-                  {chosenClassification.lossPart}
-                </span>
-              ) : (
-                <>
-                  <span className={classes.diagnosticSide}>
-                    {chosenClassification.gainPart}
-                  </span>{" "}
-                  <span className={classes.diagnosticSide}>
-                    {chosenClassification.comparisonOperator}{" "}
-                    {chosenClassification.lossPart}
-                  </span>
-                </>
-              )}
-            </span>
-          </>
-        )}
+        {renderDiscardVerdict({
+          chosenClassification,
+          noiseBadgeTitle,
+          optimalMargin,
+          rolePair,
+          withinNoiseThreshold,
+        })}
       </figcaption>
     );
   };
@@ -374,6 +351,7 @@ export function ScoredPossibleKeepDiscards({
       className={`${classes.scoredPossibleKeepDiscards} ${
         isPracticeDrill ? classes.inDrill : ""
       }`}
+      ref={analysisRef}
     >
       {renderCaption()}
       <div className={classes.tableContainer}>
@@ -403,6 +381,7 @@ ScoredPossibleKeepDiscards.defaultProps = {
   isPracticeDrill: false,
   loadCribTable: cribLoader.loadTable,
   loadPlayTable: playLoader.loadTable,
+  onFailureChange: null,
   onStatusChange: null,
   playUncertaintySource: shippedPlayUncertainty,
   tableIdentity: null,

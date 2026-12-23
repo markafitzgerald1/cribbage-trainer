@@ -16,6 +16,7 @@ type Story = StoryObj<typeof meta>;
 
 const sharedArgs = {
   consent: true,
+  onAllowAdditions: null,
   onAllowDecisionQuality: () => null,
   onChange: () => null,
   onPolicyUpdateChoice: () => null,
@@ -67,6 +68,7 @@ const openAnalyticsSettings = async (canvasElement: HTMLElement) => {
 
 const createSettingsArgs = (consent: boolean) => ({
   consent,
+  onAllowAdditions: fn(),
   onAllowDecisionQuality: fn(),
   onChange: fn(),
   onPolicyUpdateChoice: fn(),
@@ -82,6 +84,7 @@ const createSettingsStory = ({
   readonly consent: boolean;
   readonly decisionQualityConsented?: boolean;
   readonly verify: (args: {
+    readonly onAllowAdditions: unknown;
     readonly onAllowDecisionQuality: unknown;
     readonly onChange: unknown;
   }) => Promise<void>;
@@ -168,6 +171,7 @@ const createPolicyUpdateStory = (
   args: {
     consent: true,
     isPolicyUpdate: true,
+    onAllowAdditions: null,
     onAllowDecisionQuality: fn(),
     onChange: fn(),
     onPolicyUpdateChoice: fn(),
@@ -209,3 +213,26 @@ export const DecisionQualityAllowedInSettings: Story = createSettingsStory({
     await expect(onChange).not.toHaveBeenCalled();
   },
 });
+
+export const AdditionsAllowedInSettings: Story = createSettingsStory({
+  actionName: "Allow these additions",
+  consent: true,
+  verify: async ({ onAllowAdditions, onAllowDecisionQuality }) => {
+    await expect(onAllowAdditions).toHaveBeenCalledTimes(1);
+    await expect(onAllowDecisionQuality).not.toHaveBeenCalled();
+  },
+});
+
+const createUnsavedWithdrawalStory = (consent: boolean | null): Story => ({
+  args: { ...sharedArgs, consent, withdrawalUnsaved: true },
+  play: async ({ canvasElement }) => {
+    await expect(canvasElement).toHaveTextContent(
+      "We couldn't save your choice.",
+    );
+  },
+});
+
+export const UnsavedWithdrawalDialog: Story =
+  createUnsavedWithdrawalStory(false);
+export const UnsavedWithdrawalUnansweredDialog: Story =
+  createUnsavedWithdrawalStory(null);

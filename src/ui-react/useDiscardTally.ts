@@ -27,7 +27,7 @@ import {
   invertSuitPermutation,
   permuteCardSuits,
 } from "../game/suitPermutation";
-import { ownHandKey, readOwnHandId, writeOwnHand } from "../ui/ownHandKey";
+import { retireOpenHand, retireOwnHand, writeOwnHand } from "../ui/ownHandKey";
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { CribRole } from "../game/expectedCribPoints";
 import type { DealtCard } from "../game/DealtCard";
@@ -36,7 +36,8 @@ import type { SortOrder } from "../ui/SortOrder";
 import { claimSkip } from "../ui/skippedHandKeys";
 import { discardIsComplete } from "../game/discardIsComplete";
 import { toHandKey } from "../ui/handKey";
-import { useTallySummary } from "./useTallySummary";
+import { useAdmissionRecording } from "./useAdmissionRecording";
+import { useDiscardTallySummary } from "./useDiscardTallySummary";
 /* jscpd:ignore-end */
 
 export type {
@@ -143,7 +144,8 @@ export const useDiscardTally = ({
   sortOrder,
   wasDeepLinked,
 }: UseDiscardTallyProps): DiscardTally => {
-  const { recordDecision, setSummary, summary } = useTallySummary();
+  const [summary, setSummary] = useDiscardTallySummary();
+  const recordDecision = useAdmissionRecording(setSummary);
   /* Provenance belongs to the hand, not to the moment a score arrives, and
    * the cards on screen never say where they came from. Holding it per hand
    * is also what makes history navigation well-defined: a hand returned to
@@ -212,7 +214,8 @@ export const useDiscardTally = ({
     if (!isSeededSession && !wasDeepLinked) {
       writeOwnHand(toHandKey(dealtCards, cribRole));
     } else if (!isResumedOwnHand) {
-      writeOwnHand(null);
+      // A link to a hand still undecided elsewhere must not adopt its marker.
+      retireOwnHand(toHandKey(dealtCards, cribRole));
     }
   }, [cribRole, dealtCards, isResumedOwnHand, isSeededSession, wasDeepLinked]);
 
@@ -261,13 +264,7 @@ export const useDiscardTally = ({
     if (discardIsComplete(dealtCards) && openHand.current !== null) {
       decidedHands.current.add(openHand.current.handId ?? openHand.current.key);
       // A decided hand must not reopen after a card is withdrawn and the page reloads.
-      try {
-        if (readOwnHandId(openHand.current.key) !== null) {
-          localStorage.removeItem(ownHandKey);
-        }
-      } catch {
-        // Storage errors are swallowed.
-      }
+      retireOwnHand(openHand.current.key);
     }
   }, [dealtCards]);
 
@@ -318,12 +315,13 @@ export const useDiscardTally = ({
       ) {
         setSummary(recordSkippedHand(Date.now()));
       }
+      retireOpenHand(abandoned);
       const key = toHandKey(cards, role);
       // A deal inside a seeded session is still study: the hand was chosen by the seed rather than met blind.
       const reason = replacementReason(cause, isSeededSession, isDrillLoad);
       notePractice(key, reason);
       openHand.current = { handId, key };
-      writeOwnHand(reason === null ? key : null);
+      (reason === null ? writeOwnHand : retireOwnHand)(key);
     },
     [isSeededSession, notePractice, setSummary],
   );
@@ -356,6 +354,10 @@ export const useDiscardTally = ({
       }
       if (handId === null || handId !== openHand.current?.handId) {
         const key = toHandKey(cards, role);
+        // A sort-only entry from before a reload restores these cards under another id.
+        if (openHand.current?.key !== key) {
+          retireOpenHand(openHand.current);
+        }
         notePractice(key, "restored");
         openHand.current = { handId, key };
       }

@@ -141,12 +141,21 @@ once you are already editing layout or interaction code.
   projects, while looking correct in a single hand-checked viewport.
   `align-self: start` removes the stretch and leaves the geometry with an
   analysis on screen byte-identical, which is why it is the smaller change.
+- A full-width consent prompt below the tally changes that trade. With
+  `align-self: start`, expanding "As recorded" grew the tally behind the
+  prompt even with `overflow: auto`. Stretch the tally to its row here so
+  it scrolls internally. At 1024x480 the consent heading intercepted clicks
+  on "Quality trend" inside the viewport. Check
+  the tally bounds and hit-test its actions after scrolling the tally alone.
+- The Privacy Policy modal mounts inside the consent banner. Limit banner
+  heading and paragraph margins to direct children in both the dialog and
+  grid styles, or descendant selectors also match the modal text.
 - That same `> :nth-child(n + 2):nth-last-child(n + 2)` matches **two**
   children once a discard is chosen — the analysis figure and the tally are
   both "middle" — so both take a `grid-column: 2 / 3; grid-row: span 2`
   slot and the tally, unable to fit the two explicit rows, auto-places into
   an implicit row that runs past the bottom of `.dynamic-ui`. With no
-  discard selected the tally is the lone middle child and sits high enough
+  discard selected the collapsed tally sits high enough
   to fit, which is why "it works until I pick a discard" is the report. The
   fix is `overflow-y: auto` + `min-height: 0` on `.dynamic-ui` in the
   landscape block so that overflow is reachable inside a real scroll
@@ -254,6 +263,18 @@ once you are already editing layout or interaction code.
   indistinguishable. Review both entering and leaving hover in the rendered UI
   and use a target color with a perceptible contrast change consistent with
   peer controls.
+- `Modal` owns dialog focus (`useModalFocus`): it moves focus to the panel,
+  wraps Tab at both ends, and hands focus back to the opener only while the
+  dialog or `body` still holds it, because starting a drill from the Practice
+  queue moves focus to a card on purpose.
+- Do not treat focus on `body` as strayed on `keydown`: a button that disables
+  itself leaves it there while the browser keeps its place in the tab order.
+  The trap lets that Tab run and pulls focus back as it arrives if it landed
+  outside every dialog. A browser test of this has to wait a frame, or Tab
+  arrives before focus has left the button.
+- A box that scrolls and holds no control needs its own tab stop, a named
+  `role="region"` with `tabIndex={0}`: some browsers Tab into it natively, so
+  the wrap would otherwise treat the control before it as the last one.
 - On short screens, place a modal's primary and secondary actions before a
   long scrolling picker and keep the action row sticky. Users should see how
   to complete the dialog without first discovering an off-screen footer.
@@ -307,16 +328,16 @@ once you are already editing layout or interaction code.
   the queue when the drill starts) goes stale against `localStorage`
   another tab can mutate. `recordPracticeAttempt` merges against the
   stored record as it stands at write time, so the streak it persists is
-  not one more than the snapshot's. Derive anything shown after such a
-  write by re-reading storage for that record, never from the snapshot —
-  otherwise a concurrent miss elsewhere lets this tab show two successes
-  and declare mastery over a stored streak of one. But do not then assume
-  the re-read `find` succeeds: `recordPracticeAttempt` deliberately
-  refuses to write when a newer-build tally is in storage (the version
-  guard), and `readTallyForDisplay()` returns the empty fallback there, so
-  the record is genuinely absent. Fall back to the local estimate rather
-  than asserting the record non-null — the whole tally is read-only in
-  that tab until reload anyway.
+  not one more than the snapshot's. Take anything shown or reported after
+  such a write from the record the writer hands back, never from the
+  snapshot and never from a second read, which can already hold another
+  tab's later attempt. Otherwise a concurrent miss elsewhere lets this tab
+  show two successes over a stored streak of one. The writer hands back
+  nothing when a newer-build tally is in storage (the version guard), so
+  fall back to the local estimate rather than asserting the record
+  non-null; the whole tally is read-only in that tab until reload anyway.
+  It also says whether the write was durable: show the verdict either way,
+  but report a retry only when it was saved.
 - Dark themes must satisfy WCAG 2.1 SC 1.4.11 (non-text contrast) across all
   interactive boundaries: button borders, role chips, and filter options must
   be told apart from the adjacent surface by **some** color at 3:1 or better
@@ -697,6 +718,16 @@ once you are already editing layout or interaction code.
   and the reason sits below it at a desktop and a phone-portrait width. The
   `practiceDrill.spec.ts` caption-height budget (65px) held unchanged.
 
+- **A live region that holds the right text has not necessarily been
+  heard.** #1068 wrote a load failure to the polite status region 2-20ms
+  after the card toggle that started the load, and a screen reader on the
+  preview said nothing about it; every jsdom test passed. The likely cause
+  is that the toggle's own speech displaced it, which is not confirmed. What
+  ships is a persistent `role="alert"` region written half a second late
+  (`useAnalysisAnnouncement`), a Retry button that `aria-describedby`s the
+  failure, and focus returned after Retry (`useRetryFocus`). Before changing
+  an announcement, record in a real browser when the region changes against
+  focus and control changes, and have someone listen: no test here can.
 - **History stays as recorded across a table change.** Tally, trend and
   chart figures use recorded results; show the visible average as
   "Avg recorded loss" (accessible names say "Recorded loss … per discard")
@@ -729,3 +760,9 @@ once you are already editing layout or interaction code.
   below the panel's visible edge. Check the adjacent analysis rows before
   scrolling to provenance text: `scrollIntoViewIfNeeded` can also scroll the
   outer layout and make an uncapped panel pass a rows-in-viewport assertion.
+- **A mark on an overlapping card has to clear the neighbors' indexes too.**
+  In the pegging timeline a scored card is the button and its points badge is
+  decoration, so the touch target is the card and not the badge. The badge
+  sits bottom right, clear of the card's own rank and suit and of the index on
+  the card dealt over it. Check it by rectangles against every glyph, and by
+  `elementFromPoint`, as `expectBadgesClearOfIndexes` does.

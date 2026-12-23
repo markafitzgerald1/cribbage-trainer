@@ -1,7 +1,7 @@
 import * as ReactDOMClient from "react-dom/client";
 import { createGenerator, isSeededSession } from "./game/randomNumberGenerator";
 import { StrictMode } from "react";
-import { Trainer } from "./ui-react/Trainer";
+import { TrainerEntry } from "./ui-react/TrainerEntry";
 import { getInitialProps } from "./ui/getInitialProps";
 import { handleLoadGoogleAnalytics } from "./ui/handleLoadGoogleAnalytics";
 import { trackEvent } from "./ui/trackEvent";
@@ -20,7 +20,7 @@ const {
 // eslint-disable-next-line @typescript-eslint/no-non-null-assertion
 ReactDOMClient.createRoot(document.querySelector("#trainer")!).render(
   <StrictMode>
-    <Trainer
+    <TrainerEntry
       generateRandomNumber={createGenerator(seed)}
       initialAnalysisOrder={initialAnalysisOrder}
       initialCards={initialCards}

@@ -4,6 +4,7 @@ import {
   type HandPoints,
   cribPoints,
   handPoints,
+  scoreParts,
 } from "./handPoints";
 import { describe, expect, it } from "@jest/globals";
 import { parseCards } from "./parseCards.common";
@@ -26,6 +27,68 @@ const expectTypePoints = (
 
 const parsePhysicalCards = (cards: string): readonly Card[] =>
   cards.split(",").map(parseCard);
+
+const describeParts = (cards: string, crib: boolean) =>
+  scoreParts(parsePhysicalCards(cards), crib).map(
+    ({ cards: used, points, type }) =>
+      `${type} ${points}: ${used.map((part) => `${part.rankLabel}${part.suit}`).join(" ")}`,
+  );
+
+describe("scoreParts", () => {
+  it.each([
+    {
+      cards: "3H,4H,5H,8S,3S",
+      crib: false,
+      expected: [
+        "fifteen 2: 3♥ 4♥ 8♠",
+        "fifteen 2: 3♥ 4♥ 5♥ 3♠",
+        "fifteen 2: 4♥ 8♠ 3♠",
+        "pair 2: 3♥ 3♠",
+        "run 3: 3♥ 4♥ 5♥",
+        "run 3: 3♠ 4♥ 5♥",
+      ],
+      name: "a double run and the pair",
+    },
+    {
+      cards: "2H,4H,6H,8H,QS",
+      crib: false,
+      expected: ["flush 4: 2♥ 4♥ 6♥ 8♥"],
+      name: "a four-card hand flush without the cut",
+    },
+    {
+      cards: "2H,4H,6H,8H,QS",
+      crib: true,
+      expected: [],
+      name: "no four-card crib flush",
+    },
+    {
+      cards: "2H,4H,6H,8H,QH",
+      crib: true,
+      expected: ["flush 5: 2♥ 4♥ 6♥ 8♥ Q♥"],
+      name: "a five-card flush with the cut",
+    },
+  ])("lists $name", ({ cards, crib, expected }) => {
+    expect(describeParts(cards, crib)).toStrictEqual(expected);
+  });
+
+  it("adds up to every type's total in a twenty-nine hand", () => {
+    const cards = parsePhysicalCards("5H,5S,5D,JC,5C");
+    const parts = scoreParts(cards, false);
+    const sum = (type: string) =>
+      parts
+        .filter((part) => part.type === type)
+        .reduce((total, { points }) => total + points, 0);
+
+    expect({
+      fifteens: sum("fifteen"),
+      flushes: sum("flush"),
+      nobs: sum("nobs"),
+      pairs: sum("pair"),
+      runs: sum("run"),
+      total: parts.reduce((total, { points }) => total + points, 0),
+    }).toStrictEqual({ ...handPoints(cards), total: 29 });
+  });
+});
 
 describe("cribPoints", () => {
   it.each([

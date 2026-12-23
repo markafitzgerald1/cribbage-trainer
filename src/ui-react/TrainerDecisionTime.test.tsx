@@ -1,17 +1,25 @@
 /* jscpd:ignore-start */
 import {
+  DECISION_QUALITY_MEASUREMENT,
+  DISCARD_SORT_ORDER_MEASUREMENT,
+  acceptedMeasurementsKey,
+  answeredPolicyVersionKey,
+  clearAnalyticsChoice,
+  storeAnalyticsChoice,
+} from "../ui/analyticsConsent";
+import {
   SIX_HEARTS_HAND,
   clickTrainerButton,
   createRoleRandomValues,
   createSequenceGenerator,
+  lastDiscardScorePayload,
+  renderCurrentTrainerWithTelemetry,
   renderTrainerWithInitialProps,
+  selectFirstTwoCards,
   setAnalysisTables,
   withHeldCribTable,
+  writeInSameOriginFrame,
 } from "./Trainer.test.common";
-import {
-  clearAnalyticsChoice,
-  storeAnalyticsChoice,
-} from "../ui/analyticsConsent";
 import {
   clearDiscardTally,
   readTallyForDisplay,
@@ -21,9 +29,15 @@ import { describe, expect, it, jest } from "@jest/globals";
 import { fireEvent, screen, waitFor } from "@testing-library/react";
 import { RECORDED_OPTIMAL } from "./discardTallyNoise.test.common";
 import { SortOrder } from "../ui/SortOrder";
-import { getInitialProps } from "../ui/getInitialProps";
 import { trackEvent } from "../ui/trackEvent";
 /* jscpd:ignore-end */
+
+jest.mock<typeof import("../ui/privacyPolicyVersion")>(
+  "../ui/privacyPolicyVersion",
+  () => ({
+    PRIVACY_POLICY_VERSION: "9999-12-31",
+  }),
+);
 
 const start = (
   consent: boolean,
@@ -69,26 +83,31 @@ const start = (
 };
 
 const startHidden = () =>
-  start(false, () => null, { initialVisibility: "hidden" });
+  start(true, () => null, { initialVisibility: "hidden" });
 
-const selectDiscard = () => {
-  screen
-    .getAllByRole("checkbox")
-    .slice(0, 2)
-    .forEach((card) => {
-      fireEvent.click(card);
-    });
+const selectBeforeScoring = () => {
+  selectFirstTwoCards();
+
+  expect(lastDiscardScorePayload()).toBeUndefined();
 };
 
-const sortByDealOrder = () =>
-  fireEvent.click(screen.getByRole("radio", { name: "DealOrder" }));
+const withdrawTimingInFrame = () =>
+  writeInSameOriginFrame(
+    acceptedMeasurementsKey,
+    [DECISION_QUALITY_MEASUREMENT, DISCARD_SORT_ORDER_MEASUREMENT].join(","),
+  );
 
-const renderCurrentTrainer = () =>
-  renderTrainerWithInitialProps(getInitialProps(window.location.search));
+const withdrawBeforeCompletion = async () => {
+  const grants = localStorage.getItem(acceptedMeasurementsKey)!;
+  await withdrawTimingInFrame();
+  selectFirstTwoCards();
+  await writeInSameOriginFrame(acceptedMeasurementsKey, grants);
+};
 
-const historyTime = () =>
-  (window.history.state as { readonly decisionActiveMs?: unknown } | null)
-    ?.decisionActiveMs;
+const withdrawAfterCompletion = async () => {
+  selectFirstTwoCards();
+  await withdrawTimingInFrame();
+};
 
 const firstRecordedTime = () =>
   readTallyForDisplay().records[0]?.decisionActiveMs;
@@ -102,8 +121,28 @@ const waitForBack = (landed: () => void) => {
   return waitFor(landed, { timeout: 8000 });
 };
 
+const firstScoreFrom = (
+  handStartSource: "drill" | "initial" | "manual",
+  generatedFromSeed: boolean,
+) => {
+  const score = lastDiscardScorePayload();
+
+  expect(score).toMatchObject({
+    generated_from_seed: generatedFromSeed,
+    hand_start_source: handStartSource,
+    is_first_analysis: true,
+  });
+
+  return score;
+};
+
 const recordTimedBestChoice = () => {
   recordDiscardDecision({ ...RECORDED_OPTIMAL, decisionActiveMs: 12600 });
+};
+
+const expectDeepLinkScoreWithoutDuration = () => {
+  expect(lastDiscardScorePayload()).toHaveProperty("source", "deeplink");
+  expect(lastDiscardScorePayload()).not.toHaveProperty("decision_active_ms");
 };
 
 describe("discard fluency", () => {
@@ -122,7 +161,7 @@ describe("discard fluency", () => {
 
     expect(screen.getByText("Earlier decision time: 12.6 s")).toBeTruthy();
 
-    selectDiscard();
+    selectFirstTwoCards();
     clickTrainerButton(/^Check discard$/u);
     const verdict = await screen.findByText(
       /points behind the best choice with current tables\./u,
@@ -131,60 +170,69 @@ describe("discard fluency", () => {
     expect(verdict).toBeTruthy();
   });
 
-  it("times a practice drill's first selection on the history entry", () => {
-    const board = start(false, recordTimedBestChoice);
+  it("keeps timing off the first score of a practice drill", () => {
+    const board = start(true, recordTimedBestChoice);
     board.setTime(500);
     clickTrainerButton(/^Practice queue$/u);
     clickTrainerButton(/^Practice this$/u);
     board.setTime(1750);
-    selectDiscard();
+    selectFirstTwoCards();
+    clickTrainerButton(/^Check discard$/u);
 
-    expect(historyTime()).toBe(1250);
+    expect(window.history.state).toHaveProperty("decisionActiveMs", 1250);
+    expect(firstScoreFrom("drill", false)).not.toHaveProperty(
+      "decision_active_ms",
+    );
+  });
+
+  it("preserves a measured zero when a hand has never been visible", () => {
+    const board = startHidden();
+    board.setTime(22000);
+    selectFirstTwoCards();
+
+    expect(lastDiscardScorePayload()).toHaveProperty("decision_active_ms", 0);
+  });
+
+  it("does not time a revised choice after the first analysis", () => {
+    const board = start(true);
+    board.setTime(4);
+    selectFirstTwoCards();
+    fireEvent.click(screen.getAllByRole("checkbox")[1]!);
+    fireEvent.click(screen.getAllByRole("checkbox")[2]!);
+
+    expect(lastDiscardScorePayload()).toHaveProperty("analysis_index", 2);
+    expect(lastDiscardScorePayload()).not.toHaveProperty("decision_active_ms");
+    expect(readTallyForDisplay().records[0]).toHaveProperty(
+      "decisionActiveMs",
+      4,
+    );
+  });
+
+  it("keeps completed decisions from external history entries free of timing", () => {
+    const { view } = start(true);
+    selectFirstTwoCards();
+    const completed = window.location.search;
+    view.unmount();
+    window.history.replaceState(null, "", completed);
+    window.dataLayer = [];
+    renderCurrentTrainerWithTelemetry();
+
+    expectDeepLinkScoreWithoutDuration();
   });
 
   it("leaves an incomplete hand from an external link without a time", () => {
-    const { view } = start(false);
+    const { view } = start(true);
     view.unmount();
     window.history.replaceState(
       null,
       "",
       `?hand=${SIX_HEARTS_HAND}&role=dealer`,
     );
-    renderCurrentTrainer();
-    selectDiscard();
+    renderCurrentTrainerWithTelemetry();
+    selectFirstTwoCards();
 
-    expect(historyTime()).toBeNull();
-  });
-
-  it("preserves a measured zero when a hand has never been visible", () => {
-    const board = startHidden();
-    board.setTime(22000);
-    selectDiscard();
-
-    expect(historyTime()).toBe(0);
-    expect(firstRecordedTime()).toBe(0);
-  });
-
-  it("does not time a revised choice after the first selection", () => {
-    const board = start(false);
-    board.setTime(4);
-    selectDiscard();
-    fireEvent.click(screen.getAllByRole("checkbox")[1]!);
-    fireEvent.click(screen.getAllByRole("checkbox")[2]!);
-
-    expect(historyTime()).toBeNull();
-    expect(firstRecordedTime()).toBe(4);
-  });
-
-  it("leaves a completed hand from an external link without a time", () => {
-    const { view } = start(false);
-    selectDiscard();
-    const completed = window.location.search;
-    view.unmount();
-    window.history.replaceState(null, "", completed);
-    renderCurrentTrainer();
-
-    expect(historyTime()).toBeNull();
+    expect(window.history.state).toHaveProperty("decisionActiveMs", null);
+    expect(lastDiscardScorePayload()).not.toHaveProperty("decision_active_ms");
   });
 
   it("records visible time at selection even when consent is declined and analysis waits", async () => {
@@ -195,7 +243,7 @@ describe("discard fluency", () => {
       board.setTime(51000);
       board.show("visible");
       board.setTime(53250.5);
-      selectDiscard();
+      selectFirstTwoCards();
       board.setTime(90000);
     });
 
@@ -207,32 +255,38 @@ describe("discard fluency", () => {
     expect(window.dataLayer).toStrictEqual([]);
   });
 
-  it("times a fresh deal from its own first render", () => {
-    const board = start(false);
+  it("sends the raw number for a fresh deal after the timing grant", () => {
+    const board = start(true);
     board.setTime(4000);
     clickTrainerButton(/^Deal$/u);
     board.setTime(705004.5);
-    selectDiscard();
+    selectFirstTwoCards();
 
-    expect(historyTime()).toBe(701004.5);
+    expect(lastDiscardScorePayload()).toHaveProperty(
+      "decision_active_ms",
+      701004.5,
+    );
   });
 
-  it("times a seeded hand locally", () => {
-    const board = start(false, () => null, { isSeededSession: true });
+  it("keeps timing off the first score of a seeded hand", () => {
+    const board = start(true, () => null, { isSeededSession: true });
     board.setTime(2500);
-    selectDiscard();
+    selectFirstTwoCards();
 
-    expect(historyTime()).toBe(2500);
+    expect(window.history.state).toHaveProperty("decisionActiveMs", 2500);
+    expect(firstScoreFrom("initial", true)).not.toHaveProperty(
+      "decision_active_ms",
+    );
   });
 
-  it("keeps the stamped time when Back returns to the same hand before scoring", async () => {
-    const board = start(false);
+  it("sends the stamped time when Back preserves the exposure before scoring", async () => {
+    const board = start(true);
     fireEvent.click(screen.getByRole("radio", { name: "Ascending" }));
     await finishScoringAfter(async () => {
       board.setTime(2500);
-      selectDiscard();
+      selectBeforeScoring();
 
-      sortByDealOrder();
+      fireEvent.click(screen.getByRole("radio", { name: "DealOrder" }));
       await waitForBack(() => {
         expect(screen.getByRole("radio", { name: "Ascending" })).toHaveProperty(
           "checked",
@@ -241,14 +295,23 @@ describe("discard fluency", () => {
       });
     });
 
-    expect(firstRecordedTime()).toBe(2500);
+    expect(lastDiscardScorePayload()).toMatchObject({
+      decision_active_ms: 2500,
+      is_first_analysis: true,
+      sort_order: "ascending",
+      source: "interactive",
+    });
+    expect(readTallyForDisplay().records[0]).toHaveProperty(
+      "decisionActiveMs",
+      2500,
+    );
   });
 
-  it("restores local time and cancels the hand left by Back", async () => {
-    const board = start(false);
+  it("restores local time without sending it and cancels the hand left by Back", async () => {
+    const board = start(true);
     await finishScoringAfter(async () => {
       board.setTime(2500);
-      selectDiscard();
+      selectFirstTwoCards();
       clickTrainerButton(/^Deal$/u);
       board.setTime(7000);
       await waitForBack(() => {
@@ -258,25 +321,116 @@ describe("discard fluency", () => {
       });
     });
 
-    expect(historyTime()).toBe(2500);
+    expect(lastDiscardScorePayload()).toHaveProperty("source", "history");
+    expect(lastDiscardScorePayload()).not.toHaveProperty("decision_active_ms");
+    expect(window.history.state).toHaveProperty("decisionActiveMs", 2500);
 
     const keptCard = screen.getAllByRole("checkbox", { checked: true })[0]!;
     fireEvent.click(screen.getAllByRole("checkbox", { checked: false })[0]!);
     fireEvent.click(keptCard);
 
-    expect(historyTime()).toBeNull();
+    expect(window.history.state).toHaveProperty("decisionActiveMs", null);
   });
 
-  it("restores a measured zero after repeated reloads", async () => {
-    const board = startHidden();
+  it("sends no time for a history entry that records no timing grant", async () => {
+    const board = start(true);
     await finishScoringAfter(() => {
-      selectDiscard();
-      sortByDealOrder();
+      board.setTime(2500);
+      selectFirstTwoCards();
+      const older = { ...(window.history.state as object) };
+      Reflect.deleteProperty(older, "decisionTimeConsented");
+      window.history.replaceState(older, "");
       board.view.unmount();
-      renderCurrentTrainer().unmount();
-      renderCurrentTrainer();
+      renderCurrentTrainerWithTelemetry();
     });
 
-    expect(historyTime()).toBe(0);
+    expectDeepLinkScoreWithoutDuration();
+  });
+
+  it("reports the time only once across reloads of a scored hand", () => {
+    const board = start(true);
+    board.setTime(1250);
+    selectFirstTwoCards();
+
+    expect(lastDiscardScorePayload()).toMatchObject({
+      decision_active_ms: 1250,
+      source: "interactive",
+    });
+
+    board.view.unmount();
+    const reload = renderCurrentTrainerWithTelemetry();
+    expectDeepLinkScoreWithoutDuration();
+    reload.unmount();
+    renderCurrentTrainerWithTelemetry();
+    expectDeepLinkScoreWithoutDuration();
+
+    expect(firstRecordedTime()).toBe(1250);
+    expect(window.history.state).toHaveProperty("decisionActiveMs", 1250);
+  });
+
+  it.each<{ complete: () => void | Promise<void>; granted: boolean }>([
+    { complete: selectBeforeScoring, granted: true },
+    { complete: withdrawBeforeCompletion, granted: false },
+  ])(
+    "keeps time local when reloading before scoring (grant: $granted)",
+    async ({ complete, granted }) => {
+      const board = startHidden();
+      await finishScoringAfter(async () => {
+        await complete();
+        fireEvent.click(screen.getByRole("radio", { name: "DealOrder" }));
+        board.view.unmount();
+        renderCurrentTrainerWithTelemetry().unmount();
+        renderCurrentTrainerWithTelemetry();
+      });
+
+      expectDeepLinkScoreWithoutDuration();
+
+      expect(lastDiscardScorePayload()).toHaveProperty(
+        "is_first_analysis",
+        false,
+      );
+      expect(window.history.state).toHaveProperty("decisionActiveMs", 0);
+      expect(window.history.state).toHaveProperty(
+        "decisionTimeConsented",
+        granted,
+      );
+    },
+  );
+
+  it.each([
+    { complete: withdrawBeforeCompletion, when: "before" },
+    { complete: withdrawAfterCompletion, when: "after" },
+  ])(
+    "honors timing-only withdrawal from another same-origin context $when completion",
+    async ({ complete }) => {
+      const board = start(true);
+      board.setTime(2222);
+      await finishScoringAfter(complete);
+
+      const score = lastDiscardScorePayload();
+
+      expect(score).toHaveProperty("sort_order", "ascending");
+      expect(score).not.toHaveProperty("decision_active_ms");
+      expect(firstRecordedTime()).toBe(2222);
+    },
+  );
+
+  it("keeps the old score when timing consent arrives after the decision", async () => {
+    const board = start(true);
+    localStorage.setItem(acceptedMeasurementsKey, DECISION_QUALITY_MEASUREMENT);
+    // Remount under the earlier answer so the real Trainer choice lacks timing consent.
+    board.view.unmount();
+    window.history.replaceState(null, "", "/");
+    localStorage.setItem(answeredPolicyVersionKey, "2026-08-22");
+    renderTrainerWithInitialProps({ trackEvent });
+
+    await finishScoringAfter(() => {
+      board.setTime(4000);
+      selectFirstTwoCards();
+      clickTrainerButton(/^Accept$/u);
+    });
+
+    expect(lastDiscardScorePayload()).toHaveProperty("is_first_analysis", true);
+    expect(lastDiscardScorePayload()).not.toHaveProperty("decision_active_ms");
   });
 });

@@ -290,6 +290,14 @@ export function MistakeQueueDialog({
     filters.status,
   ]);
 
+  const handlePractice = useMemo(
+    () =>
+      onStartDrill === null || baseQueueData === null
+        ? null
+        : (item: MistakeQueueItem) =>
+            onStartDrill(item, "queue", baseQueueData.totalCount),
+    [baseQueueData, onStartDrill],
+  );
   const getClassification = useMistakeQueueClassifications(
     show,
     derivedQueueData?.sortedItems ?? null,
@@ -311,6 +319,7 @@ export function MistakeQueueDialog({
 
   return (
     <Modal
+      label="Practice queue"
       onClose={onClose}
       show={show}
     >
@@ -418,7 +427,7 @@ export function MistakeQueueDialog({
                   classification={getClassification(item)}
                   item={item}
                   key={item.handKey}
-                  onPractice={onStartDrill}
+                  onPractice={handlePractice}
                   sortOrder={sortOrder}
                 />
               ))}
