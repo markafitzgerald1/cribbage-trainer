@@ -55,7 +55,7 @@ export const KeyboardStaysInside: Story = {
 
     await userEvent.tab({ shift: true });
 
-    await expect(canvas.getAllByRole("link").at(-1)).toHaveFocus();
+    await expect(canvas.getByText("Earlier updates")).toHaveFocus();
 
     await userEvent.tab();
 
