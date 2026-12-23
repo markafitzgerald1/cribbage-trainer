@@ -378,6 +378,7 @@ export function AnalyticsConsentDialog({
       ) : null}
       {renderConsentMessage()}
       <Modal
+        label="Privacy policy"
         onClose={hideModal}
         ref={modalRef}
         show={showModal}

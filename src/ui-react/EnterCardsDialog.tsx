@@ -116,6 +116,7 @@ export function EnterCardsDialog({
 
   return (
     <Modal
+      label="Enter cards"
       onClose={onClose}
       show={show}
     >
