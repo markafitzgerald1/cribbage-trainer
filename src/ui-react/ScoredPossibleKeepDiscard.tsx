@@ -136,13 +136,12 @@ const formatSpokenPoints = (points: number, signed = false): string => {
   return signed && rounded > 0 ? `plus ${magnitude}` : magnitude;
 };
 
-const formatDiscardLabel = (discard: readonly Card[]): string => {
-  const [firstCard, secondCard] = discard as unknown as readonly [Card, Card];
-  const firstString = `${firstCard.rankLabel}${firstCard.suit}`;
-  const secondString = `${secondCard.rankLabel}${secondCard.suit}`;
-
-  return `${firstString} ${secondString}`;
-};
+const formatDiscardLabel = (
+  discard: ScoredPossibleKeepDiscardProps["scoredKeepDiscard"]["discard"],
+): string =>
+  sortCards(discard, SortOrder.Descending)
+    .map(({ rankLabel, suit }) => `${rankLabel}${suit}`)
+    .join(" ");
 
 /*
  * The sign follows the rounded value rather than the raw one, so a quantity

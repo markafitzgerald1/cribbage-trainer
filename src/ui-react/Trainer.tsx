@@ -1,46 +1,38 @@
 import * as classes from "./Trainer.module.css";
 import {
   type AnalysisOrder,
-  parseSortParam,
   parseUrlAnalysisState,
   serializeUrlAnalysisState,
   sortUrlValue,
 } from "../ui/urlAnalysisState";
-import {
-  type AnalyticsChoice,
-  DECISION_QUALITY_MEASUREMENT,
-  readAnalyticsChoice,
-  storeAnalyticsChoice,
-  storeMeasurementAccepted,
-  storePolicyUpdateChoice,
-} from "../ui/analyticsConsent";
 import { type Card, serializeHand } from "../game/Card";
 import { type CribRole, randomCribRole } from "../game/expectedCribPoints";
 import { type DealState, useDealHand } from "./useDealHand";
-import { dropPracticeTiming, hasTallyToShow } from "../ui/discardTally";
+import {
+  getHistoryEntryState,
+  getRestoredHistoryEntry,
+} from "./trainerHistoryEntry";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { AnalyticsConsentDialog } from "./AnalyticsConsentDialog";
 import type { DealtCard } from "../game/DealtCard";
 import { DiscardTallyView } from "./DiscardTallyView";
 import { EnterCardsDialog } from "./EnterCardsDialog";
-import type { HistoryHandScope } from "./useDiscardTelemetry";
 import { InteractiveHand } from "./InteractiveHand";
 import { LiveRegions } from "./LiveRegions";
-import type { RestoredCompletion } from "./discardTelemetryCompletion";
 import type { ScoredKeepDiscardSortKey } from "../analysis/compareByExpectedScoreDescending";
 import { ScoredPossibleKeepDiscards } from "./ScoredPossibleKeepDiscards";
 import { SortOrder } from "../ui/SortOrder";
 import type { TrackEvent } from "../ui/trackEvent";
-import { clearGoogleAnalyticsCookies } from "../ui/clearGoogleAnalyticsCookies";
 import { dealHand } from "../game/dealHand";
 import { discardIsComplete } from "../game/discardIsComplete";
-import { isFiniteNonNegative } from "../ui/isFiniteNonNegative";
+import { hasTallyToShow } from "../ui/discardTally";
 import { isStableDiscardState } from "../game/isStableDiscardState";
 import { readOwnHandId } from "../ui/ownHandKey";
 import { toDealtCards } from "../game/toDealtCards";
 import { toHandKey } from "../ui/handKey";
 import { useAnalysisReporting } from "./useAnalysisReporting";
 import { useAnalysisSort } from "./useAnalysisSort";
+import { useAnalyticsConsent } from "./useAnalyticsConsent";
 import { useDiscardLiveRegion } from "./useDiscardLiveRegion";
 import { useEnterCardsDialog } from "./useEnterCardsDialog";
 import { usePracticeDrill } from "./usePracticeDrill";
@@ -61,72 +53,6 @@ export interface TrainerProps {
   readonly initialSortOrder?: SortOrder | null;
   readonly isSeededSession?: boolean;
 }
-
-interface HistoryEntryState extends Readonly<
-  Partial<Record<keyof RestoredCompletion, unknown>>
-> {
-  readonly handScope?: HistoryHandScope;
-  readonly previousUrl?: string;
-}
-
-const getHistoryEntryState = () =>
-  window.history.state as HistoryEntryState | null;
-
-const getRestoredHistoryEntry = () => {
-  const entry = getHistoryEntryState();
-  const tag = entry?.completionSortOrder;
-  const elapsed = entry?.decisionActiveMs;
-  return {
-    completionSortOrder: typeof tag === "string" ? parseSortParam(tag) : null,
-    decisionActiveMs: isFiniteNonNegative(elapsed) ? elapsed : null,
-    decisionTimeConsented: entry?.decisionTimeConsented === true,
-    discardSortOrderConsented: entry?.discardSortOrderConsented === true,
-    handScope: entry?.handScope ?? null,
-    trainingConsented: entry?.trainingConsented === true,
-  } satisfies RestoredCompletion & { handScope: HistoryHandScope | null };
-};
-
-const useAnalyticsConsent = (
-  loadGoogleAnalytics: (consented: boolean | null) => void,
-) => {
-  const choiceOnFirstRender = useMemo(() => readAnalyticsChoice(), []);
-  const [choice, setChoice] = useState<AnalyticsChoice>(choiceOnFirstRender);
-  const analyticsConsented = choice.consented;
-  const setConsented = useCallback(
-    (value: boolean) => {
-      setChoice(storeAnalyticsChoice(value));
-      if (!value) {
-        clearGoogleAnalyticsCookies();
-        if (analyticsConsented) {
-          window.location.reload();
-        }
-      }
-    },
-    [analyticsConsented],
-  );
-  const choosePolicyUpdate = (accepted: boolean) => {
-    setChoice(storePolicyUpdateChoice(accepted, choice));
-  };
-  const allowDecisionQuality = useCallback(() => {
-    setChoice(storeMeasurementAccepted(DECISION_QUALITY_MEASUREMENT));
-  }, []);
-  useEffect(() => {
-    if (analyticsConsented === false) {
-      clearGoogleAnalyticsCookies();
-    }
-  }, [analyticsConsented]);
-  useEffect(dropPracticeTiming, [choice]);
-  useEffect(() => {
-    loadGoogleAnalytics(analyticsConsented);
-  }, [analyticsConsented, loadGoogleAnalytics]);
-  return {
-    allowDecisionQuality,
-    choice,
-    choosePolicyUpdate,
-    setConsented,
-    wasAnsweredOnFirstRender: choiceOnFirstRender.consented !== null,
-  };
-};
 
 const checkIsResumedOwnHand = ({
   cribRole,
@@ -161,6 +87,15 @@ const drillBoardProps = (
       }
     : null;
 
+const consentLayoutClass = (
+  choice: ReturnType<typeof useAnalyticsConsent>["choice"],
+  isAnalysisVisible: boolean,
+) =>
+  !isAnalysisVisible &&
+  (choice.consented === null || choice.needsPolicyUpdateChoice)
+    ? classes.withConsentPrompt
+    : "";
+
 export function Trainer({
   generateRandomNumber: generator,
   loadGoogleAnalytics,
@@ -194,11 +129,13 @@ export function Trainer({
     }),
   );
   const {
+    allowAdditions,
     allowDecisionQuality,
     choice,
     choosePolicyUpdate,
     setConsented,
     wasAnsweredOnFirstRender,
+    withdrawalUnsaved,
   } = useAnalyticsConsent(loadGoogleAnalytics);
   const historyFlags = useRef({ isMerging: false, shouldPush: false });
   // Replace transient single-card selections so Back skips them.
@@ -209,10 +146,20 @@ export function Trainer({
     initialSortOrder,
     markHistoryUpdate,
   );
-  const initialHistoryEntry = useMemo(() => {
+  const initialHistoryTelemetry = useMemo(() => {
     const entry = getRestoredHistoryEntry();
-    return initialDiscards !== null && entry.handScope !== null ? entry : null;
-  }, [initialDiscards]);
+    return {
+      restoredCompletion:
+        // Only a fresh link has no entry at all; older builds left ones naming no hand.
+        initialDiscards !== null && getHistoryEntryState() !== null
+          ? entry
+          : null,
+      restoredDrill:
+        initialCards === null || entry.handScope === null
+          ? false
+          : (entry.handScope.isDrill ?? null),
+    };
+  }, [initialCards, initialDiscards]);
   const {
     completionSortOrder,
     currentCompletionConsent,
@@ -232,7 +179,7 @@ export function Trainer({
     isResumedOwnHand,
     isSeededSession,
     resetResumedOwnHand: setIsResumedOwnHand,
-    restoredCompletion: initialHistoryEntry,
+    ...initialHistoryTelemetry,
     sortOrder,
     trackEvent,
     wasDeepLinked: initialCards !== null,
@@ -405,7 +352,7 @@ export function Trainer({
         statusText={live.liveRegionStatus}
       />
       <div
-        className={`${classes.dynamicUi} ${hasTallyToShow(tallySummary) ? classes.withTally : ""}`}
+        className={`${classes.dynamicUi} ${hasTallyToShow(tallySummary) ? classes.withTally : ""} ${consentLayoutClass(choice, live.isAnalysisVisible)}`}
       >
         <InteractiveHand
           cribRole={cribRole}
@@ -459,10 +406,12 @@ export function Trainer({
           consent={choice.consented}
           decisionQualityConsented={choice.decisionQualityConsented}
           isPolicyUpdate={choice.needsPolicyUpdateChoice}
+          onAllowAdditions={allowAdditions}
           onAllowDecisionQuality={allowDecisionQuality}
           onChange={setConsented}
           onPolicyUpdateChoice={choosePolicyUpdate}
           wasInitiallyConsented={wasAnsweredOnFirstRender}
+          withdrawalUnsaved={withdrawalUnsaved}
         />
       </div>
     </div>

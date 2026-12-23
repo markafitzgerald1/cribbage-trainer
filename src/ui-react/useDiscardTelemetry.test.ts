@@ -12,6 +12,7 @@ import {
   type SetupOptions,
   completeDiscard,
   deepLinkedOptions,
+  entryForAnotherHand,
   entryForCurrentHand,
   eventParams,
   expectLastShown,
@@ -287,12 +288,10 @@ describe("useDiscardTelemetry", () => {
     );
   });
 
-  const noEntry = () => null;
-
   it("starts a new deal for a history move to a different hand", () => {
     expectHistoryMove(
       [OTHER_HAND, "AS,2S"],
-      noEntry,
+      () => entryForAnotherHand(false),
       ({ first, scene, second }) => {
         expect(unshownEvents(scene)).toHaveLength(1);
         expect(second).toStrictEqual(shownParams(1, false, "history"));

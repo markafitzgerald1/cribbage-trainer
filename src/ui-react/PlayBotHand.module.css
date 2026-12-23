@@ -33,8 +33,10 @@
   box-sizing: border-box;
   display: flex;
   flex-direction: column;
-  gap: 0.5rem;
-  padding: 0.75rem;
+  gap: 0.4em;
+  min-width: 0;
+  padding: 0.5em 0.6em;
+  width: 100%;
 }
 
 .screen > .panel:only-child {
@@ -77,16 +79,215 @@
   font-size: 1.7em;
 }
 
+.final-row,
+.final-score,
+.scoreboard {
+  align-items: baseline;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.3em 0.8em;
+}
+
+.final-row {
+  justify-content: space-between;
+  width: 100%;
+}
+
+.final-score {
+  font-size: 1.3em;
+}
+
+.final-score strong {
+  white-space: nowrap;
+  border: 1px solid var(--panel-border-color, #43a047);
+  border-radius: 6px;
+  padding: 0 0.4em;
+}
+
+.scoreboard {
+  justify-content: space-between;
+  width: 100%;
+}
+
+.peg-score {
+  font-size: 1.15em;
+}
+
+.peg-score strong {
+  font-size: 1.4em;
+}
+
+.meter-row {
+  align-items: center;
+  display: flex;
+  gap: 0.5em;
+  width: 100%;
+}
+
 .meter {
   accent-color: var(--chip-checked-background-color);
   block-size: 0.4rem;
-  inline-size: 100%;
+  flex: 1;
+  min-width: 0;
+}
+
+.count-number {
+  font-size: 1.8em;
+  font-weight: 700;
+  line-height: 1;
+  min-inline-size: 2ch;
+  text-align: end;
+}
+
+.play-table {
+  align-items: stretch;
+  display: flex;
+  font-size: 0.92em;
+  gap: 0.35em;
+  min-width: 0;
+  width: 100%;
+}
+
+.seat-labels {
+  display: grid;
+  flex-shrink: 0;
+  grid-template-rows: 1fr 1fr;
+  place-items: center start;
+}
+
+.timeline {
+  align-items: flex-start;
+  block-size: 8.6em;
+  box-sizing: content-box;
+  display: flex;
+  flex: 1;
+  list-style: none;
+  margin: 0;
+  min-width: 0;
+  overflow-x: auto;
+  padding: 0.1em 0.12em;
+}
+
+.bot-row {
+  align-self: flex-start;
+}
+
+.you-row {
+  align-self: flex-end;
+}
+
+.card-item,
+.go-item {
+  block-size: 4.62em;
+  display: inline-flex;
+  flex-shrink: 0;
+}
+
+.card-item + .card-item {
+  margin-inline-start: -0.4em;
+}
+
+/* Cards in opposite rows can share horizontal space without hiding an index. */
+.card-item.bot-row + .you-row,
+.card-item.you-row + .bot-row {
+  margin-inline-start: -1.25em;
+}
+
+.played-card {
+  --corner-suit-size: 0.58em;
+
+  align-items: flex-start;
+  aspect-ratio: 5 / 7;
+  background-color: var(--card-background-color);
+  border: var(--card-border);
+  border-radius: var(--clickable-border-radius);
+  box-shadow: 0 0.06em 0.18em rgb(0 0 0 / 45%);
+  box-sizing: border-box;
+  display: inline-flex;
+  font-size: 2em;
+  font-weight: 700;
+  padding: 0.09em 0.11em;
+  position: relative;
+  width: 1.65em;
+}
+
+.played-card > div {
+  min-height: auto;
+  padding: 0;
+  width: auto;
+}
+
+/* The whole card is the touch target; the badge only marks it. */
+.scored-card {
+  color: inherit;
+  cursor: pointer;
+  font-family: inherit;
+  line-height: inherit;
+  margin: 0;
+}
+
+.scored-card:focus-visible {
+  outline: var(--focus-ring);
+  outline-offset: var(--focus-ring-offset);
+}
+
+.scored-card[aria-pressed="true"] {
+  box-shadow: 0 0 0 3px var(--chip-checked-background-color, #34c754);
+}
+
+/* Forced colors drops the shadow, so the badge carries the pressed state. */
+@media (forced-colors: active) {
+  .scored-card[aria-pressed="true"] .score-badge {
+    background: Highlight;
+    color: HighlightText;
+    forced-color-adjust: none;
+  }
+}
+
+/* Bottom right stays clear of this card's index and of its neighbors'. */
+.score-badge {
+  background: var(--surface-background-color, #10381b);
+  border: 1px solid var(--action-border-color, #72d572);
+  border-radius: 1em;
+  bottom: 0.6em;
+  color: var(--text-color);
+  font-size: 0.45em;
+  line-height: 1.25;
+  min-inline-size: 1.5em;
+  position: absolute;
+  right: 0.1em;
+  text-align: center;
+  z-index: 1;
+}
+
+.go-item {
+  align-items: center;
+  margin-inline: 0.08em;
+}
+
+.seat-label,
+.go-badge {
+  background: var(--surface-elevated-background-color, #14361b);
+  border: 1px solid var(--secondary-border-color, #a7c7ad);
+  border-radius: 4px;
+  font-size: 0.7em;
+  font-weight: 700;
+  line-height: 1.1;
+  padding: 0.12em 0.3em;
+  text-transform: capitalize;
+}
+
+.reset-item {
+  align-self: stretch;
+  border-inline-start: 2px dashed var(--secondary-border-color, #a7c7ad);
+  flex-shrink: 0;
+  margin-inline: 0.16em;
 }
 
 .list {
   display: flex;
   flex-wrap: wrap;
-  gap: 0.4em;
+  gap: 0.35em;
   list-style: none;
   list-style-position: inside;
   margin: 0;
@@ -97,6 +298,70 @@
   flex-direction: column;
 }
 
+.breakdown {
+  background: var(--surface-elevated-background-color, #14361b);
+  border: 1px solid var(--subtle-border-color, #2d6b38);
+  border-radius: 6px;
+  padding: 0 0.45em;
+}
+
+/* The row is the control, so it takes a full touch target. */
+.breakdown summary {
+  align-content: center;
+  cursor: pointer;
+  min-block-size: 44px;
+  padding-block: 0.22em;
+}
+
+.breakdown summary:focus-visible {
+  outline: var(--focus-ring);
+  outline-offset: var(--focus-ring-offset);
+}
+
+/* A wrapped summary fills its touch target, so the room is on the content. */
+.breakdown summary + * {
+  padding-block-start: 6px;
+}
+
+.pair {
+  white-space: nowrap;
+}
+
+.parts {
+  display: flex;
+  flex-direction: column;
+  gap: max(0.65em, 10px);
+  list-style: none;
+  margin: 0;
+  padding: 0.2em 0 0.3em;
+}
+
+/* Dashed, so it cannot be read as the solid focus ring or a selection. */
+.starter {
+  border-radius: 4px;
+  outline: 2px dashed var(--starter-outline-color, #ffd54f);
+  outline-offset: 2px;
+  display: inline-block;
+  margin-inline: 4px;
+}
+
+/* Padding, as .panel p zeroes margins. The starter outline reaches upward. */
+.starter-key {
+  font-size: 0.85em;
+  padding-block-end: 8px;
+}
+
+/* A border, so the sample takes its own room inside the text line. */
+.swatch {
+  block-size: 1em;
+  border: 2px dashed var(--starter-outline-color, #ffd54f);
+  border-radius: 4px;
+  box-sizing: border-box;
+  display: inline-block;
+  inline-size: 0.75em;
+  vertical-align: -0.14em;
+}
+
 .item {
   align-items: center;
   background: var(--play-item-background-color);
@@ -105,7 +370,7 @@
   display: inline-flex;
   flex-wrap: wrap;
   gap: 0.25em;
-  padding: 0.3em 0.5em;
+  padding: 0.22em 0.45em;
 }
 
 .screen > .item {
@@ -113,10 +378,30 @@
   place-self: start;
 }
 
+.seat-row {
+  justify-content: space-between;
+  width: 100%;
+}
+
+.seat-row > .seat {
+  margin: 0;
+  border-color: var(--action-border-color, #72d572);
+  border-width: 2px;
+  font-size: 1.3em;
+  font-weight: 700;
+}
+
 .mine {
   background: var(--surface-tint-background-color);
   border-color: var(--panel-border-color);
   color: var(--surface-tint-text-color);
+}
+
+.score-line {
+  align-self: flex-start;
+  font-size: 1.1em;
+  font-weight: 700;
+  margin: 0;
 }
 
 .marker {
@@ -131,8 +416,8 @@
     font-size: min(0.95rem, 4vw);
   }
 
-  .side {
-    order: 1;
+  .play-table {
+    font-size: min(0.9em, 3.05cqw);
   }
 }
 

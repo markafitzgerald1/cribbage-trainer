@@ -47,3 +47,9 @@
 .privacy-policy a:focus-visible {
   color: var(--muted-green-text-color);
 }
+
+.privacy-policy summary {
+  cursor: pointer;
+  margin-top: 10px;
+  font-weight: bold;
+}
