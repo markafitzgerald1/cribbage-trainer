@@ -145,6 +145,7 @@ interface VerdictInput {
   readonly activeViewIndex: number;
   readonly dealtCards: readonly DealtCard[];
   readonly retry: PendingRetry;
+  readonly streak: number | null;
 }
 
 // The verdict for a retry just recorded.
@@ -153,31 +154,26 @@ const toVerdict = ({
   activeViewIndex,
   dealtCards,
   retry,
+  streak,
 }: VerdictInput): PracticeVerdict => {
   const { admission, expectedPointsLoss, isOptimal, tableIdentity } = retry;
   const isWithinNoise = isRetryWithinNoise(isOptimal, admission);
   const isSuccess = isOptimal || isWithinNoise;
   /*
-   * Read the streak back from the record just written, not from the
-   * activeItem snapshot taken when the drill started: recordPracticeAttempt
-   * merges against whatever another tab has stored since, so the snapshot's
-   * consecutiveSuccesses can be stale (an external miss can have reset it,
-   * which would otherwise let this tab display two successes and declare
-   * mastery over a stored streak of one).
-   *
-   * The record is absent only when recordPracticeAttempt refused the write
-   * to protect a newer-build tally another tab left in localStorage; the
-   * local estimate is the honest fallback there, matching the read-only
-   * state the rest of the tally is already in.
+   * Take the streak from this retry's own write, not the activeItem snapshot
+   * or a second read: another tab can change the stored record on either side.
+   * Without a write here, another tab recorded it, so read what it stored, and
+   * estimate only if a newer-build tally refused the record altogether.
    */
   const localStreakEstimate = isSuccess
     ? activeItem.consecutiveSuccesses + 1
     : 0;
-  const stored = readTallyForDisplay().practice.find(
-    (record) => record.handKey === activeItem.handKey,
-  );
   const consecutiveSuccesses =
-    stored?.consecutiveSuccesses ?? localStreakEstimate;
+    streak ??
+    readTallyForDisplay().practice.find(
+      (record) => record.handKey === activeItem.handKey,
+    )?.consecutiveSuccesses ??
+    localStreakEstimate;
   return {
     chosenDiscard: serializeHand(dealtCards.filter((card) => !card.kept)),
     chosenLoss: expectedPointsLoss,
@@ -406,12 +402,13 @@ export const usePracticeDrill = ({
         },
         () =>
           judgeAtDeadline === null ? exactAdmission(false) : judgeAtDeadline(),
-        (retry) => {
+        (retry, streak) => {
           const graded = toVerdict({
             activeItem,
             activeViewIndex,
             dealtCards,
             retry,
+            streak,
           });
           setHasNextHand(activeHandsExist());
           setVerdict(graded);

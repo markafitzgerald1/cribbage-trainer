@@ -7,6 +7,7 @@ import {
   elapse,
   elapseDeadline,
   freshHarness,
+  masterSeededHand,
   pendingRetry,
   reload,
   renderVerdict,
@@ -195,9 +196,14 @@ describe("a waiting retry that storage cannot vouch for", () => {
     withFakeTimers(() => {
       const harness = pendingFirstRetry();
       forgetPendingRetries();
+      // Two successes, so the screen can only show the other tab's streak, not its own estimate of one.
+      masterSeededHand();
       renderVerdict(harness, WITHIN_NOISE);
 
-      expect(harness.drill().verdict).toMatchObject({ isWithinNoise: true });
+      expect(harness.drill().verdict).toMatchObject({
+        consecutiveSuccesses: 2,
+        isWithinNoise: true,
+      });
     });
 
     expect(storedGrades()).toStrictEqual([]);

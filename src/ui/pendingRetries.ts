@@ -18,6 +18,8 @@ export interface PendingRetry {
   readonly handKey: string;
   readonly isOptimal: boolean;
   readonly previousDiscardLoss: number;
+  // When the owning page stored it, which is when its deadline began: `at` is the earlier check.
+  readonly queuedAt?: number;
   readonly tableIdentity: TableIdentity | null;
 }
 
@@ -35,7 +37,14 @@ const toPendingRetry = (value: unknown): PendingRetry[] => {
   }
   const candidate = value as PendingRetry;
   return Number.isFinite(candidate.at) && typeof candidate.handKey === "string"
-    ? [{ ...candidate, admission: normalizeAdmission(candidate.admission) }]
+    ? [
+        {
+          ...candidate,
+          admission: normalizeAdmission(candidate.admission),
+          consented: candidate.consented === true,
+          qualityConsented: candidate.qualityConsented === true,
+        },
+      ]
     : [];
 };
 
@@ -63,7 +72,24 @@ const writePendingRetries = (retries: readonly PendingRetry[]): boolean => {
 };
 
 export const savePendingRetry = (retry: PendingRetry): boolean =>
-  writePendingRetries([...readPendingRetries(), retry]);
+  writePendingRetries([
+    ...readPendingRetries(),
+    { ...retry, queuedAt: Date.now() },
+  ]);
+
+// Withdrawal has to reach retries still waiting, or a later grant would report them.
+export const revokePendingConsent = (): void => {
+  const stored = readPendingRetries();
+  if (stored.length > 0) {
+    writePendingRetries(
+      stored.map((retry) => ({
+        ...retry,
+        consented: false,
+        qualityConsented: false,
+      })),
+    );
+  }
+};
 
 // The stored copy, which the owning page may have updated since the caller read it.
 export const latestPendingRetry = (retry: PendingRetry): PendingRetry =>

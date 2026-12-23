@@ -64,6 +64,7 @@ const recordRetry = ({
   };
   const attempt = { at, detail, handKey };
   const latestRecord = -1;
+  let storedStreak: number | null = null;
   recordPracticeAttempt(
     isOptimal
       ? { ...attempt, isOptimal: true }
@@ -73,6 +74,7 @@ const recordRetry = ({
         (record) => record.handKey === handKey,
       );
       for (const record of after.practice.slice(latestRecord)) {
+        storedStreak = record.consecutiveSuccesses;
         // A history that could not be saved would give a later try the same ordinal and report mastery again.
         if (consented && isDurable) {
           reportRetry(
@@ -87,9 +89,11 @@ const recordRetry = ({
     },
     consented,
   );
+  return storedStreak;
 };
 
-type GradedHandler = (retry: PendingRetry) => void;
+// The streak is from this retry's own write, or null if this page did not make it.
+type GradedHandler = (retry: PendingRetry, streak: number | null) => void;
 
 interface QueuedRetry {
   // Null for one left behind by an earlier page, which no drill here made.
@@ -129,15 +133,14 @@ export const createRetryQueue = () => {
       }
       queue.delete(entry);
       stopTimer(entry);
-      if (
+      const streak =
         !entry.isStored ||
         (claimPendingRetry(entry.retry) && !isLogged(entry.retry))
-      ) {
-        recordRetry(entry.retry);
-      }
+          ? recordRetry(entry.retry)
+          : null;
       if (entry.onGraded !== null && entry.drillId === currentDrillId) {
         isRecordedNow = true;
-        entry.onGraded(entry.retry);
+        entry.onGraded(entry.retry, streak);
       }
     }
   };
@@ -233,7 +236,13 @@ export const createRetryQueue = () => {
               : latest,
           );
         },
-        Math.max(0, Math.min(retry.at + maximumWait - Date.now(), maximumWait)),
+        Math.max(
+          0,
+          Math.min(
+            (retry.queuedAt ?? retry.at) + maximumWait - Date.now(),
+            maximumWait,
+          ),
+        ),
       );
     }
   };

@@ -6,8 +6,9 @@ import {
   savePendingRetry,
   updatePendingRetry,
 } from "./pendingRetries";
+import { clearDiscardTally, dropPracticeTiming } from "./discardTally";
 import { describe, expect, it } from "@jest/globals";
-import { clearDiscardTally } from "./discardTally";
+import { storeAnalyticsChoice } from "./analyticsConsent";
 import { withFailingWrite } from "./discardTally.test.common";
 
 const retryAt = (at: number): PendingRetry => ({
@@ -45,6 +46,27 @@ describe("retries not yet in the tally", () => {
 
     expect(readPendingRetries()).toStrictEqual([
       { ...retryAt(1), admission: null },
+    ]);
+  });
+
+  it("reads a permission flag that is not true as withheld", () => {
+    storeRaw(JSON.stringify([{ ...retryAt(1), consented: "false" }]));
+
+    expect(readPendingRetries()).toStrictEqual([retryAt(1)]);
+  });
+
+  it("drops a waiting retry's permissions when analytics is turned off", () => {
+    clearDiscardTally();
+    savePendingRetry({
+      ...retryAt(1),
+      consented: true,
+      qualityConsented: true,
+    });
+    storeAnalyticsChoice(false);
+    dropPracticeTiming();
+
+    expect(readPendingRetries()).toMatchObject([
+      { consented: false, qualityConsented: false },
     ]);
   });
 

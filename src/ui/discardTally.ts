@@ -19,9 +19,9 @@ import {
   normalizeAttemptLog,
 } from "./practiceAttemptLog";
 import { extendDecisionTally, extendPracticeTally } from "./tallyUpdates";
+import { forgetPendingRetries, revokePendingConsent } from "./pendingRetries";
 import { DISCARD_TALLY_KEY_PREFIX } from "./discardTallyKeyPrefix";
 import { encodeTableIdentities } from "./tableIdentityCodec";
-import { forgetPendingRetries } from "./pendingRetries";
 import { forgetSkippedHandKeys } from "./skippedHandKeys";
 import { hasStoredTrainingConsent } from "./analyticsConsent";
 import { isObject } from "./isObject";
@@ -492,5 +492,8 @@ export const clearDiscardTally = () => {
 
 // Every write drops these too, so an unsaved copy cannot bring them back after withdrawal.
 export const dropPracticeTiming = (): void => {
+  if (!hasStoredTrainingConsent()) {
+    revokePendingConsent();
+  }
   extendStoredTally(Date.now(), withAllowedTiming);
 };

@@ -96,6 +96,15 @@ describe("useRetryGrading", () => {
     expect(storedGrades()).toStrictEqual([NOISE_SUCCESS, EXACT_FAILURE]);
   });
 
+  it("waits out the owner from when a retry was stored, not when it was checked", () => {
+    withFakeTimers(() => {
+      grading({ ...dealerRetry, at: Date.now() - AFTER_GRACE_MS });
+      elapse(SIDECAR_SETTLE_TIMEOUT_MS);
+    });
+
+    expect(storedGrades()).toHaveLength(0);
+  });
+
   it("takes the verdict at the sidecars' deadline, not after the grace", () => {
     let judged = EXACT_MISS;
     withFakeTimers(() => {
