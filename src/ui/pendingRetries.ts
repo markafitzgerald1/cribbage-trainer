@@ -95,11 +95,21 @@ export const revokePendingConsent = (): void => {
 export const latestPendingRetry = (retry: PendingRetry): PendingRetry =>
   readPendingRetries().find((stored) => isSameRetry(stored, retry)) ?? retry;
 
+// The owning page holds the flags from the choice, so a withdrawal stored since has to win.
+export const withStoredPermissions = (retry: PendingRetry): PendingRetry => {
+  const stored = latestPendingRetry(retry);
+  return {
+    ...retry,
+    consented: retry.consented && stored.consented,
+    qualityConsented: retry.qualityConsented && stored.qualityConsented,
+  };
+};
+
 // Does nothing once the retry has been claimed, so a recorded one cannot come back.
 export const updatePendingRetry = (retry: PendingRetry): void => {
   writePendingRetries(
     readPendingRetries().map((stored) =>
-      isSameRetry(stored, retry) ? retry : stored,
+      isSameRetry(stored, retry) ? withStoredPermissions(retry) : stored,
     ),
   );
 };

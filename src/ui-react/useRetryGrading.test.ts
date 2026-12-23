@@ -105,6 +105,18 @@ describe("useRetryGrading", () => {
     expect(storedGrades()).toHaveLength(0);
   });
 
+  it("starts with a stored time that is not a number", () => {
+    clearDiscardTally();
+    localStorage.setItem(
+      pendingRetriesKey,
+      JSON.stringify([
+        { ...dealerRetry, queuedAt: { toString: null, valueOf: null } },
+      ]),
+    );
+
+    expect(() => renderHook(() => useRetryGrading())).not.toThrow();
+  });
+
   it("takes the verdict at the sidecars' deadline, not after the grace", () => {
     let judged = EXACT_MISS;
     withFakeTimers(() => {

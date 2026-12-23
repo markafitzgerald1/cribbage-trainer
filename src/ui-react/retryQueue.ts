@@ -5,6 +5,7 @@ import {
   readPendingRetries,
   savePendingRetry,
   updatePendingRetry,
+  withStoredPermissions,
 } from "../ui/pendingRetries";
 import {
   type RecordedAdmission,
@@ -93,6 +94,9 @@ const recordRetry = ({
 };
 
 // The streak is from this retry's own write, or null if this page did not make it.
+const storedAt = ({ at, queuedAt }: PendingRetry): number =>
+  Number.isFinite(queuedAt) ? (queuedAt as number) : at;
+
 type GradedHandler = (retry: PendingRetry, streak: number | null) => void;
 
 interface QueuedRetry {
@@ -133,6 +137,8 @@ export const createRetryQueue = () => {
       }
       queue.delete(entry);
       stopTimer(entry);
+      // Read before the claim removes the stored copy.
+      entry.retry = withStoredPermissions(entry.retry);
       const streak =
         !entry.isStored ||
         (claimPendingRetry(entry.retry) && !isLogged(entry.retry))
@@ -238,10 +244,7 @@ export const createRetryQueue = () => {
         },
         Math.max(
           0,
-          Math.min(
-            (retry.queuedAt ?? retry.at) + maximumWait - Date.now(),
-            maximumWait,
-          ),
+          Math.min(storedAt(retry) + maximumWait - Date.now(), maximumWait),
         ),
       );
     }
