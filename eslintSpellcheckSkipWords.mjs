@@ -1,4 +1,5 @@
 export const spellcheckSkipWords = [
+  "focusin",
   "rng",
   "subtree",
   "precut",
@@ -103,6 +104,8 @@ export const spellcheckSkipWords = [
   "Serializable",
   "ssl",
   "svg",
+  "tabindex",
+  "tabpanel",
   "tagline",
   "tbody",
   "thead",
