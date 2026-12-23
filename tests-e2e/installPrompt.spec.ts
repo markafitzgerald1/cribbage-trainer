@@ -1,4 +1,5 @@
 import { type Page, expect, test } from "@playwright/test";
+import { applyViewportSize } from "./layoutMeasurements";
 import { renderThenSelectTwoDiscards } from "./renderThenSelectTwoDiscards";
 
 test.use({ storageState: { cookies: [], origins: [] } });
@@ -29,6 +30,18 @@ test("a phone explains how to add the app after a first discard", async ({
 
   await banner.getByRole("button", { name: "Not now" }).click();
   await expect(banner).toBeHidden();
+  // The Android menu hint is hidden until the browser answers, so a reload alone cannot show the dismissal was saved.
+  await expect
+    .poll(() =>
+      page.evaluate(
+        (suffix) =>
+          Object.keys(localStorage).some((key) =>
+            key.startsWith(`cribbage_trainer_install_dismissed${suffix}`),
+          ),
+        "",
+      ),
+    )
+    .toBe(true);
   await page.reload();
 
   await expect(page.getByRole("checkbox").first()).toBeVisible();
@@ -58,4 +71,40 @@ test("an install offer fired before the app mounts is kept", async ({
   await expect(
     installBanner(page).getByRole("button", { exact: true, name: "Install" }),
   ).toBeVisible();
+});
+
+test("the install offer leaves the analysis table in view on a short landscape phone", async ({
+  page,
+  isMobile,
+  browserName,
+}) => {
+  test.skip(isMobile || browserName !== "chromium", "Desktop Chromium only");
+  await applyViewportSize(page, { height: 323, width: 839 });
+  await page.addInitScript(() => {
+    document.addEventListener("DOMContentLoaded", () => {
+      window.dispatchEvent(
+        Object.assign(new Event("beforeinstallprompt", { cancelable: true }), {
+          prompt: () => Promise.resolve(),
+          userChoice: Promise.resolve({ outcome: "accepted" }),
+        }),
+      );
+    });
+  });
+
+  await renderThenSelectTwoDiscards(page, "", true);
+
+  const banner = installBanner(page);
+  await expect(banner).toBeVisible();
+  const table = page.getByRole("table");
+  await expect(table).toBeVisible();
+  const bannerBox = await banner.boundingBox();
+  const tableBox = await table.boundingBox();
+  expect(bannerBox).not.toBeNull();
+  expect(tableBox).not.toBeNull();
+  // The offer must not sit on top of the analysis it shares the screen with.
+  const bannerBottom = (bannerBox?.y ?? 0) + (bannerBox?.height ?? 0);
+  const tableBottom = (tableBox?.y ?? 0) + (tableBox?.height ?? 0);
+  expect(
+    bannerBottom <= (tableBox?.y ?? 0) || (bannerBox?.y ?? 0) >= tableBottom,
+  ).toBe(true);
 });
