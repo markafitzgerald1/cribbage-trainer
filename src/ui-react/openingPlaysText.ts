@@ -33,8 +33,10 @@ const percentText = (share: number, below: string, above: string): string => {
 export const formatShare = (share: number): string =>
   percentText(share, "<1%", ">99%");
 
-const spoken = (share: number): string =>
-  `in ${percentText(share, "less than 1%", "more than 99%")}`;
+export const formatSpokenShare = (share: number): string =>
+  percentText(share, "less than 1%", "more than 99%");
+
+const spoken = (share: number): string => `in ${formatSpokenShare(share)}`;
 
 const rankText = (rank: number): string => CARD_LABELS.at(rank) as string;
 

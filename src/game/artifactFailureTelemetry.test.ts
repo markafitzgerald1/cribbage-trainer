@@ -1,19 +1,14 @@
+import { bindTrainingChoice, loadUnreported } from "../ui/trainingTelemetry";
 import {
   clearAnalyticsChoice,
   storeAnalyticsChoice,
 } from "../ui/analyticsConsent";
 import { describe, expect, it, jest } from "@jest/globals";
 import { CRIB_UNCERTAINTY_CONTRACT } from "./cribUncertainty";
-import { bindTrainingChoice } from "../ui/trainingTelemetry";
 import { createPegLinesLoader } from "./pegLinesLoader";
 import { createUncertaintyLoader } from "./uncertaintyLoader";
 import { loadTable as loadCribTable } from "./expectedCribPointsTableLoader";
 import { loadTable as loadPlayTable } from "./expectedPlayPointsTableLoader";
-
-jest.mock<typeof import("../ui/privacyPolicyVersion")>(
-  "../ui/privacyPolicyVersion",
-  () => ({ PRIVACY_POLICY_VERSION: "9999-12-31" }),
-);
 
 const unavailable = () => {
   throw new Error("Offline");
@@ -43,7 +38,7 @@ const withConsentedLayer = async (load: () => Promise<void>) => {
 
 const rejectRequest = () => Promise.reject(new Error("Offline"));
 
-const tablesFailed = ["event", "load_failed", { target: "tables" }];
+const tablesFailed = ["event", "load_failed", { failed_data: "tables" }];
 
 describe("artifact load telemetry", () => {
   it.each([
@@ -85,8 +80,25 @@ describe("artifact load telemetry", () => {
     });
 
     expect(events).toStrictEqual([
-      ["event", "load_failed", { target: "uncertainty" }],
+      ["event", "load_failed", { failed_data: "uncertainty" }],
     ]);
+  });
+
+  it("reports only the trainer's own load when play has one in flight", async () => {
+    const load = () =>
+      createUncertaintyLoader(
+        rejectRequest,
+        CRIB_UNCERTAINTY_CONTRACT,
+      ).loadUncertainty();
+    const eventCounts: number[] = [];
+    await withConsentedLayer(async () => {
+      await loadUnreported(load);
+      eventCounts.push(window.dataLayer!.length);
+      await Promise.all([loadUnreported(load), load()]);
+      eventCounts.push(window.dataLayer!.length);
+    });
+
+    expect(eventCounts).toStrictEqual([0, 1]);
   });
 
   it("reports nothing once the trainer has let go of its choice", async () => {
@@ -127,7 +139,9 @@ describe("artifact load telemetry", () => {
         await expect(pending).resolves.toBeNull();
       });
 
-      expect(events).toStrictEqual([["event", "load_failed", { target }]]);
+      expect(events).toStrictEqual([
+        ["event", "load_failed", { failed_data: target }],
+      ]);
     },
   );
 });

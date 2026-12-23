@@ -141,12 +141,21 @@ once you are already editing layout or interaction code.
   projects, while looking correct in a single hand-checked viewport.
   `align-self: start` removes the stretch and leaves the geometry with an
   analysis on screen byte-identical, which is why it is the smaller change.
+- A full-width consent prompt below the tally changes that trade. With
+  `align-self: start`, expanding "As recorded" grew the tally behind the
+  prompt even with `overflow: auto`. Stretch the tally to its row here so
+  it scrolls internally. At 1024x480 the consent heading intercepted clicks
+  on "Quality trend" inside the viewport. Check
+  the tally bounds and hit-test its actions after scrolling the tally alone.
+- The Privacy Policy modal mounts inside the consent banner. Limit banner
+  heading and paragraph margins to direct children in both the dialog and
+  grid styles, or descendant selectors also match the modal text.
 - That same `> :nth-child(n + 2):nth-last-child(n + 2)` matches **two**
   children once a discard is chosen — the analysis figure and the tally are
   both "middle" — so both take a `grid-column: 2 / 3; grid-row: span 2`
   slot and the tally, unable to fit the two explicit rows, auto-places into
   an implicit row that runs past the bottom of `.dynamic-ui`. With no
-  discard selected the tally is the lone middle child and sits high enough
+  discard selected the collapsed tally sits high enough
   to fit, which is why "it works until I pick a discard" is the report. The
   fix is `overflow-y: auto` + `min-height: 0` on `.dynamic-ui` in the
   landscape block so that overflow is reachable inside a real scroll

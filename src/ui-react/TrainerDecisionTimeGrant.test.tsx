@@ -140,6 +140,7 @@ describe("decision time when the grant arrives mid-hand", () => {
       acceptedMeasurementsKey,
       [DECISION_QUALITY_MEASUREMENT, DECISION_TIME_MEASUREMENT].join(","),
     );
+    await writeInSameOriginFrame(answeredPolicyVersionKey, "9999-12-31");
     deal();
     board.clock.mockReturnValue(2500);
     accept();

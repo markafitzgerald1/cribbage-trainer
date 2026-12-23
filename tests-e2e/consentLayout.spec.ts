@@ -13,6 +13,10 @@ import {
   requireBoundingBox,
   rightEdge,
 } from "./layoutMeasurements";
+import {
+  expectTallyAbovePrompt,
+  openPolicyUpdateWithTally,
+} from "./consentTally";
 import { DISCARD_TALLY_KEY_PREFIX } from "../src/ui/discardTallyKeyPrefix";
 
 const consentActionBottom = async (page: Page, name: string) => {
@@ -38,10 +42,25 @@ test("first-run consent controls stay within the phone-landscape viewport", asyn
   );
 });
 
+test("first-run consent actions fit below the seeded-hand notice in landscape", async ({
+  page,
+}) => {
+  await applyViewportSize(page, phoneLandscapeViewport);
+  await page.goto(`/${constantHandQuery}`);
+
+  await expect(page.getByText(/hands from a seeded link/u)).toBeVisible();
+  await Promise.all(
+    ["Accept", "Decline"].map((name) =>
+      expect(page.getByRole("button", { exact: true, name })).toBeInViewport({
+        ratio: 1,
+      }),
+    ),
+  );
+});
+
 /*
- * The policy-update banner carries more text than the first-run one and lands
- * in the same height-tight cell, so it needs its own measurement: the guard
- * above opens an unanswered browser and never renders this path.
+ * The policy update has its own disclosure. The first-run guard
+ * opens an unanswered browser and never renders this path.
  */
 test("policy update controls stay within the phone-landscape viewport", async ({
   page,
@@ -64,10 +83,8 @@ test("policy update controls stay within the phone-landscape viewport", async ({
 });
 
 /*
- * Mobile browsers scale rem with the device font-size setting, and the
- * side-by-side consent cell is sized in rem, so an emulator at the default
- * scale passes while a real phone has to scroll — which is what happened on
- * hardware for the update banner in landscape.
+ * An enlarged root font changes the height available for the disclosure
+ * and actions. A passing result at the default root size cannot cover it.
  */
 test("the policy update fits the phone-landscape viewport at an enlarged root font", async ({
   page,
@@ -86,7 +103,7 @@ test("the policy update fits the phone-landscape viewport at an enlarged root fo
 
 /*
  * The settings panel is the tallest state this cell can hold — it adds the
- * decision-quality offer above the analytics actions — and a phone reaches it
+ * two measurement offers above the analytics actions — and a phone reaches it
  * with one tap, so its own actions have to stay reachable too.
  */
 test("analytics settings actions stay within the phone-landscape viewport", async ({
@@ -106,6 +123,9 @@ test("analytics settings actions stay within the phone-landscape viewport", asyn
 
   await expect(
     page.getByRole("button", { name: "Allow decision-quality measurements" }),
+  ).toBeVisible();
+  await expect(
+    page.getByRole("button", { name: "Allow these additions" }),
   ).toBeVisible();
   expect(await consentActionBottom(page, "Close")).toBeLessThanOrEqual(
     phoneLandscapeViewport.height,
@@ -417,53 +437,14 @@ test("the privacy policy modal can be closed via the Escape key", async ({
 });
 
 /*
- * A returning player asked to answer a policy update has very likely also
- * built a tally, and every guard above starts from a browser with no history,
- * so none of them renders the two together.
- *
- * This cannot fail against the current stylesheet, and that was checked
- * rather than assumed: with the tally's margin inflated to 6em the actions
- * still sit inside the viewport, because side-by-side mode puts the tally in
- * column two as a middle child while the banner is a last child pinned to
- * column one. It is kept as a guard on that separation — a later change that
- * moved the tally into the banner's column would fail here — and not as
- * evidence that today's code was ever at risk.
+ * A returning player can have a tally in column two. The disclosure needs
+ * room below both columns while keeping the tally and actions visible.
  */
 test("the policy update fits beside a tally at an enlarged root font", async ({
   page,
 }) => {
   await applyViewportSize(page, phoneLandscapeViewport);
-  await page.addInitScript(
-    /*
-     * The tally key is built in the browser, because it carries the
-     * deployment's own base path and only the page knows what that is.
-     */
-    (stored: {
-      readonly consentKey: string;
-      readonly tallyPrefix: string;
-      readonly tally: string;
-    }) => {
-      window.localStorage.setItem(stored.consentKey, "true");
-      window.localStorage.setItem(
-        stored.tallyPrefix + new URL(document.baseURI).pathname,
-        stored.tally,
-      );
-    },
-    {
-      consentKey: analyticsConsentKey,
-      tally: JSON.stringify({
-        lifetime: {
-          decisions: 128,
-          expectedPointsLossTotal: 157.44,
-          optimalDecisions: 61,
-        },
-        records: [],
-        version: 1,
-      }),
-      tallyPrefix: DISCARD_TALLY_KEY_PREFIX,
-    },
-  );
-  await page.goto("/");
+  await openPolicyUpdateWithTally(page);
   await page.addStyleTag({ content: "html { font-size: 28px; }" });
 
   await expect(
@@ -475,6 +456,30 @@ test("the policy update fits beside a tally at an enlarged root font", async ({
   expect(await consentActionBottom(page, "Decline")).toBeLessThanOrEqual(
     phoneLandscapeViewport.height,
   );
+  await expectTallyAbovePrompt(page, false);
+  await expectTallyAbovePrompt(page, true);
+});
+
+test("expanded tally actions stay above the policy update at 1024 by 480", async ({
+  page,
+}) => {
+  await applyViewportSize(page, { height: 480, width: 1024 });
+  await openPolicyUpdateWithTally(page);
+  await expectTallyAbovePrompt(page, true);
+});
+
+test("the privacy policy keeps its own spacing inside the landscape consent prompt", async ({
+  page,
+}) => {
+  await applyViewportSize(page, phoneLandscapeViewport);
+  await page.goto("/");
+  const panel = await openPrivacyPolicyModalPanel(page);
+  const heading = panel.getByRole("heading", { name: "Who is responsible" });
+  const paragraph = panel.locator("p").first();
+  await expect(heading).toHaveCSS("margin-top", "15px");
+  await expect(heading).toHaveCSS("margin-bottom", "10px");
+  await expect(paragraph).toHaveCSS("margin-top", "10px");
+  await expect(paragraph).toHaveCSS("margin-bottom", "5px");
 });
 
 /*
