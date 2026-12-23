@@ -1,6 +1,7 @@
 import {
   type AnalyticsChoice,
   DISCARD_CARDS_MEASUREMENT,
+  analyticsConsentKey,
   clearAnalyticsChoice,
   storeAnalyticsChoice,
   storeMeasurementAccepted,
@@ -17,10 +18,18 @@ export const discardScore = {
   isFirstAnalysis: true,
   isOptimal: false,
   oppositeRoleExpectedPointsLoss: 0,
-  schemaVersion: 1,
+  schemaVersion: 2,
   sortOrder: "deal-order",
   source: "interactive",
 } as const;
+
+export const storeFromAnotherTab = (storedConsent: string | null) => {
+  if (storedConsent === null) {
+    localStorage.removeItem(analyticsConsentKey);
+  } else {
+    localStorage.setItem(analyticsConsentKey, storedConsent);
+  }
+};
 
 export const setupDataLayer = () => {
   window.dataLayer = [];
@@ -115,8 +124,8 @@ export const FULL_PAYLOADS = [
       expectedPointsLoss: 0,
       handAttemptIndex: 1,
       isOptimal: true,
-      outcome: "success",
       practiceNonce: "n",
+      retryOutcome: "success",
     },
   ],
   ["drill_started", { queueSize: 1, source: "queue" }],
@@ -131,7 +140,7 @@ export const FULL_PAYLOADS = [
       totalWrongLoss: 0,
     },
   ],
-  ["load_failed", { target: "tables" }],
+  ["load_failed", { failedData: "tables" }],
   ["mistake_queue_opened", { masteredCount: 1, queueSize: 2 }],
   ["practice_hand_requested", { source: "chart" }],
   ["tally_shown", { decisions: 2, skippedHands: 1 }],

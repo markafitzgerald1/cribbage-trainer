@@ -98,6 +98,9 @@
    * order, because it ties on specificity with the dialogs' own rules.
    */
   padding: 0 var(--spacing) var(--spacing);
+
+  /* The default thumb all but vanishes against the dark panel. */
+  scrollbar-color: var(--secondary-border-color, #a7c7ad) transparent;
 }
 
 .close {
