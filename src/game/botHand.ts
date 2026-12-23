@@ -34,6 +34,7 @@ interface BotHandState {
   readonly heels: number;
   readonly keeps: readonly [readonly Card[], readonly Card[]];
   readonly pegging: PeggingState;
+  readonly playerDeal: readonly Card[];
   readonly playerSeat: Seat;
   readonly plays: readonly CardPlay[];
   readonly starter: Card;
@@ -96,6 +97,7 @@ export const startBotHand = (
       keeps[0].map((card) => card.rank),
       keeps[1].map((card) => card.rank),
     ),
+    playerDeal: deal.playerCards,
     playerSeat: deal.playerSeat,
     plays: [],
     starter: { ...starter },

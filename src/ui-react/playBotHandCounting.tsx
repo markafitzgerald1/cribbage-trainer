@@ -125,13 +125,14 @@ const renderParts = (
   );
 };
 
-const renderBreakdown = (
+// Sharing one name closes the open breakdown when another one opens.
+export const renderBreakdown = (
   summary: ReactNode,
   parts: ReactNode,
-  mine: boolean,
+  extraClass: string | null,
 ) => (
   <details
-    className={`${classes.breakdown}${mine ? ` ${classes.mine}` : ""}`}
+    className={[classes.breakdown, extraClass].filter(Boolean).join(" ")}
     name="hand-score"
   >
     <summary>{summary}</summary>
@@ -139,7 +140,11 @@ const renderBreakdown = (
   </details>
 );
 
-export function renderCounting(hand: BotHandResult, sortOrder: SortOrder) {
+export function renderCounting(
+  hand: BotHandResult,
+  sortOrder: SortOrder,
+  review: ReactNode = null,
+) {
   return (
     <section
       aria-label="Hand complete"
@@ -175,7 +180,7 @@ export function renderCounting(hand: BotHandResult, sortOrder: SortOrder) {
                 crib: false,
                 sortOrder,
               }),
-              seat === hand.playerSeat,
+              seat === hand.playerSeat ? classes.mine : null,
             )}
           </li>
         ))}
@@ -186,11 +191,12 @@ export function renderCounting(hand: BotHandResult, sortOrder: SortOrder) {
               {renderPair(`for ${hand.cribScore.total}.`)}
             </>,
             renderParts(hand.crib, hand.starter, { crib: true, sortOrder }),
-            false,
+            null,
           )}
         </li>
         <li className={classes.item}>Dealer heels: {hand.heels}.</li>
       </ul>
+      {review}
     </section>
   );
 }

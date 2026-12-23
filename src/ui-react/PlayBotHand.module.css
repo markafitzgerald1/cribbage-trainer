@@ -45,7 +45,8 @@
 }
 
 .panel p,
-.panel h3 {
+.panel h3,
+.panel h4 {
   margin: 0;
 }
 
@@ -294,7 +295,9 @@
   padding: 0;
 }
 
+/* Score rows and the review share one right edge. */
 .counting {
+  align-self: stretch;
   flex-direction: column;
 }
 
@@ -334,6 +337,32 @@
   list-style: none;
   margin: 0;
   padding: 0.2em 0 0.3em;
+}
+
+.review {
+  align-self: stretch;
+}
+
+.review[open] {
+  padding-block-end: 0.6em;
+}
+
+.review section,
+.review .parts > li {
+  display: flex;
+  flex-direction: column;
+  gap: 0.35em;
+}
+
+.review section + section {
+  padding-block-start: 0.8em;
+}
+
+/* Weight as well as tint, so the played rank does not rest on color. */
+.chosen {
+  border-color: var(--action-border-color, #72d572);
+  border-width: 2px;
+  font-weight: 700;
 }
 
 /* Dashed, so it cannot be read as the solid focus ring or a selection. */
