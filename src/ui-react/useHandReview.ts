@@ -5,30 +5,31 @@ import {
   reviewPegging,
 } from "../game/policyReview";
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { CARDS_PER_DISCARD } from "../game/facts";
 import { CribRole } from "../game/expectedCribPoints";
 import { DEALER } from "../game/pegging";
 import type { DealtCard } from "../game/DealtCard";
+import type { UncertaintySource } from "../game/uncertaintyLoader";
 import { allScoredKeepDiscardsByExpectedNetScoreDescending } from "../analysis/analysis";
+import { loadUnreported } from "../ui/trainingTelemetry";
 import { readSynchronousExpectedTables } from "./expectedTables";
 import { shippedCribUncertainty } from "../game/cribUncertaintyLoader";
 import { shippedPlayUncertainty } from "../game/playUncertaintyLoader";
 import { useChosenDiagnosticInfo } from "./useChosenDiagnosticInfo";
 import { useRetryFocus } from "./useRetryFocus";
 
-// The crib holds the player's two cards first.
-const playerDeal = (hand: BotHandResult): readonly DealtCard[] => [
-  ...playerKeep(hand).map((card, dealOrder) => ({
+const playerDeal = (hand: BotHandResult): readonly DealtCard[] =>
+  hand.playerDeal.map((card, dealOrder) => ({
     ...card,
     dealOrder,
-    kept: true,
-  })),
-  ...hand.crib.slice(0, CARDS_PER_DISCARD).map((card, index) => ({
-    ...card,
-    dealOrder: playerKeep(hand).length + index,
-    kept: false,
-  })),
-];
+    kept: playerKeep(hand).includes(card),
+  }));
+
+const unreported = (source: UncertaintySource): UncertaintySource => ({
+  getUncertaintySync: source.getUncertaintySync,
+  loadUncertainty: () => loadUnreported(source.loadUncertainty),
+});
+const cribUncertaintySource = unreported(shippedCribUncertainty);
+const playUncertaintySource = unreported(shippedPlayUncertainty);
 
 export const useDiscardReview = (hand: BotHandResult) => {
   // The bot's own discard needed both tables, so a hand that finished has them.
@@ -48,9 +49,9 @@ export const useDiscardReview = (hand: BotHandResult) => {
   );
   const diagnostics = useChosenDiagnosticInfo({
     cribRole,
-    cribUncertaintySource: shippedCribUncertainty,
+    cribUncertaintySource,
     dealtCards,
-    playUncertaintySource: shippedPlayUncertainty,
+    playUncertaintySource,
     scoredOptions,
     tables,
   });

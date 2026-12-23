@@ -33,8 +33,26 @@ export const reportArtifactFailure = (target: LoadTarget) =>
   reportTraining("load_failed", { failedData: target });
 const attempts = new Map<LoadTarget, { pending: number; reported: boolean }>();
 
+let isUnreported = false;
+
+/*
+ * Play has no analytics choice of its own, so what it loads reports nothing,
+ * even when the file fails only after the trainer is back with its choice.
+ */
+export function loadUnreported<Value>(load: () => Value) {
+  isUnreported = true;
+  try {
+    return load();
+  } finally {
+    isUnreported = false;
+  }
+}
+
+const reportNothing = () => null;
+
 // A target can be two files fetched side by side, so one outage must not count twice.
 export const watchArtifactLoad = (target: LoadTarget) => {
+  if (isUnreported) return reportNothing;
   const attempt = attempts.get(target) ?? { pending: 0, reported: false };
   attempts.set(target, attempt);
   attempt.pending += 1;

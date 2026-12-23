@@ -14,15 +14,12 @@ import {
   formatAccessibleNetLoss,
   formatNetLoss,
 } from "../analysis/classifyMistake";
-import {
-  inOrder,
-  renderBreakdown,
-  renderMiniCards,
-} from "./playBotHandCounting";
+import { formatShare, formatSpokenShare } from "./openingPlaysText";
+import { renderBreakdown, renderMiniCards } from "./playBotHandCounting";
 import { POLICY_DENOMINATOR } from "../game/pegPolicyShard";
 import type { SortOrder } from "../ui/SortOrder";
-import { formatShare } from "./openingPlaysText";
 import { renderDiscardVerdict } from "./discardVerdict";
+import { sortCards } from "../ui/sortCards";
 
 interface HandReviewProps {
   readonly hand: BotHandResult;
@@ -84,6 +81,21 @@ const summarizePegging = (review: PeggingReview): string => {
     : "some plays not rated";
 };
 
+// Screen readers may skip a bare "<" or ">", so those two are spelled out.
+const renderFrequency = (share: number) => {
+  const shown = share === 0 ? "0%" : formatShare(share);
+  return /^\d/u.test(shown) ? (
+    shown
+  ) : (
+    <>
+      <span aria-hidden="true">{shown}</span>
+      <span className={trainerClasses.visuallyHidden}>
+        {formatSpokenShare(share)}
+      </span>
+    </>
+  );
+};
+
 const renderPlayRating = (play: ReviewedPlay) => {
   if (play.kind !== "rated") {
     return <p>Not rated: {UNRATED_REASONS[play.kind]}.</p>;
@@ -96,7 +108,7 @@ const renderPlayRating = (play: ReviewedPlay) => {
         key={rank}
       >
         {CARD_LABELS.at(rank)}:{" "}
-        {frequency === 0 ? "0%" : formatShare(frequency / POLICY_DENOMINATOR)}
+        {renderFrequency(frequency / POLICY_DENOMINATOR)}
       </li>
     ));
   return (
@@ -147,11 +159,11 @@ export function HandReview({ hand, lookup, sortOrder }: HandReviewProps) {
   const renderDiscard = () => (
     <>
       <h4>Discard</h4>
-      <div>You threw {renderMiniCards(inOrder(thrown, sortOrder))}</div>
+      <div>You threw {renderMiniCards(sortCards(thrown, sortOrder))}</div>
       {best !== null && chosenClassification !== null ? (
         <div>
           Best by the app&rsquo;s tables:{" "}
-          {renderMiniCards(inOrder(best, sortOrder))}
+          {renderMiniCards(sortCards(best, sortOrder))}
         </div>
       ) : null}
       {captionAriaLabel === null ? null : (
@@ -187,7 +199,7 @@ export function HandReview({ hand, lookup, sortOrder }: HandReviewProps) {
       );
     }
     return review.length === 0 ? (
-      <p>Every play was forced.</p>
+      <p>Each of your plays was forced.</p>
     ) : (
       renderPlays(review)
     );

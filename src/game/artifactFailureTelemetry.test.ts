@@ -1,10 +1,10 @@
+import { bindTrainingChoice, loadUnreported } from "../ui/trainingTelemetry";
 import {
   clearAnalyticsChoice,
   storeAnalyticsChoice,
 } from "../ui/analyticsConsent";
 import { describe, expect, it, jest } from "@jest/globals";
 import { CRIB_UNCERTAINTY_CONTRACT } from "./cribUncertainty";
-import { bindTrainingChoice } from "../ui/trainingTelemetry";
 import { createPegLinesLoader } from "./pegLinesLoader";
 import { createUncertaintyLoader } from "./uncertaintyLoader";
 import { loadTable as loadCribTable } from "./expectedCribPointsTableLoader";
@@ -82,6 +82,23 @@ describe("artifact load telemetry", () => {
     expect(events).toStrictEqual([
       ["event", "load_failed", { failed_data: "uncertainty" }],
     ]);
+  });
+
+  it("reports nothing for a load made for play, and reports the next one", async () => {
+    const load = () =>
+      createUncertaintyLoader(
+        rejectRequest,
+        CRIB_UNCERTAINTY_CONTRACT,
+      ).loadUncertainty();
+    const eventCounts: number[] = [];
+    await withConsentedLayer(async () => {
+      await loadUnreported(load);
+      eventCounts.push(window.dataLayer!.length);
+      await load();
+      eventCounts.push(window.dataLayer!.length);
+    });
+
+    expect(eventCounts).toStrictEqual([0, 1]);
   });
 
   it("reports nothing once the trainer has let go of its choice", async () => {

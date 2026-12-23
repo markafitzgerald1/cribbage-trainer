@@ -11,7 +11,7 @@ import {
   type PolicyShard,
   parsePolicyShard,
 } from "./pegPolicyShard";
-import { Rank, parseCard, parseHand } from "./Card";
+import { Rank, isSamePhysicalCard, parseCard, parseHand } from "./Card";
 import type { BotHandResult } from "./botHand";
 
 export const botHandDeal = {
@@ -79,20 +79,30 @@ export const policyShardAt = (
 
 // Only what a review reads: the cards, the seats and the order of play.
 export const playedHand = ({
+  deal = null,
   discard,
   keeps: [pone, dealer],
   playerSeat,
   plays,
 }: {
+  readonly deal?: string | null;
   readonly discard: string;
   readonly keeps: readonly [string, string];
   readonly playerSeat: Seat;
   readonly plays: string;
 }) => {
   const keeps = [parseHand(pone), parseHand(dealer)] as const;
+  const crib = parseHand(discard);
+  const dealt = [...(playerSeat === PONE ? keeps[0] : keeps[1]), ...crib];
   return {
-    crib: parseHand(discard),
+    crib,
     keeps,
+    playerDeal:
+      deal === null
+        ? dealt
+        : parseHand(deal).map((card) =>
+            dealt.find((other) => isSamePhysicalCard(card, other)),
+          ),
     playerSeat,
     plays: plays.split(",").map((specifier) => {
       const card = parseCard(specifier);

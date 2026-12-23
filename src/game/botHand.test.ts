@@ -186,6 +186,12 @@ describe("one hand against the bot", () => {
     },
   );
 
+  it("keeps the player's six cards in the order they were dealt", () => {
+    expect(startBotHand(deal, discards).playerDeal).toStrictEqual(
+      deal.playerCards,
+    );
+  });
+
   it.each([null, EMPTY_SHARD])(
     "reports an absent policy row",
     async (shard) => {

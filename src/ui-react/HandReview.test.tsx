@@ -42,11 +42,13 @@ const mount = (
   {
     hand = reviewedHand,
     hasTables = true,
+    sortOrder = SortOrder.Descending,
     sidecars = "unreadable",
   }: {
     readonly hand?: BotHandResult;
     readonly hasTables?: boolean;
     readonly sidecars?: Sidecars;
+    readonly sortOrder?: SortOrder;
   } = {},
 ) => {
   cribLoader.setTableSync(hasTables ? expectedCribPointsTable : null);
@@ -59,7 +61,7 @@ const mount = (
     <HandReview
       hand={hand}
       lookup={lookup}
-      sortOrder={SortOrder.Descending}
+      sortOrder={sortOrder}
     />,
   );
 };
@@ -110,6 +112,35 @@ describe("post-hand review", () => {
     ).resolves.toBeInTheDocument();
   });
 
+  it("keeps the order of the deal in both discards", async () => {
+    mount(() => shard, {
+      hand: playedHand({
+        deal: "JC,AD,AC,9C,8C,9S",
+        discard: "AD,9S",
+        keeps: ["5C,5D,QC,QH", "JC,AC,9C,8C"],
+        playerSeat: DEALER,
+        plays: "QC,JC,QH,AC,5C,8C,5D,9C",
+      }),
+      sortOrder: SortOrder.DealOrder,
+    });
+
+    await screen.findByText(/^Percentages are/u);
+
+    expect(screen.getByRole("region", { name: "Discard" })).toHaveTextContent(
+      /You threw A♦ 9♠Best by the app.s tables: A♦ A♣/u,
+    );
+  });
+
+  it("grades a pone's discard as pone", async () => {
+    mount(() => null, { hand: leadingHand });
+
+    await expect(
+      summaryText(
+        "Review: discard lost 1.631.63 points, pegging not available",
+      ),
+    ).resolves.toBeInTheDocument();
+  });
+
   it("shows no better discard when the best was thrown", async () => {
     mount(() => shard, { hand: bestThrown });
 
@@ -141,7 +172,7 @@ describe("post-hand review", () => {
           .map((item) => item.textContent),
       ),
     ).toStrictEqual([
-      ["J: 80%", "9: 20%", "8: <1%", "A: 0%"],
+      ["J: 80%", "9: 20%", "8: <1%less than 1%", "A: 0%"],
       ["9: 75%", "8: 25%"],
     ]);
     expect(pegging()).toHaveTextContent(/At 10, you played J♣/u);
@@ -186,7 +217,7 @@ describe("post-hand review", () => {
     mount(() => null, { hand: forcedHand });
 
     await expect(
-      screen.findByText("Every play was forced."),
+      screen.findByText("Each of your plays was forced."),
     ).resolves.toBeInTheDocument();
     expect(summary()).toHaveTextContent("no pegging choices");
   });
@@ -234,7 +265,7 @@ describe("post-hand review", () => {
         sortOrder={SortOrder.Descending}
       />,
     );
-    await screen.findByText("Every play was forced.");
+    await screen.findByText("Each of your plays was forced.");
     await act(async () => {
       arrive(neverShard);
       // A timer runs after every step of the late review's promise chain.
