@@ -247,11 +247,16 @@ class PolicyUpdaterTest(unittest.TestCase):
 
     def test_installs_a_version_2_set_only_on_the_app_s_scale(self):
         self.assertEqual(self.update_version_2(), 2)
-        for name in ("values_per_point", "no_value"):
-            for value in (255, None):
-                with self.subTest(name=name, value=value):
-                    with self.assertRaisesRegex(ValueError, "v1 or v2 index"):
-                        self.update_version_2(**{name: value})
+        for name, value in (
+            ("values_per_point", 255),
+            ("values_per_point", None),
+            ("no_value", 255),
+            ("no_value", None),
+            ("value_cap", 254),
+        ):
+            with self.subTest(name=name, value=value):
+                with self.assertRaisesRegex(ValueError, "v1 or v2 index"):
+                    self.update_version_2(**{name: value})
 
     def test_rejects_shards_of_another_version_than_the_index(self):
         not_gzip = {PONE: SHARDS_2[PONE], DEALER: b"CPS2"}

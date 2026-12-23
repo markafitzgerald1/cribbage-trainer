@@ -17,7 +17,14 @@ import {
   reviewedHand,
   secondMenu,
 } from "../game/botHand.test.common";
-import { act, fireEvent, render, screen, within } from "@testing-library/react";
+import {
+  act,
+  configure,
+  fireEvent,
+  render,
+  screen,
+  within,
+} from "@testing-library/react";
 import { describe, expect, it, jest } from "@jest/globals";
 import {
   expectedCribPointsTable,
@@ -57,6 +64,8 @@ const mount = (
   cribLoader.setTableSync(hasTables ? expectedCribPointsTable : null);
   playLoader.setTableSync(hasTables ? expectedPlayPointsTable : null);
   // An unreadable document leaves the exact loss; null reads the shipped one.
+  // The first wait loads the tables, which can take over a second on a busy machine.
+  configure({ asyncUtilTimeout: 8000 });
   const document = sidecars === "unreadable" ? {} : null;
   setCribUncertaintySync(document);
   setPlayUncertaintySync(document);

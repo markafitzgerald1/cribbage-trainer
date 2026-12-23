@@ -128,9 +128,9 @@ describe("pegging policy shard", () => {
       support: [1, 1],
     },
     {
-      costs: [NO_COST, NO_COST, 10, 5, 0],
-      name: "the row after an unsupported one",
-      rows: [null, [10, 5, 0]],
+      costs: [NO_COST, NO_COST, 255, 0, 0],
+      name: "the row after an unsupported one, with a tie",
+      rows: [null, [255, 0, 0]],
       support: [0, 1],
     },
   ])("gives its own costs to $name", ({ costs, rows, support }) => {
@@ -223,6 +223,10 @@ describe("pegging policy shard", () => {
     {
       bytes: withCosts(0, 31, NO_COST, 0, NO_COST),
       name: "an unsupported cost",
+    },
+    {
+      bytes: withCosts(0, 31, NO_COST, 5, NO_COST),
+      name: "an unsupported nonzero cost",
     },
     { bytes: withCosts(0, 31, NO_COST, NO_COST), name: "too few costs" },
     { bytes: withCosts(), name: "no costs at all" },
