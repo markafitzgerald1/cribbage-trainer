@@ -1,6 +1,18 @@
-import { DEALER } from "./pegging";
-import { parseHand } from "./Card";
-import { parsePolicyShard } from "./pegPolicyShard";
+import {
+  DEALER,
+  PONE,
+  type PeggingEvent,
+  RESET,
+  type Seat,
+  historyKey,
+} from "./pegging";
+import {
+  type PolicyRow,
+  type PolicyShard,
+  parsePolicyShard,
+} from "./pegPolicyShard";
+import { Rank, parseCard, parseHand } from "./Card";
+import type { BotHandResult } from "./botHand";
 
 export const botHandDeal = {
   botDiscard: parseHand("4H,8H"),
@@ -41,3 +53,80 @@ export const botShardBytes = Uint8Array.of(
 );
 
 export const botShard = parsePolicyShard(botShardBytes);
+
+export const policyShardFromRows = (
+  rows: ReadonlyMap<number, PolicyRow>,
+): PolicyShard => ({
+  lookup: (key) => rows.get(key) ?? null,
+  rowCount: rows.size,
+});
+
+export const policyRow = (
+  ranks: readonly Rank[],
+  frequencies: readonly number[],
+  supported = true,
+): PolicyRow => ({ counts: frequencies, ranks, supported });
+
+export const policyShardAt = (
+  entries: readonly (readonly [
+    history: readonly PeggingEvent[],
+    row: PolicyRow,
+  ])[],
+) =>
+  policyShardFromRows(
+    new Map(entries.map(([history, row]) => [historyKey(history), row])),
+  );
+
+// Only what a review reads: the cards, the seats and the order of play.
+export const playedHand = ({
+  discard,
+  keeps: [pone, dealer],
+  playerSeat,
+  plays,
+}: {
+  readonly discard: string;
+  readonly keeps: readonly [string, string];
+  readonly playerSeat: Seat;
+  readonly plays: string;
+}) => {
+  const keeps = [parseHand(pone), parseHand(dealer)] as const;
+  return {
+    crib: parseHand(discard),
+    keeps,
+    playerSeat,
+    plays: plays.split(",").map((specifier) => {
+      const card = parseCard(specifier);
+      const isPone = keeps[0].some(
+        ({ rank, suit }) => rank === card.rank && suit === card.suit,
+      );
+      return { card, seat: isPone ? 0 : 1 };
+    }),
+  } as unknown as BotHandResult;
+};
+
+// A dealer throwing 9S AD from these six trails the best discard by 0.0006.
+export const reviewedHand = playedHand({
+  discard: "9S,AD",
+  keeps: ["5C,5D,QC,QH", "AC,8C,9C,JC"],
+  playerSeat: DEALER,
+  plays: "QC,JC,QH,AC,5C,8C,5D,9C",
+});
+export const FIRST_CHOICE: readonly PeggingEvent[] = [Rank.QUEEN];
+export const SECOND_CHOICE: readonly PeggingEvent[] = [
+  Rank.QUEEN,
+  Rank.JACK,
+  Rank.QUEEN,
+  Rank.ACE,
+  RESET,
+  Rank.FIVE,
+];
+export const firstMenu = [Rank.ACE, Rank.EIGHT, Rank.NINE, Rank.JACK];
+export const secondMenu = [Rank.EIGHT, Rank.NINE];
+
+// Leads from pone, and still has a choice after the bot's first go.
+export const leadingHand = playedHand({
+  discard: "AD,2D",
+  keeps: ["2C,3C,4C,10C", "8C,9C,QC,KC"],
+  playerSeat: PONE,
+  plays: "10C,KC,4C,3C,2C,QC,9C,8C",
+});

@@ -1,9 +1,5 @@
 import { type BotHandDeal, dealBotHand } from "../game/botHandDeal";
-import {
-  POLICY_DENOMINATOR,
-  type PolicyRow,
-  type PolicyShard,
-} from "../game/pegPolicyShard";
+import { POLICY_DENOMINATOR, type PolicyRow } from "../game/pegPolicyShard";
 import { fireEvent, render, screen, within } from "@testing-library/react";
 import { type BotShardLookup } from "../game/botHand";
 import { DEALER } from "../game/pegging";
@@ -60,13 +56,6 @@ export const singlePickRow = (
   counts: ranks.map((rank) => (rank === pick ? POLICY_DENOMINATOR : 0)),
   ranks,
   supported: true,
-});
-
-export const policyShardFromRows = (
-  rows: ReadonlyMap<number, PolicyRow>,
-): PolicyShard => ({
-  lookup: (key) => rows.get(key) ?? null,
-  rowCount: rows.size,
 });
 
 export const mountPlayBotHand = (

@@ -36,6 +36,7 @@ import {
 import { useCallback, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { CARDS_PER_DISCARD } from "../game/facts";
 import { CardLabel } from "./CardLabel";
+import { HandReview } from "./HandReview";
 import type { PlayEvent } from "../ui/trackEvent";
 import { SortOrder } from "../ui/SortOrder";
 import { SortOrderInput } from "./SortOrderInput";
@@ -70,7 +71,11 @@ type AttemptScreen =
       readonly busy: boolean;
       readonly lookup: BotShardLookup;
     }
-  | { readonly kind: "complete"; readonly hand: BotHandResult }
+  | {
+      readonly kind: "complete";
+      readonly hand: BotHandResult;
+      readonly lookup: BotShardLookup;
+    }
   | {
       readonly kind: "retry-policy";
       readonly hand: PlayingBotHand;
@@ -359,7 +364,7 @@ export function PlayBotHand({
     tryId: string,
   ) => {
     if (hand.kind === "complete") {
-      setScreen({ hand, kind: "complete", tryId });
+      setScreen({ hand, kind: "complete", lookup, tryId });
       return;
     }
     if (
@@ -474,7 +479,16 @@ export function PlayBotHand({
             screen.tryId,
           ),
         )}
-      {screen.kind === "complete" && renderCounting(screen.hand, sortOrder)}
+      {screen.kind === "complete" &&
+        renderCounting(
+          screen.hand,
+          sortOrder,
+          <HandReview
+            hand={screen.hand}
+            lookup={screen.lookup}
+            sortOrder={sortOrder}
+          />,
+        )}
       {(screen.kind === "ready" || screen.kind === "complete") && (
         <button
           className={`${practiceClasses.primary} ${classes.action}`}

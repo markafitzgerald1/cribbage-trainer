@@ -25,7 +25,6 @@ import {
   requireBoundingBox,
 } from "./layoutMeasurements";
 import {
-  dealDrawsFor,
   discardTwo,
   encodeShard,
   expectBadgesClearOfIndexes,
@@ -33,9 +32,10 @@ import {
   expectNoScrollAtPortrait,
   expectPlayTableOrder,
   expectPressedBadgeToChange,
+  expectReviewOpens,
   expectSortBesideSeat,
-  installSeededDraws,
   measureNoScroll,
+  openSeededPlayHand,
   playCards,
 } from "./playBotHandSetup";
 import { Rank } from "../src/game/Card";
@@ -350,6 +350,7 @@ const eightCardGoShard = () => {
     GO,
     RESET,
   ];
+  // The last three rows are the player's own choices, which only the review reads.
   return encodeShard([
     {
       history: historyKey([Rank.TEN]),
@@ -366,28 +367,22 @@ const eightCardGoShard = () => {
       pick: Rank.NINE,
       ranks: [Rank.EIGHT, Rank.NINE],
     },
+    {
+      history: 0,
+      pick: Rank.TEN,
+      ranks: [Rank.TWO, Rank.THREE, Rank.FOUR, Rank.TEN],
+    },
+    {
+      history: historyKey([Rank.TEN, Rank.KING]),
+      pick: Rank.FOUR,
+      ranks: [Rank.TWO, Rank.THREE, Rank.FOUR],
+    },
+    {
+      history: historyKey([Rank.TEN, Rank.KING, Rank.FOUR, GO]),
+      pick: Rank.TWO,
+      ranks: [Rank.TWO, Rank.THREE],
+    },
   ]);
-};
-
-const openSeededPlayHand = async (
-  page: Page,
-  options: {
-    readonly botSpec: string;
-    readonly playerSeat: typeof PONE | typeof DEALER;
-    readonly playerSpec: string;
-    readonly shard: Buffer;
-    readonly starterSpec: string;
-    readonly viewport: { readonly height: number; readonly width: number };
-  },
-) => {
-  await page.route("**/pegging-policy-shards/**/*.bin.gz", (route) =>
-    route.fulfill({ body: options.shard }),
-  );
-  await applyViewportSize(page, options.viewport);
-  await page.goto(`${trainerPath}?play=1`);
-  await expect(playScreen(page)).toBeVisible();
-  await installSeededDraws(page, dealDrawsFor(options));
-  await dealButton(page).click();
 };
 
 test("longest eight-card play with go calls fits 412x800 portrait without scrolling", async ({
@@ -431,6 +426,7 @@ test("longest eight-card play with go calls fits 412x800 portrait without scroll
     PORTRAIT_PHONE_VIEWPORT.height,
   );
   await expectNoScrollAtPortrait(page);
+  await expectReviewOpens(page);
 });
 
 const landscapeScoringShard = () =>

@@ -1,7 +1,7 @@
 import { DEALER, type Seat } from "../src/game/pegging";
 import { DECK, Rank, parseHand, serializeCard } from "../src/game/Card";
 import { type Locator, type Page, expect } from "@playwright/test";
-import { requireBoundingBox } from "./layoutMeasurements";
+import { applyViewportSize, requireBoundingBox } from "./layoutMeasurements";
 
 const HEADER_BYTES = 8;
 const HISTORY_BYTES = 8;
@@ -318,7 +318,17 @@ const findKeyFaults = (
   return faults;
 };
 
+const reviewRow = (page: Page) =>
+  page.locator("details", { hasText: "Review: " });
+
+const expectReviewSettled = (page: Page) =>
+  expect(reviewRow(page).locator("summary")).toHaveText(
+    /^Review: (?!checking).+, 1 play the bot never makes$/u,
+  );
+
 export const expectHandCompleteLayout = async (page: Page) => {
+  // The longest closed text has to be there before the fit is measured.
+  await expectReviewSettled(page);
   await expectSortBesideSeat(page);
   const panel = page.getByRole("region", { name: "Hand complete" });
   const limits = { space: MIN_ROW_SPACE, zooms: TEXT_ZOOMS };
@@ -455,4 +465,36 @@ export const expectPressedBadgeToChange = async (card: Locator) => {
   const unpressed = await badge();
   await card.press("Enter");
   expect(await badge()).not.toBe(unpressed);
+};
+
+export const openSeededPlayHand = async (
+  page: Page,
+  options: {
+    readonly botSpec: string;
+    readonly playerSeat: Seat;
+    readonly playerSpec: string;
+    readonly shard: Buffer;
+    readonly starterSpec: string;
+    readonly viewport: { readonly height: number; readonly width: number };
+  },
+) => {
+  await page.route("**/pegging-policy-shards/**/*.bin.gz", (route) =>
+    route.fulfill({ body: options.shard }),
+  );
+  await applyViewportSize(page, options.viewport);
+  await page.goto("/cribbage-trainer/?play=1");
+  await expect(page.getByRole("region", { name: "Play a hand" })).toBeVisible();
+  await installSeededDraws(page, dealDrawsFor(options));
+  await page.getByRole("button", { exact: true, name: "Deal" }).click();
+};
+
+export const expectReviewOpens = async (page: Page) => {
+  const row = reviewRow(page);
+  await row.locator("summary").press("Enter");
+  await expect(row.getByText("The bot never makes this play.")).toBeVisible();
+  await expect(
+    row.getByText(/^(?:Sub-optimal|Within noise|Optimal)/u),
+  ).toBeVisible();
+  const { regionOverflowX } = await measureNoScroll(page);
+  expect(regionOverflowX).toBe(0);
 };
