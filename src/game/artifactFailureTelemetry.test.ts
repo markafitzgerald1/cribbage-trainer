@@ -84,7 +84,7 @@ describe("artifact load telemetry", () => {
     ]);
   });
 
-  it("reports nothing for a load made for play, and reports the next one", async () => {
+  it("reports only the trainer's own load when play has one in flight", async () => {
     const load = () =>
       createUncertaintyLoader(
         rejectRequest,
@@ -94,7 +94,7 @@ describe("artifact load telemetry", () => {
     await withConsentedLayer(async () => {
       await loadUnreported(load);
       eventCounts.push(window.dataLayer!.length);
-      await load();
+      await Promise.all([loadUnreported(load), load()]);
       eventCounts.push(window.dataLayer!.length);
     });
 

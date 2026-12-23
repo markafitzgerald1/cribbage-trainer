@@ -187,7 +187,7 @@ describe("one hand against the bot", () => {
   );
 
   it("keeps the player's six cards in the order they were dealt", () => {
-    expect(startBotHand(deal, discards).playerDeal).toStrictEqual(
+    expect(startBotHand(deal, parseHand("KC,2H")).playerDeal).toStrictEqual(
       deal.playerCards,
     );
   });

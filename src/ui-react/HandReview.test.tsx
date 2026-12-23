@@ -3,6 +3,7 @@ import "@testing-library/jest-dom/jest-globals";
 import * as cribLoader from "../game/expectedCribPointsTableLoader";
 import * as playLoader from "../game/expectedPlayPointsTableLoader";
 import type { BotHandResult, BotShardLookup } from "../game/botHand";
+import { DEALER, PONE } from "../game/pegging";
 import {
   FIRST_CHOICE,
   SECOND_CHOICE,
@@ -20,7 +21,6 @@ import {
   expectedCribPointsTable,
   expectedPlayPointsTable,
 } from "../analysis/analysis.test.common";
-import { DEALER } from "../game/pegging";
 import { HandReview } from "./HandReview";
 import type { PolicyShard } from "../game/pegPolicyShard";
 import { SortOrder } from "../ui/SortOrder";
@@ -113,13 +113,13 @@ describe("post-hand review", () => {
   });
 
   it("keeps the order of the deal in both discards", async () => {
-    mount(() => shard, {
+    mount(() => policyShardAt([]), {
       hand: playedHand({
-        deal: "JC,AD,AC,9C,8C,9S",
-        discard: "AD,9S",
-        keeps: ["5C,5D,QC,QH", "JC,AC,9C,8C"],
-        playerSeat: DEALER,
-        plays: "QC,JC,QH,AC,5C,8C,5D,9C",
+        deal: "AD,2C,2D,3C,4C,10C",
+        discard: "2D,AD",
+        keeps: ["2C,3C,4C,10C", "8C,9C,QC,KC"],
+        playerSeat: PONE,
+        plays: "10C,KC,4C,3C,2C,QC,9C,8C",
       }),
       sortOrder: SortOrder.DealOrder,
     });
@@ -127,7 +127,7 @@ describe("post-hand review", () => {
     await screen.findByText(/^Percentages are/u);
 
     expect(screen.getByRole("region", { name: "Discard" })).toHaveTextContent(
-      /You threw A♦ 9♠Best by the app.s tables: A♦ A♣/u,
+      /You threw A♦ 2♦Best by the app.s tables: A♦ 10♣/u,
     );
   });
 
@@ -178,6 +178,15 @@ describe("post-hand review", () => {
     expect(pegging()).toHaveTextContent(/At 10, you played J♣/u);
     expect(pegging()).toHaveTextContent(/At 5, you played 8♣/u);
     expect(pegging()).not.toHaveTextContent(/never makes this play/u);
+  });
+
+  it("speaks a rare play's share in words", async () => {
+    mount();
+
+    const spoken = await screen.findByText("less than 1%");
+
+    expect(spoken.closest("[aria-hidden]")).toBeNull();
+    expect(screen.getByText("<1%")).toHaveAttribute("aria-hidden", "true");
   });
 
   it("marks a play the bot never makes and rates nothing after it", async () => {
