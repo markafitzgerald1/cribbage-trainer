@@ -2,7 +2,11 @@
 import * as classes from "./PlayBotHand.module.css";
 import { DEALER, PONE, historyKey } from "../game/pegging";
 import { Rank, parseHand } from "../game/Card";
-import { botHandDeal, botShard } from "../game/botHand.test.common";
+import {
+  botHandDeal,
+  botShard,
+  policyShardFromRows,
+} from "../game/botHand.test.common";
 import {
   button,
   click,
@@ -13,7 +17,6 @@ import {
   mountPlayBotHand,
   openDeal,
   openDealerPegging,
-  policyShardFromRows,
   scoreLineText,
   scoredCards,
   singlePickRow,

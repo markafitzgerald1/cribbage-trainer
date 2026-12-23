@@ -579,6 +579,12 @@
   every feasible opponent keep for a few real shards and comparing the
   decision histories and menus to the shard's rows, as #910 did for six
   hands (dealer `7_T_J_K` alone has 74,389 rows); unit tests cannot see it.
+- **A `supported` row is not evidence once its reader has left the policy.**
+  In 16 shards sampled for #910 (316,615 rows), supported rows after an own
+  play with a zero count were exact even splits 86% of the time (109,908
+  rows), against 39% of the other 52,539. An even split there is the solver's
+  untouched default, not advice. So `src/game/policyReview.ts` rates nothing
+  after a play the policy never makes, nor any row that is not `supported`.
 - `eslint-plugin-spellcheck` splits identifiers at digits, so `Uint8Array`
   is checked as `uint` and `array`; the skip word is `uint`. jsdom has no
   `TextEncoder`, so a module that builds bytes at load time breaks every
