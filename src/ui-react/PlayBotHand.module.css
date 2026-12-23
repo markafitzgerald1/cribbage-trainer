@@ -100,7 +100,7 @@
 
 .final-score strong {
   white-space: nowrap;
-  border: 1px solid var(--panel-border-color, #43a047);
+  border: 1px solid var(--panel-border-color);
   border-radius: 6px;
   padding: 0 0.4em;
 }
@@ -233,7 +233,7 @@
 }
 
 .scored-card[aria-pressed="true"] {
-  box-shadow: 0 0 0 3px var(--chip-checked-background-color, #34c754);
+  box-shadow: 0 0 0 3px var(--chip-checked-background-color);
 }
 
 /* Forced colors drops the shadow, so the badge carries the pressed state. */
@@ -247,8 +247,8 @@
 
 /* Bottom right stays clear of this card's index and of its neighbors'. */
 .score-badge {
-  background: var(--surface-background-color, #10381b);
-  border: 1px solid var(--action-border-color, #72d572);
+  background: var(--surface-background-color);
+  border: 1px solid var(--action-border-color);
   border-radius: 1em;
   bottom: 0.6em;
   color: var(--text-color);
@@ -268,8 +268,8 @@
 
 .seat-label,
 .go-badge {
-  background: var(--surface-elevated-background-color, #14361b);
-  border: 1px solid var(--secondary-border-color, #a7c7ad);
+  background: var(--play-item-background-color);
+  border: 1px solid var(--secondary-border-color);
   border-radius: 4px;
   font-size: 0.7em;
   font-weight: 700;
@@ -280,7 +280,7 @@
 
 .reset-item {
   align-self: stretch;
-  border-inline-start: 2px dashed var(--secondary-border-color, #a7c7ad);
+  border-inline-start: 2px dashed var(--secondary-border-color);
   flex-shrink: 0;
   margin-inline: 0.16em;
 }
@@ -302,8 +302,8 @@
 }
 
 .breakdown {
-  background: var(--surface-elevated-background-color, #14361b);
-  border: 1px solid var(--subtle-border-color, #2d6b38);
+  background: var(--play-item-background-color);
+  border: 1px solid var(--subtle-border-color);
   border-radius: 6px;
   padding: 0 0.45em;
 }
@@ -360,7 +360,7 @@
 
 /* Weight as well as tint, so the played rank does not rest on color. */
 .chosen {
-  border-color: var(--action-border-color, #72d572);
+  border-color: var(--action-border-color);
   border-width: 2px;
   font-weight: 700;
 }
@@ -368,7 +368,7 @@
 /* Dashed, so it cannot be read as the solid focus ring or a selection. */
 .starter {
   border-radius: 4px;
-  outline: 2px dashed var(--starter-outline-color, #ffd54f);
+  outline: 2px dashed var(--starter-outline-color);
   outline-offset: 2px;
   display: inline-block;
   margin-inline: 4px;
@@ -383,7 +383,7 @@
 /* A border, so the sample takes its own room inside the text line. */
 .swatch {
   block-size: 1em;
-  border: 2px dashed var(--starter-outline-color, #ffd54f);
+  border: 2px dashed var(--starter-outline-color);
   border-radius: 4px;
   box-sizing: border-box;
   display: inline-block;
@@ -414,7 +414,7 @@
 
 .seat-row > .seat {
   margin: 0;
-  border-color: var(--action-border-color, #72d572);
+  border-color: var(--action-border-color);
   border-width: 2px;
   font-size: 1.3em;
   font-weight: 700;
