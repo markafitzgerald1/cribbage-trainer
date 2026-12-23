@@ -65,7 +65,7 @@ export const PrivacyPolicy = forwardRef<HTMLDivElement>((_, ref) => (
         Google’s cookies last about 13 months. Google keeps event data for 14
         months, and so does our own copy in BigQuery, in Canada.
       </li>
-      <li>Advertising is off, and nothing is sold.</li>
+      <li>Advertising is off.</li>
     </ul>
 
     <h2>Information collected after acceptance</h2>
