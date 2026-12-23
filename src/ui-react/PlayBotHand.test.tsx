@@ -5,6 +5,7 @@ import {
   botHandDeal,
   botShard,
   emptyBotShard,
+  policyShardFromRows,
 } from "../game/botHand.test.common";
 import {
   button,
@@ -18,7 +19,6 @@ import {
   mountPlayBotHand,
   openDeal,
   openDealerPegging,
-  policyShardFromRows,
   recordPlayEvents,
   scoreLineText,
   scoredCards,
@@ -209,6 +209,7 @@ describe("play a hand against the bot", () => {
         [PONE, "5_5_9_Q"],
         [PONE, "5_5_9_Q"],
         [PONE, "5_5_9_Q"],
+        [DEALER, "6_J_K_K"],
       ],
     });
   });
