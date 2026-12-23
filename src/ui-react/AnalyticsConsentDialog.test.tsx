@@ -11,18 +11,29 @@ const privacyPolicyLinkText = "Privacy Policy";
 const analyticsSettingsLinkText = "Analytics Settings";
 const distinctPrivacyPolicyText = "Analytics is optional";
 const ENTER_KEY_CODE = "Enter";
+const additionsDisclosure =
+  /(?:feature use|features you use).*need discard-quality permission\. Practice success or failure does not/u;
+
+const firstVisitDisclosure =
+  /points each discard costs you \(also in the other role\).*practice results joined by a random ID.*(?:feature use|features you use).*Why: to see if discards improve, what gets used, and fix load errors\. Your cards are never sent/u;
 
 const createMockOnChange = () => jest.fn();
+
+const getParagraph = (opening: string) =>
+  screen.getByText(opening, { exact: false });
 
 const createDialog = (
   consent: boolean | null,
   onChange: ReturnType<typeof createMockOnChange>,
+  update?: ReturnType<typeof createMockOnChange>,
 ) => (
   <AnalyticsConsentDialog
     consent={consent}
+    isPolicyUpdate={Boolean(update)}
+    onAllowAdditions={null}
     onAllowDecisionQuality={jest.fn()}
     onChange={onChange}
-    onPolicyUpdateChoice={jest.fn()}
+    onPolicyUpdateChoice={update ?? jest.fn()}
   />
 );
 
@@ -90,6 +101,7 @@ describe("analytics consent dialog", () => {
     expect(
       render(
         <AnalyticsConsentDialog
+          onAllowAdditions={null}
           onAllowDecisionQuality={jest.fn()}
           onChange={jest.fn()}
           onPolicyUpdateChoice={jest.fn()}
@@ -110,16 +122,13 @@ describe("analytics consent dialog", () => {
     },
   );
 
-  it.each<[boolean | null, string]>([
-    [null, "Google Analytics remains off unless you accept"],
-  ])(
-    "shows the correct message when consent is %s",
-    (consent: boolean | null, expectedMessage: string) => {
-      const { getByText } = renderDialog(consent);
+  it("discloses the added measurements on the first visit", () => {
+    renderDialog();
 
-      expect(getByText(expectedMessage, { exact: false })).toBeTruthy();
-    },
-  );
+    expect(
+      getParagraph("Google Analytics stays off unless you accept"),
+    ).toHaveTextContent(firstVisitDisclosure);
+  });
 
   it.each<[boolean | "unexpected"]>([[true], [false], ["unexpected"]])(
     "shows only policy and settings links when consent is already %s on load",
@@ -337,15 +346,7 @@ describe("analytics consent dialog fade-out behavior", () => {
   const renderPolicyUpdate = () => {
     const onChange = createMockOnChange();
     const onPolicyUpdateChoice = jest.fn();
-    const rendered = render(
-      <AnalyticsConsentDialog
-        consent
-        isPolicyUpdate
-        onAllowDecisionQuality={jest.fn()}
-        onChange={onChange}
-        onPolicyUpdateChoice={onPolicyUpdateChoice}
-      />,
-    );
+    const rendered = render(createDialog(true, onChange, onPolicyUpdateChoice));
     return { onChange, onPolicyUpdateChoice, rendered };
   };
 
@@ -355,8 +356,18 @@ describe("analytics consent dialog fade-out behavior", () => {
 
     expect(rendered.getByText("Analytics Consent Update")).toBeTruthy();
     expect(
-      rendered.getByText("expected points", { exact: false }),
-    ).toBeTruthy();
+      getParagraph("Declining keeps your earlier choices"),
+    ).toHaveTextContent(additionsDisclosure);
+    expect(
+      getParagraph("Declining keeps your earlier choices"),
+    ).toHaveTextContent(
+      /points each discard costs you.*card and analysis sorting/u,
+    );
+    expect(
+      getParagraph("Declining keeps your earlier choices"),
+    ).toHaveTextContent(
+      "Why: to see whether discards improve, which features people use and which data fails to load, so we build and fix what helps.",
+    );
   });
 
   /*
@@ -378,6 +389,7 @@ describe("analytics consent dialog fade-out behavior", () => {
 
   const renderSettingsWithDecisionQuality = (
     decisionQualityConsented: boolean,
+    onAllowAdditions: (() => void) | null = null,
   ) => {
     const onAllowDecisionQuality = jest.fn();
     const onChange = createMockOnChange();
@@ -385,6 +397,7 @@ describe("analytics consent dialog fade-out behavior", () => {
       <AnalyticsConsentDialog
         consent
         decisionQualityConsented={decisionQualityConsented}
+        onAllowAdditions={onAllowAdditions}
         onAllowDecisionQuality={onAllowDecisionQuality}
         onChange={onChange}
         onPolicyUpdateChoice={jest.fn()}
@@ -409,5 +422,14 @@ describe("analytics consent dialog fade-out behavior", () => {
     const { rendered } = renderSettingsWithDecisionQuality(true);
 
     expect(rendered.queryByText(decisionQualityOfferText)).toBeNull();
+  });
+
+  it("discloses the additions in settings when discard quality was declined", () => {
+    const { rendered } = renderSettingsWithDecisionQuality(false, jest.fn());
+
+    expect(rendered.getByText("Allow these additions")).toBeTruthy();
+    expect(rendered.getByText(additionsDisclosure)).toHaveTextContent(
+      "Points lost, top-discard choices and card sorting need discard-quality permission. Practice success or failure does not.",
+    );
   });
 });

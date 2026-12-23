@@ -149,12 +149,12 @@ describe("telemetry hand identity and provenance", () => {
   });
 
   it.each(PROVENANCE_CASES)(
-    "reports $name as generated from a seed: $expected",
+    "records $name as generated from a seed: $expected",
     ({ expected, options, restore = null, steps = [] }) => {
       expectTelemetryScene(options, (scene) => {
         buildHandHistory(scene, steps, restore);
 
-        expect(handStartedEvents(scene).at(-1)?.generatedFromSeed).toBe(
+        expect(scene.telemetry.currentHandScope().generatedFromSeed).toBe(
           expected,
         );
       });

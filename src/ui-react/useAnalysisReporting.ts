@@ -162,12 +162,12 @@ export const useAnalysisReporting = (
   const reportHandReplaced: ReportHandReplaced = useCallback(
     (cards, cause, role) => {
       resetResumedOwnHand?.(false);
-      const telemetryCause = cause === "drill" ? "manual" : cause;
+      const tallyCause = cause === "drill" ? "manual" : cause;
       reportHandToTelemetry(cards, cause);
       const { handId } = currentHandScope();
       setTimedHandId(handId);
       setDecisionActiveMs(null);
-      reportHandOrigin(cards, telemetryCause, {
+      reportHandOrigin(cards, tallyCause, {
         cribRole: role,
         handId,
         isDrillLoad: cause === "drill",

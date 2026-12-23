@@ -10,11 +10,6 @@ import { createUncertaintyLoader } from "./uncertaintyLoader";
 import { loadTable as loadCribTable } from "./expectedCribPointsTableLoader";
 import { loadTable as loadPlayTable } from "./expectedPlayPointsTableLoader";
 
-jest.mock<typeof import("../ui/privacyPolicyVersion")>(
-  "../ui/privacyPolicyVersion",
-  () => ({ PRIVACY_POLICY_VERSION: "9999-12-31" }),
-);
-
 const unavailable = () => {
   throw new Error("Offline");
 };
@@ -43,7 +38,7 @@ const withConsentedLayer = async (load: () => Promise<void>) => {
 
 const rejectRequest = () => Promise.reject(new Error("Offline"));
 
-const tablesFailed = ["event", "load_failed", { target: "tables" }];
+const tablesFailed = ["event", "load_failed", { failed_data: "tables" }];
 
 describe("artifact load telemetry", () => {
   it.each([
@@ -85,7 +80,7 @@ describe("artifact load telemetry", () => {
     });
 
     expect(events).toStrictEqual([
-      ["event", "load_failed", { target: "uncertainty" }],
+      ["event", "load_failed", { failed_data: "uncertainty" }],
     ]);
   });
 
@@ -127,7 +122,9 @@ describe("artifact load telemetry", () => {
         await expect(pending).resolves.toBeNull();
       });
 
-      expect(events).toStrictEqual([["event", "load_failed", { target }]]);
+      expect(events).toStrictEqual([
+        ["event", "load_failed", { failed_data: target }],
+      ]);
     },
   );
 });
