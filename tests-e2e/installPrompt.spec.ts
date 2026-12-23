@@ -96,15 +96,16 @@ test("the install offer leaves the analysis table in view on a short landscape p
   const banner = installBanner(page);
   await expect(banner).toBeVisible();
   const table = page.getByRole("table");
-  await expect(table).toBeVisible();
+  await expect(table).toBeInViewport();
+  // The table scrolls inside its grid cell, so its own box runs on past what is on screen.
+  const cellBottom = await table.evaluate((element) => {
+    let cell = element;
+    while (cell.parentElement?.className.includes("dynamic-ui") === false) {
+      cell = cell.parentElement;
+    }
+    return cell.getBoundingClientRect().bottom;
+  });
   const bannerBox = await banner.boundingBox();
-  const tableBox = await table.boundingBox();
-  expect(bannerBox).not.toBeNull();
-  expect(tableBox).not.toBeNull();
   // The offer must not sit on top of the analysis it shares the screen with.
-  const bannerBottom = (bannerBox?.y ?? 0) + (bannerBox?.height ?? 0);
-  const tableBottom = (tableBox?.y ?? 0) + (tableBox?.height ?? 0);
-  expect(
-    bannerBottom <= (tableBox?.y ?? 0) || (bannerBox?.y ?? 0) >= tableBottom,
-  ).toBe(true);
+  expect(bannerBox?.y ?? 0).toBeGreaterThanOrEqual(cellBottom);
 });

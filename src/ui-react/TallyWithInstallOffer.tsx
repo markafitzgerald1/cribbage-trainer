@@ -40,21 +40,21 @@ export function TallyWithInstallOffer({
     analyticsChoice.consented === null ||
     analyticsChoice.needsPolicyUpdateChoice;
   return (
-    <div>
-      <DiscardTallyView
-        onStartAutoDrill={onStartAutoDrill}
-        onStartDrill={onStartDrill}
-        sortOrder={sortOrder}
-        summary={summary}
-      />
-      {summary.decisions > 0 && !isAwaitingConsent && !isPracticeDrill ? (
-        <InstallBannerView
-          onDismiss={onDismiss}
-          onInstall={onInstall}
-          showsIosSteps={showsIosSteps}
-          showsMenuSteps={showsMenuSteps}
-        />
-      ) : null}
-    </div>
+    <DiscardTallyView
+      footer={
+        summary.decisions > 0 && !isAwaitingConsent && !isPracticeDrill ? (
+          <InstallBannerView
+            onDismiss={onDismiss}
+            onInstall={onInstall}
+            showsIosSteps={showsIosSteps}
+            showsMenuSteps={showsMenuSteps}
+          />
+        ) : null
+      }
+      onStartAutoDrill={onStartAutoDrill}
+      onStartDrill={onStartDrill}
+      sortOrder={sortOrder}
+      summary={summary}
+    />
   );
 }
