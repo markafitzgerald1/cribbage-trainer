@@ -39,16 +39,17 @@ describe("privacy policy component", () => {
     "Enter cards or the Practice queue",
     "chart or queue",
     "current success streak",
-    "the original discard's expected loss and the total expected loss on failed retries, even if you declined discard quality",
+    "if you allow discard quality, we add the original discard's expected loss and the total expected loss on failed retries",
     "seconds since the first try",
     "we try to remove this ID",
     "such as a preview, keeps its own tally",
-    "scoring tables (discard and pegging), uncertainty estimates and opening plays",
+    "scoring tables (discard and pegging), the simulation uncertainty estimates (behind the ± figures and the “Within noise” label) and opening plays",
     "10,000 decisions",
     "1,000 recent retries",
     "or before you accepted these measurements",
     "browser history",
-    "even if you declined discard quality",
+    "if you allow discard quality, this includes expected points lost",
+    "mixing up whose crib it is, and so whether to make that clearer",
     "when you commit the retry and when we send the result",
     "already in progress",
     "before you confirm a practice discard",
@@ -95,7 +96,7 @@ describe("privacy policy component", () => {
     ]);
     expect(summary?.nextElementSibling?.closest("details")).toBeNull();
     expect(summary?.nextElementSibling?.textContent).toContain(
-      "on your original discard the first time you master a hand, whatever you chose for discard quality",
+      "Points lost, in regular play and in practice, are sent only if you allow discard quality. Practice success or failure, streaks and mastery are sent either way",
     );
   });
 });

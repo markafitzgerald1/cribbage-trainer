@@ -109,7 +109,7 @@ describe("trackEvent", () => {
     expect(layer).toHaveLength(0);
   });
 
-  it.each([["load_failed", { target: "fetch failed: AH" }]])(
+  it.each([["load_failed", { failedData: "fetch failed: AH" }]])(
     "rejects unlisted values from %s",
     (...event) => {
       const choice = storeAnalyticsChoice(true);
@@ -122,7 +122,7 @@ describe("trackEvent", () => {
 
   const captureTrainingFailure = (choice: AnalyticsChoice) => {
     const layer = setupDataLayer();
-    trackEvent(choice, "load_failed", { target: "tables" });
+    trackEvent(choice, "load_failed", { failedData: "tables" });
     clearAnalyticsChoice();
     return layer;
   };
@@ -249,6 +249,7 @@ describe("trackEvent", () => {
       discardCount: 4,
       discardedCards: "AH,2H",
       expectedPointsLoss: 0.5,
+      failedData: "tables",
       generatedFromSeed: true,
       handAttemptIndex: 2,
       handStartSource: "manual",
@@ -260,10 +261,10 @@ describe("trackEvent", () => {
       keptCards: "3H,4H,5H,6H",
       masteredCount: 1,
       oppositeRoleExpectedPointsLoss: 0,
-      outcome: "failure",
       playerPeggingPoints: 3,
       practiceNonce: "n",
       queueSize: 3,
+      retryOutcome: "failure",
       schemaVersion: 2,
       seat: "dealer",
       secondsToMastery: 2,
@@ -271,7 +272,6 @@ describe("trackEvent", () => {
       sortOrder: "descending",
       source: "deal",
       stage: "bot_policy",
-      target: "tables",
       totalWrongLoss: 0,
       tryId: "t",
       url: "?hand=AH,2H",

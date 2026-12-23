@@ -38,7 +38,7 @@ const withConsentedLayer = async (load: () => Promise<void>) => {
 
 const rejectRequest = () => Promise.reject(new Error("Offline"));
 
-const tablesFailed = ["event", "load_failed", { target: "tables" }];
+const tablesFailed = ["event", "load_failed", { failed_data: "tables" }];
 
 describe("artifact load telemetry", () => {
   it.each([
@@ -80,7 +80,7 @@ describe("artifact load telemetry", () => {
     });
 
     expect(events).toStrictEqual([
-      ["event", "load_failed", { target: "uncertainty" }],
+      ["event", "load_failed", { failed_data: "uncertainty" }],
     ]);
   });
 
@@ -122,7 +122,9 @@ describe("artifact load telemetry", () => {
         await expect(pending).resolves.toBeNull();
       });
 
-      expect(events).toStrictEqual([["event", "load_failed", { target }]]);
+      expect(events).toStrictEqual([
+        ["event", "load_failed", { failed_data: target }],
+      ]);
     },
   );
 });

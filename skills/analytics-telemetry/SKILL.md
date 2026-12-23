@@ -704,7 +704,8 @@ be inferred from repository changes.
   read can describe a different retry, so the writer supplies its own result.
   A record saved before mastery was dated reports no mastery when its counts
   allow an earlier one, since that would not be a first mastery.
-  The score carries both exact optimality and the recorded success or failure.
+  The score always carries the recorded success or failure, and carries exact
+  optimality only with discard-quality permission.
   Keep raw commit times separate from recency, which can advance to preserve
   order after clock rollback. Omit elapsed time when either endpoint is
   unknown or the clock moved behind the first attempt. Capture the grant at

@@ -12,10 +12,10 @@ const analyticsSettingsLinkText = "Analytics Settings";
 const distinctPrivacyPolicyText = "Analytics is optional";
 const ENTER_KEY_CODE = "Enter";
 const additionsDisclosure =
-  /(?:feature use|features you use).*Practice results include points lost, whatever you chose for discard quality/u;
+  /(?:feature use|features you use).*need discard-quality permission\. Practice success or failure does not/u;
 
 const firstVisitDisclosure =
-  /(?:feature use|features you use).*Practice results include points lost\. Why: to see if discards improve, what gets used, and fix load errors\. Your cards are never sent/u;
+  /points each discard costs you \(also in the other role\).*practice results joined by a random ID.*(?:feature use|features you use).*Why: to see if discards improve, what gets used, and fix load errors\. Your cards are never sent/u;
 
 const createMockOnChange = () => jest.fn();
 
@@ -429,7 +429,7 @@ describe("analytics consent dialog fade-out behavior", () => {
 
     expect(rendered.getByText("Allow these additions")).toBeTruthy();
     expect(rendered.getByText(additionsDisclosure)).toHaveTextContent(
-      "Discard results, card sorting and other-role loss need discard-quality permission.",
+      "Points lost, top-discard choices and card sorting need discard-quality permission. Practice success or failure does not.",
     );
   });
 });

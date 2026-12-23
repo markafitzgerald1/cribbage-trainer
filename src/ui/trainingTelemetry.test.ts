@@ -1,16 +1,41 @@
 import {
+  DECISION_QUALITY_MEASUREMENT,
+  acceptedMeasurementsKey,
+  clearAnalyticsChoice,
+  readAnalyticsChoice,
+  storeAnalyticsChoice,
+} from "./analyticsConsent";
+import {
   bindTrainingChoice,
   practiceCommit,
   reportRetry,
   watchTableLoad,
 } from "./trainingTelemetry";
-import { clearAnalyticsChoice, storeAnalyticsChoice } from "./analyticsConsent";
 import { describe, expect, it, jest } from "@jest/globals";
+import { whileReadsFail } from "./blockedStorage.test.common";
 
-const bindTraining = () => {
+const bindTraining = (choose = () => storeAnalyticsChoice(true)) => {
   const layer: unknown[] = [];
   window.dataLayer = layer;
-  return { layer, unbind: bindTrainingChoice(storeAnalyticsChoice(true)) };
+  return { layer, unbind: bindTrainingChoice(choose()) };
+};
+
+const declineDiscardQuality = () => {
+  const accepted = localStorage.getItem(acceptedMeasurementsKey) as string;
+  localStorage.setItem(
+    acceptedMeasurementsKey,
+    accepted.replace(DECISION_QUALITY_MEASUREMENT, "none"),
+  );
+};
+
+// The page keeps its own refusal even after another tab has stored a grant.
+const choiceDecliningQualityHereOnly = () => {
+  storeAnalyticsChoice(true);
+  const accepted = localStorage.getItem(acceptedMeasurementsKey) as string;
+  declineDiscardQuality();
+  const choice = readAnalyticsChoice();
+  localStorage.setItem(acceptedMeasurementsKey, accepted);
+  return choice;
 };
 
 describe("watchTableLoad", () => {
@@ -29,7 +54,7 @@ describe("watchTableLoad", () => {
     expect(Array.from(layer[0] as IArguments)).toStrictEqual([
       "event",
       "load_failed",
-      { target: "tables" },
+      { failed_data: "tables" },
     ]);
   });
 
@@ -74,8 +99,92 @@ describe("reportRetry", () => {
     tableIdentity: null,
   } as const;
 
-  it("omits elapsed time when the first attempt predates tracking", () => {
+  const reportMasteringRetry = (
+    qualityGranted: boolean,
+    around = (report: () => void) => report(),
+  ) => {
     const { layer, unbind } = bindTraining();
+    if (!qualityGranted) declineDiscardQuality();
+    around(() =>
+      reportRetry(
+        { ...previousRecord, practiceNonce: crypto.randomUUID() },
+        detail,
+        1.5,
+      ),
+    );
+    unbind();
+    return layer;
+  };
+
+  const failingRead = (nth: number) => (report: () => void) => {
+    let reads = 0;
+    whileReadsFail(() => {
+      reads += 1;
+      return reads === nth;
+    }, report);
+  };
+
+  it.each(Array.from({ length: 24 }, (_, index) => index + 1))(
+    "never splits a practice loss pair when storage read %i fails",
+    (nth) => {
+      clearAnalyticsChoice();
+
+      const pairs = reportMasteringRetry(true, failingRead(nth)).map(
+        (command) => {
+          const params = Array.from(command as ArrayLike<unknown>)[2] as object;
+          return [
+            ["expected_points_loss", "initial_expected_points_loss"],
+            ["is_optimal", "total_wrong_loss"],
+          ].map((keys) => keys.some((key) => Object.hasOwn(params, key)));
+        },
+      );
+
+      expect(pairs.filter(([first, second]) => first !== second)).toStrictEqual(
+        [],
+      );
+    },
+  );
+
+  it("omits elapsed time when the first attempt predates tracking", () => {
+    const layer = reportMasteringRetry(true);
+
+    const [, , mastery] = Array.from(layer.at(1) as ArrayLike<unknown>);
+
+    expect(mastery).toHaveProperty("attempts_to_mastery", 2);
+    expect(mastery).not.toHaveProperty("seconds_to_mastery");
+  });
+
+  it.each([
+    { granted: true, quality: "allowed" },
+    { granted: false, quality: "declined" },
+  ])(
+    "sends practice losses only when discard quality is $quality",
+    ({ granted }) => {
+      clearAnalyticsChoice();
+      const layer = reportMasteringRetry(granted);
+
+      const [retry, mastery] = layer.map(
+        (command) => Array.from(command as ArrayLike<unknown>)[2],
+      );
+
+      expect(retry).toHaveProperty("retry_outcome", "success");
+      expect(mastery).toHaveProperty("attempts_to_mastery", 2);
+      expect(
+        [
+          [retry, "expected_points_loss"],
+          [retry, "is_optimal"],
+          [mastery, "initial_expected_points_loss"],
+          [mastery, "total_wrong_loss"],
+        ].map(([params, key]) =>
+          Object.hasOwn(params as object, key as string),
+        ),
+      ).toStrictEqual([granted, granted, granted, granted]);
+    },
+  );
+
+  it("sends no practice loss this page declined", () => {
+    clearAnalyticsChoice();
+    const { layer, unbind } = bindTraining(choiceDecliningQualityHereOnly);
     reportRetry(
       { ...previousRecord, practiceNonce: crypto.randomUUID() },
       detail,
@@ -83,10 +192,8 @@ describe("reportRetry", () => {
     );
     unbind();
 
-    const [, , mastery] = Array.from(layer.at(1) as ArrayLike<unknown>);
-
-    expect(mastery).toHaveProperty("attempts_to_mastery", 2);
-    expect(mastery).not.toHaveProperty("seconds_to_mastery");
+    expect(JSON.stringify(layer)).not.toMatch(/loss|is_optimal/u);
+    expect(layer).toHaveLength(2);
   });
 
   it("keeps a legacy record without a nonce off the event stream", () => {

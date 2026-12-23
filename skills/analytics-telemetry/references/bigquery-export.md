@@ -881,9 +881,9 @@ LEFT JOIN UNNEST(event_params) AS param
   ON param.key IN (
   'schema_version', 'sort_order', 'opposite_role_expected_points_loss',
   'decision_active_ms', 'analysis_sort', 'analysis_order', 'deal_nonce',
-  'is_installed', 'hand_start_source', 'source', 'target',
+  'is_installed', 'hand_start_source', 'source', 'failed_data',
   'decisions', 'skipped_hands', 'crib_role_filter', 'queue_size',
-  'mastered_count', 'hand_attempt_index', 'practice_nonce', 'outcome',
+  'mastered_count', 'hand_attempt_index', 'practice_nonce', 'retry_outcome',
   'consecutive_successes', 'expected_points_loss', 'is_optimal',
   'attempts_to_mastery', 'seconds_to_mastery', 'initial_expected_points_loss',
   'total_wrong_loss', 'kept_cards', 'discarded_cards'

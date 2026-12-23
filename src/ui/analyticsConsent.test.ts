@@ -24,6 +24,7 @@ import {
 import { DISCARD_SCORED_SCHEMA_VERSION, trackEvent } from "./trackEvent";
 import { describe, expect, it, jest } from "@jest/globals";
 import { ANALYTICS_RELEASE_DATE } from "./analyticsRelease";
+import { whileReadsFail } from "./blockedStorage.test.common";
 
 const additions = [
   DISCARD_SORT_ORDER_MEASUREMENT,
@@ -82,20 +83,7 @@ const acceptInNewerPreview = (...measurements: readonly string[]) => {
 };
 
 function whileUnreadable<T>(blockedKey: string, act: () => T): T {
-  const stored = new Map<string, string>(Object.entries(localStorage));
-  const spy = jest
-    .spyOn(Storage.prototype, "getItem")
-    .mockImplementation((key: string) => {
-      if (key === blockedKey) {
-        throw new Error("blocked");
-      }
-      return stored.get(key) ?? null;
-    });
-  try {
-    return act();
-  } finally {
-    spy.mockRestore();
-  }
+  return whileReadsFail((key) => key === blockedKey, act);
 }
 
 const isQualityGrantedWithout = (blockedKey: string): boolean => {

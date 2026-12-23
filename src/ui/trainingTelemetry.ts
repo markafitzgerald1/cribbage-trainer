@@ -28,7 +28,7 @@ export const reportTraining = (...event: TrainerEvent) => {
 };
 
 export const reportArtifactFailure = (target: LoadTarget) =>
-  reportTraining("load_failed", { target });
+  reportTraining("load_failed", { failedData: target });
 const attempts = new Map<LoadTarget, { pending: number; reported: boolean }>();
 
 // A target can be two files fetched side by side, so one outage must not count twice.
@@ -69,8 +69,8 @@ export const reportRetry = (
     expectedPointsLoss,
     handAttemptIndex: record.attempts,
     isOptimal,
-    outcome,
     practiceNonce,
+    retryOutcome: outcome,
   });
   if (initialExpectedPointsLoss !== null && typeof masteredAt === "number") {
     const seconds =

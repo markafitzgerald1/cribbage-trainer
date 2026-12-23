@@ -56,13 +56,11 @@ export const PrivacyPolicy = forwardRef<HTMLDivElement>((_, ref) => (
         Language and approximate location show us where the trainer is used.
       </li>
       <li>
-        Practice results include the points lost on each retry, and on your
-        original discard the first time you master a hand, whatever you chose
-        for discard quality.
+        Points lost, in regular play and in practice, are sent only if you allow
+        discard quality. Practice success or failure, streaks and mastery are
+        sent either way.
       </li>
-      <li>
-        Your cards, hands, discards, names and email addresses are never sent.
-      </li>
+      <li>Your cards, hands and discards are never sent.</li>
       <li>
         Google’s cookies last about 13 months. Google keeps event data for 14
         months, and so does our own copy in BigQuery, in Canada.
@@ -101,8 +99,8 @@ export const PrivacyPolicy = forwardRef<HTMLDivElement>((_, ref) => (
     </details>
     <p>
       Cribbage Trainer does not send card identities, hand contents, discard
-      contents, game links, names, email addresses, account identifiers, or a
-      cross-device user identifier to Google Analytics.
+      contents, game links, or a cross-device user identifier to Google
+      Analytics.
     </p>
 
     <h2>Purpose and legal basis</h2>
