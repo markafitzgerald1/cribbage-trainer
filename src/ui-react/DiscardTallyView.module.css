@@ -89,8 +89,8 @@
 }
 
 .trend-button {
-  background-color: #197536;
-  border: 2px solid #72d572;
+  background-color: var(--action-background-color, #197536);
+  border: 2px solid var(--action-border-color, #72d572);
   border-radius: 4px;
   color: white;
   cursor: pointer;
@@ -105,20 +105,20 @@
 }
 
 .trend-button:hover {
-  background-color: #218838;
-  border-color: #8cee8c;
+  background-color: var(--action-hover-background-color, #218838);
+  border-color: var(--action-hover-border-color, #8cee8c);
 }
 
 .trend-button:focus-visible {
-  border-color: #8cee8c;
+  border-color: var(--action-hover-border-color, #8cee8c);
   outline: var(--focus-ring);
   outline-offset: var(--focus-ring-offset);
   box-shadow: 0 0 0 2px rgb(52 208 88 / 45%);
 }
 
 .trend-button:active {
-  background-color: #0f5527;
-  border-color: #8cee8c;
+  background-color: var(--action-active-background-color, #0f5527);
+  border-color: var(--action-hover-border-color, #8cee8c);
 }
 
 /*

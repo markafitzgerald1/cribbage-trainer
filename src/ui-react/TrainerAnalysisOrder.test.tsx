@@ -102,7 +102,9 @@ describe("analysis direction", () => {
     ]).toStrictEqual(["descending", "none"]);
     expect({
       draws: generator.mock.calls,
-      events: trackEvent.mock.calls,
+      events: trackEvent.mock.calls.filter(
+        ([, name]) => name !== "analysis_sorted",
+      ),
       tally: readTallyForDisplay(),
     }).toStrictEqual({ draws: [], events, tally });
   });

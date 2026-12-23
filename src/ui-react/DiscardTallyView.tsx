@@ -3,8 +3,17 @@ import {
   type DiscardTallySummary,
   type StoredTally,
   hasTallyToShow,
+  readTallyForDisplay,
 } from "../ui/discardTally";
-import { type ReactNode, useCallback, useMemo, useState } from "react";
+import { type MistakeQueueItem, buildMistakeQueue } from "../ui/mistakeQueue";
+import {
+  type ReactNode,
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
 import type {
   StartAutoDrillHandler,
   StartDrillHandler,
@@ -14,11 +23,12 @@ import {
   formatNetLoss,
 } from "../analysis/classifyMistake";
 import { DecisionQualityTrendDialog } from "./DecisionQualityTrendDialog";
+import type { DrillSource } from "../ui/trackEvent";
 import { MistakeQueueDialog } from "./MistakeQueueDialog";
-import type { MistakeQueueItem } from "../ui/mistakeQueue";
 import { SortOrder } from "../ui/SortOrder";
 import { TALLY_HISTORY_HELP } from "../ui/recordedHistory";
 import { formatDecisionTime } from "../ui/decisionTime";
+import { reportTraining } from "../ui/trainingTelemetry";
 
 const SHARE_FRACTION_DIGITS = 1;
 const PER_CENT = 100;
@@ -93,6 +103,19 @@ const recordedLossFigure = (
   </span>
 );
 
+const useTallyShown = (summary: DiscardTallySummary) => {
+  const tallyVisible = hasTallyToShow(summary);
+  const wasVisible = useRef(false);
+  const { decisions, skippedHands } = summary;
+  useEffect(() => {
+    if (tallyVisible && !wasVisible.current)
+      reportTraining("tally_shown", { decisions, skippedHands });
+    wasVisible.current = tallyVisible;
+  }, [decisions, skippedHands, tallyVisible]);
+
+  return [tallyVisible, decisions - summary.withinNoiseDecisions] as const;
+};
+
 /*
  * What a player's own discards have given up against the best available one,
  * across every session on this browser. Named for the quantity rather than
@@ -115,16 +138,30 @@ export function DiscardTallyView({
   const [showTrend, setShowTrend] = useState(false);
   const [showQueue, setShowQueue] = useState(false);
 
+  const [isVisible, judged] = useTallyShown(summary);
+  const hasMistakes = judged > summary.optimalDecisions;
   const handleOpenTrend = useCallback(() => {
     setShowTrend(true);
-  }, []);
+    reportTraining("trend_opened", {
+      cribRoleFilter: "all",
+      decisions: summary.decisions,
+    });
+  }, [summary.decisions]);
   const handleCloseTrend = useCallback(() => {
     setShowTrend(false);
   }, []);
 
   const handleOpenQueue = useCallback(() => {
     setShowQueue(true);
-  }, []);
+    const queue = buildMistakeQueue(
+      injectedTally ?? readTallyForDisplay(),
+      !hasMistakes,
+    );
+    reportTraining("mistake_queue_opened", {
+      masteredCount: queue.filter((item) => item.isMastered).length,
+      queueSize: queue.length,
+    });
+  }, [hasMistakes, injectedTally]);
   const handleCloseQueue = useCallback(() => {
     setShowQueue(false);
   }, []);
@@ -137,12 +174,16 @@ export function DiscardTallyView({
    * buttons that then only close the dialog.
    */
   const startDrillClosing = useCallback(
-    (closeDialog: () => void): StartDrillHandler =>
+    (closeDialog: () => void, source?: DrillSource): StartDrillHandler =>
       onStartDrill === null
         ? null
-        : (item: MistakeQueueItem) => {
+        : (
+            item: MistakeQueueItem,
+            origin?: DrillSource,
+            queueSize?: number,
+          ) => {
             closeDialog();
-            onStartDrill(item);
+            onStartDrill(item, source ?? origin, queueSize);
           },
     [onStartDrill],
   );
@@ -151,7 +192,7 @@ export function DiscardTallyView({
     [handleCloseQueue, startDrillClosing],
   );
   const handleStartDrillFromTrend = useMemo(
-    () => startDrillClosing(handleCloseTrend),
+    () => startDrillClosing(handleCloseTrend, "chart"),
     [handleCloseTrend, startDrillClosing],
   );
   const handleStartAutoDrill: StartAutoDrillHandler = useMemo(
@@ -171,7 +212,7 @@ export function DiscardTallyView({
    * who this row was added for, and hiding it until they complete a discard
    * would keep it from the one person it has something to say to.
    */
-  if (!hasTallyToShow(summary)) {
+  if (!isVisible) {
     return null;
   }
   const faced = summary.decisions + summary.skippedHands;
@@ -179,10 +220,8 @@ export function DiscardTallyView({
   const hasToday = facedToday > 0;
   const columns = hasToday ? classes.withToday : classes.allTimeOnly;
   // Recorded noise cannot establish whether the choice was best, so it must not change the share.
-  const judged = summary.decisions - summary.withinNoiseDecisions;
   const judgedToday =
     summary.todayDecisions - summary.todayWithinNoiseDecisions;
-  const hasMistakes = judged > summary.optimalDecisions;
 
   return (
     <div className={`${classes.tally} ${columns}`}>

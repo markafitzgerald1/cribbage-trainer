@@ -30,7 +30,7 @@ import { toDealtCards } from "../game/toDealtCards";
  */
 const HAND = "AD,10C,5D,9H,KC,AS";
 const HAND_AND_CRIB_BEST_DISCARD = "AD,AS";
-const HAND_AND_CRIB_BEST_LABEL = "A♦ A♠";
+const HAND_AND_CRIB_BEST_LABEL = "A♠ A♦";
 const NET_BEST_LABEL = "K♣ 10♣";
 const EXPAND_PREFIX = "Expand analysis for discard ";
 // The arrow's name starts with the whole option, so match its ending.

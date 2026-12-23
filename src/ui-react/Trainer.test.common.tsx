@@ -26,6 +26,7 @@ import {
 import { CARDS_PER_DEALT_HAND } from "../game/facts";
 import { type ExpectedCribPointsTable } from "../game/expectedCribPoints";
 import { type ExpectedPlayPointsTable } from "../game/expectedPlayPoints";
+import { TrainerEntry } from "./TrainerEntry";
 import { clearDiscardTally } from "../ui/discardTally";
 import expectedCribPointsTableData from "../game/expectedCribPointsTable.json";
 import expectedPlayPointsTableData from "../game/expectedPlayPointsTable.json";
@@ -35,6 +36,36 @@ import { setTableSync as setPlayTableSync } from "../game/expectedPlayPointsTabl
 import { setPlayUncertaintySync } from "../game/playUncertaintyLoader";
 
 export const mathRandom = Math.random;
+
+export async function withPlayFlag<Result>(
+  check: () => Promise<Result>,
+  search = "?seed=check&play=1",
+) {
+  window.history.replaceState(null, "", search);
+  const random = jest.spyOn(Math, "random").mockReturnValue(0);
+  try {
+    return await check();
+  } finally {
+    random.mockRestore();
+    window.history.replaceState(null, "", "/");
+  }
+}
+
+export const eventPayloads = (eventName: string) =>
+  (window.dataLayer ?? [])
+    .map((entry) => Array.from(entry as ArrayLike<unknown>))
+    .filter(([, name]) => name === eventName)
+    .map(([, , payload]) => payload);
+
+export const selectFirstTwoCards = () => {
+  screen
+    .getAllByRole("checkbox")
+    .slice(0, 2)
+    .forEach((card) => {
+      fireEvent.click(card);
+    });
+};
+
 const CARD_DRAW_RANDOM_VALUE = 0;
 export const DEALER_RANDOM_VALUE = 0.49;
 export const PONE_RANDOM_VALUE = 0.5;
@@ -113,6 +144,7 @@ type InitialTrainerProps = Partial<
     | "initialScoreSortKey"
     | "initialSortOrder"
     | "isSeededSession"
+    | "loadGoogleAnalytics"
     | "trackEvent"
   >
 >;
@@ -127,10 +159,11 @@ export const renderTrainerWithInitialProps = ({
   initialScoreSortKey = null,
   initialSortOrder = null,
   isSeededSession = false,
+  loadGoogleAnalytics = jest.fn(),
   trackEvent = jest.fn(),
 }: InitialTrainerProps): RenderResult =>
   render(
-    <Trainer
+    <TrainerEntry
       generateRandomNumber={generateRandomNumber}
       initialAnalysisOrder={initialAnalysisOrder}
       initialCards={initialCards}
@@ -140,10 +173,20 @@ export const renderTrainerWithInitialProps = ({
       initialScoreSortKey={initialScoreSortKey}
       initialSortOrder={initialSortOrder}
       isSeededSession={isSeededSession}
-      loadGoogleAnalytics={jest.fn()}
+      loadGoogleAnalytics={loadGoogleAnalytics}
       trackEvent={trackEvent}
     />,
   );
+
+export const returnFromPlayAfter = (
+  waitForReady: () => Promise<void>,
+): Promise<HTMLElement> =>
+  withPlayFlag(async () => {
+    renderTrainerWithInitialProps({ isSeededSession: true });
+    await waitForReady();
+    fireEvent.click(screen.getByRole("button", { name: "Back to trainer" }));
+    return screen.getByRole("heading", { name: "Cribbage Trainer" });
+  }, "?play=1");
 
 export const createSequenceGenerator = (values: number[]) =>
   jest.fn(() => values.shift() ?? 0);
@@ -280,4 +323,41 @@ export const writeInSameOriginFrame = async (key: string, value: string) => {
   } finally {
     frame.remove();
   }
+};
+
+export const sortPayloads = () => eventPayloads("analysis_sorted");
+
+export const sortButton = (name: RegExp) =>
+  screen.getByRole("button", { name });
+
+export const sortHeader = (name: RegExp) => sortButton(name).parentElement;
+
+export const tapHand = (user: UserEvent) => user.click(sortButton(/^Hand:/u));
+
+export const tapCrib = async (user: UserEvent) => {
+  const crib = sortButton(/^Crib:/u);
+  await user.click(crib);
+  return [crib.parentElement?.getAttribute("aria-sort"), sortPayloads().length];
+};
+
+export const dealNonce = (payload: unknown) =>
+  (payload as { readonly deal_nonce: string }).deal_nonce;
+
+export const disableAnalyticsFromSettings = async (
+  onReload: () => void = () => null,
+) => {
+  // The reload after withdrawal is not implemented in jsdom, which logs it.
+  const consoleErrorSpy = jest
+    .spyOn(console, "error")
+    .mockImplementation(onReload);
+  const user = userEvent.setup();
+  const renderResult = renderTrainer();
+
+  await user.click(renderResult.getByText("Analytics Settings"));
+  await user.click(
+    renderResult.getByRole("button", { name: "Disable analytics" }),
+  );
+  const reportedErrors = String(consoleErrorSpy.mock.calls);
+  consoleErrorSpy.mockRestore();
+  return reportedErrors;
 };

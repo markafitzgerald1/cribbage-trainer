@@ -15,3 +15,24 @@ export async function withBlockedStorage<Result>(
     spies.forEach((spy) => spy.mockRestore());
   }
 }
+
+// Reads are answered from a copy taken first, so only the chosen ones fail.
+export function whileReadsFail<Result>(
+  fails: (key: string) => boolean,
+  act: () => Result,
+): Result {
+  const stored = new Map<string, string>(Object.entries(localStorage));
+  const spy = jest
+    .spyOn(Storage.prototype, "getItem")
+    .mockImplementation((key: string) => {
+      if (fails(key)) {
+        throw new Error("storage unavailable");
+      }
+      return stored.get(key) ?? null;
+    });
+  try {
+    return act();
+  } finally {
+    spy.mockRestore();
+  }
+}

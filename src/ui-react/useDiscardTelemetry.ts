@@ -1,38 +1,48 @@
 import {
+  type AnalysisOrder,
+  analysisSortUrlValue,
+  sortUrlValue,
+} from "../ui/urlAnalysisState";
+import {
   type AnalysisSource,
   DISCARD_SCORED_SCHEMA_VERSION,
-  type HandStartSource,
   type TrackEvent,
-  type TrainerEvent,
 } from "../ui/trackEvent";
 import {
   type AnalyticsChoice,
   hasCurrentDecisionTimeConsent,
-  hasCurrentDiscardSortOrderConsent,
   isQualityGranted,
+  readDecisionTimeConsent,
 } from "../ui/analyticsConsent";
 import {
-  useCallback,
-  useEffect,
-  useLayoutEffect,
-  useMemo,
-  useRef,
-} from "react";
+  type CompletionConsent,
+  NO_COMPLETION_CONSENT,
+  type RestoredCompletion,
+  captureCompletionConsent,
+  restoreCompletionConsent,
+} from "./discardTelemetryCompletion";
+import {
+  type HandEventScope,
+  useDiscardHandEvents,
+} from "./useDiscardHandEvents";
+import { useCallback, useEffect, useMemo, useRef } from "react";
 import type { CribRole } from "../game/expectedCribPoints";
 import { type DealtCard } from "../game/DealtCard";
 import type { DiscardQuality } from "../analysis/discardQuality";
+import type { ScoredKeepDiscardSortKey } from "../analysis/compareByExpectedScoreDescending";
 import type { SortOrder } from "../ui/SortOrder";
+import { captureExposureCards } from "./discardCardsExposure";
 import { discardIsComplete } from "../game/discardIsComplete";
 import { serializeHand } from "../game/Card";
-import { sortUrlValue } from "../ui/urlAnalysisState";
 
-export type HandReplacementCause = "deal" | "manual";
+export type HandReplacementCause = "deal" | "drill" | "manual";
 
 // What a history entry has to store for a restore to know which hand it is returning to.
 // Cards cannot serve as that identity: one seeded deal and a later hand-entry of the same six cards are two hands under one key.
 export interface HistoryHandScope {
   readonly generatedFromSeed: boolean;
   readonly handId: string;
+  readonly isDrill?: boolean;
 }
 
 // One telemetry hand is identified globally, not merely within a browser session, so warehouse analysis may treat the value as a key.
@@ -41,6 +51,7 @@ const createDealNonce = () => crypto.randomUUID();
 
 interface ShownAnalysis {
   readonly analysisIndex: number;
+  readonly cards: ReturnType<typeof captureExposureCards>;
   readonly consentedSortOrder: SortOrder | null;
   readonly decisionActiveMs: number | null;
   readonly discardKey: string;
@@ -54,6 +65,7 @@ interface ShownAnalysis {
    * never saw begin — the same pairing analysis_unshown keeps.
    */
   readonly qualityConsented: boolean;
+  readonly trainingConsented: boolean;
   qualityReported: boolean;
   // Stamped like the flag above, because the hand's source can change after this exposure opens: a history move onto the same discard keeps the exposure while making the state history-sourced, and the score must not disagree with the analysis_shown it belongs to.
   readonly source: AnalysisSource;
@@ -70,8 +82,7 @@ export interface RenderedAnalysis {
    * (#824). Null when no discard is complete, or before the expected-points
    * tables have loaded; null means unknown and is never recorded as zero,
    * because zero is a real value here. A points figure rather than card
-   * data, so it may travel inside the type telemetry consumes even though
-   * nothing emits it yet - see #789. Optional as well as null-valued: a caller
+   * data, so it may travel inside the type telemetry consumes. A caller
    * that never computed it is as uninformative as one that could not, and
    * both must stay distinguishable from a measured zero.
    */
@@ -80,30 +91,19 @@ export interface RenderedAnalysis {
 }
 
 // Provenance is fixed when the hand is created, because the URL at emit time no longer says where the cards came from.
-interface HandScope {
-  readonly generatedFromSeed: boolean;
-  readonly handStartSource: HandStartSource;
+interface HandScope extends Pick<
+  HandEventScope,
+  "generatedFromSeed" | "handStartSource" | "isDrill"
+> {
   readonly source: AnalysisSource;
 }
 
-interface CompletionConsent {
-  readonly consentedDecisionTime: number | null;
-  readonly consentedSortOrder: SortOrder | null;
-}
-
-const NO_COMPLETION_CONSENT: CompletionConsent = {
-  consentedDecisionTime: null,
-  consentedSortOrder: null,
-};
-
-interface DealTelemetryState {
+interface DealTelemetryState extends HandEventScope {
   analysisCount: number;
   completionConsent: CompletionConsent;
-  readonly dealNonce: string;
-  readonly generatedFromSeed: boolean;
-  handStarted: boolean;
+  // Read as the hand appears, which is when its decision clock starts.
+  readonly decisionTimeGrantedAtStart: boolean;
   hasRenderedAnalysis: boolean;
-  readonly handStartSource: HandStartSource;
   // Held when answers reach the screen before the exposure that reports them exists, which is the order effects run in on a deep-linked first render.
   pendingAnalysis: RenderedAnalysis | null;
   pendingCards: readonly DealtCard[];
@@ -113,16 +113,18 @@ interface DealTelemetryState {
 
 const createDealTelemetryState = (
   dealtCards: readonly DealtCard[],
-  { generatedFromSeed, handStartSource, source }: HandScope,
+  { generatedFromSeed, handStartSource, isDrill, source }: HandScope,
   completionConsent = NO_COMPLETION_CONSENT,
 ): DealTelemetryState => ({
   analysisCount: 0,
   completionConsent,
   dealNonce: createDealNonce(),
+  decisionTimeGrantedAtStart: readDecisionTimeConsent(),
   generatedFromSeed,
   handStartSource,
   handStarted: false,
   hasRenderedAnalysis: false,
+  isDrill,
   pendingAnalysis: null,
   pendingCards: dealtCards,
   shown: null,
@@ -132,33 +134,11 @@ const createDealTelemetryState = (
 const discardedCards = (dealtCards: readonly DealtCard[]) =>
   dealtCards.filter((dealtCard) => !dealtCard.kept);
 
-export interface RestoredCompletion {
-  readonly completionSortOrder: SortOrder | null;
-  readonly decisionActiveMs: number | null;
-  readonly decisionTimeConsented: boolean;
-  readonly discardSortOrderConsented: boolean;
-}
-
-const restoreCompletionConsent = (
-  completion: RestoredCompletion | null,
-): CompletionConsent => ({
-  consentedDecisionTime: completion?.decisionTimeConsented
-    ? completion.decisionActiveMs
-    : null,
-  consentedSortOrder: completion?.discardSortOrderConsented
-    ? completion.completionSortOrder
-    : null,
-});
-
-const captureConsentedSortOrder = (
-  choice: AnalyticsChoice,
-  order: SortOrder,
-) => (hasCurrentDiscardSortOrderConsent(choice) ? order : null);
-
 export interface DiscardTelemetryProps {
   readonly choice: AnalyticsChoice;
   readonly dealtCards: readonly DealtCard[];
   readonly restoredCompletion?: RestoredCompletion | null;
+  readonly restoredDrill?: boolean | null;
   // Only whether a seed exists crosses into telemetry; the seed value itself never does.
   readonly isSeededSession: boolean;
   readonly sortOrder: SortOrder;
@@ -177,14 +157,20 @@ export interface DiscardTelemetry {
     cause: HandReplacementCause,
   ) => void;
   readonly reportAnalysisRendered: (analysis: RenderedAnalysis) => void;
+  readonly reportAnalysisSorted: (
+    key: ScoredKeepDiscardSortKey,
+    order: AnalysisOrder,
+  ) => void;
   readonly reportHistoryNavigation: (
     dealtCards: readonly DealtCard[],
     entry: HistoryHandScope | null,
     completion: RestoredCompletion | null,
   ) => void;
   readonly currentCompletionConsent: () => {
+    readonly decisionQualityConsented: boolean;
     readonly decisionTimeConsented: boolean;
     readonly discardSortOrderConsented: boolean;
+    readonly trainingConsented: boolean;
   };
   // Callers stamp this onto the history entry they write and hand it back on a restore, so an entry states which hand it holds and where those cards came from.
   readonly currentHandScope: () => HistoryHandScope;
@@ -192,78 +178,34 @@ export interface DiscardTelemetry {
 
 // GA4 cannot reconstruct "first analysis exposure per deal" after the fact, so the per-deal nonce, 1-based analysis index, and first-interactive flag are stamped at emit time.
 // Only the first render's `dealtCards` is read here; later states arrive through the report methods.
-// Timer and interaction callbacks read consent when they fire, not when they were created, so the latest values live in a ref rather than in each callback's closure.
-const useEventEmitter = (choice: AnalyticsChoice, trackEvent: TrackEvent) => {
-  const latestRef = useRef({ choice, trackEvent });
-  /*
-   * A layout effect, because the reader that matters is a child's passive
-   * effect: the analysis reports itself rendered from one, and those run
-   * before the parent's passive effects. Syncing this ref passively would
-   * hand that reader the previous render's consent, which is precisely the
-   * withdrawal committed alongside the analysis it was still loading.
-   */
-  useLayoutEffect(() => {
-    latestRef.current = { choice, trackEvent };
-  });
-  const send = useCallback((eligible: boolean, ...event: TrainerEvent) => {
-    const { choice: liveChoice, trackEvent: sendEvent } = latestRef.current;
-    const consented = eligible ? liveChoice.consented : false;
-    sendEvent({ ...liveChoice, consented }, ...event);
-    // Callers that pair a later event need to know whether this one was sent.
-    return consented === true;
-  }, []);
-  const emit = useCallback(
-    (...event: TrainerEvent) => send(true, ...event),
-    [send],
-  );
-  const currentChoice = useCallback(() => latestRef.current.choice, []);
-  return { currentChoice, emit, emitAs: send };
-};
-
 export const useDiscardTelemetry = ({
   choice,
   dealtCards,
   isSeededSession,
   restoredCompletion = null,
+  restoredDrill = false,
   sortOrder,
   trackEvent,
   wasDeepLinked,
 }: DiscardTelemetryProps): DiscardTelemetry => {
+  const initialHandStartSource = wasDeepLinked ? "deeplink" : "initial";
   const stateRef = useRef(
     createDealTelemetryState(
       dealtCards,
       {
         // A deep link supplies its own cards, so the seed did not generate them.
         generatedFromSeed: isSeededSession && !wasDeepLinked,
-        handStartSource: wasDeepLinked ? "deeplink" : "initial",
+        handStartSource: restoredDrill ? "drill" : initialHandStartSource,
+        isDrill: restoredDrill,
         source: wasDeepLinked ? "deeplink" : "interactive",
       },
       restoredCompletion === null
-        ? {
-            ...NO_COMPLETION_CONSENT,
-            consentedSortOrder: captureConsentedSortOrder(choice, sortOrder),
-          }
+        ? captureCompletionConsent(choice, sortOrder)
         : restoreCompletionConsent(restoredCompletion),
     ),
   );
-  const { currentChoice, emit, emitAs } = useEventEmitter(choice, trackEvent);
-  const reportHandStarted = useCallback(
-    (state: DealTelemetryState) => {
-      if (state.handStarted || currentChoice().consented !== true) {
-        return;
-      }
-      state.handStarted = true;
-      emit("hand_started", {
-        dealNonce: state.dealNonce,
-        generatedFromSeed: state.generatedFromSeed,
-        source: state.handStartSource,
-      });
-    },
-    [currentChoice, emit],
-  );
-  useEffect(() => {
-    reportHandStarted(stateRef.current);
-  }, [choice.consented, reportHandStarted, trackEvent]);
+  const { currentChoice, emit, emitAs, reportHandStarted } =
+    useDiscardHandEvents(choice, trackEvent, stateRef);
   const closeShownAnalysis = useCallback(
     (state: DealTelemetryState) => {
       if (!state.shown) {
@@ -283,8 +225,9 @@ export const useDiscardTelemetry = ({
     (
       state: DealTelemetryState,
       shown: ShownAnalysis,
-      { cribRole, quality }: RenderedAnalysis,
+      analysis: RenderedAnalysis,
     ) => {
+      const { cribRole, oppositeRoleExpectedPointsLoss, quality } = analysis;
       if (shown.qualityReported || !quality) {
         return;
       }
@@ -297,10 +240,15 @@ export const useDiscardTelemetry = ({
        * a score rendered before that reload commits would still transmit.
        */
       emitAs(
-        shown.qualityConsented && isQualityGranted(currentChoice()),
+        shown.qualityConsented &&
+          state.completionConsent.decisionQualityConsented &&
+          isQualityGranted(currentChoice()) &&
+          (state.handStartSource !== "drill" ||
+            state.completionConsent.trainingConsented),
         "discard_scored",
         {
           analysisIndex: shown.analysisIndex,
+          ...shown.cards,
           cribRole,
           dealNonce: state.dealNonce,
           ...(shown.decisionActiveMs !== null &&
@@ -310,6 +258,11 @@ export const useDiscardTelemetry = ({
             }),
           generatedFromSeed: state.generatedFromSeed,
           handStartSource: state.handStartSource,
+          ...(shown.trainingConsented &&
+            state.completionConsent.trainingConsented &&
+            typeof oppositeRoleExpectedPointsLoss === "number" && {
+              oppositeRoleExpectedPointsLoss,
+            }),
           isFirstAnalysis: shown.isFirstAnalysis,
           schemaVersion: DISCARD_SCORED_SCHEMA_VERSION,
           ...(shown.consentedSortOrder !== null &&
@@ -343,8 +296,10 @@ export const useDiscardTelemetry = ({
       // Deep links, history hydration, and pre-consent selections all reveal the answers once they render.
       const isFirstAnalysis =
         state.source === "interactive" && !state.hasRenderedAnalysis;
-      const qualityConsented = isQualityGranted(currentChoice());
-      const reported = emit("analysis_shown", {
+      // A restored completion carries the grant it held when chosen.
+      const eligible =
+        state.handStartSource !== "drill" || consent.trainingConsented;
+      const reported = emitAs(eligible, "analysis_shown", {
         analysisIndex: state.analysisCount,
         dealNonce: state.dealNonce,
         generatedFromSeed: state.generatedFromSeed,
@@ -353,15 +308,20 @@ export const useDiscardTelemetry = ({
       });
       const shown = {
         analysisIndex: state.analysisCount,
+        cards: captureExposureCards(currentChoice(), state, isFirstAnalysis),
         consentedSortOrder: consent.consentedSortOrder,
         decisionActiveMs:
-          state.source === "history" ? null : consent.consentedDecisionTime,
+          state.source === "interactive" ? consent.consentedDecisionTime : null,
         discardKey,
         isFirstAnalysis,
-        qualityConsented,
+        qualityConsented:
+          reported &&
+          consent.decisionQualityConsented &&
+          isQualityGranted(currentChoice()),
         qualityReported: false,
         reported,
         source: state.source,
+        trainingConsented: consent.trainingConsented,
       };
       state.shown = shown;
       const { pendingAnalysis } = state;
@@ -370,7 +330,7 @@ export const useDiscardTelemetry = ({
         reportDiscardScored(state, shown, pendingAnalysis);
       }
     },
-    [closeShownAnalysis, currentChoice, emit, reportDiscardScored],
+    [closeShownAnalysis, currentChoice, emitAs, reportDiscardScored],
   );
   const replaceHand = useCallback(
     (newDealtCards: readonly DealtCard[], scope: HandScope) => {
@@ -390,13 +350,14 @@ export const useDiscardTelemetry = ({
         !state.generatedFromSeed &&
         (state.handStartSource === "initial" ||
           state.handStartSource === "deal") &&
+        state.decisionTimeGrantedAtStart &&
         hasCurrentDecisionTimeConsent(liveChoice)
           ? decisionActiveMs
           : null;
-      reportAnalysisState(state, {
-        consentedDecisionTime,
-        consentedSortOrder: captureConsentedSortOrder(liveChoice, sortOrder),
-      });
+      reportAnalysisState(
+        state,
+        captureCompletionConsent(liveChoice, sortOrder, consentedDecisionTime),
+      );
     },
     [currentChoice, reportAnalysisState, sortOrder],
   );
@@ -424,10 +385,11 @@ export const useDiscardTelemetry = ({
         // A hand the user typed in is theirs, not the seed's, but typing one leaves the seeded generator untouched, so later deals are seed-derived again.
         generatedFromSeed: cause === "deal" && isSeededSession,
         handStartSource: cause,
+        isDrill: cause === "drill",
         source: "interactive",
       });
       // The event that opens a hand scope is the first one carrying its identifier, so deal_clicked follows the scope it caused rather than preceding it.
-      reportHandStarted(state);
+      reportHandStarted();
       if (cause === "deal") {
         emit("deal_clicked", { dealNonce: state.dealNonce });
       }
@@ -453,19 +415,33 @@ export const useDiscardTelemetry = ({
     },
     [reportDiscardScored],
   );
-  const currentHandScope = useCallback(
-    (): HistoryHandScope => ({
-      generatedFromSeed: stateRef.current.generatedFromSeed,
-      handId: stateRef.current.dealNonce,
-    }),
-    [],
+  const reportAnalysisSorted = useCallback(
+    (key: ScoredKeepDiscardSortKey, order: AnalysisOrder) => {
+      emit("analysis_sorted", {
+        analysisOrder: order,
+        analysisSort: analysisSortUrlValue(key),
+        dealNonce: stateRef.current.dealNonce,
+      });
+    },
+    [emit],
   );
+  const currentHandScope = useCallback((): HistoryHandScope => {
+    const { dealNonce, generatedFromSeed, isDrill } = stateRef.current;
+    return {
+      generatedFromSeed,
+      handId: dealNonce,
+      ...(isDrill !== null && { isDrill }),
+    };
+  }, []);
   const currentCompletionConsent = useCallback(
     () => ({
+      decisionQualityConsented:
+        stateRef.current.completionConsent.decisionQualityConsented,
       decisionTimeConsented:
         stateRef.current.completionConsent.consentedDecisionTime !== null,
       discardSortOrderConsented:
         stateRef.current.completionConsent.consentedSortOrder !== null,
+      trainingConsented: stateRef.current.completionConsent.trainingConsented,
     }),
     [],
   );
@@ -485,10 +461,11 @@ export const useDiscardTelemetry = ({
         const newState = replaceHand(newDealtCards, {
           // An entry written before this document loaded states nothing, and a seeded session assumes its own seed there, which can only over-exclude.
           generatedFromSeed: entry?.generatedFromSeed ?? isSeededSession,
-          handStartSource: "history",
+          handStartSource: entry?.isDrill === true ? "drill" : "history",
+          isDrill: entry?.isDrill ?? null,
           source: "history",
         });
-        reportHandStarted(newState);
+        reportHandStarted();
         reportAnalysisState(newState, consent);
       }
     },
@@ -504,6 +481,7 @@ export const useDiscardTelemetry = ({
       currentCompletionConsent,
       currentHandScope,
       reportAnalysisRendered,
+      reportAnalysisSorted,
       reportCardToggled,
       reportHandReplaced,
       reportHistoryNavigation,
@@ -512,6 +490,7 @@ export const useDiscardTelemetry = ({
       currentCompletionConsent,
       currentHandScope,
       reportAnalysisRendered,
+      reportAnalysisSorted,
       reportCardToggled,
       reportHandReplaced,
       reportHistoryNavigation,

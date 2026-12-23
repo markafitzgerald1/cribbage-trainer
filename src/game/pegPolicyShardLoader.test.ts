@@ -21,6 +21,24 @@ const compressedBody = (data: Uint8Array = OPENING_ROW) =>
   Uint8Array.from(gzipSync(data));
 const shardResponse = () => new Response(compressedBody());
 const fetchShardResponse = () => Promise.resolve(shardResponse());
+const requestCacheModes = (requests: jest.SpiedFunction<typeof fetch>) =>
+  requests.mock.calls.map(([, options]) => options?.cache);
+const readAttempts = (
+  read: () => ReturnType<
+    ReturnType<ReturnType<typeof createPolicyShardLoader>>
+  >,
+  count: number,
+) =>
+  Array.from({ length: count }).reduce<
+    Promise<ReadonlyArray<Awaited<ReturnType<typeof read>>>>
+  >(
+    (previous) =>
+      previous.then(async (results) => [
+        ...results,
+        await Promise.resolve(read()),
+      ]),
+    Promise.resolve([]),
+  );
 
 const mockShardFetch = () =>
   jest.spyOn(globalThis, "fetch").mockImplementation(fetchShardResponse);
@@ -145,31 +163,30 @@ describe("policy shard loader", () => {
       await expect(
         Promise.resolve(lookup(PONE, PONE_KEEP)),
       ).resolves.toMatchObject({ rowCount: 1 });
-      expect(
-        requests.mock.calls.map(([, options]) => options?.cache),
-      ).toStrictEqual(["default", "reload"]);
+      expect(requestCacheModes(requests)).toStrictEqual(["default", "reload"]);
     },
   );
 
-  it("stops reloading persistently rejected bytes until the next hand", async () => {
+  it("keeps retrying after repeated failures with cache reload until a shard loads", async () => {
     expect.hasAssertions();
 
-    const invalidResponse = () =>
-      Promise.resolve(new Response(Uint8Array.of(0)));
+    const unavailable = () =>
+      Promise.resolve(new Response(compressedBody(), { status: 503 }));
     using requests = mockShardFetch()
-      .mockImplementationOnce(invalidResponse)
-      .mockImplementationOnce(invalidResponse);
+      .mockImplementationOnce(unavailable)
+      .mockImplementationOnce(unavailable);
     const forHand = createPolicyShardLoader();
     const lookup = forHand(PONE_KEEP, DEALER_KEEP);
 
-    const attempts = [
-      await lookup(PONE, PONE_KEEP),
-      await lookup(PONE, PONE_KEEP),
-      await lookup(PONE, PONE_KEEP),
-    ];
+    const attempts = await readAttempts(() => lookup(PONE, PONE_KEEP), 4);
+    const loaded = expect.objectContaining({ rowCount: 1 });
 
-    expect(attempts).toStrictEqual([null, null, null]);
-    expect(requests).toHaveBeenCalledTimes(2);
+    expect(attempts).toStrictEqual([null, null, loaded, loaded]);
+    expect(requestCacheModes(requests)).toStrictEqual([
+      "default",
+      "reload",
+      "reload",
+    ]);
 
     const next = forHand(PONE_KEEP, NEXT_KEEP);
 
