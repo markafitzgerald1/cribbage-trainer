@@ -4,6 +4,8 @@ import { renderThenSelectTwoDiscards } from "./renderThenSelectTwoDiscards";
 
 test.use({ storageState: { cookies: [], origins: [] } });
 
+const rowGapAllowance = 160;
+
 const installBanner = (page: Page) =>
   page.getByRole("region", { name: "Install Cribbage Trainer" });
 
@@ -12,6 +14,12 @@ test("a phone explains how to add the app after a first discard", async ({
   isMobile,
 }) => {
   test.skip(!isMobile, "Phones only");
+  // An immediate answer, so a hidden offer after the reload is not one still waiting.
+  await page.addInitScript(() => {
+    Object.assign(navigator, {
+      getInstalledRelatedApps: () => Promise.resolve([]),
+    });
+  });
   await page.goto("/");
   const banner = installBanner(page);
 
@@ -44,7 +52,7 @@ test("a phone explains how to add the app after a first discard", async ({
     .toBe(true);
   await page.reload();
 
-  await expect(page.getByRole("checkbox").first()).toBeVisible();
+  await expect(page.getByRole("table")).toBeVisible();
   await expect(banner).toBeHidden();
 });
 
@@ -108,4 +116,6 @@ test("the install offer leaves the analysis table in view on a short landscape p
   const bannerBox = await banner.boundingBox();
   // The offer must not sit on top of the analysis it shares the screen with.
   expect(bannerBox?.y ?? 0).toBeGreaterThanOrEqual(cellBottom);
+  // Nor be pushed away from it, out of reach.
+  expect(bannerBox?.y ?? 0).toBeLessThanOrEqual(cellBottom + rowGapAllowance);
 });
