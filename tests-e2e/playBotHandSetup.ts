@@ -86,8 +86,7 @@ export function encodeShard(rows: readonly ShardRowSpec[]): Buffer {
     sorted.length * (HISTORY_BYTES + RANK_SLOTS + ROW_META_BYTES) +
     rankCount * COUNT_BYTES;
   const costs = sorted.flatMap((row) => row.costs ?? []);
-  const bytes = new Uint8Array(totalBytes + costs.length);
-  bytes.set(costs, totalBytes);
+  const bytes = new Uint8Array(totalBytes + costs.length * COUNT_BYTES);
   bytes.set(
     [(costs.length > 0 ? "2" : "1").charCodeAt(0)],
     MAGIC_HEADER.length,
@@ -97,6 +96,9 @@ export function encodeShard(rows: readonly ShardRowSpec[]): Buffer {
   }
   const view = new DataView(bytes.buffer);
   view.setUint32(RANK_SLOTS, sorted.length, true);
+  costs.forEach((cost, index) => {
+    view.setUint16(totalBytes + index * COUNT_BYTES, cost, true);
+  });
   const rowsStart = writeShardHistories(view, sorted);
   writeShardRanksAndCounts(view, sorted, rowsStart);
   return Buffer.from(bytes);

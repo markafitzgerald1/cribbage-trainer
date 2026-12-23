@@ -591,9 +591,11 @@
 - **The parser reads two shard versions, and the magic alone tells them
   apart.** `CPS1` has no costs, so `PolicyRow.costs` is `null`. Test it with
   `!== null`: 0 is a real cost, of a card level with the best to 0.01 point.
-  `CPS2` adds one byte per card, and a byte that breaks its contract rejects
-  the whole file. The installer accepts both index schemas. When the pin moves
-  to version 2, version 1 support can go.
+  `CPS2` adds two bytes per card, exact hundredths of a point with no cap, and
+  a cost that breaks its contract rejects the whole file. An unpublished draft
+  stored one byte; the reader refuses it by length and the installer by the
+  index's `no_value`. The installer accepts both index schemas. When the pin
+  moves to version 2, version 1 support can go.
 - `eslint-plugin-spellcheck` splits identifiers at digits, so `Uint8Array`
   is checked as `uint` and `array`; the skip word is `uint`. jsdom has no
   `TextEncoder`, so a module that builds bytes at load time breaks every

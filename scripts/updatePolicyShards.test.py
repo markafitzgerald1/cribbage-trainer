@@ -24,7 +24,7 @@ DEALER = "dealer/5_6_7_8.bin.gz"
 SHARDS = {PONE: compress(b"CPS1 pone"), DEALER: compress(b"CPS1 dealer")}
 SHARDS_2 = {PONE: compress(b"CPS2 pone"), DEALER: compress(b"CPS2 dealer")}
 VERSION_2 = {
-    "schema": "pegging-policy-shards.v2", "values_per_point": 100, "value_cap": 254, "no_value": 255,
+    "schema": "pegging-policy-shards.v2", "values_per_point": 100, "no_value": 65535,
 }
 REPOSITORY_URL = "https://github.com/markafitzgerald1/simulate-cribbage-games"
 
@@ -247,8 +247,8 @@ class PolicyUpdaterTest(unittest.TestCase):
 
     def test_installs_a_version_2_set_only_on_the_app_s_scale(self):
         self.assertEqual(self.update_version_2(), 2)
-        for name in ("values_per_point", "value_cap", "no_value"):
-            for value in (1, None):
+        for name in ("values_per_point", "no_value"):
+            for value in (255, None):
                 with self.subTest(name=name, value=value):
                     with self.assertRaisesRegex(ValueError, "v1 or v2 index"):
                         self.update_version_2(**{name: value})

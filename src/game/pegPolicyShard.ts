@@ -9,13 +9,11 @@ const HEADER_BYTES = 8;
 const HISTORY_BYTES = 8;
 const HIGH_WORD_OFFSET = 4;
 const RANK_SLOTS = 4;
-const COUNT_BYTES = 2;
+const SHORT_BYTES = 2;
 const MINIMUM_WIDTH = 2;
 const RANKS = 13;
-const NO_COST = 255;
+const NO_COST = 65_535;
 export const COSTS_PER_POINT = 100;
-// A stored cost of 254 means at least that much.
-export const COST_CAP = 254;
 export const POLICY_DENOMINATOR = 1000;
 // Thirteen four-bit events: 16 ** 13, which is 2 ** 52.
 const HISTORY_KEY_LIMIT = 4_503_599_627_370_496;
@@ -74,18 +72,14 @@ const readHistories = (columns: Columns): Float64Array | null => {
   return histories;
 };
 
-const readBytes = (view: DataView, at: number, length: number): number[] =>
-  Array.from({ length }, (_, index) => view.getUint8(at + index));
-
 const readRanks = (
   columns: Columns,
   row: number,
   width: number,
 ): Rank[] | null => {
-  const slots = readBytes(
-    columns.view,
-    columns.ranksAt + row * RANK_SLOTS,
-    RANK_SLOTS,
+  const at = columns.ranksAt + row * RANK_SLOTS;
+  const slots = Array.from({ length: RANK_SLOTS }, (_, slot) =>
+    columns.view.getUint8(at + slot),
   );
   const ranks = slots.slice(0, width);
   const canonical = [...new Set(ranks)].sort((left, right) => left - right);
@@ -95,9 +89,9 @@ const readRanks = (
   return ascending && padded ? (ranks as Rank[]) : null;
 };
 
-const readCounts = (view: DataView, at: number, width: number): number[] =>
-  Array.from({ length: width }, (_, index) =>
-    view.getUint16(at + index * COUNT_BYTES, true),
+const readShorts = (view: DataView, at: number, length: number): number[] =>
+  Array.from({ length }, (_, index) =>
+    view.getUint16(at + index * SHORT_BYTES, true),
   );
 
 // Costs sit on exactly the supported rows, where the best card costs nothing.
@@ -117,15 +111,12 @@ const readRows = (columns: Columns): PolicyRow[] | null => {
     }
     const supported = support === 1;
     const ranks = readRanks(columns, row, width);
-    const counts = readCounts(
-      columns.view,
-      columns.countsAt + action * COUNT_BYTES,
-      width,
-    );
+    const offset = action * SHORT_BYTES;
+    const counts = readShorts(columns.view, columns.countsAt + offset, width);
     const costs =
       columns.costsAt === null
         ? null
-        : readBytes(columns.view, columns.costsAt + action, width);
+        : readShorts(columns.view, columns.costsAt + offset, width);
     if (
       ranks === null ||
       counts.reduce((sum, count) => sum + count, 0) !== POLICY_DENOMINATOR ||
@@ -181,8 +172,9 @@ const columnsOf = (payload: Uint8Array): Columns | null => {
   const actions = payload
     .slice(widthsAt, supportAt)
     .reduce((sum, width) => sum + width, 0);
-  const countsEnd = countsAt + actions * COUNT_BYTES;
-  return countsEnd + (hasCosts ? actions : 0) === payload.length
+  const countsBytes = actions * SHORT_BYTES;
+  const countsEnd = countsAt + countsBytes;
+  return countsEnd + (hasCosts ? countsBytes : 0) === payload.length
     ? {
         costsAt: hasCosts ? countsEnd : null,
         countsAt,

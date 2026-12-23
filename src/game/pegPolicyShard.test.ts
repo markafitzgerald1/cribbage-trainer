@@ -42,10 +42,11 @@ const COLUMNS = [
 ];
 const PINNED = [...charCodes("CPS1"), ...COLUMNS];
 const COSTS_AT = PINNED.length;
-// Version 2 adds each card's cost: the six is 0.31 worse, and 255 marks the unsupported row.
+const NO_COST = 65535;
+// Version 2 adds each card's cost: the six is 0.31 worse, and 65535 marks the unsupported row.
 const withCosts = (...costs: number[]): Uint8Array =>
-  Uint8Array.from([...charCodes("CPS2"), ...COLUMNS, ...costs]);
-const PINNED_COSTS = withCosts(0, 31, 255, 255, 255);
+  Uint8Array.from([...charCodes("CPS2"), ...COLUMNS, ...uint16s(...costs)]);
+const PINNED_COSTS = withCosts(0, 31, NO_COST, NO_COST, NO_COST);
 
 const payload = (bytes: number[]): Uint8Array => Uint8Array.from(bytes);
 
@@ -118,16 +119,16 @@ describe("pegging policy shard", () => {
 
   it.each([
     {
-      costs: [254, 0, 12, 0, 7],
-      name: "each supported row, up to the cap",
+      costs: [2060, 0, 255, 0, 65534],
+      name: "each supported row, in both bytes",
       rows: [
-        [254, 0],
-        [12, 0, 7],
+        [2060, 0],
+        [255, 0, 65534],
       ],
       support: [1, 1],
     },
     {
-      costs: [255, 255, 10, 5, 0],
+      costs: [NO_COST, NO_COST, 10, 5, 0],
       name: "the row after an unsupported one",
       rows: [null, [10, 5, 0]],
       support: [0, 1],
@@ -211,12 +212,29 @@ describe("pegging policy shard", () => {
       bytes: withByte(SUPPORT_AT + 2, 0xe9),
       name: "counts not summing to 1000",
     },
-    { bytes: withCosts(1, 31, 255, 255, 255), name: "no best card" },
-    { bytes: withCosts(0, 255, 255, 255, 255), name: "a cost left out" },
-    { bytes: withCosts(0, 31, 255, 0, 255), name: "an unsupported cost" },
-    { bytes: withCosts(0, 31, 255, 255), name: "too few costs" },
+    {
+      bytes: withCosts(1, 31, NO_COST, NO_COST, NO_COST),
+      name: "no best card",
+    },
+    {
+      bytes: withCosts(0, NO_COST, NO_COST, NO_COST, NO_COST),
+      name: "a cost left out",
+    },
+    {
+      bytes: withCosts(0, 31, NO_COST, 0, NO_COST),
+      name: "an unsupported cost",
+    },
+    { bytes: withCosts(0, 31, NO_COST, NO_COST), name: "too few costs" },
     { bytes: withCosts(), name: "no costs at all" },
-    { bytes: withCosts(0, 31, 255, 255, 255, 255), name: "a byte too many" },
+    { bytes: PINNED_COSTS.slice(0, -1), name: "half a cost" },
+    {
+      bytes: payload([...PINNED_COSTS, 255]),
+      name: "a byte too many",
+    },
+    {
+      bytes: payload([...charCodes("CPS2"), ...COLUMNS, 0, 31, 255, 255, 255]),
+      name: "the unpublished draft's one-byte costs",
+    },
     {
       bytes: payload([...PINNED, ...PINNED_COSTS.slice(COSTS_AT)]),
       name: "costs under version 1's magic",

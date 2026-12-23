@@ -28,7 +28,7 @@ PRODUCTION_URL = "https://markafitzgerald1.github.io/cribbage-trainer"
 STAGING_PREFIX = f".{TAG}-"
 DIGEST = r"[0-9a-f]{64}"
 ASSET_NAME = rf"{TAG}-({DIGEST})(?:-[1-9][0-9]*)?\.zip"
-V2_SCALE = {"values_per_point": 100, "value_cap": 254, "no_value": 255}
+V2_SCALE = {"values_per_point": 100, "no_value": 65535}
 # Each index schema with its files' magic and the scale it must declare.
 SCHEMAS = {f"{TAG}.v1": (b"CPS1", {}), f"{TAG}.v2": (b"CPS2", V2_SCALE)}
 SHARD_PATH = r"(pone|dealer)/[A2-9TJQK](?:_[A2-9TJQK]){3}\.bin\.gz"

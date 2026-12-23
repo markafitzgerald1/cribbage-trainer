@@ -197,7 +197,7 @@ describe("post-hand review", () => {
   });
 
   it("shows what each card costs, cheapest first, with the bot's share", async () => {
-    mount(() => costedShard([0, 3, 200, 797], [254, 31, 0, 4]));
+    mount(() => costedShard([0, 3, 200, 797], [2060, 31, 0, 4]));
 
     await screen.findByText(/^A cost is the pegging margin/u);
 
@@ -208,7 +208,7 @@ describe("post-hand review", () => {
         "9: 0.00, 20%",
         "J: 0.04, 80%",
         "8: 0.31, <1%less than 1%",
-        "A: 2.54 or more, 0%",
+        "A: 20.60, 0%",
       ],
       ["9: 0.00, 75%", "8: 0.18, 25%"],
     ]);

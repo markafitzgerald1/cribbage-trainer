@@ -1,4 +1,4 @@
-import { COSTS_PER_POINT, COST_CAP } from "../game/pegPolicyShard";
+import { COSTS_PER_POINT } from "../game/pegPolicyShard";
 import type { ReviewedPlay } from "../game/policyReview";
 
 /*
@@ -13,7 +13,7 @@ const FRACTION_DIGITS = 2;
 type RatedPlay = Extract<ReviewedPlay, { readonly kind: "rated" }>;
 
 export const formatCost = (cost: number): string =>
-  `${(cost / COSTS_PER_POINT).toFixed(FRACTION_DIGITS)}${cost === COST_CAP ? " or more" : ""}`;
+  (cost / COSTS_PER_POINT).toFixed(FRACTION_DIGITS);
 
 // Two cards at 0 may still differ by less than a file can store.
 const hasSharedBest = (options: RatedPlay["options"]) =>

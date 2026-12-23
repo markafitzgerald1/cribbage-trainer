@@ -77,13 +77,13 @@ describe("post-hand pegging review", () => {
   it("gives the cost of the card played and of every other", async () => {
     await expect(
       reviewPegging(reviewedHand, () =>
-        costedShard([0, 100, 200, 700], [254, 31, 4, 0]),
+        costedShard([0, 100, 200, 700], [2060, 31, 4, 0]),
       ),
     ).resolves.toMatchObject([
       {
         cost: 0,
         options: [
-          { cost: 254, frequency: 0, rank: Rank.ACE },
+          { cost: 2060, frequency: 0, rank: Rank.ACE },
           { cost: 31, frequency: 100, rank: Rank.EIGHT },
           { cost: 4, frequency: 200, rank: Rank.NINE },
           { cost: 0, frequency: 700, rank: Rank.JACK },

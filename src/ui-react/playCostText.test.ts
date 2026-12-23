@@ -31,8 +31,9 @@ describe("play cost text", () => {
     { cost: 10, text: "Probably worse (0.10)" },
     { cost: 24, text: "Probably worse (0.24)" },
     { cost: 25, text: "Costs 0.25" },
-    { cost: 253, text: "Costs 2.53" },
-    { cost: 254, text: "Costs 2.54 or more" },
+    { cost: 254, text: "Costs 2.54" },
+    { cost: 255, text: "Costs 2.55" },
+    { cost: 2060, text: "Costs 20.60" },
   ])("describes $cost hundredths as $text", ({ cost, text }) => {
     expect(describeCost(cost, optionsOf(cost, 0))).toBe(text);
   });
@@ -67,9 +68,9 @@ describe("play cost text", () => {
       text: "costliest play 0.62",
     },
     {
-      name: "a capped play beside an unrated one",
-      plays: [unrated, rated(254)],
-      text: "costliest play 2.54 or more, some plays not rated",
+      name: "a two-digit cost beside an unrated play",
+      plays: [unrated, rated(2060)],
+      text: "costliest play 20.60, some plays not rated",
     },
   ])("summarizes $name", ({ plays, text }) => {
     expect(summarizeCosts(plays)).toBe(text);

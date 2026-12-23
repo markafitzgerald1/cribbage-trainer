@@ -19,10 +19,11 @@ import {
   playCards,
 } from "./playBotHandSetup";
 import { expect, test } from "@playwright/test";
-import { COST_CAP } from "../src/game/pegPolicyShard";
 import { Rank } from "../src/game/Card";
 import { requireBoundingBox } from "./layoutMeasurements";
 
+// The measured policy's largest cost, 20.60 points.
+const LARGEST_COST = 2060;
 const PORTRAIT_PHONE_VIEWPORT = { height: 800, width: 412 };
 
 const eightCardGoRows = (): ShardRowSpec[] => {
@@ -79,7 +80,7 @@ const costedEightCardGoRows = () =>
     .filter(({ history }) => history !== 0)
     .map((row) => ({
       ...row,
-      costs: row.ranks.map((rank) => (rank === row.pick ? 0 : COST_CAP)),
+      costs: row.ranks.map((rank) => (rank === row.pick ? 0 : LARGEST_COST)),
     }));
 
 for (const { name, review, rows } of [
@@ -95,8 +96,8 @@ for (const { name, review, rows } of [
     name: "with costs",
     review: {
       closed:
-        /^Review: (?!checking).+, costliest play 2\.54 or more, some plays not rated$/u,
-      open: "Costs 2.54 or more",
+        /^Review: (?!checking).+, costliest play 20\.60, some plays not rated$/u,
+      open: "Costs 20.60",
     },
     rows: costedEightCardGoRows(),
   },
