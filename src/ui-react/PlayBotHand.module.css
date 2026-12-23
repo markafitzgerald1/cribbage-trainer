@@ -295,7 +295,9 @@
   padding: 0;
 }
 
+/* Score rows and the review share one right edge. */
 .counting {
+  align-self: stretch;
   flex-direction: column;
 }
 

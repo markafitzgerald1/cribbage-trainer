@@ -495,6 +495,12 @@ export const expectReviewOpens = async (page: Page) => {
   await expect(
     row.getByText(/^(?:Sub-optimal|Within noise|Optimal)/u),
   ).toBeVisible();
+  const rights = await page
+    .locator("details")
+    .evaluateAll((rows) =>
+      rows.map((each) => Math.round(each.getBoundingClientRect().right)),
+    );
+  expect(new Set(rights).size).toBe(1);
   const { regionOverflowX } = await measureNoScroll(page);
   expect(regionOverflowX).toBe(0);
 };
