@@ -1,0 +1,224 @@
+import * as classes from "./PlayBotHand.module.css";
+import * as practiceClasses from "./PracticeDrillPanel.module.css";
+import * as trainerClasses from "./Trainer.module.css";
+import * as verdictClasses from "./ScoredPossibleKeepDiscards.module.css";
+import type { BotHandResult, BotShardLookup } from "../game/botHand";
+import { CARD_LABELS, serializeCard } from "../game/Card";
+import {
+  type PeggingReview,
+  useDiscardReview,
+  usePeggingReview,
+} from "./useHandReview";
+import type { ReviewedPlay, UnratedReason } from "../game/policyReview";
+import {
+  formatAccessibleNetLoss,
+  formatNetLoss,
+} from "../analysis/classifyMistake";
+import { formatShare, formatSpokenShare } from "./openingPlaysText";
+import { renderBreakdown, renderMiniCards } from "./playBotHandCounting";
+import { POLICY_DENOMINATOR } from "../game/pegPolicyShard";
+import type { SortOrder } from "../ui/SortOrder";
+import { renderDiscardVerdict } from "./discardVerdict";
+import { sortCards } from "../ui/sortCards";
+
+interface HandReviewProps {
+  readonly hand: BotHandResult;
+  readonly lookup: BotShardLookup;
+  readonly sortOrder: SortOrder;
+}
+
+const UNRATED_REASONS: Record<UnratedReason, string> = {
+  "after-never": "it follows a play the bot never makes",
+  missing: "the bot's policy has no entry here",
+  unexpected: "the bot's policy does not lead here",
+};
+
+const renderDiscardSummary = ({
+  best,
+  diagnostics,
+}: ReturnType<typeof useDiscardReview>) => {
+  const { captionAriaLabel, chosenClassification, withinNoiseThreshold } =
+    diagnostics;
+  if (best === null) {
+    return "discard not available";
+  }
+  if (chosenClassification === null) {
+    return "best discard";
+  }
+  if (captionAriaLabel === null) {
+    return "checking discard";
+  }
+  if (withinNoiseThreshold !== null) {
+    return "discard within noise";
+  }
+  const { netLoss } = chosenClassification;
+  return (
+    <>
+      discard lost <span aria-hidden="true">{formatNetLoss(netLoss)}</span>
+      <span className={trainerClasses.visuallyHidden}>
+        {formatAccessibleNetLoss(netLoss)} points
+      </span>
+    </>
+  );
+};
+
+const isNeverPlay = (play: ReviewedPlay) =>
+  play.kind === "rated" && play.isNever;
+
+const summarizePegging = (review: PeggingReview): string => {
+  if (typeof review === "string") {
+    return review === "loading" ? "checking pegging" : "pegging not available";
+  }
+  if (review.length === 0) {
+    return "no pegging choices";
+  }
+  // Plays after the first such one are not rated, so there is never a second.
+  if (review.some(isNeverPlay)) {
+    return "1 play the bot never makes";
+  }
+  return review.every(({ kind }) => kind === "rated")
+    ? "pegged as the bot might"
+    : "some plays not rated";
+};
+
+// Screen readers may skip a bare "<" or ">", so those two are spelled out.
+const renderFrequency = (share: number) => {
+  const shown = share === 0 ? "0%" : formatShare(share);
+  return /^\d/u.test(shown) ? (
+    shown
+  ) : (
+    <>
+      <span aria-hidden="true">{shown}</span>
+      <span className={trainerClasses.visuallyHidden}>
+        {formatSpokenShare(share)}
+      </span>
+    </>
+  );
+};
+
+const renderPlayRating = (play: ReviewedPlay) => {
+  if (play.kind !== "rated") {
+    return <p>Not rated: {UNRATED_REASONS[play.kind]}.</p>;
+  }
+  const chips = [...play.options]
+    .sort((first, second) => second.frequency - first.frequency)
+    .map(({ frequency, rank }) => (
+      <li
+        className={`${classes.item}${rank === play.card.rank ? ` ${classes.mine} ${classes.chosen}` : ""}`}
+        key={rank}
+      >
+        {CARD_LABELS.at(rank)}:{" "}
+        {renderFrequency(frequency / POLICY_DENOMINATOR)}
+      </li>
+    ));
+  return (
+    <>
+      {play.isNever ? (
+        <p>
+          <strong>The bot never makes this play.</strong>
+        </p>
+      ) : null}
+      <ul
+        aria-label="How often the bot plays each"
+        className={classes.list}
+      >
+        {chips}
+      </ul>
+    </>
+  );
+};
+
+const renderPlay = (play: ReviewedPlay) => (
+  <li key={serializeCard(play.card)}>
+    <div>
+      {play.count === 0 ? "You led" : `At ${play.count}, you played`}{" "}
+      {renderMiniCards([play.card])}
+    </div>
+    {renderPlayRating(play)}
+  </li>
+);
+
+const renderPlays = (plays: readonly ReviewedPlay[]) => (
+  <>
+    <ol className={classes.parts}>{plays.map(renderPlay)}</ol>
+    <p>
+      Percentages are how often the bot&rsquo;s policy plays each rank, holding
+      your four cards after the same plays. It does not see your discards or the
+      starter. A low percentage is not a cost in points.
+    </p>
+  </>
+);
+
+export function HandReview({ hand, lookup, sortOrder }: HandReviewProps) {
+  const discardReview = useDiscardReview(hand);
+  const { analysisRef, failureId, handleRetry, retryButtonRef, review } =
+    usePeggingReview(hand, lookup);
+  const { best, diagnostics, thrown } = discardReview;
+  const { captionAriaLabel, chosenClassification } = diagnostics;
+
+  const renderDiscard = () => (
+    <>
+      <h4>Discard</h4>
+      <div>You threw {renderMiniCards(sortCards(thrown, sortOrder))}</div>
+      {best !== null && chosenClassification !== null ? (
+        <div>
+          Best by the app&rsquo;s tables:{" "}
+          {renderMiniCards(sortCards(best, sortOrder))}
+        </div>
+      ) : null}
+      {captionAriaLabel === null ? null : (
+        <div
+          aria-label={captionAriaLabel}
+          className={verdictClasses.diagnosticCaption}
+          role="group"
+        >
+          {renderDiscardVerdict(diagnostics)}
+        </div>
+      )}
+    </>
+  );
+
+  const renderPegging = () => {
+    if (review === "loading") {
+      return <p>Loading the bot&rsquo;s policy…</p>;
+    }
+    if (review === "unavailable") {
+      return (
+        <>
+          <p id={failureId}>The bot&rsquo;s policy is not available.</p>
+          <button
+            aria-describedby={failureId}
+            className={`${practiceClasses.primary} ${classes.action}`}
+            onClick={handleRetry}
+            ref={retryButtonRef}
+            type="button"
+          >
+            Try again
+          </button>
+        </>
+      );
+    }
+    return review.length === 0 ? (
+      <p>Each of your plays was forced.</p>
+    ) : (
+      renderPlays(review)
+    );
+  };
+
+  return renderBreakdown(
+    <>
+      Review: {renderDiscardSummary(discardReview)}, {summarizePegging(review)}
+    </>,
+    <>
+      <section aria-label="Discard">{renderDiscard()}</section>
+      <section
+        aria-label="Pegging choices"
+        ref={typeof review === "object" ? analysisRef : null}
+      >
+        <h4>Pegging</h4>
+        {renderPegging()}
+      </section>
+    </>,
+    classes.review,
+  );
+}

@@ -21,7 +21,6 @@ import {
 import type { AnalysisOrder } from "../ui/urlAnalysisState";
 import type { DealtCard } from "../game/DealtCard";
 import { type ExpectedPlayPointsTable } from "../game/expectedPlayPoints";
-import { NoiseVerdictBadge } from "./NoiseVerdictBadge";
 import type { RenderedAnalysis } from "./useDiscardTelemetry";
 import { SCORE_COLUMN_NAMES } from "./analysisSpeech";
 import { ScoredPossibleKeepDiscard } from "./ScoredPossibleKeepDiscard";
@@ -29,7 +28,7 @@ import { SortOrder } from "../ui/SortOrder";
 import type { TableIdentity } from "../game/tableIdentity";
 import { type UncertaintySource } from "../game/uncertaintyLoader";
 import { allScoredKeepDiscardsByExpectedNetScoreDescending } from "../analysis/analysis";
-import { renderRoleLossPairText } from "./RoleLossPairText";
+import { renderDiscardVerdict } from "./discardVerdict";
 import { shippedCribUncertainty } from "../game/cribUncertaintyLoader";
 import { shippedPlayUncertainty } from "../game/playUncertaintyLoader";
 import { useChosenDiagnosticInfo } from "./useChosenDiagnosticInfo";
@@ -334,40 +333,13 @@ export function ScoredPossibleKeepDiscards({
         className={classes.diagnosticCaption}
         role="group"
       >
-        {chosenClassification === null ? (
-          <span className={classes.optimalBadge}>{optimalMargin.label}</span>
-        ) : (
-          <>
-            {withinNoiseThreshold === null ? (
-              <span className={classes.subOptimalBadge}>
-                Sub-optimal: {renderRoleLossPairText(rolePair)}
-              </span>
-            ) : (
-              <NoiseVerdictBadge
-                rolePair={rolePair}
-                threshold={withinNoiseThreshold}
-                title={noiseBadgeTitle}
-              />
-            )}
-            <span className={classes.diagnosticReason}>
-              {chosenClassification.gainPart === null ? (
-                <span className={classes.diagnosticSide}>
-                  {chosenClassification.lossPart}
-                </span>
-              ) : (
-                <>
-                  <span className={classes.diagnosticSide}>
-                    {chosenClassification.gainPart}
-                  </span>{" "}
-                  <span className={classes.diagnosticSide}>
-                    {chosenClassification.comparisonOperator}{" "}
-                    {chosenClassification.lossPart}
-                  </span>
-                </>
-              )}
-            </span>
-          </>
-        )}
+        {renderDiscardVerdict({
+          chosenClassification,
+          noiseBadgeTitle,
+          optimalMargin,
+          rolePair,
+          withinNoiseThreshold,
+        })}
       </figcaption>
     );
   };
