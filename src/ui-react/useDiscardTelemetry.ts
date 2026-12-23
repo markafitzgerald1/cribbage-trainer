@@ -6,13 +6,11 @@ import {
 import {
   type AnalysisSource,
   DISCARD_SCORED_SCHEMA_VERSION,
-  type HandStartSource,
   type TrackEvent,
 } from "../ui/trackEvent";
 import {
   type AnalyticsChoice,
   hasCurrentDecisionTimeConsent,
-  hasCurrentTrainingConsent,
   isQualityGranted,
   readDecisionTimeConsent,
 } from "../ui/analyticsConsent";
@@ -23,6 +21,10 @@ import {
   captureCompletionConsent,
   restoreCompletionConsent,
 } from "./discardTelemetryCompletion";
+import {
+  type HandEventScope,
+  useDiscardHandEvents,
+} from "./useDiscardHandEvents";
 import { useCallback, useEffect, useMemo, useRef } from "react";
 import type { CribRole } from "../game/expectedCribPoints";
 import { type DealtCard } from "../game/DealtCard";
@@ -32,7 +34,6 @@ import type { SortOrder } from "../ui/SortOrder";
 import { captureExposureCards } from "./discardCardsExposure";
 import { discardIsComplete } from "../game/discardIsComplete";
 import { serializeHand } from "../game/Card";
-import { useEventEmitter } from "./useEventEmitter";
 
 export type HandReplacementCause = "deal" | "drill" | "manual";
 
@@ -41,6 +42,7 @@ export type HandReplacementCause = "deal" | "drill" | "manual";
 export interface HistoryHandScope {
   readonly generatedFromSeed: boolean;
   readonly handId: string;
+  readonly isDrill?: boolean;
 }
 
 // One telemetry hand is identified globally, not merely within a browser session, so warehouse analysis may treat the value as a key.
@@ -89,22 +91,19 @@ export interface RenderedAnalysis {
 }
 
 // Provenance is fixed when the hand is created, because the URL at emit time no longer says where the cards came from.
-interface HandScope {
-  readonly generatedFromSeed: boolean;
-  readonly handStartSource: HandStartSource;
+interface HandScope extends Pick<
+  HandEventScope,
+  "generatedFromSeed" | "handStartSource" | "isDrill"
+> {
   readonly source: AnalysisSource;
 }
 
-interface DealTelemetryState {
+interface DealTelemetryState extends HandEventScope {
   analysisCount: number;
   completionConsent: CompletionConsent;
   // Read as the hand appears, which is when its decision clock starts.
   readonly decisionTimeGrantedAtStart: boolean;
-  readonly dealNonce: string;
-  readonly generatedFromSeed: boolean;
-  handStarted: boolean;
   hasRenderedAnalysis: boolean;
-  handStartSource: HandStartSource;
   // Held when answers reach the screen before the exposure that reports them exists, which is the order effects run in on a deep-linked first render.
   pendingAnalysis: RenderedAnalysis | null;
   pendingCards: readonly DealtCard[];
@@ -114,7 +113,7 @@ interface DealTelemetryState {
 
 const createDealTelemetryState = (
   dealtCards: readonly DealtCard[],
-  { generatedFromSeed, handStartSource, source }: HandScope,
+  { generatedFromSeed, handStartSource, isDrill, source }: HandScope,
   completionConsent = NO_COMPLETION_CONSENT,
 ): DealTelemetryState => ({
   analysisCount: 0,
@@ -125,6 +124,7 @@ const createDealTelemetryState = (
   handStartSource,
   handStarted: false,
   hasRenderedAnalysis: false,
+  isDrill,
   pendingAnalysis: null,
   pendingCards: dealtCards,
   shown: null,
@@ -138,6 +138,7 @@ export interface DiscardTelemetryProps {
   readonly choice: AnalyticsChoice;
   readonly dealtCards: readonly DealtCard[];
   readonly restoredCompletion?: RestoredCompletion | null;
+  readonly restoredDrill?: boolean | null;
   // Only whether a seed exists crosses into telemetry; the seed value itself never does.
   readonly isSeededSession: boolean;
   readonly sortOrder: SortOrder;
@@ -166,6 +167,7 @@ export interface DiscardTelemetry {
     completion: RestoredCompletion | null,
   ) => void;
   readonly currentCompletionConsent: () => {
+    readonly decisionQualityConsented: boolean;
     readonly decisionTimeConsented: boolean;
     readonly discardSortOrderConsented: boolean;
     readonly trainingConsented: boolean;
@@ -181,17 +183,20 @@ export const useDiscardTelemetry = ({
   dealtCards,
   isSeededSession,
   restoredCompletion = null,
+  restoredDrill = false,
   sortOrder,
   trackEvent,
   wasDeepLinked,
 }: DiscardTelemetryProps): DiscardTelemetry => {
+  const initialHandStartSource = wasDeepLinked ? "deeplink" : "initial";
   const stateRef = useRef(
     createDealTelemetryState(
       dealtCards,
       {
         // A deep link supplies its own cards, so the seed did not generate them.
         generatedFromSeed: isSeededSession && !wasDeepLinked,
-        handStartSource: wasDeepLinked ? "deeplink" : "initial",
+        handStartSource: restoredDrill ? "drill" : initialHandStartSource,
+        isDrill: restoredDrill,
         source: wasDeepLinked ? "deeplink" : "interactive",
       },
       restoredCompletion === null
@@ -199,33 +204,8 @@ export const useDiscardTelemetry = ({
         : restoreCompletionConsent(restoredCompletion),
     ),
   );
-  const { currentChoice, emit, emitAs } = useEventEmitter(choice, trackEvent);
-  const reportHandStarted = useCallback(
-    (state: DealTelemetryState) => {
-      if (state.handStarted || currentChoice().consented !== true) {
-        return;
-      }
-      state.handStarted = true;
-      const trainingConsented = hasCurrentTrainingConsent(currentChoice());
-      if (!trainingConsented && state.handStartSource === "drill") {
-        state.handStartSource = "manual";
-      }
-      emit("hand_started", {
-        dealNonce: state.dealNonce,
-        generatedFromSeed: state.generatedFromSeed,
-        ...(trainingConsented && {
-          isInstalled:
-            window.matchMedia?.("(display-mode: standalone)").matches ||
-            Reflect.get(navigator, "standalone") === true,
-        }),
-        source: state.handStartSource,
-      });
-    },
-    [currentChoice, emit],
-  );
-  useEffect(() => {
-    reportHandStarted(stateRef.current);
-  }, [choice.consented, reportHandStarted, trackEvent]);
+  const { currentChoice, emit, emitAs, reportHandStarted } =
+    useDiscardHandEvents(choice, trackEvent, stateRef);
   const closeShownAnalysis = useCallback(
     (state: DealTelemetryState) => {
       if (!state.shown) {
@@ -260,7 +240,11 @@ export const useDiscardTelemetry = ({
        * a score rendered before that reload commits would still transmit.
        */
       emitAs(
-        shown.qualityConsented && isQualityGranted(currentChoice()),
+        shown.qualityConsented &&
+          state.completionConsent.decisionQualityConsented &&
+          isQualityGranted(currentChoice()) &&
+          (state.handStartSource !== "drill" ||
+            state.completionConsent.trainingConsented),
         "discard_scored",
         {
           analysisIndex: shown.analysisIndex,
@@ -312,8 +296,10 @@ export const useDiscardTelemetry = ({
       // Deep links, history hydration, and pre-consent selections all reveal the answers once they render.
       const isFirstAnalysis =
         state.source === "interactive" && !state.hasRenderedAnalysis;
-      const qualityConsented = isQualityGranted(currentChoice());
-      const reported = emit("analysis_shown", {
+      // A restored completion carries the grant it held when chosen.
+      const eligible =
+        state.handStartSource !== "drill" || consent.trainingConsented;
+      const reported = emitAs(eligible, "analysis_shown", {
         analysisIndex: state.analysisCount,
         dealNonce: state.dealNonce,
         generatedFromSeed: state.generatedFromSeed,
@@ -325,10 +311,13 @@ export const useDiscardTelemetry = ({
         cards: captureExposureCards(currentChoice(), state, isFirstAnalysis),
         consentedSortOrder: consent.consentedSortOrder,
         decisionActiveMs:
-          state.source === "history" ? null : consent.consentedDecisionTime,
+          state.source === "interactive" ? consent.consentedDecisionTime : null,
         discardKey,
         isFirstAnalysis,
-        qualityConsented,
+        qualityConsented:
+          reported &&
+          consent.decisionQualityConsented &&
+          isQualityGranted(currentChoice()),
         qualityReported: false,
         reported,
         source: state.source,
@@ -341,7 +330,7 @@ export const useDiscardTelemetry = ({
         reportDiscardScored(state, shown, pendingAnalysis);
       }
     },
-    [closeShownAnalysis, currentChoice, emit, reportDiscardScored],
+    [closeShownAnalysis, currentChoice, emitAs, reportDiscardScored],
   );
   const replaceHand = useCallback(
     (newDealtCards: readonly DealtCard[], scope: HandScope) => {
@@ -396,10 +385,11 @@ export const useDiscardTelemetry = ({
         // A hand the user typed in is theirs, not the seed's, but typing one leaves the seeded generator untouched, so later deals are seed-derived again.
         generatedFromSeed: cause === "deal" && isSeededSession,
         handStartSource: cause,
+        isDrill: cause === "drill",
         source: "interactive",
       });
       // The event that opens a hand scope is the first one carrying its identifier, so deal_clicked follows the scope it caused rather than preceding it.
-      reportHandStarted(state);
+      reportHandStarted();
       if (cause === "deal") {
         emit("deal_clicked", { dealNonce: state.dealNonce });
       }
@@ -435,15 +425,18 @@ export const useDiscardTelemetry = ({
     },
     [emit],
   );
-  const currentHandScope = useCallback(
-    (): HistoryHandScope => ({
-      generatedFromSeed: stateRef.current.generatedFromSeed,
-      handId: stateRef.current.dealNonce,
-    }),
-    [],
-  );
+  const currentHandScope = useCallback((): HistoryHandScope => {
+    const { dealNonce, generatedFromSeed, isDrill } = stateRef.current;
+    return {
+      generatedFromSeed,
+      handId: dealNonce,
+      ...(isDrill !== null && { isDrill }),
+    };
+  }, []);
   const currentCompletionConsent = useCallback(
     () => ({
+      decisionQualityConsented:
+        stateRef.current.completionConsent.decisionQualityConsented,
       decisionTimeConsented:
         stateRef.current.completionConsent.consentedDecisionTime !== null,
       discardSortOrderConsented:
@@ -468,10 +461,11 @@ export const useDiscardTelemetry = ({
         const newState = replaceHand(newDealtCards, {
           // An entry written before this document loaded states nothing, and a seeded session assumes its own seed there, which can only over-exclude.
           generatedFromSeed: entry?.generatedFromSeed ?? isSeededSession,
-          handStartSource: "history",
+          handStartSource: entry?.isDrill === true ? "drill" : "history",
+          isDrill: entry?.isDrill ?? null,
           source: "history",
         });
-        reportHandStarted(newState);
+        reportHandStarted();
         reportAnalysisState(newState, consent);
       }
     },

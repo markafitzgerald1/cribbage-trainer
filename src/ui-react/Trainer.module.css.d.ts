@@ -5,6 +5,7 @@ declare const classes: {
   readonly dynamicUi: string;
   readonly tagline: string;
   readonly visuallyHidden: string;
+  readonly withConsentPrompt: string;
   readonly withTally: string;
 };
 export = classes;

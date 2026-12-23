@@ -11,6 +11,7 @@ import {
   hasCurrentDiscardSortOrderConsent,
   hasCurrentTrainingConsent,
   hasStoredAnalyticsConsent,
+  isQualityGranted,
   readPlayEventsConsent,
 } from "./analyticsConsent";
 import type { CribRole } from "../game/expectedCribPoints";
@@ -44,13 +45,13 @@ interface TrainingParams extends DiscardQuality {
   readonly handAttemptIndex: number;
   readonly initialExpectedPointsLoss: number;
   readonly masteredCount: number;
-  readonly outcome: PracticeAttemptDetail["outcome"];
+  readonly retryOutcome: PracticeAttemptDetail["outcome"];
   readonly practiceNonce: string;
   readonly queueSize: number;
   readonly secondsToMastery?: number;
   readonly skippedHands: number;
   readonly source: DrillSource;
-  readonly target: LoadTarget;
+  readonly failedData: LoadTarget;
   readonly totalWrongLoss: number;
 }
 type TrainingEventParams = {
@@ -128,7 +129,7 @@ export type TrainerEventName = keyof TrainerEventParamsByName;
 export type CardToggleEventName = "card_selected" | "card_unselected";
 
 // Raised whenever the decision-quality payload's meaning changes, never for an unrelated event.
-export const DISCARD_SCORED_SCHEMA_VERSION = 1;
+export const DISCARD_SCORED_SCHEMA_VERSION = 2;
 
 type TrainerEventParamKey = {
   [Name in TrainerEventName]: keyof TrainerEventParamsByName[Name];
@@ -175,7 +176,7 @@ const trainingParamKeys = [
       "expectedPointsLoss",
       "handAttemptIndex",
       "isOptimal",
-      "outcome",
+      "retryOutcome",
       "practiceNonce",
     ],
   ],
@@ -191,7 +192,7 @@ const trainingParamKeys = [
       "totalWrongLoss",
     ],
   ],
-  ["load_failed", ["target"]],
+  ["load_failed", ["failedData"]],
   ["mistake_queue_opened", ["masteredCount", "queueSize"]],
   ["practice_hand_requested", ["source"]],
   ["tally_shown", ["decisions", "skippedHands"]],
@@ -265,6 +266,10 @@ const gatedParams = [
     hasCurrentTrainingConsent,
   ],
   ["hand_started", "isInstalled", hasCurrentTrainingConsent],
+  ["drill_attempt_scored", "expectedPointsLoss", isQualityGranted],
+  ["drill_attempt_scored", "isOptimal", isQualityGranted],
+  ["hand_mastered", "initialExpectedPointsLoss", isQualityGranted],
+  ["hand_mastered", "totalWrongLoss", isQualityGranted],
 ] as const satisfies readonly GatedParamEntry[];
 
 const gatedEvents = [
@@ -301,11 +306,14 @@ export const trackEvent: TrackEvent = (choice, ...event) => {
   }
   // Taken apart here rather than named as parameters, which widens the pair back into independent types.
   const [eventName, params] = event;
+  const isDrill =
+    (eventName === "hand_started" && params.source === "drill") ||
+    (eventName === "discard_scored" && params.handStartSource === "drill");
   if (
     (eventName.startsWith("play_") && !readPlayEventsConsent()) ||
-    (trainingParamKeys.some(([name]) => name === eventName) &&
+    ((isDrill || trainingParamKeys.some(([name]) => name === eventName)) &&
       !hasCurrentTrainingConsent(choice)) ||
-    (eventName === "load_failed" && !loadTargets.includes(params.target)) ||
+    (eventName === "load_failed" && !loadTargets.includes(params.failedData)) ||
     gatedEvents.some(
       ([name, permitted]) => name === eventName && !permitted(choice),
     )
@@ -313,8 +321,15 @@ export const trackEvent: TrackEvent = (choice, ...event) => {
     return;
   }
   const allowedKeys = allowedParamKeys(eventName);
-  const withheldKeys = gatedParams
-    .filter(([name, , permitted]) => name === eventName && !permitted(choice))
+  const forEvent = gatedParams.filter(([name]) => name === eventName);
+  // Asked once per rule, so a passing storage fault cannot send half of what one rule covers.
+  const refused = new Set(
+    [...new Set(forEvent.map(([, , permitted]) => permitted))].filter(
+      (permitted) => !permitted(choice),
+    ),
+  );
+  const withheldKeys = forEvent
+    .filter(([, , permitted]) => refused.has(permitted))
     .map(([, key]): string => key);
   gtag(
     "event",
@@ -324,14 +339,7 @@ export const trackEvent: TrackEvent = (choice, ...event) => {
         .filter(
           ([key]) => allowedKeys.includes(key) && !withheldKeys.includes(key),
         )
-        .map(([key, value]) => [
-          toGoogleAnalyticsKey(key),
-          (key === "source" || key === "handStartSource") &&
-          value === "drill" &&
-          !hasCurrentTrainingConsent(choice)
-            ? "manual"
-            : value,
-        ]),
+        .map(([key, value]) => [toGoogleAnalyticsKey(key), value]),
     ),
   );
 };

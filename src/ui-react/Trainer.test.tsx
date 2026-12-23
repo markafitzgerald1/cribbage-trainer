@@ -275,8 +275,9 @@ describe("trainer component", () => {
   it("withdraws stored analytics consent and removes analytics cookies", async () => {
     storeAnalyticsChoice(true);
     document.cookie = "_ga=client-id; Path=/";
-    await disableAnalyticsFromSettings();
+    const reportedErrors = await disableAnalyticsFromSettings();
 
+    expect(reportedErrors).toContain("navigation");
     expect(localStorage.getItem(analyticsConsentKey)).toBe("false");
     expect(document.cookie).not.toContain("_ga");
   });

@@ -13,6 +13,7 @@ import {
   committedHarness,
   drillAndScore,
   elapse,
+  gradeLosingRetryAfter,
   seedMistake,
   setupHarness,
   withFakeTimers,
@@ -67,11 +68,6 @@ const renderTraining = (
     trackEvent: sendEvent,
   });
 };
-
-jest.mock<typeof import("../ui/privacyPolicyVersion")>(
-  "../ui/privacyPolicyVersion",
-  () => Object.freeze({ PRIVACY_POLICY_VERSION: "9999-12-31" }),
-);
 
 const changeSharedTrainingGrant = (granted: boolean) =>
   writeInSameOriginFrame(
@@ -288,8 +284,8 @@ describe("training telemetry", () => {
         expected_points_loss: expect.any(Number),
         hand_attempt_index: 1,
         is_optimal: expect.any(Boolean),
-        outcome: expect.stringMatching(/^(?:success|failure)$/u),
         practice_nonce: expect.stringMatching(/^[0-9a-f-]{36}$/u),
+        retry_outcome: expect.stringMatching(/^(?:success|failure)$/u),
       },
     ]);
   });
@@ -408,29 +404,33 @@ describe("training telemetry", () => {
     "checks the grant at commit and deferred send (initial $acceptedAtCommit)",
     ({ acceptedAtCommit }) => {
       const unbind = bindDrillHarness(acceptedAtCommit);
-      withFakeTimers(() => {
-        const drill = committedHarness();
-        const quality = analysisOf(false, 1.5);
-        drill.renderPending(quality, () => exactAdmission(false));
-        bindDrillHarness(!acceptedAtCommit);
-        drill.render(quality);
-      });
+      gradeLosingRetryAfter(() => bindDrillHarness(!acceptedAtCommit));
       unbind();
 
       expect(eventPayloads("drill_attempt_scored")).toStrictEqual([]);
     },
   );
 
-  it("reports a within-noise choice as a successful retry", () => {
+  it.each([
+    {
+      admission: { basis: "sampling-noise-v1", eligible: false },
+      loss: 0.01,
+      name: "a within-noise choice as a successful retry",
+      sent: { consecutive_successes: 1, retry_outcome: "success" },
+    },
+    {
+      admission: exactAdmission(false),
+      loss: 1.5,
+      name: "a losing choice as a failed retry",
+      sent: { consecutive_successes: 0, retry_outcome: "failure" },
+    },
+  ] as const)("reports $name", ({ admission, loss, sent }) => {
     const unbind = bindDrillHarness();
-    committedHarness().render(analysisOf(false, 0.01), null, {
-      basis: "sampling-noise-v1",
-      eligible: false,
-    });
+    committedHarness().render(analysisOf(false, loss), null, admission);
     unbind();
 
     expect(eventPayloads("drill_attempt_scored")).toMatchObject([
-      { consecutive_successes: 1, is_optimal: false, outcome: "success" },
+      { ...sent, is_optimal: false },
     ]);
   });
 
