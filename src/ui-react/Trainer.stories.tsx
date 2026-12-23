@@ -104,7 +104,7 @@ export const AnalyticsDisabled = {
     await fireEvent.click(declineButton);
 
     await expect(canvasElement).toHaveTextContent(
-      "Analytics is disabled. Nothing is sent to Google Analytics. You can find more information in our Privacy Policy.",
+      "Analytics is disabled on this page.",
     );
   },
 };
@@ -178,7 +178,7 @@ export const StoredConsentPredatingThePolicy = createStoredChoiceStory(
 const grantedMeasurements = () =>
   localStorage.getItem(acceptedMeasurementsKey) ?? "";
 
-// Accepting the update grants the measurement it asked about, without re-answering analytics itself.
+// Skipping the previous update leaves decision quality to be answered here.
 export const StoredConsentAcceptingTheUpdate = createStoredChoiceStory(
   seedConsentPredatingThePolicy,
   async ({ canvasElement }) => {
@@ -384,9 +384,7 @@ export const ChangedManualEntryApplies = {
 // Seeds a stored tally for the story and clears it afterwards; Storybook runs the returned teardown after play.
 const seedStoredTally = (createTally: () => unknown) => () => {
   localStorage.setItem(discardTallyKey, JSON.stringify(createTally()));
-  return () => {
-    localStorage.removeItem(discardTallyKey);
-  };
+  return () => localStorage.removeItem(discardTallyKey);
 };
 
 export const RecoverUnfinishedDecisions = {
@@ -437,6 +435,14 @@ export const PracticeDrillFromMistakeQueue = {
       await canvas.findByRole("button", { name: "Draw another" }),
     ).toBeVisible();
 
+    const latest = readTallyForDisplay().practice.at(-1);
+
+    await expect(latest).toMatchObject({
+      attempts: 1,
+      consecutiveSuccesses: 0,
+    });
+    await expect(latest).not.toHaveProperty("firstAttemptAt");
+
     await fireEvent.click(getButton(canvasElement, "Draw another"));
 
     await expect(canvas.getByLabelText("Practice drill")).toBeVisible();
@@ -453,7 +459,6 @@ export const PracticeDrillFromMistakeQueue = {
 };
 
 /*
- * The #809 sweep, end to end in a real browser rather than only in Jest.
  * Nothing on screen changes for this fixture, so the assertion is against
  * storage. That is a property of the fixture and not of the sweep: at the
  * record cap, dropping a stray takes `tally.records.length` back under
@@ -484,18 +489,16 @@ export const SweepsStrayDrillRowsOnWrite = {
 
 const REVISED_NOTE = "Your first discard counted. Changes now are practice.";
 
-const clickHandCheckbox = async (canvasElement: HTMLElement, index: number) => {
-  await fireEvent.click(within(canvasElement).getAllByRole("checkbox")[index]!);
-};
+const clickHandCheckbox = (canvasElement: HTMLElement, index: number) =>
+  fireEvent.click(within(canvasElement).getAllByRole("checkbox")[index]!);
 
-const expectRevisedNoteVisibility = async (
+const expectRevisedNoteVisibility = (
   canvasElement: HTMLElement,
   visible: boolean,
-) => {
-  await expect(within(canvasElement).queryByText(REVISED_NOTE) !== null).toBe(
+) =>
+  expect(within(canvasElement).queryByText(REVISED_NOTE) !== null).toBe(
     visible,
   );
-};
 
 export const ReviseCountedDiscardNote = {
   beforeEach: () => {

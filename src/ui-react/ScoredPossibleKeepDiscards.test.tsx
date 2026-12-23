@@ -118,6 +118,16 @@ describe("scored possible keep discards component", () => {
     expect(highlightedRows).toHaveLength(1);
   });
 
+  it("names a discarded pair with its spade first", () => {
+    renderHand("5H,5S,6S,7S,8S,9S", "5H,5S");
+
+    expect(
+      screen
+        .getByRole("button", { name: /discard 5♠ 5♥$/u })
+        .getAttribute("aria-expanded"),
+    ).toBe("false");
+  });
+
   it("labels the net column with the net expected points sort", () => {
     renderScoredPossibleKeepDiscards(dealHand(mathRandom), {
       cribRole: CribRole.Pone,

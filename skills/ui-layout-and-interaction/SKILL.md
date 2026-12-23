@@ -141,12 +141,21 @@ once you are already editing layout or interaction code.
   projects, while looking correct in a single hand-checked viewport.
   `align-self: start` removes the stretch and leaves the geometry with an
   analysis on screen byte-identical, which is why it is the smaller change.
+- A full-width consent prompt below the tally changes that trade. With
+  `align-self: start`, expanding "As recorded" grew the tally behind the
+  prompt even with `overflow: auto`. Stretch the tally to its row here so
+  it scrolls internally. At 1024x480 the consent heading intercepted clicks
+  on "Quality trend" inside the viewport. Check
+  the tally bounds and hit-test its actions after scrolling the tally alone.
+- The Privacy Policy modal mounts inside the consent banner. Limit banner
+  heading and paragraph margins to direct children in both the dialog and
+  grid styles, or descendant selectors also match the modal text.
 - That same `> :nth-child(n + 2):nth-last-child(n + 2)` matches **two**
   children once a discard is chosen — the analysis figure and the tally are
   both "middle" — so both take a `grid-column: 2 / 3; grid-row: span 2`
   slot and the tally, unable to fit the two explicit rows, auto-places into
   an implicit row that runs past the bottom of `.dynamic-ui`. With no
-  discard selected the tally is the lone middle child and sits high enough
+  discard selected the collapsed tally sits high enough
   to fit, which is why "it works until I pick a discard" is the report. The
   fix is `overflow-y: auto` + `min-height: 0` on `.dynamic-ui` in the
   landscape block so that overflow is reachable inside a real scroll
@@ -307,16 +316,16 @@ once you are already editing layout or interaction code.
   the queue when the drill starts) goes stale against `localStorage`
   another tab can mutate. `recordPracticeAttempt` merges against the
   stored record as it stands at write time, so the streak it persists is
-  not one more than the snapshot's. Derive anything shown after such a
-  write by re-reading storage for that record, never from the snapshot —
-  otherwise a concurrent miss elsewhere lets this tab show two successes
-  and declare mastery over a stored streak of one. But do not then assume
-  the re-read `find` succeeds: `recordPracticeAttempt` deliberately
-  refuses to write when a newer-build tally is in storage (the version
-  guard), and `readTallyForDisplay()` returns the empty fallback there, so
-  the record is genuinely absent. Fall back to the local estimate rather
-  than asserting the record non-null — the whole tally is read-only in
-  that tab until reload anyway.
+  not one more than the snapshot's. Take anything shown or reported after
+  such a write from the record the writer hands back, never from the
+  snapshot and never from a second read, which can already hold another
+  tab's later attempt. Otherwise a concurrent miss elsewhere lets this tab
+  show two successes over a stored streak of one. The writer hands back
+  nothing when a newer-build tally is in storage (the version guard), so
+  fall back to the local estimate rather than asserting the record
+  non-null; the whole tally is read-only in that tab until reload anyway.
+  It also says whether the write was durable: show the verdict either way,
+  but report a retry only when it was saved.
 - Dark themes must satisfy WCAG 2.1 SC 1.4.11 (non-text contrast) across all
   interactive boundaries: button borders, role chips, and filter options must
   be told apart from the adjacent surface by **some** color at 3:1 or better
@@ -739,3 +748,9 @@ once you are already editing layout or interaction code.
   below the panel's visible edge. Check the adjacent analysis rows before
   scrolling to provenance text: `scrollIntoViewIfNeeded` can also scroll the
   outer layout and make an uncapped panel pass a rows-in-viewport assertion.
+- **A mark on an overlapping card has to clear the neighbors' indexes too.**
+  In the pegging timeline a scored card is the button and its points badge is
+  decoration, so the touch target is the card and not the badge. The badge
+  sits bottom right, clear of the card's own rank and suit and of the index on
+  the card dealt over it. Check it by rectangles against every glyph, and by
+  `elementFromPoint`, as `expectBadgesClearOfIndexes` does.

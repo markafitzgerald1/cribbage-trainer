@@ -13,6 +13,7 @@ import { SIDECAR_SETTLE_TIMEOUT_MS } from "./useUncertainty";
 import { SortOrder } from "../ui/SortOrder";
 import type { TrackEvent } from "../ui/trackEvent";
 import { shippedTableIdentity } from "../game/tableIdentity";
+import { storeAnalyticsChoice } from "../ui/analyticsConsent";
 /* jscpd:ignore-end */
 
 interface BoardProps {
@@ -31,17 +32,12 @@ const startReporting = (
   { isSeededSession = false, wasDeepLinked = false }: StartOptions = {},
 ) => {
   clearDiscardTally();
+  const choice = storeAnalyticsChoice(false);
   const trackEvent = jest.fn<TrackEvent>();
   return renderHook(
     ({ dealtCards, sortOrder }: BoardProps) =>
       useAnalysisReporting({
-        choice: {
-          consented: false,
-          decisionQualityConsented: false,
-          decisionTimeConsented: false,
-          discardSortOrderConsented: false,
-          needsPolicyUpdateChoice: false,
-        },
+        choice,
         cribRole: CribRole.Dealer,
         dealtCards,
         isSeededSession,
@@ -72,9 +68,11 @@ const navigateHistory = (
       {
         completionSortOrder,
         decisionActiveMs: null,
+        decisionQualityConsented: false,
         decisionTimeConsented: false,
         discardSortOrderConsented: false,
         handScope: { generatedFromSeed: false, handId },
+        trainingConsented: false,
       },
       CribRole.Dealer,
     );

@@ -38,6 +38,8 @@ export interface SetupOptions {
   readonly wasDeepLinked?: boolean;
 }
 
+const CARDS_DECLINED = { discardCardsConsented: false };
+
 // Telemetry asks storage as well as the document, so a test's answer has to be in both.
 export const storeConsent = (
   consented: boolean | null,
@@ -72,11 +74,14 @@ const setupTelemetry = ({
     }) =>
       useDiscardTelemetry({
         choice: {
+          analysisSortConsented: false,
           consented: currentConsent,
           decisionQualityConsented: currentDecisionQuality,
           decisionTimeConsented: false,
+          ...CARDS_DECLINED,
           discardSortOrderConsented: false,
           needsPolicyUpdateChoice: false,
+          trainingConsented: false,
         },
         dealtCards,
         isSeededSession,
@@ -181,7 +186,7 @@ export const scoredParams = (
   generatedFromSeed: false,
   handStartSource: "initial",
   isFirstAnalysis,
-  schemaVersion: 1,
+  schemaVersion: 2,
   source,
 });
 
@@ -197,17 +202,28 @@ export const replaceHandWith = (
   scene.telemetry.reportHandReplaced(handWithDiscards(hand, null), cause);
 };
 
-export type HistoryDestination = readonly [string, string | null];
+export type HistoryDestination = readonly [
+  string,
+  string | null,
+  decisionQualityConsented?: boolean,
+];
 
 export const navigateHistory = (
   scene: Scene,
-  [hand, discards]: HistoryDestination,
+  [hand, discards, decisionQualityConsented = true]: HistoryDestination,
   entry: HistoryHandScope | null,
 ) => {
   scene.telemetry.reportHistoryNavigation(
     handWithDiscards(hand, discards),
     entry,
-    null,
+    {
+      completionSortOrder: null,
+      decisionActiveMs: null,
+      decisionQualityConsented,
+      decisionTimeConsented: false,
+      discardSortOrderConsented: false,
+      trainingConsented: false,
+    },
   );
 };
 
@@ -219,6 +235,7 @@ export const entryForAnotherHand = (
 ): HistoryHandScope => ({
   generatedFromSeed,
   handId: "another-hand",
+  isDrill: false,
 });
 
 export const shownParams = (

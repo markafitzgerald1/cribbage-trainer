@@ -134,14 +134,26 @@ be inferred from repository changes.
   about the pre-consent interaction itself.
 - The identifier resets on any hand replacement. Consent-gated `hand_started`
   records each new telemetry scope, including the initial hand, with its
-  `initial`/`deal`/`manual`/`deeplink`/`history` source; if consent is granted
-  after the initial hand appears, it records the current hand once at that
-  point. `deal_clicked` remains specific to the Deal button, and is emitted
+  `initial`/`deal`/`manual`/`deeplink`/`history`/`drill` source. A grant
+  after the hand appears can open its scope at that point. Drill scopes also
+  require training consent. A fresh deal has its own scope, including when
+  the player exits a drill to a fresh hand. `deal_clicked` is emitted
   **after** the `hand_started` it belongs to: the event that opens a hand
   scope should be the first one carrying that scope's identifier, so "first
   event per hand" is a question about the data rather than about which call
   site ran first (#689). Payloads stay card-free: counts, indices, source,
-  provenance, and the identifier only.
+  provenance, and the identifier only. The one exception is the staged
+  `discardCards` measurement, below.
+- `discardCards` sends the dealt six and discarded two on `discard_scored`,
+  only for an unaided, unseeded `initial` or `deal` hand. It is a separate
+  opt-in: bulk grants skip it, so only `storeMeasurementAccepted` grants it,
+  only while analytics is on, and turning analytics off forgets it. It also
+  needs a policy answer at least as new as itself, so the release must record
+  the card tick after the banner answer.
+  Its release needs its own unchecked control and a way to withdraw it, in the
+  banner and Analytics Settings, plus policy text that drops every card-free
+  promise it breaks. Keep the card values out of GA4 custom dimensions; query
+  them in BigQuery.
 - `TrainerEventParams` is keyed by event name, so each event carries exactly
   its own parameters and `TrainerEventName` is `keyof` that map — a new event
   cannot be declared without declaring what it sends (#688). This is what
@@ -234,12 +246,12 @@ be inferred from repository changes.
   cards answers one of them wrongly — both a card-keyed provenance record and
   the "same hand, keep the identifier" fast path in
   `reportHistoryNavigation`. `Trainer` therefore stamps the hook's
-  `currentHandScope()` — `{ generatedFromSeed, handId }`, the handId being
-  the hand's `deal_nonce` — into `history.state` beside `previousUrl` on
-  every push and replace, and the `popstate` handler hands that record back
-  to `reportHistoryNavigation`. A restore continues the current hand only
-  when the entry names it (`entry.handId === state.dealNonce`); otherwise it
-  starts a new scope carrying the entry's own provenance.
+  `currentHandScope()` — `{ generatedFromSeed, handId, isDrill? }`, with
+  the hand's `deal_nonce` as `handId` — into `history.state` beside
+  `previousUrl` on every push and replace. The `popstate` handler hands that
+  record back to `reportHistoryNavigation`. A restore continues the current
+  hand only when the entry names it (`entry.handId === state.dealNonce`).
+  Otherwise it starts a new scope carrying the entry's own provenance.
 - Codex caught both halves of this on PR #728, one per review round: first
   the card-keyed provenance record, then the card-keyed fast path, which
   attributed a restored seeded hand to the manual scope that had replaced it.
@@ -286,8 +298,9 @@ be inferred from repository changes.
   first-instinct population and must carry its true provenance.
 - Filtering contract for #665: population performance statistics take only
   rows with `is_first_analysis` true, `generated_from_seed` false, **and**
-  `hand_start_source` in `initial`/`deal`. Seeded, deep-linked, manual, and
-  history-restored hands are kept only as separately segmented practice data.
+  `hand_start_source` in `initial`/`deal`. Seeded, deep-linked, manual,
+  history-restored, and consented drill hands are kept only as separately
+  segmented data.
   The first two conditions alone do not express that: a typed-in hand reaches
   its first discard unaided, unseeded, and interactive, so it is
   indistinguishable from a dealt one on those two flags — which is why
@@ -344,6 +357,24 @@ be inferred from repository changes.
   storage stops collection of this field in an already-open document. The
   #869 policy release must register
   `sort_order` as a GA4 event-scoped custom dimension before reporting on it.
+- `analysis_sorted` (#963) records a header activation with the resulting
+  `analysis_sort`, `analysis_order`, and the current `deal_nonce`. Report from
+  the handler that computes the new direction. Watching sort state would
+  also count deep links and Back or Forward restores as player choices. Reuse
+  the URL column serializer and send the direction explicitly, since the URL
+  omits the default `descending` order. At send time the whole event requires
+  both the document's `analysisSort` grant and the grant in shared storage.
+  A newer preview can write to the same storage as production. The running
+  build still filters those stored grants against its own policy version,
+  so an older build can withhold the event. Register `analysis_sort` and
+  `analysis_order` as GA4 event-scoped custom dimensions with the #869 policy
+  release, and disclose both as choices made in the trainer.
+- For measurements with the same policy date, test each grant in
+  isolation at the sender and through the consent store. Accepting or
+  declining the whole update changes both sort grants together, so swapping
+  them can pass those tests even with full branch coverage. At the current
+  policy version, use `storeMeasurementAccepted` to grant one after declining
+  the update and verify which event reaches the data layer.
 - The loss is measured at full precision, not at the two decimals the
   trainer displays, because `is_optimal` has to mean the model's top choice
   for "played the top choice N% of the time" to be true. A choice trailing by
@@ -395,6 +426,10 @@ be inferred from repository changes.
   incomplete state is strictly smaller than one, and test completeness
   explicitly where they are not. It is a shared module because #19/#24 must
   agree with analytics about what a decision cost.
+- For startup event tests, mount with no `window.dataLayer` and let the real
+  loader create it under stored consent. Seeding an empty array masked a
+  dropped `tally_shown` for returning players. The tally child reported
+  before the parent initialized analytics in a passive effect.
 - The hook's latest-value ref is synced in a **layout** effect, not a
   passive one. Its reader that matters is a child's passive effect —
   `ScoredPossibleKeepDiscards` reports itself rendered from one — and child
@@ -483,12 +518,49 @@ be inferred from repository changes.
 - Consent can grant only measurements whose `introducedIn` is at or before
   the policy being answered, whether the user accepts analytics for the
   first time, answers a policy update, or revisits a measurement in Settings.
-  For the staged #869 batch, `9999-12-31` keeps new measurements outside the
-  current disclosure. The release commit replaces that sentinel with its ship
-  date and uses the same date for `PRIVACY_POLICY_VERSION`, with the policy
-  and banner copy updated together. `storePolicyUpdateChoice` grants only
-  measurements added since the browser's last answer. Verify the release
-  dates match and bump `DISCARD_SCORED_SCHEMA_VERSION` once for the batch.
+  `ANALYTICS_RELEASE_DATE` in `src/ui/analyticsRelease.ts` is the day #869
+  shipped. It sorts before the separate `discardCards` sentinel. The policy
+  and the three added measurements share that constant, and decision time is
+  dormant. It is frozen: a later update changes `PRIVACY_POLICY_VERSION`
+  independently. A version 2 `discard_scored` can still lack all three new
+  fields when only decision quality was accepted.
+- A completion records whether decision quality was granted when the discard
+  was made, in memory and in `history.state`. A reload or Back scores it only
+  if it was. An entry without the flag counts as not granted, and only a URL
+  with no history entry at all is a fresh link. A practice retry captures the
+  same grant when the choice is committed.
+- Check the stored answer date as well as the measurement names. An older
+  build can write an older date while leaving newer names in shared storage.
+  The #869 preview has the opposite problem. Its placeholder date sorts
+  after the ship date. Treat a later preview answer as covering at most
+  the August policy, or Decline on release leaves all three additions on.
+  A later preview can overwrite the production answer and make the release
+  prompt appear again. The shared answer date cannot distinguish that case
+  from someone who only answered in a preview.
+  Testing only for a name would then send the addition while the prompt is
+  still asking about it. Test this by keeping the grants from a full
+  acceptance and changing only the answer date to August 22, 2026.
+  `storePolicyUpdateChoice` answers additions since the previous answer,
+  preserving a prior refusal of decision quality. In Settings, test both
+  offers independently. Allowing the additions must leave any earlier refusal
+  of decision quality in place, and vice versa.
+- The Play entry mounts without Trainer, so `TrainerEntry` initializes the
+  tag before its first consented Play report. The reporter checks the live
+  named grant before loading. The sender checks it again before queuing the
+  event. On return, Trainer uses the same tag loader, whose script check
+  keeps initialization to one per document. Test the released path with
+  Trainer absent and test the shipped policy with a future grant in storage.
+  Returning to Trainer under base consent gives the dormant test a positive
+  control for the tag request.
+- The opening event has its own UUID because a visit can end before Deal.
+  Each Deal mints its try ID before calling the loader so a failed deal can
+  still be joined to its start. Carry that ID through policy retries and
+  use only started attempts for per-hand joins on `try_id`. Count
+  completion when the results commit and report only pegging-engine points.
+- Assert the exact completion payload for both player seats, with unequal
+  pegging scores and nonzero heels in at least one fixture. A dealer-only
+  assertion lets hardcoded seat indexes pass, and zero heels hides leakage
+  into the dealer's pegging points.
 - Declining the addition must not travel through the dialog's `onChange`.
   That callback is also withdrawal: `onChange(false)` from Analytics
   Settings turns analytics off and reloads the page, whereas declining the
@@ -511,17 +583,15 @@ be inferred from repository changes.
   believed it over the code, and filed the code as the defect. Documentation
   drift here reads as a spec, so fix this file in the same commit as the
   behavior.)
-- The consent banner's **policy-update** and **settings** states are taller
-  than the first-run one and land in the same height-tight side-by-side grid
-  cell, so both need their own phone-landscape guard: the existing one opens
-  an unanswered browser and never renders either. The first version of the
-  update banner carried two paragraphs and pushed Accept to y+height 401.5 in
-  a 390px-tall viewport on WebKit, Firefox, and Mobile Safari while Chromium
-  passed — so the Chromium-only screenshots could never have caught it
-  (Codex, on #732). Keep each of these messages to roughly the first-run
-  message's length, and measure rather than assume. The guards live in
-  `tests-e2e/consentLayout.spec.ts`, split out when `index.spec.ts` reached
-  the 520-line cap.
+- The **policy update** and **settings** each need a phone-landscape guard.
+  The first-run test exercises neither state. On #1072 the update disclosure
+  pushed its actions below the 390px viewport at a 28px root font in all
+  five Playwright projects, with or without a tally. The first-run prompt
+  also clipped its actions at the default font size on a seeded link: the
+  practice notice takes space that an ordinary deal leaves free. Before
+  analysis opens, both prompts use the width of both columns in short
+  landscape windows. Keep the seeded and enlarged-font cases in
+  `tests-e2e/consentLayout.spec.ts` across all projects.
 - Seeding stored consent in an e2e test now means seeding the answered and
   accepted policy versions too (`tests-e2e/renderThenSelectTwoDiscards.ts`).
   Setting only the consent key produces a browser that answered an earlier
@@ -548,14 +618,14 @@ be inferred from repository changes.
 - The e2e build gets a test measurement ID from `playwright.config.ts`'s
   `webServer.env`, and `tests-e2e/blockGoogleAnalytics.ts` aborts every
   request to the Google hosts. Both halves are load-bearing. Without an ID
-  `loadGoogleAnalytics` returns at its `!measurementId` check before reaching
-  the consent check, so a "nothing was sent" assertion passes even when
-  consent gating is completely broken; without the blocking, any test that
-  stores consent would send CI traffic to Google. `analyticsConsent.spec.ts`
-  therefore also asserts the tag _does_ load after Accept, which is what
-  makes its silence assertions meaningful. Negative-check any change here by
-  deleting the `consented !== true` condition and confirming the unanswered
-  and declined tests fail.
+  `loadGoogleAnalytics` never loads the tag, so a "nothing was sent"
+  assertion passes even when consent gating is completely broken; without the
+  blocking, any test that stores consent would send CI traffic to Google.
+  `analyticsConsent.spec.ts` therefore also asserts the tag _does_ load after
+  Accept, which is what makes its silence assertions meaningful. Negative-check
+  any change here by deleting both consent conditions in the loader, the
+  caller's and the stored one, and confirming the unanswered and declined tests
+  fail.
 - Analytics Settings must remain available after the first choice. Withdrawal
   stores `false`, removes visible `_ga*` cookies, and reloads the page so the
   previously loaded Google runtime is gone. Verifying events end to end needs a
@@ -563,10 +633,32 @@ be inferred from repository changes.
   verify there is no tag, data layer, Google request, or analytics cookie.
   After accepting, verify the consent update precedes `/g/collect` trainer
   events and an analytics cookie may be created.
+- A withdrawal reaches only its own tab's React state (#1054). `trackEvent`
+  therefore reads stored consent again at every send, and a tab that loaded
+  the tag listens for `storage`, queues `analytics_storage: denied` and
+  reloads. The update alone is not enough, because a denied tag still sends
+  cookieless pings. The same check runs on `pageshow`, because a page restored
+  by Back may never have received the event. The reload is not enough either:
+  the closing page sends a last `user_engagement` hit, so both withdrawal
+  paths first set `ga-disable-<ID>`. Google documents that flag only for use
+  before any `gtag` call. Set late, it stopped the hit in Chromium
+  (2026-12-17), so re-measure rather than assume it still does. The listener
+  lives with the loader, so it covers every screen and exists only where the
+  tag does. The loader reads stored consent too: a withdrawal between the
+  first render and the load effect may already have delivered its event, and
+  no later one would remove the tag. Both stored-consent reads mask an older
+  check of the document's own choice, so a test of that check has to store
+  consent first. Test a change with two tabs in real engines: jsdom shares one
+  store, so it cannot show how the event travels between them.
 - A browser blocking site data throws from `window.localStorage` itself, and
   the first render reads consent. Storage that cannot be read counts as
-  analytics declined, with nothing to ask. Only a grant is skipped there: a
-  withdrawal that cannot be saved still throws, so it never looks saved.
+  analytics declined, with nothing to ask. If saving a withdrawal fails, the
+  trainer denies consent in memory and in the loaded tag, clears analytics
+  cookies, and tells the player. Removing the old grant needs no extra quota
+  and sends the storage event other loaded tabs already handle. Reload after
+  this removal, which leaves the next document unanswered. If removal also
+  fails, keep the current document and its in-memory withdrawal. Reloading
+  would let the surviving grant activate the tag again.
 - Discard fluency (#735) measures visible time from a fresh hand's committed
   render to its first completed selection. It uses the monotonic clock and
   visibility changes, so table loading after selection adds no time. Raw
@@ -574,19 +666,92 @@ be inferred from repository changes.
   as unknown. The tally averages only timed authentic decisions. The queue's
   Longest time sort also admits timed best choices for manual drills.
   Accuracy, timing and the practice mastery rule remain independent.
-- The optional `decision_active_ms` is stamped with its own consent on the
-  same `discard_scored` exposure as the loss. Measure unaided, unseeded
+- The time is sent only if the decision-time grant already stood when the hand
+  appeared, so a banner accepted mid-hand sends none for that hand (#1073).
+  Telemetry stamps this on the hand's state, which is created with the clock.
+  It reads storage, not the tab's cached choice, so another tab's earlier
+  grant counts. The stamp gates the send alone; the tally keeps the time.
+- The optional `decision_active_ms` is dormant in this release: its
+  `decisionTime` measurement is dated `9999-12-31`, so no banner discloses it
+  and no choice grants it, and it is not sent. The tally keeps the time
+  locally. The path stays so a later release can disclose it. When enabled it
+  is stamped with its own consent on the same `discard_scored` exposure as
+  the loss. Measure unaided, unseeded
   `initial` or `deal` decisions. Capture and send both check the stored timing
   grant alongside the document's choice, including a withdrawal visible
   from another same-origin document. A completed history entry carries the
-  duration and its capture-time grant separately. Reload can restore both,
-  including a measured zero, while the score stays in the deep-link segment.
-  Back can keep the original exposure when the discard matches. Its timer
+  duration and its capture-time grant separately. Only the original
+  interactive exposure can send the time. A reload starts a new hand ID.
+  The population query excludes that deep link, but a raw timing metric
+  would count the saved duration twice. Keep it local even if the original
+  score never arrived. Back can keep the original exposure when the
+  discard matches. Its timer
   still belongs to that exposure and needs the same consented duration on
   the restored entry. Back onto another hand cancels the clock for the hand
   being left. Earlier entries can restore local time without a grant. The
-  policy release must disclose timing and
-  enable the staged `decisionTime` measurement along with the batch
-  schema-version bump.
+  timing grant must also have been present when the hand appeared.
   Register the field as an event-scoped metric and read it through both
   numeric slots in the warehouse.
+- Drill attempts join on the random `practice_nonce` stored with the
+  local practice record, with `hand_attempt_index` as the order. The nonce
+  comes from browser crypto independently of the cards and the seeded deal
+  stream. Keep it out of GA4 custom dimensions. Missing attempt events can
+  reflect consent or ledger retention, so a series can have gaps. The local
+  hand key and discard remain on the device. Disabling analytics keeps the
+  practice record but drops its nonce and times, so a later grant starts a new
+  nonce. Only the deployment that loads or changes the answer drops them, so a
+  preview and production can differ. Later totals can still include practice
+  during the break.
+- Grade the attempt through the existing retry path and read the ordinal and
+  mastery transition from that write's actual ledger basis. A second storage
+  read can describe a different retry, so the writer supplies its own result.
+  A record saved before mastery was dated reports no mastery when its counts
+  allow an earlier one, since that would not be a first mastery.
+  The score always carries the recorded success or failure, and carries exact
+  optimality only with discard-quality permission.
+  Keep raw commit times separate from recency, which can advance to preserve
+  order after clock rollback. Omit elapsed time when either endpoint is
+  unknown or the clock moved behind the first attempt. Capture the grant at
+  commit, including for a deferred grade, and check it again when sending.
+- Report artifact failures from the promise the loader caches. A consumer
+  effect may subscribe again to the same failed promise, including when
+  the visible verdict begins waiting, and multiple rows can share one
+  request. Emit only a fixed artifact category.
+- Training events check the mounted document's choice and the current shared
+  storage grant. A same-origin grant cannot enable a document whose choice
+  predates it, and a same-origin withdrawal takes effect at send time. Test
+  the training grant with the other additions declined and with
+  each of them accepted on its own.
+- The opposite-role loss also needs the training grant captured on its exposure.
+  Reload and history restore use the completed entry's grant, so accepting
+  later cannot attach the field to an earlier decision. Entries written
+  before the training stamp have no capture-time grant. Same-hand Back can
+  preserve the exposure while changing its completion. Test both directions
+  of a grant mismatch with the same discard and the tables held until Back.
+- A queue card starts a drill with the dialog's candidate count before
+  filters and pagination. Longest time can include timed best choices. The
+  automatic sampler and Draw another still draw from mistakes only, and Draw
+  another continues the session without emitting a new drill start.
+- Validate persisted practice times and the random nonce before reading the
+  ledger. Exercise the validator with an otherwise valid row so an earlier
+  field cannot mask a missing check.
+- All drill hand events require current training consent in the document and
+  shared storage, including card toggles, analysis sorting, and closing an
+  earlier analysis. A mid-hand grant opens the scope with `hand_started`
+  before further events. A score requires a reported exposure. A restored
+  completion also needs the training grant it held at completion to report
+  the exposure. Keep counting local exposures so a later grant preserves which
+  choices were informed. The `isDrill` history marker belongs to the hand
+  occurrence and survives clearing the drill UI on navigation or reload.
+  New hands write either `true` or `false`. Older entries without the marker
+  require current training consent for every hand event. Keep the marker
+  absent on subsequent writes for those hands, since reload and Back cannot
+  recover their drill status. A fresh link with no saved hand scope has its
+  usual deep-link provenance. Use `drill` for permitted drill events and
+  reserve `manual` for typed-in hands. Older exports can contain drill rows
+  labeled `manual`. Report installed status from standalone display mode or
+  Safari's standalone flag.
+- Save `practiceNonce`, `firstAttemptAt`, and `masteredAt` only while shared
+  storage holds training consent; the drill itself never reads them. The
+  trainer drops saved ones whenever it loads or the answer changes without
+  that consent, so a later grant starts a new ID.

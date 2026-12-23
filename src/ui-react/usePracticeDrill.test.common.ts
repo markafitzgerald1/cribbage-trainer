@@ -1,7 +1,8 @@
 /* jscpd:ignore-start */
-import type {
-  DeadlineJudgment,
-  RecordedAdmission,
+import {
+  type DeadlineJudgment,
+  type RecordedAdmission,
+  exactAdmission,
 } from "../ui/recordedAdmission";
 import {
   type PracticeDrill,
@@ -330,3 +331,14 @@ export const elapse = (milliseconds: number) =>
   act(() => {
     jest.advanceTimersByTime(milliseconds);
   });
+
+// Grades a committed losing choice late, as when the uncertainty files arrive after `between`.
+export const gradeLosingRetryAfter = (between: () => void) => {
+  const quality = analysisOf(false, 1.5);
+  withFakeTimers(() => {
+    const drill = committedHarness();
+    drill.renderPending(quality, () => exactAdmission(false));
+    between();
+    drill.render(quality);
+  });
+};
