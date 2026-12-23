@@ -20,10 +20,12 @@ const workflowsDirectory = path.join(githubDirectory, "workflows");
 const parseGithubFile = (fileName) =>
   parse(readFileSync(path.join(githubDirectory, fileName), "utf8"));
 
-const workflows = readdirSync(workflowsDirectory).map((fileName) => ({
-  fileName,
-  workflow: parseGithubFile(path.join("workflows", fileName)),
-}));
+const workflows = readdirSync(workflowsDirectory)
+  .filter((fileName) => /\.ya?ml$/u.test(fileName))
+  .map((fileName) => ({
+    fileName,
+    workflow: parseGithubFile(path.join("workflows", fileName)),
+  }));
 
 // A concurrency group keeps only one pending job unless every member asks for
 // more, so a newer publish silently cancels an older one still waiting.
@@ -36,7 +38,7 @@ const queuedPublish = {
 test("every job that publishes Pages waits its turn instead of being replaced", () => {
   const publishers = workflows
     .flatMap(({ fileName, workflow }) =>
-      Object.entries(workflow.jobs).map(([id, job]) => ({
+      Object.entries(workflow.jobs ?? {}).map(([id, job]) => ({
         job,
         name: `${fileName} ${id}`,
       })),
@@ -56,7 +58,9 @@ test("every job that publishes Pages waits its turn instead of being replaced", 
     ].map((name) => [name, queuedPublish]),
   );
   // A member outside a job, or spelled in another case, joins the same group.
-  const mentions = JSON.stringify(workflows).match(/pages-deploy/giu);
+  // File names are left out, so one that contains the group's name is no member.
+  const contents = workflows.map(({ workflow }) => workflow);
+  const mentions = JSON.stringify(contents).match(/pages-deploy/giu);
   deepStrictEqual(mentions.length, publishers.length);
 });
 
