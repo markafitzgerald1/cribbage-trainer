@@ -583,8 +583,17 @@
   In 16 shards sampled for #910 (316,615 rows), supported rows after an own
   play with a zero count were exact even splits 86% of the time (109,908
   rows), against 39% of the other 52,539. An even split there is the solver's
-  untouched default, not advice. So `src/game/policyReview.ts` rates nothing
-  after a play the policy never makes, nor any row that is not `supported`.
+  untouched default, not advice. So `src/game/policyReview.ts` shows no
+  frequency after a play the policy never makes, and takes nothing from a row
+  that is not `supported`. A version 2 file's costs still hold after such a
+  play, because they assume the player's best plays from there, not the
+  policy's.
+- **The parser reads two shard versions, and the magic alone tells them
+  apart.** `CPS1` has no costs, so `PolicyRow.costs` is `null`. Test it with
+  `!== null`: 0 is a real cost, of a card level with the best to 0.01 point.
+  `CPS2` adds one byte per card, and a byte that breaks its contract rejects
+  the whole file. The installer accepts both index schemas. When the pin moves
+  to version 2, version 1 support can go.
 - `eslint-plugin-spellcheck` splits identifiers at digits, so `Uint8Array`
   is checked as `uint` and `array`; the skip word is `uint`. jsdom has no
   `TextEncoder`, so a module that builds bytes at load time breaks every

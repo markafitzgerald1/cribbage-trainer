@@ -21,7 +21,11 @@ from updatePolicyShards import (
 
 PONE = "pone/A_2_3_4.bin.gz"
 DEALER = "dealer/5_6_7_8.bin.gz"
-SHARDS = {PONE: compress(b"pone"), DEALER: compress(b"dealer")}
+SHARDS = {PONE: compress(b"CPS1 pone"), DEALER: compress(b"CPS1 dealer")}
+SHARDS_2 = {PONE: compress(b"CPS2 pone"), DEALER: compress(b"CPS2 dealer")}
+VERSION_2 = {
+    "schema": "pegging-policy-shards.v2", "values_per_point": 100, "value_cap": 254, "no_value": 255,
+}
 REPOSITORY_URL = "https://github.com/markafitzgerald1/simulate-cribbage-games"
 
 
@@ -123,7 +127,7 @@ class PolicyUpdaterTest(unittest.TestCase):
         old_pin = self.write_pin(*fixture())
         unrelated = self.output / "unrelated"
         unrelated.mkdir()
-        index, archive = fixture(shards={PONE: compress(b"new pone")})
+        index, archive = fixture(shards={PONE: compress(b"CPS1 new pone")})
         current = release(archive, index)
         replace = Path.replace
 
@@ -235,9 +239,33 @@ class PolicyUpdaterTest(unittest.TestCase):
                         update(self.output, self.pin)
                     fetch.assert_called_once_with(RELEASE_URL)
 
+    def update_version_2(self, shards=SHARDS_2, **changes):
+        index, archive = fixture(
+            shards=shards, change_index=lambda data: data.update(VERSION_2 | changes)
+        )
+        return self.run_update(release(archive, index), archive)
+
+    def test_installs_a_version_2_set_only_on_the_app_s_scale(self):
+        self.assertEqual(self.update_version_2(), 2)
+        for name in ("values_per_point", "value_cap", "no_value"):
+            for value in (1, None):
+                with self.subTest(name=name, value=value):
+                    with self.assertRaisesRegex(ValueError, "v1 or v2 index"):
+                        self.update_version_2(**{name: value})
+
+    def test_rejects_shards_of_another_version_than_the_index(self):
+        not_gzip = {PONE: SHARDS_2[PONE], DEALER: b"CPS2"}
+        for shards in (SHARDS, not_gzip):
+            with self.assertRaisesRegex(ValueError, "not the version its index names"):
+                self.update_version_2(shards=shards)
+        index, archive = fixture(shards=SHARDS_2)
+        with self.assertRaisesRegex(ValueError, "not the version its index names"):
+            self.run_update(release(archive, index), archive)
+
     def test_rejects_invalid_index_metadata(self):
         for field, value in (
             ("schema", "other.v1"),
+            ("schema", "pegging-policy-shards.v3"),
             ("probability_denominator", 1),
             ("shards", {"file": PONE}),
             ("shards", []),

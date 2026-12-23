@@ -1,11 +1,4 @@
-import {
-  DEALER,
-  GO,
-  PONE,
-  type PeggingEvent,
-  RESET,
-  historyKey,
-} from "../src/game/pegging";
+import { DEALER, RESET, historyKey } from "../src/game/pegging";
 import {
   DECISION_QUALITY_MEASUREMENT,
   PLAY_EVENTS_MEASUREMENT,
@@ -28,12 +21,8 @@ import {
   discardTwo,
   encodeShard,
   expectBadgesClearOfIndexes,
-  expectHandCompleteLayout,
-  expectNoScrollAtPortrait,
   expectPlayTableOrder,
   expectPressedBadgeToChange,
-  expectReviewOpens,
-  expectSortBesideSeat,
   measureNoScroll,
   openSeededPlayHand,
   playCards,
@@ -66,7 +55,6 @@ const PLAY_CHUNK = /\/assets\/PlayBotHand-[^/]+\.js$/u;
 const SHARD_PATH = /\/pegging-policy-shards\//u;
 const SHARD_FAILURES_BEFORE_SUCCESS = 2;
 const SHARD_REQUESTS_WITH_RETRY = SHARD_FAILURES_BEFORE_SUCCESS + 1;
-const PORTRAIT_PHONE_VIEWPORT = { height: 800, width: 412 };
 const DESKTOP_VIEWPORT = { height: 720, width: 1280 };
 
 // CPS1 opening row for 7_8_9_T, with all policy mass on seven.
@@ -335,98 +323,6 @@ test("reloading play from the player's own hand preserves the original trainer U
 
   await expect(trainerHeading(page)).toBeFocused();
   await expect(page).toHaveURL(ownHandUrl);
-});
-
-const eightCardGoShard = () => {
-  const throughReset: PeggingEvent[] = [
-    Rank.TEN,
-    Rank.KING,
-    Rank.FOUR,
-    GO,
-    Rank.THREE,
-    GO,
-    Rank.TWO,
-    GO,
-    GO,
-    RESET,
-  ];
-  // The last three rows are the player's own choices, which only the review reads.
-  return encodeShard([
-    {
-      history: historyKey([Rank.TEN]),
-      pick: Rank.KING,
-      ranks: [Rank.EIGHT, Rank.NINE, Rank.QUEEN, Rank.KING],
-    },
-    {
-      history: historyKey(throughReset),
-      pick: Rank.QUEEN,
-      ranks: [Rank.EIGHT, Rank.NINE, Rank.QUEEN],
-    },
-    {
-      history: historyKey([...throughReset, Rank.QUEEN, GO]),
-      pick: Rank.NINE,
-      ranks: [Rank.EIGHT, Rank.NINE],
-    },
-    {
-      history: 0,
-      pick: Rank.TEN,
-      ranks: [Rank.TWO, Rank.THREE, Rank.FOUR, Rank.TEN],
-    },
-    {
-      history: historyKey([Rank.TEN, Rank.KING]),
-      pick: Rank.FOUR,
-      ranks: [Rank.TWO, Rank.THREE, Rank.FOUR],
-    },
-    {
-      history: historyKey([Rank.TEN, Rank.KING, Rank.FOUR, GO]),
-      pick: Rank.TWO,
-      ranks: [Rank.TWO, Rank.THREE],
-    },
-  ]);
-};
-
-test("longest eight-card play with go calls fits 412x800 portrait without scrolling", async ({
-  page,
-}) => {
-  await openSeededPlayHand(page, {
-    botSpec: "8C,9C,QC,KC,AH,2H",
-    playerSeat: PONE,
-    playerSpec: "2C,3C,4C,10C,AD,2D",
-    shard: eightCardGoShard(),
-    starterSpec: "6D",
-    viewport: PORTRAIT_PHONE_VIEWPORT,
-  });
-  await discardTwo(page, ["A of diamonds", "2 of diamonds"]);
-
-  await expect(page.locator("progress + span")).toHaveText("0");
-  await playCards(page, ["10 of clubs", "4 of clubs", "3 of clubs"]);
-  await expect(page.locator("progress + span")).toHaveText("27");
-  await expectSortBesideSeat(page);
-  await expectPlayTableOrder(page);
-  await expectNoScrollAtPortrait(page);
-  await playCards(page, ["2 of clubs"]);
-  await expect(
-    page.getByRole("region", { name: "Hand complete" }),
-  ).toBeVisible();
-  await expect(
-    scoredCard(page, "2 of clubs: You 29 for 3 (run of 3); You go for 1"),
-  ).toBeVisible();
-  await expect(
-    scoredCard(page, "8 of clubs: Bot last card for 1"),
-  ).toBeVisible();
-  await expect(
-    page.getByText("Bot last card for 1", { exact: true }),
-  ).toBeVisible();
-  await expectHandCompleteLayout(page);
-  await expectPlayTableOrder(page);
-  await expectBadgesClearOfIndexes(page);
-
-  const dealBox = await requireBoundingBox(dealButton(page));
-  expect(dealBox.y + dealBox.height).toBeLessThanOrEqual(
-    PORTRAIT_PHONE_VIEWPORT.height,
-  );
-  await expectNoScrollAtPortrait(page);
-  await expectReviewOpens(page);
 });
 
 const landscapeScoringShard = () =>

@@ -53,6 +53,7 @@ export const singlePickRow = (
   ranks: readonly Rank[],
   pick: Rank,
 ): PolicyRow => ({
+  costs: null,
   counts: ranks.map((rank) => (rank === pick ? POLICY_DENOMINATOR : 0)),
   ranks,
   supported: true,

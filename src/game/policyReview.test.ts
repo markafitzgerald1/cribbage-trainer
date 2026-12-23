@@ -1,6 +1,9 @@
 import {
   FIRST_CHOICE,
   SECOND_CHOICE,
+  costedNeverShard,
+  costedRow,
+  costedShard,
   firstMenu,
   leadingHand,
   playedHand,
@@ -16,6 +19,9 @@ import type { PolicyRow } from "./pegPolicyShard";
 import { Rank } from "./Card";
 import { reviewPegging } from "./policyReview";
 
+const afterGo = [Rank.TEN, Rank.KING, Rank.FOUR, GO] as const;
+const reviewLeading = (...rows: Parameters<typeof policyShardAt>[0]) =>
+  reviewPegging(leadingHand, () => policyShardAt(rows));
 const missingShard = () => jest.fn<BotShardLookup>(() => null);
 const secondRow = policyRow(secondMenu, [250, 750]);
 const reviewRows = (first: PolicyRow | null) =>
@@ -35,11 +41,12 @@ describe("post-hand pegging review", () => {
     ).resolves.toMatchObject([
       {
         card: { rank: Rank.JACK },
+        cost: null,
         count: 10,
         isNever: false,
         kind: "rated",
         options: [
-          { frequency: 0, rank: Rank.ACE },
+          { cost: null, frequency: 0, rank: Rank.ACE },
           { frequency: 100, rank: Rank.EIGHT },
           { frequency: 200, rank: Rank.NINE },
           { frequency: 700, rank: Rank.JACK },
@@ -67,6 +74,42 @@ describe("post-hand pegging review", () => {
     ]);
   });
 
+  it("gives the cost of the card played and of every other", async () => {
+    await expect(
+      reviewPegging(reviewedHand, () =>
+        costedShard([0, 100, 200, 700], [254, 31, 4, 0]),
+      ),
+    ).resolves.toMatchObject([
+      {
+        cost: 0,
+        options: [
+          { cost: 254, frequency: 0, rank: Rank.ACE },
+          { cost: 31, frequency: 100, rank: Rank.EIGHT },
+          { cost: 4, frequency: 200, rank: Rank.NINE },
+          { cost: 0, frequency: 700, rank: Rank.JACK },
+        ],
+      },
+      { cost: 18, isNever: false },
+    ]);
+  });
+
+  it("keeps the costs but not the frequencies after a play the policy never makes", async () => {
+    await expect(
+      reviewPegging(reviewedHand, () => costedNeverShard),
+    ).resolves.toMatchObject([
+      { cost: 62, isNever: true, options: { 0: { frequency: 1000 } } },
+      {
+        cost: 18,
+        isNever: false,
+        kind: "rated",
+        options: [
+          { cost: 18, frequency: null, rank: Rank.EIGHT },
+          { cost: 0, frequency: null, rank: Rank.NINE },
+        ],
+      },
+    ]);
+  });
+
   it.each([
     { first: null, name: "an absent row" },
     {
@@ -83,14 +126,28 @@ describe("post-hand pegging review", () => {
     ).resolves.toStrictEqual(["unexpected", "rated"]);
   });
 
-  it("finds a choice that follows a go", async () => {
-    const afterGo = [Rank.TEN, Rank.KING, Rank.FOUR, GO] as const;
-    const shard = policyShardAt([
-      [afterGo, policyRow([Rank.TWO, Rank.THREE], [400, 600])],
-    ]);
+  it("stays off the policy for the rest of the hand after one such play", async () => {
+    const lead = [Rank.TWO, Rank.THREE, Rank.FOUR, Rank.TEN];
+    const shown = await reviewLeading(
+      [[], costedRow(lead, [1000, 0, 0, 0], [0, 1, 2, 3])],
+      [
+        [Rank.TEN, Rank.KING],
+        costedRow(lead.slice(0, -1), [1000, 0, 0], [0, 5, 6]),
+      ],
+      [afterGo, costedRow(lead.slice(0, 2), [400, 600], [0, 7])],
+    );
+    const unknown = { frequency: null };
 
+    expect(shown).toMatchObject([
+      { cost: 3, isNever: true },
+      { cost: 6, isNever: false, options: [unknown, unknown, unknown] },
+      { cost: 7, isNever: false, options: [unknown, unknown] },
+    ]);
+  });
+
+  it("finds a choice that follows a go", async () => {
     await expect(
-      reviewPegging(leadingHand, () => shard),
+      reviewLeading([afterGo, policyRow([Rank.TWO, Rank.THREE], [400, 600])]),
     ).resolves.toMatchObject([
       { count: 0, kind: "missing" },
       { count: 20, kind: "missing" },
