@@ -60,7 +60,9 @@ export const playPracticeFromDecisionMarker = async (
     throw new Error("expected a decision marker in the rendered chart");
   }
   marker.dispatchEvent(new MouseEvent("click", { bubbles: true }));
-  await within(canvasElement).findByRole("region");
+  await within(canvasElement).findByRole("region", {
+    name: /decision #\d+ detail/iu,
+  });
 
   await clickStoryButtonExpectingCall(
     canvasElement,
