@@ -40,7 +40,7 @@ jest.mock<typeof import("../ui/privacyPolicyVersion")>(
 );
 
 const start = (
-  consent: boolean,
+  consent: boolean | null,
   seedTally?: () => void,
   {
     initialVisibility = "visible",
@@ -55,7 +55,9 @@ const start = (
   clearAnalyticsChoice();
   clearDiscardTally();
   seedTally?.();
-  storeAnalyticsChoice(consent);
+  if (consent !== null) {
+    storeAnalyticsChoice(consent);
+  }
   window.dataLayer = [];
   setAnalysisTables();
   let now = 0;
@@ -208,6 +210,19 @@ describe("discard fluency", () => {
       whileRevising,
       decidedNote(),
     ]).toStrictEqual([null, "Decided in 4.2 s", null, null]);
+  });
+
+  it("holds the time back until the analytics question is answered", () => {
+    const board = start(null);
+    board.setTime(4200);
+    selectFirstTwoCards();
+    const whileAsked = decidedNote();
+    clickTrainerButton(/^Decline$/u);
+
+    expect([whileAsked, decidedNote()]).toStrictEqual([
+      null,
+      "Decided in 4.2 s",
+    ]);
   });
 
   it("drops the time when another hand is dealt", () => {

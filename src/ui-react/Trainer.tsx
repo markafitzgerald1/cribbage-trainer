@@ -87,12 +87,15 @@ const drillBoardProps = (
       }
     : null;
 
+const isAskingConsent = (
+  choice: ReturnType<typeof useAnalyticsConsent>["choice"],
+) => choice.consented === null || choice.needsPolicyUpdateChoice;
+
 const consentLayoutClass = (
   choice: ReturnType<typeof useAnalyticsConsent>["choice"],
   isAnalysisVisible: boolean,
 ) =>
-  !isAnalysisVisible &&
-  (choice.consented === null || choice.needsPolicyUpdateChoice)
+  !isAnalysisVisible && isAskingConsent(choice)
     ? classes.withConsentPrompt
     : "";
 
@@ -357,7 +360,8 @@ export function Trainer({
         <InteractiveHand
           cribRole={cribRole}
           dealtCards={dealtCards}
-          decisionActiveMs={decisionActiveMs}
+          // The open consent prompt needs this room on a landscape phone.
+          decisionActiveMs={isAskingConsent(choice) ? null : decisionActiveMs}
           handId={currentHandScope().handId}
           onCardChange={toggleKept}
           onDeal={dealNewHand}
