@@ -32,10 +32,13 @@ const NOISE_SUCCESS = ["sampling-noise-v1", "success"];
 const retryOf = (handKey: string, discardKey: string): PendingRetry => ({
   admission: "pending",
   at: 1,
+  consented: false,
   discardKey,
   expectedPointsLoss: 1.5,
   handKey,
   isOptimal: false,
+  previousDiscardLoss: 2,
+  qualityConsented: false,
   tableIdentity: null,
 });
 const dealerRetry = retryOf("5H,6H,7H,8H,9H,10H|Dealer", "5H,6H");

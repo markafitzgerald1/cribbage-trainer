@@ -13,10 +13,13 @@ import { withFailingWrite } from "./discardTally.test.common";
 const retryAt = (at: number): PendingRetry => ({
   admission: "pending",
   at,
+  consented: false,
   discardKey: "5H,6H",
   expectedPointsLoss: 1.5,
   handKey: "5H,6H,7H,8H,9H,10H|Dealer",
   isOptimal: false,
+  previousDiscardLoss: 2,
+  qualityConsented: false,
   tableIdentity: null,
 });
 

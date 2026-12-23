@@ -11,11 +11,13 @@ import {
   permuteCardSuits,
   suitPermutationForView,
 } from "../game/suitPermutation";
+import { practiceCommit, reportTraining } from "../ui/trainingTelemetry";
 import { useCallback, useRef, useState } from "react";
 import type { AnalysisRenderedHandler } from "./ScoredPossibleKeepDiscards";
 import type { CribRole } from "../game/expectedCribPoints";
 import type { DealtCard } from "../game/DealtCard";
 import type { DisplayedHandRelabeling } from "./useDiscardTally";
+import type { DrillSource } from "../ui/trackEvent";
 import type { PendingRetry } from "../ui/pendingRetries";
 import type { ReportAnalysisRendered } from "./useAnalysisReporting";
 import type { TableIdentity } from "../game/tableIdentity";
@@ -28,7 +30,12 @@ import { useRetryGrading } from "./useRetryGrading";
 /* jscpd:ignore-end */
 
 // Draw one specific mistake, or let the sampler pick; both optional, exposed by the tally view and its queue dialog.
-export type StartDrillHandler = ((item: MistakeQueueItem) => void) | null;
+type StartDrill = (
+  item: MistakeQueueItem,
+  source?: DrillSource,
+  queueSize?: number,
+) => void;
+export type StartDrillHandler = StartDrill | null;
 export type StartAutoDrillHandler = (() => void) | null;
 
 export interface PracticeDrillHand {
@@ -66,7 +73,7 @@ export interface PracticeDrill {
   // Forwards to the caller's own analysis handler, then records the drill attempt once the answer is on screen.
   readonly handleAnalysisRendered: AnalysisRenderedHandler;
   readonly handleStartAutoDrill: () => void;
-  readonly handleStartDrill: (item: MistakeQueueItem) => void;
+  readonly handleStartDrill: StartDrill;
   readonly hasNextHand: boolean;
   readonly isActive: boolean;
   readonly onCommit: () => void;
@@ -90,24 +97,9 @@ interface UsePracticeDrillArgs {
 }
 
 /*
- * The renaming a given view of a drilled mistake is shown under. Three
- * callers need it — the cards on the board, the "Then" discard beside
- * them, and the identity the tally is told to undo — and each calls this
- * independently rather than sharing one computed value. What keeps them
- * agreeing is that the result is a pure function of `item` and `viewIndex`
- * and all three pass the same pair, not that a single value is threaded
- * through them: pass a different pair from any one of them and they diverge
- * silently.
- *
- * `suitPermutationForView`'s own doc comment covers why it derives from a
- * view count rather than `item.attempts` or the shared `generateRandomNumber`
- * stream; `viewIndex` here comes from `viewCounts` below, a count of views
- * rather than commits.
- *
- * Every caller recomputes this from the same arguments rather than caching
- * it: `activeItem` itself changes (`onNextHand` replaces it with the next
- * drilled item), and a cache keyed on anything less than all of `item`,
- * `handKey` and `viewIndex` could hand a later view the wrong permutation.
+ * The board, previous discard, and tally identity must use the same
+ * permutation. Derive it from the item and view count so browsing without
+ * committing still changes the view and leaves the seeded RNG untouched.
  */
 const drillRelabeling = (
   item: MistakeQueueItem,
@@ -214,7 +206,9 @@ export const usePracticeDrill = ({
   const [activeItem, setActiveItem] = useState<MistakeQueueItem | null>(null);
   // Which view of activeItem is on screen, captured alongside it in beginWith so every read of the two during its lifetime agrees.
   const [activeViewIndex, setActiveViewIndex] = useState(0);
-  const [phase, setPhase] = useState<PracticeDrillPhase>("choosing");
+  const [committed, setCommitted] = useState<ReturnType<
+    typeof practiceCommit
+  > | null>(null);
   const [verdict, setVerdict] = useState<PracticeVerdict | null>(null);
   const [hasNextHand, setHasNextHand] = useState(false);
   const pendingGrade = useRetryGrading();
@@ -257,12 +251,12 @@ export const usePracticeDrill = ({
     cribRole === activeItem.cribRole &&
     serializeHand(dealtCards) ===
       serializeHand(permutedDrillCards(activeItem, activeViewIndex)) &&
-    !(phase === "revealed" && !discardIsComplete(dealtCards));
+    !(committed !== null && !discardIsComplete(dealtCards));
 
   const resetActiveDrill = useCallback(() => {
     setActiveItem(null);
     setActiveViewIndex(0);
-    setPhase("choosing");
+    setCommitted(null);
     setVerdict(null);
     setHasNextHand(false);
   }, []);
@@ -282,16 +276,30 @@ export const usePracticeDrill = ({
   }
 
   const beginWith = useCallback(
-    (item: MistakeQueueItem) => {
+    (
+      item: MistakeQueueItem,
+      source: DrillSource | null = "queue",
+      queueSize?: number,
+    ) => {
       pendingGrade.reset();
       const viewIndex = viewCounts.current.get(item.handKey) ?? 0;
       viewCounts.current.set(item.handKey, viewIndex + 1);
       setActiveItem(item);
       setActiveViewIndex(viewIndex);
-      setPhase("choosing");
+      setCommitted(null);
       setVerdict(null);
-      setHasNextHand(activeHandsExist());
+      const queue = buildMistakeQueue(readTallyForDisplay());
+      setHasNextHand(queue.some((candidate) => !candidate.isMastered));
       loadHand(toDrillHand(item, viewIndex), "drill");
+      if (source !== null) {
+        reportTraining("drill_started", {
+          queueSize: queueSize ?? queue.length,
+          source,
+        });
+        if (source === "chart") {
+          reportTraining("practice_hand_requested", { source });
+        }
+      }
     },
     [loadHand, pendingGrade],
   );
@@ -325,7 +333,7 @@ export const usePracticeDrill = ({
   }, [clearDrill, dealFreshHand]);
 
   const onCommit = useCallback(() => {
-    setPhase("revealed");
+    setCommitted(practiceCommit());
   }, []);
 
   const onNextHand = useCallback(() => {
@@ -338,7 +346,7 @@ export const usePracticeDrill = ({
       onExit();
       return;
     }
-    beginWith(next);
+    beginWith(next, null);
   }, [activeItem, beginWith, drawNext, onExit]);
 
   const handleAnalysisRendered: AnalysisRenderedHandler = useCallback(
@@ -368,17 +376,19 @@ export const usePracticeDrill = ({
       if (
         activeItem === null ||
         analysis.cribRole !== activeItem.cribRole ||
-        phase !== "revealed" ||
+        committed === null ||
         pendingGrade.isRecorded() ||
         analysis.quality === null
       ) {
         return;
       }
       const { quality } = analysis;
+      const { at, consented, qualityConsented } = committed;
       pendingGrade.submit(
         {
           admission,
-          at: Date.now(),
+          at,
+          consented,
           discardKey: serializeHand(
             permuteCardSuits(
               dealtCards.filter((card) => !card.kept),
@@ -390,6 +400,8 @@ export const usePracticeDrill = ({
           expectedPointsLoss: quality.expectedPointsLoss,
           handKey: activeItem.handKey,
           isOptimal: quality.isOptimal,
+          previousDiscardLoss: activeItem.previousDiscardLoss,
+          qualityConsented,
           tableIdentity,
         },
         () =>
@@ -412,7 +424,7 @@ export const usePracticeDrill = ({
       dealtCards,
       onAnalysisRendered,
       pendingGrade,
-      phase,
+      committed,
     ],
   );
 
@@ -432,7 +444,7 @@ export const usePracticeDrill = ({
     onCommit,
     onExit,
     onNextHand,
-    phase,
+    phase: committed === null ? "choosing" : "revealed",
     verdict,
   };
 };

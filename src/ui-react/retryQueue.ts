@@ -14,6 +14,7 @@ import {
 import { readTallyForDisplay, recordPracticeAttempt } from "../ui/discardTally";
 import { RECOVERY_GRACE_MS } from "./useAdmissionRecording";
 import { SIDECAR_SETTLE_TIMEOUT_MS } from "./useUncertainty";
+import { reportRetry } from "../ui/trainingTelemetry";
 
 const PENDING_GRACE_MS = 250;
 
@@ -40,10 +41,13 @@ const isLogged = ({ at, discardKey, handKey }: PendingRetry): boolean =>
 const recordRetry = ({
   admission,
   at,
+  consented,
   discardKey,
   expectedPointsLoss,
   handKey,
   isOptimal,
+  previousDiscardLoss,
+  qualityConsented,
   tableIdentity,
 }: PendingRetry) => {
   const isWithinNoise = isRetryWithinNoise(isOptimal, admission);
@@ -59,10 +63,29 @@ const recordRetry = ({
     tableIdentity,
   };
   const attempt = { at, detail, handKey };
+  const latestRecord = -1;
   recordPracticeAttempt(
     isOptimal
       ? { ...attempt, isOptimal: true }
       : { ...attempt, expectedPointsLoss, isOptimal: false },
+    (before, after, isDurable) => {
+      const previous = before.practice.find(
+        (record) => record.handKey === handKey,
+      );
+      for (const record of after.practice.slice(latestRecord)) {
+        // A history that could not be saved would give a later try the same ordinal and report mastery again.
+        if (consented && isDurable) {
+          reportRetry(
+            record,
+            { ...detail, qualityAtCommit: qualityConsented },
+            previous?.masteredAt === record.masteredAt
+              ? null
+              : previousDiscardLoss,
+          );
+        }
+      }
+    },
+    consented,
   );
 };
 

@@ -10,10 +10,14 @@ export interface PendingRetry {
   // "pending" until the noise verdict is known.
   readonly admission: RecordedAdmission | null;
   readonly at: number;
+  // Both grants as they stood at the choice: a recovered retry is reported under them, never under a later answer.
+  readonly consented: boolean;
+  readonly qualityConsented: boolean;
   readonly discardKey: string;
   readonly expectedPointsLoss: number;
   readonly handKey: string;
   readonly isOptimal: boolean;
+  readonly previousDiscardLoss: number;
   readonly tableIdentity: TableIdentity | null;
 }
 

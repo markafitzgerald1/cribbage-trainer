@@ -1,8 +1,9 @@
 /* jscpd:ignore-start */
-import type {
-  DeadlineJudgment,
-  RecordedAdmission,
-  SettledAdmission,
+import {
+  type DeadlineJudgment,
+  type RecordedAdmission,
+  type SettledAdmission,
+  exactAdmission,
 } from "../ui/recordedAdmission";
 import {
   type PracticeDrill,
@@ -372,4 +373,15 @@ export const reload = (): Harness => {
   // Clearing also rewinds the fake clock, which a reload does not.
   jest.setSystemTime(now);
   return setupHarness({ followLoadedHand: true });
+};
+
+// Grades a committed losing choice late, as when the uncertainty files arrive after `between`.
+export const gradeLosingRetryAfter = (between: () => void) => {
+  const quality = analysisOf(false, 1.5);
+  withFakeTimers(() => {
+    const drill = committedHarness();
+    drill.renderPending(quality, () => exactAdmission(false));
+    between();
+    drill.render(quality);
+  });
 };

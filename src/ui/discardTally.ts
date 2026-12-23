@@ -1,16 +1,18 @@
 import {
-  type DecisionTimeTotals,
-  readDecisionTimeTotals,
-  summarizeDecisionTime,
-} from "./decisionTime";
-import {
   type DiscardDecisionRecord,
   normalizeStoredRecords,
 } from "./discardDecisionRecord";
 import {
+  type LifetimeTotals,
+  emptyLifetime,
+  parseLifetime,
+} from "./discardTallyLifetime";
+import {
   type PracticeAttempt,
   type PracticeRecord,
+  hasPracticeTiming,
   isStoredPracticeRecord,
+  withoutPracticeTiming,
 } from "./practiceLedger";
 import {
   type PracticeAttemptEntry,
@@ -21,8 +23,10 @@ import { DISCARD_TALLY_KEY_PREFIX } from "./discardTallyKeyPrefix";
 import { encodeTableIdentities } from "./tableIdentityCodec";
 import { forgetPendingRetries } from "./pendingRetries";
 import { forgetSkippedHandKeys } from "./skippedHandKeys";
+import { hasStoredTrainingConsent } from "./analyticsConsent";
 import { isObject } from "./isObject";
 import { isRecordedWithinNoise } from "./recordedAdmission";
+import { summarizeDecisionTime } from "./decisionTime";
 import { withoutStrayDrillRecords } from "./strayDrillRecords";
 export type { DiscardDecisionRecord } from "./discardDecisionRecord";
 export type { PracticeAttempt, PracticeRecord } from "./practiceLedger";
@@ -44,10 +48,10 @@ export const discardTallyKey = `${DISCARD_TALLY_KEY_PREFIX}${import.meta.env.BAS
  * reader treats absent as unknown rather than as zero.
  *
  * 7 adds DiscardDecisionRecord.sortOrder (#872). No rewrite of existing
- * rows; absent means unknown, never a default order.
- * 8 interns decision means identities; absent provenance remains unknown.
+ * rows; absent means unknown, never a default order. 8 interns means
+ * identities; absent provenance stays unknown. 9 dates practice mastery.
  */
-const CURRENT_VERSION = 8;
+const CURRENT_VERSION = 9;
 /*
  * Records are what #719 draws a trend from, so they cannot be replaced by the
  * counters below. They cannot grow without limit either: this shares an origin
@@ -79,13 +83,6 @@ export interface DiscardTallySummary {
   readonly todayWithinNoiseDecisions: number;
   readonly withinNoiseDecisions: number;
 }
-interface LifetimeTotals {
-  readonly decisionTime?: DecisionTimeTotals;
-  readonly decisions: number;
-  readonly expectedPointsLossTotal: number;
-  readonly optimalDecisions: number;
-  readonly skippedHands: number;
-}
 export interface SkippedHand {
   readonly at: number;
 }
@@ -107,12 +104,6 @@ export interface StoredTally {
   readonly skipped: readonly SkippedHand[];
   readonly version: number;
 }
-const emptyLifetime: LifetimeTotals = {
-  decisions: 0,
-  expectedPointsLossTotal: 0,
-  optimalDecisions: 0,
-  skippedHands: 0,
-};
 const emptyTally: StoredTally = {
   lifetime: emptyLifetime,
   practice: [],
@@ -138,39 +129,8 @@ interface MaybeTally {
   readonly skipped?: unknown;
   readonly version?: unknown;
 }
-interface MaybeLifetime {
-  readonly decisionTime?: unknown;
-  readonly decisions?: unknown;
-  readonly expectedPointsLossTotal?: unknown;
-  readonly optimalDecisions?: unknown;
-  readonly skippedHands?: unknown;
-}
-
 const isSkippedHand = (value: unknown): value is SkippedHand =>
   isObject(value) && typeof (value as SkippedHand).at === "number";
-
-const parseLifetime = (value: unknown): LifetimeTotals => {
-  if (!isObject(value)) {
-    return emptyLifetime;
-  }
-  const { decisionTime, ...otherFields } = value as MaybeLifetime;
-  const { decisions, expectedPointsLossTotal, optimalDecisions, skippedHands } =
-    otherFields;
-  const timing = readDecisionTimeTotals(decisionTime);
-  return typeof decisions === "number" &&
-    typeof expectedPointsLossTotal === "number" &&
-    typeof optimalDecisions === "number"
-    ? {
-        ...otherFields,
-        ...(timing === null ? {} : { decisionTime: timing }),
-        decisions,
-        expectedPointsLossTotal,
-        optimalDecisions,
-        // Absent in a tally written before skips were counted, which is a history worth keeping rather than discarding.
-        skippedHands: typeof skippedHands === "number" ? skippedHands : 0,
-      }
-    : emptyLifetime;
-};
 
 /*
  * Only a version this build can name as newer earns write protection (leaving it
@@ -382,20 +342,21 @@ export const readDiscardTally = (now: number): DiscardTallySummary =>
  * quietly change at that moment; keeping counters means trimming costs the
  * trend its oldest detail and never costs the headline its meaning.
  */
-/*
- * Every write goes through here: read what is there, refuse if a newer build
- * wrote it, extend it, and persist. Returning the tally unchanged means there
- * was nothing to record, and skips the write rather than rewriting identical
- * bytes.
- */
 export interface DiscardDecisionOutcome {
   readonly recorded: boolean;
   readonly summary: DiscardTallySummary;
 }
 
+type TallyObserver = (was: StoredTally, now: StoredTally, ok: boolean) => void;
+const withAllowedTiming = (tally: StoredTally): StoredTally =>
+  hasStoredTrainingConsent() || !tally.practice.some(hasPracticeTiming)
+    ? tally
+    : { ...tally, practice: tally.practice.map(withoutPracticeTiming) };
+
 const extendStoredTally = (
   at: number,
   extend: (tally: StoredTally) => StoredTally,
+  onRecorded?: TallyObserver,
 ): DiscardDecisionOutcome => {
   /*
    * Storage is consulted even when a write failed earlier, because the
@@ -418,7 +379,10 @@ const extendStoredTally = (
     return { recorded: false, summary: summarize(stored, at) };
   }
   // Every write advances the revision, which is what lets another tab's write be noticed at all.
-  const next: StoredTally = { ...extended, revision: extended.revision + 1 };
+  const next: StoredTally = {
+    ...withAllowedTiming(extended),
+    revision: extended.revision + 1,
+  };
   try {
     localStorage.setItem(
       discardTallyKey,
@@ -436,6 +400,7 @@ const extendStoredTally = (
     // The first failure's basis is kept through a run of them, so a later success still compares against what storage held before any of this.
     unsavedBase ??= persisted;
   }
+  onRecorded?.(stored, next, unsavedTally === null);
   return { recorded: true, summary: summarize(next, at) };
 };
 
@@ -471,6 +436,8 @@ export const recordDiscardDecision = (
 
 export const recordPracticeAttempt = (
   attempt: PracticeAttempt,
+  onRecorded?: TallyObserver,
+  commitConsented = true,
 ): DiscardTallySummary => {
   if (
     typeof attempt?.at !== "number" ||
@@ -479,8 +446,15 @@ export const recordPracticeAttempt = (
   ) {
     return readDiscardTally(Date.now());
   }
-  return extendStoredTally(attempt.at, (tally) =>
-    extendPracticeTally(tally, attempt, MAX_RECORDS),
+  return extendStoredTally(
+    attempt.at,
+    (tally) =>
+      extendPracticeTally(tally, attempt, {
+        // A grant given while grading does not cover a retry committed before it.
+        consented: commitConsented && hasStoredTrainingConsent(),
+        maxRecords: MAX_RECORDS,
+      }),
+    onRecorded,
   ).summary;
 };
 
@@ -514,4 +488,9 @@ export const clearDiscardTally = () => {
   forgetPendingRetries();
   forgetUnsaved();
   localStorage.removeItem(discardTallyKey);
+};
+
+// Every write drops these too, so an unsaved copy cannot bring them back after withdrawal.
+export const dropPracticeTiming = (): void => {
+  extendStoredTally(Date.now(), withAllowedTiming);
 };
