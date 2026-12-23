@@ -13,6 +13,7 @@ import {
   committedHarness,
   drillAndScore,
   elapse,
+  gradeLosingRetryAfter,
   seedMistake,
   setupHarness,
   withFakeTimers,
@@ -403,13 +404,7 @@ describe("training telemetry", () => {
     "checks the grant at commit and deferred send (initial $acceptedAtCommit)",
     ({ acceptedAtCommit }) => {
       const unbind = bindDrillHarness(acceptedAtCommit);
-      withFakeTimers(() => {
-        const drill = committedHarness();
-        const quality = analysisOf(false, 1.5);
-        drill.renderPending(quality, () => exactAdmission(false));
-        bindDrillHarness(!acceptedAtCommit);
-        drill.render(quality);
-      });
+      gradeLosingRetryAfter(() => bindDrillHarness(!acceptedAtCommit));
       unbind();
 
       expect(eventPayloads("drill_attempt_scored")).toStrictEqual([]);

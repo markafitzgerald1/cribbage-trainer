@@ -96,6 +96,7 @@ describe("reportRetry", () => {
     expectedPointsLoss: 0,
     isOptimal: true,
     outcome: "success",
+    qualityAtCommit: true,
     tableIdentity: null,
   } as const;
 
@@ -182,18 +183,41 @@ describe("reportRetry", () => {
     },
   );
 
-  it("sends no practice loss this page declined", () => {
-    clearAnalyticsChoice();
-    const { layer, unbind } = bindTraining(choiceDecliningQualityHereOnly);
+  const retryOnce = (qualityAtCommit: boolean) =>
     reportRetry(
       { ...previousRecord, practiceNonce: crypto.randomUUID() },
-      detail,
+      { ...detail, qualityAtCommit },
       1.5,
     );
+
+  it.each([
+    {
+      choose: choiceDecliningQualityHereOnly,
+      name: "this page declined",
+      qualityAtCommit: true,
+    },
+    {
+      choose: () => storeAnalyticsChoice(true),
+      name: "for a retry chosen before quality permission",
+      qualityAtCommit: false,
+    },
+  ])("sends no points lost $name", ({ choose, qualityAtCommit }) => {
+    clearAnalyticsChoice();
+    const { layer, unbind } = bindTraining(choose);
+    retryOnce(qualityAtCommit);
     unbind();
 
     expect(JSON.stringify(layer)).not.toMatch(/loss|is_optimal/u);
     expect(layer).toHaveLength(2);
+  });
+
+  it("sends no retry once the trainer has let go of its choice", () => {
+    clearAnalyticsChoice();
+    const { layer, unbind } = bindTraining();
+    unbind();
+    retryOnce(true);
+
+    expect(layer).toStrictEqual([]);
   });
 
   it("keeps a legacy record without a nonce off the event stream", () => {

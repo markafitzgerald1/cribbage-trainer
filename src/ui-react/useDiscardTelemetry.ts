@@ -167,6 +167,7 @@ export interface DiscardTelemetry {
     completion: RestoredCompletion | null,
   ) => void;
   readonly currentCompletionConsent: () => {
+    readonly decisionQualityConsented: boolean;
     readonly decisionTimeConsented: boolean;
     readonly discardSortOrderConsented: boolean;
     readonly trainingConsented: boolean;
@@ -240,6 +241,7 @@ export const useDiscardTelemetry = ({
        */
       emitAs(
         shown.qualityConsented &&
+          state.completionConsent.decisionQualityConsented &&
           isQualityGranted(currentChoice()) &&
           (state.handStartSource !== "drill" ||
             state.completionConsent.trainingConsented),
@@ -312,7 +314,10 @@ export const useDiscardTelemetry = ({
           state.source === "interactive" ? consent.consentedDecisionTime : null,
         discardKey,
         isFirstAnalysis,
-        qualityConsented: reported && isQualityGranted(currentChoice()),
+        qualityConsented:
+          reported &&
+          consent.decisionQualityConsented &&
+          isQualityGranted(currentChoice()),
         qualityReported: false,
         reported,
         source: state.source,
@@ -430,6 +435,8 @@ export const useDiscardTelemetry = ({
   }, []);
   const currentCompletionConsent = useCallback(
     () => ({
+      decisionQualityConsented:
+        stateRef.current.completionConsent.decisionQualityConsented,
       decisionTimeConsented:
         stateRef.current.completionConsent.consentedDecisionTime !== null,
       discardSortOrderConsented:

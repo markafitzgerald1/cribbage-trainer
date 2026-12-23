@@ -65,6 +65,7 @@ describe("sort order under the updated policy", () => {
     {
       entry: {
         completionSortOrder: "ascending",
+        decisionQualityConsented: true,
         discardSortOrderConsented: true,
         handScope: { generatedFromSeed: false, handId: "prior-hand" },
       },
@@ -341,7 +342,10 @@ describe("sort order under the updated policy", () => {
         prepareTelemetry(acceptFullPolicy);
         const query = `?hand=${SIX_HEARTS_HAND}&role=dealer&sort=deal-order&discard=AH,2H`;
         window.history.replaceState(
-          { handScope: { generatedFromSeed: false, handId: "older-hand" } },
+          {
+            decisionQualityConsented: true,
+            handScope: { generatedFromSeed: false, handId: "older-hand" },
+          },
           "",
           query,
         );

@@ -460,6 +460,19 @@ describe("trainer practice drill", () => {
     expect(handEventNames()).toStrictEqual(["hand_started", "analysis_sorted"]);
   });
 
+  it("does not report a drill discard finished before training on reload", async () => {
+    const { user, view } = await openTrackedDrill(false);
+    await commitDrillChoice(view, user);
+    await findAnalysisTable(view);
+    clickTrainerButton("Analytics Settings");
+    clickTrainerButton("Allow these additions");
+    view.unmount();
+    window.dataLayer = [];
+    renderCurrentTrainerWithTelemetry();
+
+    expect(handEventNames()).toStrictEqual(["hand_started"]);
+  });
+
   it("marks earlier choice row distinctly from chosen row in drill review", async () => {
     const { earlierRow, user, view } = await commitDrillReviewAndFindEarlierRow(
       [2, 3],

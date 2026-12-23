@@ -202,17 +202,28 @@ export const replaceHandWith = (
   scene.telemetry.reportHandReplaced(handWithDiscards(hand, null), cause);
 };
 
-export type HistoryDestination = readonly [string, string | null];
+export type HistoryDestination = readonly [
+  string,
+  string | null,
+  decisionQualityConsented?: boolean,
+];
 
 export const navigateHistory = (
   scene: Scene,
-  [hand, discards]: HistoryDestination,
+  [hand, discards, decisionQualityConsented = true]: HistoryDestination,
   entry: HistoryHandScope | null,
 ) => {
   scene.telemetry.reportHistoryNavigation(
     handWithDiscards(hand, discards),
     entry,
-    null,
+    {
+      completionSortOrder: null,
+      decisionActiveMs: null,
+      decisionQualityConsented,
+      decisionTimeConsented: false,
+      discardSortOrderConsented: false,
+      trainingConsented: false,
+    },
   );
 };
 

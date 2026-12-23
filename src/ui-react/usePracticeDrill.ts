@@ -158,6 +158,7 @@ const permutedPreviousDiscard = (
 
 interface GradeRetryInput {
   readonly consented: boolean;
+  readonly qualityConsented: boolean;
   readonly at: number;
   readonly activeItem: MistakeQueueItem;
   readonly activeViewIndex: number;
@@ -177,6 +178,7 @@ const gradeRetry = ({
   activeViewIndex,
   dealtCards,
   consented,
+  qualityConsented,
   quality,
   settled,
   tableIdentity,
@@ -216,7 +218,7 @@ const gradeRetry = ({
         if (consented && isDurable) {
           reportRetry(
             record,
-            detail,
+            { ...detail, qualityAtCommit: qualityConsented },
             previous?.masteredAt === record.masteredAt
               ? null
               : activeItem.previousDiscardLoss,
@@ -443,7 +445,7 @@ export const usePracticeDrill = ({
         return;
       }
       const { quality } = analysis;
-      const { at: startedAt, consented } = committed;
+      const { at: startedAt, consented, qualityConsented } = committed;
       const grade = (
         settled: RecordedAdmission | null,
         at: number,
@@ -455,6 +457,7 @@ export const usePracticeDrill = ({
           consented,
           dealtCards,
           quality,
+          qualityConsented,
           settled,
           tableIdentity,
         });

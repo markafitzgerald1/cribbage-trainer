@@ -21,6 +21,7 @@ export const getRestoredHistoryEntry = () => {
   return {
     completionSortOrder: typeof tag === "string" ? parseSortParam(tag) : null,
     decisionActiveMs: isFiniteNonNegative(elapsed) ? elapsed : null,
+    decisionQualityConsented: entry?.decisionQualityConsented === true,
     decisionTimeConsented: entry?.decisionTimeConsented === true,
     discardSortOrderConsented: entry?.discardSortOrderConsented === true,
     handScope: entry?.handScope ?? null,

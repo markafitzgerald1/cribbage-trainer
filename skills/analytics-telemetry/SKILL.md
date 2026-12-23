@@ -518,14 +518,17 @@ be inferred from repository changes.
 - Consent can grant only measurements whose `introducedIn` is at or before
   the policy being answered, whether the user accepts analytics for the
   first time, answers a policy update, or revisits a measurement in Settings.
-  For #869, set `ANALYTICS_RELEASE_DATE` in `src/ui/analyticsRelease.ts` to
-  the ship date at merge. Its placeholder sorts before the separate
-  `discardCards` sentinel. It already enables the three additions on acceptance
-  in this build; decision time is dormant. The policy and those three
-  dates share that
-  constant. Freeze it after release. A later update changes
-  `PRIVACY_POLICY_VERSION` independently. A version 2 `discard_scored` can
-  still lack all three new fields when only decision quality was accepted.
+  `ANALYTICS_RELEASE_DATE` in `src/ui/analyticsRelease.ts` is the day #869
+  shipped. It sorts before the separate `discardCards` sentinel. The policy
+  and the three added measurements share that constant, and decision time is
+  dormant. It is frozen: a later update changes `PRIVACY_POLICY_VERSION`
+  independently. A version 2 `discard_scored` can still lack all three new
+  fields when only decision quality was accepted.
+- A completion records whether decision quality was granted when the discard
+  was made, in memory and in `history.state`. A reload or Back scores it only
+  if it was. An entry without the flag counts as not granted, and only a URL
+  with no history entry at all is a fresh link. A practice retry captures the
+  same grant when the choice is committed.
 - Check the stored answer date as well as the measurement names. An older
   build can write an older date while leaving newer names in shared storage.
   The #869 preview has the opposite problem. Its placeholder date sorts

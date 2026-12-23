@@ -150,7 +150,10 @@ export function Trainer({
     const entry = getRestoredHistoryEntry();
     return {
       restoredCompletion:
-        initialDiscards !== null && entry.handScope !== null ? entry : null,
+        // Only a fresh link has no entry at all; older builds left ones naming no hand.
+        initialDiscards !== null && getHistoryEntryState() !== null
+          ? entry
+          : null,
       restoredDrill:
         initialCards === null || entry.handScope === null
           ? false

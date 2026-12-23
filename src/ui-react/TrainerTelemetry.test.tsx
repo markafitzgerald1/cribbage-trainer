@@ -259,6 +259,7 @@ describe("trainer telemetry wiring", () => {
     expect(window.history.state).toStrictEqual({
       completionSortOrder: null,
       decisionActiveMs: null,
+      decisionQualityConsented: false,
       decisionTimeConsented: false,
       discardSortOrderConsented: false,
       handScope: {

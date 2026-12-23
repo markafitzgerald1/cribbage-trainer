@@ -1,6 +1,7 @@
 import {
   type AnalyticsChoice,
   hasCurrentTrainingConsent,
+  isQualityGranted,
 } from "./analyticsConsent";
 import { type LoadTarget, type TrainerEvent, trackEvent } from "./trackEvent";
 import { MILLISECONDS_PER_SECOND } from "./decisionTime";
@@ -21,6 +22,7 @@ export const practiceCommit = () => ({
   at: Date.now(),
   consented:
     documentChoice !== null && hasCurrentTrainingConsent(documentChoice),
+  qualityConsented: documentChoice !== null && isQualityGranted(documentChoice),
 });
 
 export const reportTraining = (...event: TrainerEvent) => {
@@ -59,12 +61,29 @@ export function watchTableLoad<Value>(load: Promise<Value>) {
 
 export const reportRetry = (
   record: PracticeRecord,
-  { expectedPointsLoss, isOptimal, outcome }: PracticeAttemptDetail,
+  {
+    expectedPointsLoss,
+    isOptimal,
+    outcome,
+    qualityAtCommit,
+  }: PracticeAttemptDetail & { readonly qualityAtCommit: boolean },
   initialExpectedPointsLoss: number | null,
 ) => {
+  // Points lost need the grant both when the retry was chosen and when it is sent.
+  const report = (...event: TrainerEvent) => {
+    if (documentChoice === null) return;
+    const { decisionQualityConsented } = documentChoice;
+    trackEvent(
+      {
+        ...documentChoice,
+        decisionQualityConsented: decisionQualityConsented && qualityAtCommit,
+      },
+      ...event,
+    );
+  };
   const { firstAttemptAt, masteredAt, practiceNonce } = record;
   if (!practiceNonce) return;
-  reportTraining("drill_attempt_scored", {
+  report("drill_attempt_scored", {
     consecutiveSuccesses: record.consecutiveSuccesses,
     expectedPointsLoss,
     handAttemptIndex: record.attempts,
@@ -75,7 +94,7 @@ export const reportRetry = (
   if (initialExpectedPointsLoss !== null && typeof masteredAt === "number") {
     const seconds =
       (masteredAt - (firstAttemptAt ?? Infinity)) / MILLISECONDS_PER_SECOND;
-    reportTraining("hand_mastered", {
+    report("hand_mastered", {
       attemptsToMastery: record.attempts,
       initialExpectedPointsLoss,
       practiceNonce,

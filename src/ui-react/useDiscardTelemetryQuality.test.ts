@@ -16,6 +16,14 @@ import {
 import { describe, expect, it, jest } from "@jest/globals";
 /* jscpd:ignore-end */
 
+const returnToCompletionWithoutQuality = (scene: Scene) => {
+  navigateHistory(
+    scene,
+    ["AH,2H,3H,4H,5H,6H", "AH,2H", false],
+    entryForCurrentHand(scene),
+  );
+};
+
 const scoredConsents = (scene: Scene) =>
   scene.trackEvent.mock.calls
     .filter(([, eventName]) => eventName === "discard_scored")
@@ -152,23 +160,35 @@ describe("useDiscardTelemetry decision quality", () => {
   it.each([
     {
       atChoice: null,
+      beforeScore: jest.fn(),
       name: "granted only after the discard was chosen",
       whenScored: true,
     },
     {
       atChoice: true,
+      beforeScore: jest.fn(),
       name: "withdrawn before the score arrived",
       whenScored: false,
     },
-  ])("withholds a score for consent $name", ({ atChoice, whenScored }) => {
-    expectTelemetryScene({ consented: atChoice }, (scene) => {
-      completeDiscard(scene, "AH,2H");
-      scene.rerenderConsent(whenScored);
-      renderAnalysisOnScreen(scene);
+    {
+      atChoice: true,
+      beforeScore: returnToCompletionWithoutQuality,
+      name: "that Back's restored completion never had",
+      whenScored: true,
+    },
+  ])(
+    "withholds a score for consent $name",
+    ({ atChoice, beforeScore, whenScored }) => {
+      expectTelemetryScene({ consented: atChoice }, (scene) => {
+        completeDiscard(scene, "AH,2H");
+        scene.rerenderConsent(whenScored);
+        beforeScore(scene);
+        renderAnalysisOnScreen(scene);
 
-      expect(scoredConsents(scene)).toStrictEqual([false]);
-    });
-  });
+        expect(scoredConsents(scene)).toStrictEqual([false]);
+      });
+    },
+  );
 
   it("scores a hand the seed generated as seed-derived practice data", () => {
     expectTelemetryScene({ isSeededSession: true }, (scene) => {

@@ -1,5 +1,5 @@
-// Mark: replace this placeholder with the ISO ship date at merge, then freeze it for these grants.
-export const ANALYTICS_RELEASE_DATE = "9999-12-30";
+// The day this analytics release shipped. Frozen: stored grants are dated against it.
+export const ANALYTICS_RELEASE_DATE = "2026-12-22";
 
 const whyDisclosure =
   "Why: to see whether discards improve, which features people use and which data fails to load, so we build and fix what helps.";
@@ -23,7 +23,7 @@ export const analyticsCopy = {
   choice:
     "You can use the trainer without analytics. Google Analytics stays off until you accept or turn it on in Analytics Settings.",
   interactions:
-    "We record when you start a hand, use Deal, select or deselect cards, and enter or leave a two-card discard selection. We report a drill hand or a restored hand whose drill status is unknown only while you allow practice tracking. This includes selections before you confirm a practice discard, even if the answers never appear. If you turn on analytics during a hand or allow practice tracking during a drill, we can report the hand already in progress and your interactions from that point on. We send a random ID for the hand (it does not identify you), how many cards are selected, and how many two-card selections have been counted in that hand, including any restored from a link or history. We report how the hand and analysis started. We say whether a seed generated the hand and whether you chose interactively before this hand's answers appeared in the current view. The analysis count can include earlier choices made before you gave permission.",
+    "We record when you start a hand, use Deal or Exit drill, select or deselect cards, and enter or leave a two-card discard selection. We report a drill hand or a restored hand whose drill status is unknown only while you allow practice tracking. This includes selections before you confirm a practice discard, even if the answers never appear. If you turn on analytics during a hand or allow practice tracking during a drill, we can report the hand already in progress and your interactions from that point on. We send a random ID for the hand (it does not identify you), how many cards are selected, and how many two-card selections have been counted in that hand, including any restored from a link or history. We report how the hand and analysis started. We say whether a seed generated the hand and whether you chose interactively before this hand's answers appeared in the current view. The analysis count can include earlier choices made before you gave permission.",
   measurements: [
     "We report how your cards were sorted when you finished a discard or opened a link with a discard selected. We use this to see which sorting features people use. We also report how many expected points the same choice would cost if you had been the other of dealer and pone. We use this to see how often a costly discard may come from mixing up whose crib it is, and so whether to make that clearer in the trainer.",
     "When you sort the analysis, we report the column and direction with the hand's random ID. We use this to see which analysis features people use.",
