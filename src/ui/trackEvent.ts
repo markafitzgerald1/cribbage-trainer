@@ -7,29 +7,52 @@ import {
   type AnalyticsChoice,
   hasCurrentAnalysisSortConsent,
   hasCurrentDecisionTimeConsent,
+  hasCurrentDiscardCardsConsent,
   hasCurrentDiscardSortOrderConsent,
   hasCurrentTrainingConsent,
+  hasStoredAnalyticsConsent,
+  isQualityGranted,
+  readPlayEventsConsent,
 } from "./analyticsConsent";
 import type { CribRole } from "../game/expectedCribPoints";
 import type { CribRoleFilter } from "./discardQualityTrend";
 import type { DiscardQuality } from "../analysis/discardQuality";
+import type { PracticeAttemptDetail } from "./practiceAttemptLog";
 import { gtag } from "./gtag";
 
 export type AnalysisSource = "deeplink" | "history" | "interactive";
 
 export type HandStartSource =
-  "deal" | "deeplink" | "history" | "initial" | "manual";
+  "deal" | "deeplink" | "drill" | "history" | "initial" | "manual";
+
+interface PlayTryParams {
+  readonly tryId: string;
+}
+
+interface PlaySeatParams extends PlayTryParams {
+  readonly seat: "dealer" | "pone";
+}
 
 const loadTargets = ["tables", "uncertainty", "opening_plays"] as const;
 export type LoadTarget = (typeof loadTargets)[number];
+export type DrillSource = "chart" | "queue";
 
-interface TrainingParams {
+interface TrainingParams extends DiscardQuality {
+  readonly attemptsToMastery: number;
+  readonly consecutiveSuccesses: number;
   readonly cribRoleFilter: CribRoleFilter;
   readonly decisions: number;
+  readonly handAttemptIndex: number;
+  readonly initialExpectedPointsLoss: number;
   readonly masteredCount: number;
+  readonly retryOutcome: PracticeAttemptDetail["outcome"];
+  readonly practiceNonce: string;
   readonly queueSize: number;
+  readonly secondsToMastery?: number;
   readonly skippedHands: number;
-  readonly target: LoadTarget;
+  readonly source: DrillSource;
+  readonly failedData: LoadTarget;
+  readonly totalWrongLoss: number;
 }
 type TrainingEventParams = {
   [Entry in (typeof trainingParamKeys)[number] as Entry[0]]: Pick<
@@ -38,7 +61,7 @@ type TrainingEventParams = {
   >;
 };
 
-// Payloads stay card-free, including when a control also updates URL state.
+// Payloads stay card-free, including when a control also updates URL state, apart from the two discard_scored card fields behind their own opt-in.
 interface TrainerEventParamsByName extends TrainingEventParams {
   readonly analysis_shown: {
     readonly analysisIndex: number;
@@ -66,11 +89,14 @@ interface TrainerEventParamsByName extends TrainingEventParams {
     readonly decisionActiveMs?: number;
     readonly cribRole: CribRole;
     readonly dealNonce: string;
+    readonly discardedCards?: string;
     readonly generatedFromSeed: boolean;
     // Where the hand itself came from, which `source` does not say: a typed-in hand reaches its first discard as an ordinary interactive one, and only this separates practice from population play.
     readonly handStartSource: HandStartSource;
     readonly isFirstAnalysis: boolean;
+    readonly keptCards?: string;
     // Explicit, so an export stays interpretable once these parameters change.
+    readonly oppositeRoleExpectedPointsLoss?: number;
     readonly schemaVersion: number;
     readonly sortOrder?: ReturnType<typeof sortUrlValue>;
     readonly source: AnalysisSource;
@@ -80,6 +106,16 @@ interface TrainerEventParamsByName extends TrainingEventParams {
     readonly generatedFromSeed: boolean;
     readonly isInstalled?: boolean;
     readonly source: HandStartSource;
+  };
+  readonly play_opened: PlayTryParams & { readonly source: "url" };
+  readonly play_hand_started: PlaySeatParams;
+  readonly play_discarded: PlaySeatParams;
+  readonly play_hand_completed: PlaySeatParams & {
+    readonly playerPeggingPoints: number;
+    readonly botPeggingPoints: number;
+  };
+  readonly play_error: PlayTryParams & {
+    readonly stage: "deal" | "bot_policy";
   };
 }
 
@@ -93,7 +129,7 @@ export type TrainerEventName = keyof TrainerEventParamsByName;
 export type CardToggleEventName = "card_selected" | "card_unselected";
 
 // Raised whenever the decision-quality payload's meaning changes, never for an unrelated event.
-export const DISCARD_SCORED_SCHEMA_VERSION = 1;
+export const DISCARD_SCORED_SCHEMA_VERSION = 2;
 
 type TrainerEventParamKey = {
   [Name in TrainerEventName]: keyof TrainerEventParamsByName[Name];
@@ -113,6 +149,11 @@ export type TrainerEvent = {
   [Name in TrainerEventName]: readonly [Name, TrainerEventParams<Name>];
 }[TrainerEventName];
 
+export type PlayEvent = Extract<
+  TrainerEvent,
+  readonly [`play_${string}`, unknown]
+>;
+
 export type TrackEvent = (
   choice: AnalyticsChoice,
   ...event: TrainerEvent
@@ -128,9 +169,32 @@ type EventParamKeyEntry = {
 }[TrainerEventName];
 
 const trainingParamKeys = [
+  [
+    "drill_attempt_scored",
+    [
+      "consecutiveSuccesses",
+      "expectedPointsLoss",
+      "handAttemptIndex",
+      "isOptimal",
+      "retryOutcome",
+      "practiceNonce",
+    ],
+  ],
+  ["drill_started", ["queueSize", "source"]],
   ["enter_cards_opened", []],
-  ["load_failed", ["target"]],
+  [
+    "hand_mastered",
+    [
+      "attemptsToMastery",
+      "initialExpectedPointsLoss",
+      "practiceNonce",
+      "secondsToMastery",
+      "totalWrongLoss",
+    ],
+  ],
+  ["load_failed", ["failedData"]],
   ["mistake_queue_opened", ["masteredCount", "queueSize"]],
+  ["practice_hand_requested", ["source"]],
   ["tally_shown", ["decisions", "skippedHands"]],
   ["trend_opened", ["cribRoleFilter", "decisions"]],
 ] as const;
@@ -158,17 +222,28 @@ const eventParamKeys = [
       "cribRole",
       "dealNonce",
       "decisionActiveMs",
+      "discardedCards",
       "expectedPointsLoss",
       "generatedFromSeed",
       "handStartSource",
       "isFirstAnalysis",
       "isOptimal",
+      "keptCards",
+      "oppositeRoleExpectedPointsLoss",
       "schemaVersion",
       "sortOrder",
       "source",
     ],
   ],
   ["hand_started", ["dealNonce", "generatedFromSeed", "isInstalled", "source"]],
+  ["play_opened", ["source", "tryId"]],
+  ["play_hand_started", ["seat", "tryId"]],
+  ["play_discarded", ["seat", "tryId"]],
+  [
+    "play_hand_completed",
+    ["botPeggingPoints", "playerPeggingPoints", "seat", "tryId"],
+  ],
+  ["play_error", ["stage", "tryId"]],
   ...trainingParamKeys,
 ] as const satisfies readonly EventParamKeyEntry[];
 
@@ -183,7 +258,18 @@ type GatedParamEntry = {
 const gatedParams = [
   ["discard_scored", "sortOrder", hasCurrentDiscardSortOrderConsent],
   ["discard_scored", "decisionActiveMs", hasCurrentDecisionTimeConsent],
+  ["discard_scored", "keptCards", hasCurrentDiscardCardsConsent],
+  ["discard_scored", "discardedCards", hasCurrentDiscardCardsConsent],
+  [
+    "discard_scored",
+    "oppositeRoleExpectedPointsLoss",
+    hasCurrentTrainingConsent,
+  ],
   ["hand_started", "isInstalled", hasCurrentTrainingConsent],
+  ["drill_attempt_scored", "expectedPointsLoss", isQualityGranted],
+  ["drill_attempt_scored", "isOptimal", isQualityGranted],
+  ["hand_mastered", "initialExpectedPointsLoss", isQualityGranted],
+  ["hand_mastered", "totalWrongLoss", isQualityGranted],
 ] as const satisfies readonly GatedParamEntry[];
 
 const gatedEvents = [
@@ -213,17 +299,21 @@ const allowedParamKeys = (eventName: TrainerEventName): readonly string[] =>
 export const toGoogleAnalyticsKey = (key: string) =>
   key.replace(/[A-Z]/gu, (upper) => `_${upper.toLowerCase()}`);
 
-// This gate prevents events before Google Analytics loads or after withdrawal.
+// A caller can hold a stale choice, so stored consent is read again here, as is the grant for play events.
 export const trackEvent: TrackEvent = (choice, ...event) => {
-  if (choice.consented !== true) {
+  if (choice.consented !== true || !hasStoredAnalyticsConsent()) {
     return;
   }
   // Taken apart here rather than named as parameters, which widens the pair back into independent types.
   const [eventName, params] = event;
+  const isDrill =
+    (eventName === "hand_started" && params.source === "drill") ||
+    (eventName === "discard_scored" && params.handStartSource === "drill");
   if (
-    (trainingParamKeys.some(([name]) => name === eventName) &&
+    (eventName.startsWith("play_") && !readPlayEventsConsent()) ||
+    ((isDrill || trainingParamKeys.some(([name]) => name === eventName)) &&
       !hasCurrentTrainingConsent(choice)) ||
-    (eventName === "load_failed" && !loadTargets.includes(params.target)) ||
+    (eventName === "load_failed" && !loadTargets.includes(params.failedData)) ||
     gatedEvents.some(
       ([name, permitted]) => name === eventName && !permitted(choice),
     )
@@ -231,8 +321,15 @@ export const trackEvent: TrackEvent = (choice, ...event) => {
     return;
   }
   const allowedKeys = allowedParamKeys(eventName);
-  const withheldKeys = gatedParams
-    .filter(([name, , permitted]) => name === eventName && !permitted(choice))
+  const forEvent = gatedParams.filter(([name]) => name === eventName);
+  // Asked once per rule, so a passing storage fault cannot send half of what one rule covers.
+  const refused = new Set(
+    [...new Set(forEvent.map(([, , permitted]) => permitted))].filter(
+      (permitted) => !permitted(choice),
+    ),
+  );
+  const withheldKeys = forEvent
+    .filter(([, , permitted]) => refused.has(permitted))
     .map(([, key]): string => key);
   gtag(
     "event",

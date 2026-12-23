@@ -17,6 +17,7 @@ import {
   completeDiscardsAndWait,
   createRoleRandomValues,
   createSequenceGenerator,
+  disableAnalyticsFromSettings,
   expectDealerRoleVisible,
   expectPoneRoleVisible,
   renderTrainer,
@@ -274,16 +275,9 @@ describe("trainer component", () => {
   it("withdraws stored analytics consent and removes analytics cookies", async () => {
     storeAnalyticsChoice(true);
     document.cookie = "_ga=client-id; Path=/";
-    const consoleErrorSpy = jest.spyOn(console, "error").mockReturnValue();
-    const user = userEvent.setup();
-    const renderResult = renderTrainer();
+    const reportedErrors = await disableAnalyticsFromSettings();
 
-    await user.click(renderResult.getByText("Analytics Settings"));
-    await user.click(
-      renderResult.getByRole("button", { name: "Disable analytics" }),
-    );
-    consoleErrorSpy.mockRestore();
-
+    expect(reportedErrors).toContain("navigation");
     expect(localStorage.getItem(analyticsConsentKey)).toBe("false");
     expect(document.cookie).not.toContain("_ga");
   });

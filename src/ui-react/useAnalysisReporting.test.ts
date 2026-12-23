@@ -68,9 +68,11 @@ const navigateHistory = (
       {
         completionSortOrder,
         decisionActiveMs: null,
+        decisionQualityConsented: false,
         decisionTimeConsented: false,
         discardSortOrderConsented: false,
         handScope: { generatedFromSeed: false, handId },
+        trainingConsented: false,
       },
       CribRole.Dealer,
     );

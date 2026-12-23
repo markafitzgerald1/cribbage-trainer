@@ -22,7 +22,7 @@ export const readDecisionTimeTotals = (
     : null;
 };
 
-const MILLISECONDS_PER_SECOND = 1000;
+export const MILLISECONDS_PER_SECOND = 1000;
 
 export const formatDecisionTime = (elapsedMs: number): string =>
   `${(elapsedMs / MILLISECONDS_PER_SECOND).toFixed(1)} s`;

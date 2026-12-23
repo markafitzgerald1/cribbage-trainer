@@ -134,11 +134,10 @@ const PLAY_LINES_INTEGER_COLUMNS = [
 ];
 
 /*
- * The browser reader itself on the browser's own decoding, both loaded
- * through Vite as the app loads them, so the updater cannot write a file the
- * app would refuse. Vite's JSON parser is not Node's: it rejects a lone
- * surrogate escape that `JSON.parse` accepts, so the published bytes go
- * through it rather than through the object already parsed here.
+ * The browser reader itself, loaded through Vite, so the updater refuses what
+ * that reader refuses. The app decodes the file with `response.json()`, so
+ * importing the published bytes through Vite, whose parser can differ from
+ * Node's, is an extra compatibility check rather than the app's own path.
  */
 const readPegLinesAsBrowser = async (raw) => {
   const directory = await mkdtemp(path.join(tmpdir(), "peg-lines-"));

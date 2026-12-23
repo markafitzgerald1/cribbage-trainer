@@ -1,7 +1,7 @@
 import { describe, expect, it, jest } from "@jest/globals";
 import { handleLoadGoogleAnalytics } from "./handleLoadGoogleAnalytics";
 
-jest.mock<typeof import("./loadGoogleAnalytics")>(
+jest.mock<Pick<typeof import("./loadGoogleAnalytics"), "loadGoogleAnalytics">>(
   "./loadGoogleAnalytics",
   () => ({
     loadGoogleAnalytics: jest.fn(),

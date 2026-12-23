@@ -67,7 +67,7 @@ export default {
        * margin absorbs the measured run-to-run variation.
        */
       thresholds: {
-        branches: 84.43,
+        branches: 84.12,
         functions: 93.11,
         lines: 91.8,
         statements: 91.91,

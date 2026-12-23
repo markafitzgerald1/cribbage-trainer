@@ -1,5 +1,9 @@
 import { describe, expect, it, jest } from "@jest/globals";
-import { loadGoogleAnalytics } from "./loadGoogleAnalytics";
+import {
+  loadGoogleAnalytics,
+  updateLoadedAnalyticsConsent,
+} from "./loadGoogleAnalytics";
+import { storeFromAnotherTab } from "./trackEvent.test.common";
 
 describe("loadGoogleAnalytics", () => {
   const clearGoogleAnalytics = () => {
@@ -10,6 +14,8 @@ describe("loadGoogleAnalytics", () => {
       .forEach((script) => {
         script.remove();
       });
+    // Stored consent is in place, so each test isolates what it varies.
+    storeFromAnotherTab("true");
   };
 
   const dataLayerEntriesAsArrays = (): unknown[][] =>
@@ -54,6 +60,19 @@ describe("loadGoogleAnalytics", () => {
     analytics_storage: "granted",
   };
 
+  const writeFromAnotherTab = (storedConsent: string | null) => {
+    storeFromAnotherTab(storedConsent);
+    window.dispatchEvent(new StorageEvent("storage"));
+  };
+
+  // A reload request is what raises jsdom's unimplemented navigation error.
+  const loadWithStoredConsent = () => {
+    const navigation = jest.spyOn(console, "error").mockReturnValue();
+    clearGoogleAnalytics();
+    loadGoogleAnalytics(true, measurementId);
+    return navigation;
+  };
+
   it.each([
     { consented: null, measurementId: null },
     { consented: false, measurementId: null },
@@ -64,8 +83,12 @@ describe("loadGoogleAnalytics", () => {
     "does not initialize Google Analytics with consent $consented and measurement ID $measurementId",
     ({ consented, measurementId: currentMeasurementId }) => {
       clearGoogleAnalytics();
+      using listen = jest.spyOn(window, "addEventListener");
 
       loadGoogleAnalytics(consented, currentMeasurementId);
+
+      // A tab with no tag must not reload on another tab's writes.
+      expect(listen).not.toHaveBeenCalled();
 
       expect(window.dataLayer).toBeUndefined();
       expect(
@@ -142,5 +165,82 @@ describe("loadGoogleAnalytics", () => {
         page_referrer: "https://example.com/",
       },
     ]);
+  });
+
+  it.each(["false", null])(
+    "denies consent and reloads once after another tab stores %s",
+    (storedConsent) => {
+      using navigation = loadWithStoredConsent();
+
+      writeFromAnotherTab(storedConsent);
+      writeFromAnotherTab(storedConsent);
+
+      expect(navigation).toHaveBeenCalledTimes(1);
+      expect(dataLayerEntriesAsArrays().slice(4)).toStrictEqual([
+        ["consent", "update", deniedConsentSettings],
+      ]);
+    },
+  );
+
+  describe("after a withdrawal", () => {
+    it("opts the loaded tag out before reloading after another tab withdraws", () => {
+      using navigation = loadWithStoredConsent();
+      const optOutFlag = `ga-disable-${measurementId}`;
+      Reflect.deleteProperty(window, optOutFlag);
+      const flagAtReload: unknown[] = [];
+      navigation.mockImplementation(() => {
+        flagAtReload.push(Reflect.get(window, optOutFlag));
+      });
+
+      writeFromAnotherTab("false");
+
+      expect(flagAtReload).toStrictEqual([true]);
+    });
+
+    it("lifts the opt-out when consent is granted again without a reload", () => {
+      loadWithStoredConsent()[Symbol.dispose]();
+      updateLoadedAnalyticsConsent(false);
+
+      updateLoadedAnalyticsConsent(true);
+
+      expect(Reflect.get(window, `ga-disable-${measurementId}`)).toBe(false);
+    });
+
+    it("reloads a restored page that missed the storage event", () => {
+      using navigation = loadWithStoredConsent();
+      const restored = new PageTransitionEvent("pageshow", { persisted: true });
+
+      window.dispatchEvent(new PageTransitionEvent("pageshow"));
+      storeFromAnotherTab("false");
+      window.dispatchEvent(restored);
+      window.dispatchEvent(restored);
+
+      storeFromAnotherTab("false");
+      window.dispatchEvent(new Event("pageshow"));
+      window.dispatchEvent(new Event("pageshow"));
+
+      expect(navigation).toHaveBeenCalledTimes(1);
+    });
+  });
+
+  it("does not initialize when consent was withdrawn after the caller read it", () => {
+    clearGoogleAnalytics();
+    storeFromAnotherTab("false");
+
+    loadGoogleAnalytics(true, measurementId);
+
+    expect(
+      document.head.querySelector(googleAnalyticsScriptSelector),
+    ).toBeNull();
+    expect(window.dataLayer).toBeUndefined();
+  });
+
+  it("stays loaded while another tab leaves analytics allowed", () => {
+    using navigation = loadWithStoredConsent();
+
+    writeFromAnotherTab("true");
+
+    expect(navigation).not.toHaveBeenCalled();
+    expect(dataLayerEntriesAsArrays()).toHaveLength(4);
   });
 });
