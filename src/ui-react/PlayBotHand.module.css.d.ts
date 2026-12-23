@@ -41,3 +41,5 @@ export const parts: string;
 export const starter: string;
 export const starterKey: string;
 export const swatch: string;
+export const chosen: string;
+export const review: string;
