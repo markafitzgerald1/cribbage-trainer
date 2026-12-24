@@ -1,14 +1,19 @@
 import type { Rank } from "./Card";
 
 // The contract is simulate-cribbage-games docs/policy-shards.md.
-const MAGIC = Array.from("CPS1", (letter) => letter.charCodeAt(0));
+const MAGIC = Array.from("CPS", (letter) => letter.charCodeAt(0));
+const VERSION_WITHOUT_COSTS = "1".charCodeAt(0);
+const VERSION_WITH_COSTS = "2".charCodeAt(0);
+const ROW_COUNT_OFFSET = 4;
 const HEADER_BYTES = 8;
 const HISTORY_BYTES = 8;
 const HIGH_WORD_OFFSET = 4;
 const RANK_SLOTS = 4;
-const COUNT_BYTES = 2;
+const SHORT_BYTES = 2;
 const MINIMUM_WIDTH = 2;
 const RANKS = 13;
+const NO_COST = 65_535;
+export const COSTS_PER_POINT = 100;
 export const POLICY_DENOMINATOR = 1000;
 // Thirteen four-bit events: 16 ** 13, which is 2 ** 52.
 const HISTORY_KEY_LIMIT = 4_503_599_627_370_496;
@@ -18,6 +23,8 @@ const NIBBLE = 16;
 const NOT_FOUND = -1;
 
 export interface PolicyRow {
+  // Each rank's cost against the best one, in COSTS_PER_POINT; null when the file has none for this row.
+  readonly costs: readonly number[] | null;
   readonly ranks: readonly Rank[];
   readonly counts: readonly number[];
   readonly supported: boolean;
@@ -35,6 +42,7 @@ interface Columns {
   readonly widthsAt: number;
   readonly supportAt: number;
   readonly countsAt: number;
+  readonly costsAt: number | null;
 }
 
 // Every event is a token from 1 to 15, so no nibble below the top may be 0.
@@ -69,8 +77,9 @@ const readRanks = (
   row: number,
   width: number,
 ): Rank[] | null => {
+  const at = columns.ranksAt + row * RANK_SLOTS;
   const slots = Array.from({ length: RANK_SLOTS }, (_, slot) =>
-    columns.view.getUint8(columns.ranksAt + row * RANK_SLOTS + slot),
+    columns.view.getUint8(at + slot),
   );
   const ranks = slots.slice(0, width);
   const canonical = [...new Set(ranks)].sort((left, right) => left - right);
@@ -80,33 +89,45 @@ const readRanks = (
   return ascending && padded ? (ranks as Rank[]) : null;
 };
 
-const readCounts = (view: DataView, at: number, width: number): number[] =>
-  Array.from({ length: width }, (_, index) =>
-    view.getUint16(at + index * COUNT_BYTES, true),
+const readShorts = (view: DataView, at: number, length: number): number[] =>
+  Array.from({ length }, (_, index) =>
+    view.getUint16(at + index * SHORT_BYTES, true),
   );
 
+// Costs sit on exactly the supported rows, where the best card costs nothing.
+const isSoundCostRow = (costs: readonly number[], supported: boolean) =>
+  supported
+    ? Math.min(...costs) === 0 && Math.max(...costs) !== NO_COST
+    : costs.every((cost) => cost === NO_COST);
+
 const readRows = (columns: Columns): PolicyRow[] | null => {
+  let action = 0;
   const rows: PolicyRow[] = [];
-  let at = columns.countsAt;
   for (let row = 0; row < columns.rows; row += 1) {
     const width = columns.view.getUint8(columns.widthsAt + row);
     const support = columns.view.getUint8(columns.supportAt + row);
     if (width < MINIMUM_WIDTH || width > RANK_SLOTS || support > 1) {
       return null;
     }
+    const supported = support === 1;
     const ranks = readRanks(columns, row, width);
-    const end = at + width * COUNT_BYTES;
-    if (ranks === null || end > columns.view.byteLength) {
+    const offset = action * SHORT_BYTES;
+    const counts = readShorts(columns.view, columns.countsAt + offset, width);
+    const costs =
+      columns.costsAt === null
+        ? null
+        : readShorts(columns.view, columns.costsAt + offset, width);
+    if (
+      ranks === null ||
+      counts.reduce((sum, count) => sum + count, 0) !== POLICY_DENOMINATOR ||
+      (costs !== null && !isSoundCostRow(costs, supported))
+    ) {
       return null;
     }
-    const counts = readCounts(columns.view, at, width);
-    if (counts.reduce((sum, count) => sum + count, 0) !== POLICY_DENOMINATOR) {
-      return null;
-    }
-    rows.push({ counts, ranks, supported: support === 1 });
-    at = end;
+    rows.push({ costs: supported ? costs : null, counts, ranks, supported });
+    action += width;
   }
-  return at === columns.view.byteLength ? rows : null;
+  return rows;
 };
 
 const historyAt = (histories: Float64Array, index: number): number =>
@@ -129,9 +150,12 @@ const findRow = (histories: Float64Array, key: number): number => {
 };
 
 const columnsOf = (payload: Uint8Array): Columns | null => {
+  const version = payload.at(MAGIC.length);
+  const hasCosts = version === VERSION_WITH_COSTS;
   if (
     payload.length < HEADER_BYTES ||
-    MAGIC.some((byte, index) => payload.at(index) !== byte)
+    MAGIC.some((byte, index) => payload.at(index) !== byte) ||
+    (!hasCosts && version !== VERSION_WITHOUT_COSTS)
   ) {
     return null;
   }
@@ -140,14 +164,27 @@ const columnsOf = (payload: Uint8Array): Columns | null => {
     payload.byteOffset,
     payload.byteLength,
   );
-  const rows = view.getUint32(MAGIC.length, true);
+  const rows = view.getUint32(ROW_COUNT_OFFSET, true);
   const ranksAt = HEADER_BYTES + rows * HISTORY_BYTES;
   const widthsAt = ranksAt + rows * RANK_SLOTS;
   const supportAt = widthsAt + rows;
   const countsAt = supportAt + rows;
-  return countsAt + rows * MINIMUM_WIDTH * COUNT_BYTES > payload.length
-    ? null
-    : { countsAt, ranksAt, rows, supportAt, view, widthsAt };
+  const actions = payload
+    .slice(widthsAt, supportAt)
+    .reduce((sum, width) => sum + width, 0);
+  const countsBytes = actions * SHORT_BYTES;
+  const countsEnd = countsAt + countsBytes;
+  return countsEnd + (hasCosts ? countsBytes : 0) === payload.length
+    ? {
+        costsAt: hasCosts ? countsEnd : null,
+        countsAt,
+        ranksAt,
+        rows,
+        supportAt,
+        view,
+        widthsAt,
+      }
+    : null;
 };
 
 export const parsePolicyShard = (payload: Uint8Array): PolicyShard | null => {
