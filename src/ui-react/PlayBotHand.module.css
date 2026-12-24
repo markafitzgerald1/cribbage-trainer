@@ -356,6 +356,11 @@
   white-space: nowrap;
 }
 
+/* Moves to the next line whole, and wraps inside only when wider than the panel. */
+.together {
+  display: inline-block;
+}
+
 .parts {
   display: flex;
   flex-direction: column;
@@ -382,6 +387,26 @@
 
 .review section + section {
   padding-block-start: 0.8em;
+}
+
+/* A line through the card, so a card over 31 does not rest on dimming alone. */
+.blocked {
+  display: inline-block;
+  position: relative;
+}
+
+.blocked > span {
+  opacity: 0.6;
+}
+
+.blocked::after {
+  border-block-start: 3px solid var(--card-red-suit-color, #c41e3a);
+  content: "";
+  inline-size: 100%;
+  inset-block-start: 50%;
+  inset-inline-start: 0;
+  position: absolute;
+  rotate: -45deg;
 }
 
 /* Weight as well as tint, so the played rank does not rest on color. */
