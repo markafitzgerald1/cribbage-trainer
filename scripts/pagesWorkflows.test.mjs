@@ -58,10 +58,15 @@ test("every job that publishes Pages waits its turn instead of being replaced", 
     ].map((name) => [name, queuedPublish]),
   );
   // A member outside a job, or spelled in another case, joins the same group.
-  // File names are left out, so one that contains the group's name is no member.
-  const contents = workflows.map(({ workflow }) => workflow);
-  const mentions = JSON.stringify(contents).match(/pages-deploy/giu);
-  deepStrictEqual(mentions.length, publishers.length);
+  // Only groups are read, so a name that contains the group's name is no member.
+  const members = workflows
+    .flatMap(({ workflow }) => [
+      workflow,
+      ...Object.values(workflow.jobs ?? {}),
+    ])
+    .map(({ concurrency }) => concurrency?.group ?? concurrency)
+    .filter((group) => /pages-deploy/iu.test(group));
+  deepStrictEqual(members.length, publishers.length);
 });
 
 function stepScript(fileName, stepName) {
