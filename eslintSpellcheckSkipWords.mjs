@@ -30,6 +30,7 @@ export const spellcheckSkipWords = [
   "describedby",
   "deterministically",
   "discardable",
+  "disjunction",
   "ecma",
   "entrypoint",
   "enums",

@@ -14,13 +14,25 @@ import type {
   ReviewedPlay,
   UnratedReason,
 } from "../game/policyReview";
-import { describeCost, formatCost, summarizeCosts } from "./playCostText";
+import {
+  type RatedPlay,
+  describeCost,
+  describeNever,
+  formatCost,
+  summarizeCosts,
+} from "./playCostText";
 import {
   formatAccessibleNetLoss,
   formatNetLoss,
 } from "../analysis/classifyMistake";
 import { formatShare, formatSpokenShare } from "./openingPlaysText";
-import { renderBreakdown, renderMiniCards } from "./playBotHandCounting";
+import {
+  inOrder,
+  renderBreakdown,
+  renderMarkedCard,
+  renderMiniCards,
+} from "./playBotHandCounting";
+import type { DealtCard } from "../game/DealtCard";
 import { POLICY_DENOMINATOR } from "../game/pegPolicyShard";
 import type { SortOrder } from "../ui/SortOrder";
 import { renderDiscardVerdict } from "./discardVerdict";
@@ -151,7 +163,10 @@ const renderPlayRating = (play: ReviewedPlay) => {
       )}
       {play.isNever ? (
         <p>
-          <strong>The bot never makes this play.</strong>
+          <strong>{describeNever(play)}</strong>
+          {play.cost === null
+            ? null
+            : " Your play may cost more than shown, because the bot may answer it badly."}
         </p>
       ) : null}
       <ul
@@ -164,50 +179,85 @@ const renderPlayRating = (play: ReviewedPlay) => {
   );
 };
 
-const renderPlay = (play: ReviewedPlay) => (
+const OVER_31 = { className: classes.blocked, spoken: "(would pass 31)" };
+
+const renderPlay = (play: ReviewedPlay, sortOrder: SortOrder) => (
   <li key={serializeCard(play.card)}>
     <div>
       {play.count === 0 ? null : (
         <>
           At {renderMiniCards(play.laid)}{" "}
-          <span className={classes.pair}>(count {play.count}),</span>{" "}
+          <span className={classes.pair}>(count {play.count}),</span> <br />
         </>
       )}
       <span className={classes.pair}>
         {play.count === 0 ? "You led" : "you played"}{" "}
         {renderMiniCards([play.card])}
+      </span>{" "}
+      <span className={classes.together}>
+        from
+        {inOrder(play.held, sortOrder).map((card) =>
+          renderMarkedCard(
+            card,
+            play.legal.includes(card.rank) ? null : OVER_31,
+          ),
+        )}
       </span>
     </div>
+    {play.held.every(({ rank }) => play.legal.includes(rank)) ? null : (
+      <p aria-hidden="true">Crossed out: would pass 31.</p>
+    )}
     {renderPlayRating(play)}
   </li>
 );
 
-const renderCostNote = () => (
+const renderLegend = (rated: readonly RatedPlay[], hasCosts: boolean) => (
   <p>
-    A cost is the pegging margin (your points minus the bot&rsquo;s) that a card
-    gives up against the best card, to the nearest 0.01 point, if you then play
-    as well as possible. It averages over the hands the bot may hold and leaves
-    out your discards and the starter, so a small cost may not hold for your
-    exact hand. It is against this bot, not a perfect player: a play the bot
-    never makes can look cheaper than it is, because the bot may answer it
-    badly. &ldquo;Pegging lost&rdquo; adds up the costs of your plays.
+    {hasCosts
+      ? "Each card shows the points it costs on average against this bot, then how often the bot plays it."
+      : "Each card shows how often the bot plays it. That is not a cost in points: costs are not available for this hand."}
+    {rated.some(({ options }) => options.at(0)?.frequency === null)
+      ? " Once you make a play the bot never makes, your later plays show only costs."
+      : null}
   </p>
 );
 
-const renderPlays = (plays: readonly ReviewedPlay[]) => {
-  const hasCosts = summarizeCosts(plays) !== null;
-  return (
-    <>
-      <ol className={classes.parts}>{plays.map(renderPlay)}</ol>
-      {hasCosts ? renderCostNote() : null}
+// It has no name, as sharing the rows' own would close the review around it.
+const renderExplanation = (hasCosts: boolean) => (
+  <details className={classes.breakdown}>
+    <summary>How these figures are worked out</summary>
+    <div className={classes.parts}>
+      {hasCosts ? (
+        <p>
+          A cost is the pegging margin (your points minus the bot&rsquo;s) that
+          a card gives up against the best card, to the nearest 0.01 point, if
+          you then play as well as possible. It averages over the hands the bot
+          may hold and leaves out your discards and the starter, so a small cost
+          may not hold for your exact hand. It is against this bot, not a
+          perfect player. A card the bot never plays can look cheaper than it
+          is, because the bot may answer it badly. &ldquo;Pegging lost&rdquo;
+          adds up the costs of your plays.
+        </p>
+      ) : null}
       <p>
         Percentages are how often the bot&rsquo;s policy plays each rank,
         holding your four cards after the same plays. It does not see your
-        discards or the starter. A low percentage is not a cost in points.{" "}
-        {hasCosts
-          ? "After a play the bot never makes, percentages are left out."
-          : "Costs are not available for this hand."}
+        discards or the starter.
       </p>
+    </div>
+  </details>
+);
+
+const renderPlays = (plays: readonly ReviewedPlay[], sortOrder: SortOrder) => {
+  const rated = plays.filter((play) => play.kind === "rated");
+  const hasCosts = summarizeCosts(plays) !== null;
+  return (
+    <>
+      {rated.length === 0 ? null : renderLegend(rated, hasCosts)}
+      <ol className={classes.parts}>
+        {plays.map((play) => renderPlay(play, sortOrder))}
+      </ol>
+      {rated.length === 0 ? null : renderExplanation(hasCosts)}
     </>
   );
 };
@@ -216,17 +266,30 @@ export function HandReview({ hand, lookup, sortOrder }: HandReviewProps) {
   const discardReview = useDiscardReview(hand);
   const { analysisRef, failureId, handleRetry, retryButtonRef, review } =
     usePeggingReview(hand, lookup);
-  const { best, diagnostics, thrown } = discardReview;
+  const { best, diagnostics, kept, thrown } = discardReview;
   const { captionAriaLabel, chosenClassification } = diagnostics;
 
+  const renderSplit = (
+    [keepVerb, keep]: readonly [string, readonly DealtCard[]],
+    [throwVerb, away]: readonly [string, readonly DealtCard[]],
+  ) => (
+    <>
+      <span className={classes.together}>
+        {keepVerb} {renderMiniCards(sortCards(keep, sortOrder))},
+      </span>{" "}
+      <span className={classes.together}>
+        {throwVerb} {renderMiniCards(sortCards(away, sortOrder))}
+      </span>
+    </>
+  );
   const renderDiscard = () => (
     <>
       <h4>Discard</h4>
-      <div>You threw {renderMiniCards(sortCards(thrown, sortOrder))}</div>
+      <div>You {renderSplit(["kept", kept], ["threw", thrown])}</div>
       {best !== null && chosenClassification !== null ? (
         <div>
           Best by the app&rsquo;s tables:{" "}
-          {renderMiniCards(sortCards(best, sortOrder))}
+          {renderSplit(["keep", best.keep], ["throw", best.discard])}
         </div>
       ) : null}
       {captionAriaLabel === null ? null : (
@@ -264,7 +327,7 @@ export function HandReview({ hand, lookup, sortOrder }: HandReviewProps) {
     return review.length === 0 ? (
       <p>Each of your plays was forced.</p>
     ) : (
-      renderPlays(review)
+      renderPlays(review, sortOrder)
     );
   };
 

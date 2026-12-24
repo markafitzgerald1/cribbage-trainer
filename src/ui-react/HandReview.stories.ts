@@ -89,6 +89,7 @@ export const CostOfEachPlay: Story = {
     await expect(canvas.getByText("Probably worse (0.18)")).toBeVisible();
     await expect(canvas.getByText("A: 0.00, 100%")).toBeVisible();
     await expect(canvas.getByText("9: 0.00")).toBeVisible();
+    await expect(canvas.getByText(/^How these figures/u)).toBeVisible();
     await expect(canvas.getByText("J: 0.62, 0%")).toHaveStyle({
       fontWeight: "700",
     });
