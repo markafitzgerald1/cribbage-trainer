@@ -1,5 +1,6 @@
 import { describe, expect, it, jest } from "@jest/globals";
 import { use as mockUse } from "react";
+import { noticeAfterForward } from "./TrainerPlayEntry.test.common";
 import { returnFromPlayAfter } from "./Trainer.test.common";
 import { screen } from "@testing-library/react";
 
@@ -25,5 +26,9 @@ describe("stalled play chunk", () => {
       "Loading hand…",
       true,
     ]);
+  });
+
+  it("does not show its notice over a hand open in the trainer", async () => {
+    await expect(noticeAfterForward("Loading hand…")).resolves.toBeNull();
   });
 });
