@@ -14,6 +14,7 @@ import {
 import { describe, expect, it, jest } from "@jest/globals";
 import { fireEvent, screen, waitFor } from "@testing-library/react";
 import { readDiscardTally, readTallyForDisplay } from "../ui/discardTally";
+import { SortOrder } from "../ui/SortOrder";
 import type { TrackEvent } from "../ui/trackEvent";
 import { storeAnalyticsChoice } from "../ui/analyticsConsent";
 /* jscpd:ignore-end */
@@ -42,6 +43,8 @@ const playIsShown = () =>
   screen.queryByRole("region", { name: "Play a hand" }) !== null;
 const trainerLink = () =>
   screen.getByRole<HTMLAnchorElement>("link", { name: TRAINER_LINK });
+const returnToTrainer = () =>
+  fireEvent.click(screen.getByRole("button", { name: "Back to trainer" }));
 const findAnalysis = () => screen.findByRole("table");
 
 const finishHandAndOpenReview = async (
@@ -152,10 +155,11 @@ describe("trainer link from a finished hand", () => {
   });
 
   it("does not hand on the mark of a hand the trainer dealt", async () => {
-    const link = await visitTrainer(
-      () => Promise.resolve(window.location.search),
-      { search: `?hand=${SIX_HEARTS_HAND}&role=pone&own=mark&play=1` },
-    );
+    // Read from the link, as the trainer drops a mark it does not know.
+    const link = await withPlayFlag(async () => {
+      await finishHandAndOpenReview({});
+      return trainerLink().search;
+    }, `?hand=${SIX_HEARTS_HAND}&role=pone&own=mark&play=1`);
 
     expect(link).toContain("?hand=KC,KH,6H,JH,2H,3H");
     expect(link).not.toContain("own=");
@@ -167,11 +171,42 @@ describe("trainer link from a finished hand", () => {
       reloadLinkedHand({ generateRandomNumber });
       await stepHistory("back");
       const drawsBefore = generateRandomNumber.mock.calls.length;
-      fireEvent.click(screen.getByRole("button", { name: "Back to trainer" }));
+      returnToTrainer();
       return [drawsBefore, generateRandomNumber.mock.calls.length];
     });
 
     expect(seen).toStrictEqual([0, DRAWS_PER_DEAL]);
+  });
+
+  it("takes a sort made in play to the trainer, but not to a linked hand", async () => {
+    const orderInAddress = () =>
+      new URLSearchParams(window.location.search).get("sort");
+    const [linked, returned] = await visitTrainer(
+      async () => {
+        await stepHistory("back");
+        fireEvent.click(screen.getByTitle("Ascending Sort"));
+        await stepHistory("forward");
+        await findAnalysis();
+        const order = orderInAddress();
+        await stepHistory("back");
+        returnToTrainer();
+        return [order, orderInAddress()];
+      },
+      { search: "?seed=check&sort=descending&play=1" },
+    );
+
+    expect([linked, returned]).toStrictEqual(["descending", "ascending"]);
+  });
+
+  it("returns to the order in the address after a reload in the trainer", async () => {
+    const returned = await withPlayFlag(async () => {
+      reloadLinkedHand({ initialSortOrder: SortOrder.Ascending });
+      await stepHistory("back");
+      returnToTrainer();
+      return window.location.search;
+    }, "?play=1&sort=deal-order");
+
+    expect(returned).toContain("sort=deal-order&");
   });
 
   it("takes no draw from the seeded deals until the trainer itself opens", async () => {

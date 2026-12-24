@@ -91,8 +91,10 @@ export function TrainerEntry(props: Omit<TrainerProps, "headingRef">) {
             ...props,
             ...("hand" in view ? view.hand : null),
             headingRef: view.mode === "trainer" ? null : focusTrainerHeading,
-            initialSortOrder:
-              view.mode === "linked" ? view.hand.initialSortOrder : sortOrder,
+            // A linked hand carries its own order in its address.
+            ...(view.mode === "returned" && playSortOrder !== null
+              ? { initialSortOrder: playSortOrder }
+              : null),
           })}
     </>
   );
