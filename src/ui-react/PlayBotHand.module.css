@@ -140,13 +140,31 @@
   text-align: end;
 }
 
+/* The spacing leaves room for eight cards, six go calls and two resets at 412px. */
 .play-table {
-  align-items: stretch;
-  display: flex;
+  display: grid;
   font-size: 0.92em;
   gap: 0.35em;
+  grid-template-columns: auto minmax(0, 1fr);
   min-width: 0;
   width: 100%;
+}
+
+/* The line ends the starter's row, so its card cannot read as the first lead. */
+.starter-row {
+  border-block-end: 1px solid var(--secondary-border-color, #a7c7ad);
+  display: grid;
+  grid-column: 1 / -1;
+  grid-template-columns: subgrid;
+  padding-block: 4px 6px;
+  place-items: center start;
+}
+
+.starter-spot {
+  align-items: center;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.3em 0.8em;
 }
 
 .seat-labels {
@@ -274,7 +292,7 @@
   font-size: 0.7em;
   font-weight: 700;
   line-height: 1.1;
-  padding: 0.12em 0.3em;
+  padding: 0.12em 0.2em;
   text-transform: capitalize;
 }
 
@@ -282,7 +300,7 @@
   align-self: stretch;
   border-inline-start: 2px dashed var(--secondary-border-color, #a7c7ad);
   flex-shrink: 0;
-  margin-inline: 0.16em;
+  margin-inline: 0.08em;
 }
 
 .list {
@@ -372,6 +390,20 @@
   outline-offset: 2px;
   display: inline-block;
   margin-inline: 4px;
+}
+
+/* In line with the first card played: the timeline's inset, in this card's em. */
+.starter-spot .starter {
+  margin-inline: calc(0.12em / 1.7) 4px;
+}
+
+/*
+ * An outline takes no room of its own. In a closed row it sits closer, and the
+ * margin keeps it off the row's border and off the cards of a wrapped line.
+ */
+.breakdown summary .starter {
+  margin-block: 1px;
+  outline-offset: 1px;
 }
 
 /* Padding, as .panel p zeroes margins. The starter outline reaches upward. */

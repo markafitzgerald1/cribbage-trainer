@@ -9,7 +9,12 @@ import {
   useDiscardReview,
   usePeggingReview,
 } from "./useHandReview";
-import type { ReviewedPlay, UnratedReason } from "../game/policyReview";
+import type {
+  PolicyOption,
+  ReviewedPlay,
+  UnratedReason,
+} from "../game/policyReview";
+import { describeCost, formatCost, summarizeCosts } from "./playCostText";
 import {
   formatAccessibleNetLoss,
   formatNetLoss,
@@ -72,7 +77,11 @@ const summarizePegging = (review: PeggingReview): string => {
   if (review.length === 0) {
     return "no pegging choices";
   }
-  // Plays after the first such one are not rated, so there is never a second.
+  const costs = summarizeCosts(review);
+  if (costs !== null) {
+    return costs;
+  }
+  // Without costs, plays after the first such one are not rated, so there is never a second.
   if (review.some(isNeverPlay)) {
     return "1 play the bot never makes";
   }
@@ -96,30 +105,57 @@ const renderFrequency = (share: number) => {
   );
 };
 
+const renderOption = ({ cost, frequency }: PolicyOption) => (
+  <>
+    {cost === null ? null : formatCost(cost)}
+    {cost === null || frequency === null ? null : ", "}
+    {frequency === null
+      ? null
+      : renderFrequency(frequency / POLICY_DENOMINATOR)}
+  </>
+);
+
+// Cheapest first, then the bot's favorite.
+const byMerit = (first: PolicyOption, second: PolicyOption) =>
+  Number(first.cost) - Number(second.cost) ||
+  Number(second.frequency) - Number(first.frequency);
+
+const optionsLabel = ({ cost, frequency }: PolicyOption) => {
+  if (cost === null) {
+    return "How often the bot plays each";
+  }
+  return frequency === null
+    ? "Points each costs"
+    : "Points each costs, then how often the bot plays it";
+};
+
 const renderPlayRating = (play: ReviewedPlay) => {
   if (play.kind !== "rated") {
     return <p>Not rated: {UNRATED_REASONS[play.kind]}.</p>;
   }
-  const chips = [...play.options]
-    .sort((first, second) => second.frequency - first.frequency)
-    .map(({ frequency, rank }) => (
-      <li
-        className={`${classes.item}${rank === play.card.rank ? ` ${classes.mine} ${classes.chosen}` : ""}`}
-        key={rank}
-      >
-        {CARD_LABELS.at(rank)}:{" "}
-        {renderFrequency(frequency / POLICY_DENOMINATOR)}
-      </li>
-    ));
+  const options = [...play.options].sort(byMerit);
+  const chips = options.map((option) => (
+    <li
+      className={`${classes.item}${option.rank === play.card.rank ? ` ${classes.mine} ${classes.chosen}` : ""}`}
+      key={option.rank}
+    >
+      {CARD_LABELS.at(option.rank)}: {renderOption(option)}
+    </li>
+  ));
   return (
     <>
+      {play.cost === null ? null : (
+        <p>
+          <strong>{describeCost(play.cost, options)}</strong>
+        </p>
+      )}
       {play.isNever ? (
         <p>
           <strong>The bot never makes this play.</strong>
         </p>
       ) : null}
       <ul
-        aria-label="How often the bot plays each"
+        aria-label={optionsLabel(options.at(0) as PolicyOption)}
         className={classes.list}
       >
         {chips}
@@ -131,23 +167,50 @@ const renderPlayRating = (play: ReviewedPlay) => {
 const renderPlay = (play: ReviewedPlay) => (
   <li key={serializeCard(play.card)}>
     <div>
-      {play.count === 0 ? "You led" : `At ${play.count}, you played`}{" "}
-      {renderMiniCards([play.card])}
+      {play.count === 0 ? null : (
+        <>
+          At {renderMiniCards(play.laid)}{" "}
+          <span className={classes.pair}>(count {play.count}),</span>{" "}
+        </>
+      )}
+      <span className={classes.pair}>
+        {play.count === 0 ? "You led" : "you played"}{" "}
+        {renderMiniCards([play.card])}
+      </span>
     </div>
     {renderPlayRating(play)}
   </li>
 );
 
-const renderPlays = (plays: readonly ReviewedPlay[]) => (
-  <>
-    <ol className={classes.parts}>{plays.map(renderPlay)}</ol>
-    <p>
-      Percentages are how often the bot&rsquo;s policy plays each rank, holding
-      your four cards after the same plays. It does not see your discards or the
-      starter. A low percentage is not a cost in points.
-    </p>
-  </>
+const renderCostNote = () => (
+  <p>
+    A cost is the pegging margin (your points minus the bot&rsquo;s) that a card
+    gives up against the best card, to the nearest 0.01 point, if you then play
+    as well as possible. It averages over the hands the bot may hold and leaves
+    out your discards and the starter, so a small cost may not hold for your
+    exact hand. It is against this bot, not a perfect player: a play the bot
+    never makes can look cheaper than it is, because the bot may answer it
+    badly. &ldquo;Pegging lost&rdquo; adds up the costs of your plays.
+  </p>
 );
+
+const renderPlays = (plays: readonly ReviewedPlay[]) => {
+  const hasCosts = summarizeCosts(plays) !== null;
+  return (
+    <>
+      <ol className={classes.parts}>{plays.map(renderPlay)}</ol>
+      {hasCosts ? renderCostNote() : null}
+      <p>
+        Percentages are how often the bot&rsquo;s policy plays each rank,
+        holding your four cards after the same plays. It does not see your
+        discards or the starter. A low percentage is not a cost in points.{" "}
+        {hasCosts
+          ? "After a play the bot never makes, percentages are left out."
+          : "Costs are not available for this hand."}
+      </p>
+    </>
+  );
+};
 
 export function HandReview({ hand, lookup, sortOrder }: HandReviewProps) {
   const discardReview = useDiscardReview(hand);

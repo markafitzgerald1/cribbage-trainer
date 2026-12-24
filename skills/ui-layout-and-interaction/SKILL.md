@@ -666,6 +666,12 @@ once you are already editing layout or interaction code.
   `:focus-visible`. Two greps cover the family: any rule whose body has
   `outline: var(--focus-ring)` and whose selector mentions `:hover`, and
   any `:focus` not spelled `:focus-visible`.
+- **An `outline` takes no layout room, so an overflow or text-box check cannot
+  see it cross a border.** On #1102 the starter's dashed outline, which reached
+  4px past its card, ran over the border of its row while `scrollWidth` and the
+  row-spacing guard both passed. Add `outline-width` and `outline-offset` to
+  the element's box before comparing it with its container, as
+  `tests-e2e/playBotHandStarter.ts` does.
 - **One _dialog-level_ vertical scroll container per modal.** A dialog that
   sets its own `overflow-y: auto` inside `Modal`'s scrolling `.body` chains
   the two: at a
