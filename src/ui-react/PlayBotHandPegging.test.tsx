@@ -135,6 +135,7 @@ describe("play a hand compact pegging table", () => {
         await openDeal();
         cut();
         click("Play K of hearts");
+        await screen.findByRole("alert");
       },
       playerSeat: PONE,
       seat: "pone",
