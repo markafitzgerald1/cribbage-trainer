@@ -114,8 +114,8 @@ describe("play a hand score breakdown", () => {
       render(renderCounting(hand, SortOrder.Ascending));
 
       expect(closedRowsWithout(unread)).toStrictEqual([
-        `Bot (pone): 2♦ 4♦ ${marked} 6♦ 8♦ for ${hand.handScores[0].total}. Pegging 1.`,
-        `You (dealer): 5♦ 5♥ 5♠ ${marked} J♣ for 29. Pegging 2.`,
+        `Bot (pone): 2♦ 4♦ ${marked} 6♦ 8♦ for ${hand.handScores[0].total}.`,
+        `You (dealer): 5♦ 5♥ 5♠ ${marked} J♣ for 29.`,
         `Dealer crib: A♠ 2♠ 3♠ ${marked} 9♥ for ${hand.cribScore.total}.`,
       ]);
       expect(outlinedInClosedRows()).toStrictEqual(["5♣", "5♣", "5♣"]);
