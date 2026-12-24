@@ -1,5 +1,6 @@
 import { type Page, expect } from "@playwright/test";
 import { measureNoScroll } from "./playBotHandSetup";
+import { requireBoundingBox } from "./layoutMeasurements";
 
 const COUNTED_ROWS = 3;
 const NORMAL_TEXT = 1;
@@ -97,6 +98,47 @@ export const expectStarterInCountedRows = async (page: Page, face: string) => {
   expect(
     await panel.evaluate(findStarterFaults, { ...CHECKED, face }),
   ).toStrictEqual([]);
+  const { regionOverflowX } = await measureNoScroll(page);
+  expect(regionOverflowX).toBe(0);
+};
+
+const ALIGNED = 1;
+
+// The starter has its own labeled row, ended by a line, above every played card.
+export const expectStarterSetApart = async (page: Page, face: string) => {
+  const history = page.getByRole("list", { name: "Pegging history" });
+  const row = history.locator("..").locator("> div").first();
+  await expect(row).toHaveText(`Starter${face}`);
+  const card = row.locator("span", { hasText: face }).first();
+  await expect(card).toHaveCSS("outline-style", "dashed");
+  await expect(row).toHaveCSS("border-bottom-style", "solid");
+  const line = await requireBoundingBox(row);
+  const starter = await requireBoundingBox(card);
+  const label = await requireBoundingBox(
+    page.getByText("Starter", { exact: true }),
+  );
+  const seat = await requireBoundingBox(
+    page.getByText("Bot", { exact: true }).first(),
+  );
+  const firstPlayed = await requireBoundingBox(
+    history.locator("li > :last-child").first(),
+  );
+  const { reach, rule } = await card.evaluate((outlined) => {
+    const { outlineOffset, outlineWidth } = getComputedStyle(outlined);
+    const { borderBottomWidth } = getComputedStyle(
+      outlined.parentElement?.parentElement as Element,
+    );
+    return {
+      reach: parseFloat(outlineOffset) + parseFloat(outlineWidth),
+      rule: parseFloat(borderBottomWidth),
+    };
+  });
+  const lineBottom = line.y + line.height;
+  expect(Math.abs(starter.x - firstPlayed.x)).toBeLessThanOrEqual(ALIGNED);
+  expect(Math.abs(label.x - seat.x)).toBeLessThanOrEqual(ALIGNED);
+  expect(starter.y + starter.height + reach).toBeLessThan(lineBottom - rule);
+  expect(label.x + label.width).toBeLessThan(starter.x - reach);
+  expect(firstPlayed.y).toBeGreaterThan(lineBottom);
   const { regionOverflowX } = await measureNoScroll(page);
   expect(regionOverflowX).toBe(0);
 };
