@@ -51,7 +51,7 @@ export interface PeggingState {
 export const countValue = (rank: Rank): number =>
   Math.min(rank + 1, MAXIMUM_CARD_COUNTING_VALUE);
 
-const otherSeat = (seat: Seat): Seat => (seat === PONE ? DEALER : PONE);
+export const otherSeat = (seat: Seat): Seat => (seat === PONE ? DEALER : PONE);
 
 const ascending = (ranks: readonly Rank[]): Rank[] =>
   [...ranks].sort((left, right) => left - right);
