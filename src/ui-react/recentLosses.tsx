@@ -10,6 +10,7 @@ import {
   formatNetLoss,
 } from "../analysis/classifyMistake";
 import { useEffect, useMemo } from "react";
+import { withoutFloatResidue } from "../analysis/discardQuality";
 
 export const renderLoss = (loss: number) => (
   <>
@@ -34,7 +35,9 @@ export const useRecentLosses = (
 };
 
 const mean = (losses: readonly number[]) =>
-  losses.reduce((sum, loss) => sum + loss, 0) / losses.length;
+  withoutFloatResidue(
+    losses.reduce((sum, loss) => sum + loss, 0) / losses.length,
+  );
 
 export const renderRecentLosses = (hands: readonly HandLosses[]) => {
   // One hand's losses are already above, and an average of one says nothing more.

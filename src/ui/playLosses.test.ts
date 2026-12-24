@@ -61,17 +61,22 @@ describe("losses kept for recent hands", () => {
     expect(readHandLosses()).toStrictEqual([hand("good", 1, 2)]);
   });
 
-  it.each(["{", "null", '{"items":3,"version":1}'])(
-    "starts again from the damaged value %s",
-    (value) => {
-      store(value);
-      recordHandLosses(hand("a"));
+  it.each([
+    "{",
+    "null",
+    "{}",
+    "[]",
+    '{"items":3,"version":1}',
+    '{"items":[],"version":"2"}',
+    '{"items":[],"version":0}',
+  ])("starts again from the damaged value %s", (value) => {
+    store(value);
+    recordHandLosses(hand("a"));
 
-      expect(readHandLosses()).toStrictEqual([hand("a")]);
-    },
-  );
+    expect(readHandLosses()).toStrictEqual([hand("a")]);
+  });
 
-  it("leaves another build's figures untouched", () => {
+  it("leaves a newer build's figures untouched", () => {
     storeHands([hand("a")], 2);
     const before = readStored();
     recordHandLosses(hand("b"));

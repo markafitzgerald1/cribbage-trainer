@@ -6,6 +6,7 @@ import {
   readCostlyPlays,
   recordCostlyPlays,
 } from "./costlyPlays";
+import { Rank, parseHand } from "../game/Card";
 import {
   SECOND_CHOICE,
   costedNeverShard,
@@ -19,7 +20,6 @@ import {
 import { describe, expect, it, jest } from "@jest/globals";
 import type { BotHandResult } from "../game/botHand";
 import type { PolicyShard } from "../game/pegPolicyShard";
-import { Rank } from "../game/Card";
 import { reviewPegging } from "../game/policyReview";
 
 const origin = { at: 5, handId: "hand", policy: "files" };
@@ -62,6 +62,19 @@ describe("plays worth recording", () => {
         },
       ],
     );
+  });
+
+  it("finds the card itself, not an earlier one of its rank", async () => {
+    const [first, ...rest] = reviewedHand.plays;
+    const [jack] = parseHand("JD");
+    const review = await reviewPegging(reviewedHand, () => costedNeverShard);
+    const plays = findCostlyPlays(
+      { ...reviewedHand, plays: [{ ...first!, card: jack! }, ...rest] },
+      review!,
+      origin,
+    );
+
+    expect(plays[0]).toStrictEqual({ ...play, before: "JD" });
   });
 
   it("leaves out a play that cost nothing", async () => {
@@ -147,18 +160,20 @@ describe("the list of costly plays", () => {
     expect(stored).toHaveLength(MAX_COSTLY_PLAYS);
     expect(stored?.at(-1)).toBe("latest");
     expect(Number(stored?.at(0))).toBe(1);
-    // Browsers allow a site about five million characters.
+    // Far below the few million characters browsers allow a site.
     expect(localStorage.getItem(costlyPlaysKey)?.length).toBeLessThan(200_000);
   });
 
   it.each([
     { at: "5" },
+    { at: -1 },
     { before: "QC,QC" },
     { before: 1 },
     { best: "A" },
     { best: [] },
     { best: ["1"] },
     { cost: null },
+    { cost: -1 },
     { handId: 1 },
     { keep: "AC,8C,JC" },
     { keep: "no cards" },

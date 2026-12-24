@@ -65,11 +65,15 @@ export function TrainerEntry(props: Omit<TrainerProps, "headingRef">) {
     <>
       {isPlayShown || view.mode === "linked" ? (
         <Suspense
-          fallback={renderPlayNotice({
-            message: "Loading hand…",
-            onReturn: handleReturn,
-            role: "status",
-          })}
+          fallback={
+            isPlayShown
+              ? renderPlayNotice({
+                  message: "Loading hand…",
+                  onReturn: handleReturn,
+                  role: "status",
+                })
+              : null
+          }
         >
           <PlayBotHand
             initialSortOrder={sortOrder}
@@ -85,9 +89,12 @@ export function TrainerEntry(props: Omit<TrainerProps, "headingRef">) {
         ? null
         : createElement(Trainer, {
             ...props,
+            ...("hand" in view ? view.hand : null),
             headingRef: view.mode === "trainer" ? null : focusTrainerHeading,
-            initialSortOrder: sortOrder,
-            ...(view.mode === "linked" ? view.linkedHand : null),
+            // A linked hand carries its own order in its address.
+            ...(view.mode === "returned" && playSortOrder !== null
+              ? { initialSortOrder: playSortOrder }
+              : null),
           })}
     </>
   );
