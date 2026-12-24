@@ -1,18 +1,22 @@
-import type {
-  DeadlineJudgment,
-  RecordedAdmission,
-} from "../ui/recordedAdmission";
+/* jscpd:ignore-start */
 import {
   type DiscardTallySummary,
   hasRecordedAuthenticDecision,
   recordSkippedHand,
 } from "../ui/discardTally";
-/* jscpd:ignore-start */
-import type {
-  HandReplacementCause,
-  RenderedAnalysis,
-} from "./useDiscardTelemetry";
-import { type Suit, serializeHand } from "../game/Card";
+import {
+  type HeldChoice,
+  type HeldChoiceScoredHandler,
+  type HoldFirstChoice,
+  useHeldChoices,
+} from "./useHeldChoices";
+import {
+  type ReportAnalysisRendered,
+  completionKeyFor,
+  provenanceOf,
+  toDecisionKeys,
+  toDecisionRecord,
+} from "./discardDecisionRecord";
 import {
   type UncountedReason,
   initialUncountedReason,
@@ -27,30 +31,19 @@ import { retireOpenHand, retireOwnHand, writeOwnHand } from "../ui/ownHandKey";
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { CribRole } from "../game/expectedCribPoints";
 import type { DealtCard } from "../game/DealtCard";
+import type { HandReplacementCause } from "./useDiscardTelemetry";
 import type { SortOrder } from "../ui/SortOrder";
-import type { TableIdentity } from "../game/tableIdentity";
 import { claimSkip } from "../ui/skippedHandKeys";
 import { discardIsComplete } from "../game/discardIsComplete";
-import { sortUrlValue } from "../ui/urlAnalysisState";
 import { toHandKey } from "../ui/handKey";
 import { useAdmissionRecording } from "./useAdmissionRecording";
 import { useDiscardTallySummary } from "./useDiscardTallySummary";
 /* jscpd:ignore-end */
 
-/*
- * What the board is showing, when it is not showing its own cards: the
- * global suit renaming a practice drill applied to a stored hand to put a
- * relabeled stand-in for it on screen. Callers that are showing the cards
- * they mean pass null, which is every path but a drill.
- *
- * A renaming rather than a canonical key, because the discard is just as
- * relabeled as the hand: undoing one relabeling recovers both, so a record
- * written from it names a discard that is actually in the hand it names.
- * Cribbage has no trump and suits reach scoring only through flushes and his
- * nobs, both preserved under a global renaming, so nothing derived from the
- * recovered cards differs from what the stored hand would have derived.
- */
-export type DisplayedHandRelabeling = readonly Suit[];
+export type {
+  DisplayedHandRelabeling,
+  ReportAnalysisRendered,
+} from "./discardDecisionRecord";
 
 interface UseDiscardTallyProps {
   readonly cribRole: CribRole;
@@ -104,17 +97,11 @@ export type ReportHandRestored = (
   entry: RestoredHandIdentity,
 ) => void;
 
-export type ReportAnalysisRendered = (
-  ...args: [
-    analysis: RenderedAnalysis,
-    displayedAs: DisplayedHandRelabeling | null,
-    tableIdentity?: TableIdentity | null,
-    admission?: RecordedAdmission | null,
-    judgeAtDeadline?: DeadlineJudgment | null,
-  ]
-) => void;
-
 export interface DiscardTally {
+  // Choices made before the means arrived, each to be scored and reported back.
+  readonly heldChoices: readonly HeldChoice[];
+  readonly holdFirstChoice: HoldFirstChoice;
+  readonly reportHeldChoiceScored: HeldChoiceScoredHandler;
   // For Trainer to write onto each history entry; null when the board shows no complete discard.
   readonly completionSortOrder: SortOrder | null;
   readonly reportAnalysisRendered: ReportAnalysisRendered;
@@ -145,13 +132,6 @@ const RESTORED_ENTRY = "restored-entry";
 
 const restoredCapture = (order: SortOrder | null): SortOrderCapture | null =>
   order === null ? null : { key: RESTORED_ENTRY, sortOrder: order };
-
-// A discard's identity: the hand and role plus the cards not kept, so a hand alone is never mistaken for one particular discard of it.
-const completionKeyFor = (
-  cards: readonly DealtCard[],
-  role: CribRole,
-): string =>
-  `${toHandKey(cards, role)}|${serializeHand(cards.filter((card) => !card.kept))}`;
 
 export const useDiscardTally = ({
   cribRole,
@@ -302,6 +282,25 @@ export const useDiscardTally = ({
     [setHandReason],
   );
 
+  const {
+    findHeld,
+    heldChoices,
+    holdFirstChoice,
+    isQueued,
+    markScored,
+    reportHeldChoiceScored,
+    retryWaiting,
+  } = useHeldChoices({
+    boardHandId,
+    cribRole,
+    decidedHands,
+    markDiscardCounted,
+    practiceByHand,
+    recordDecision,
+    setSummary,
+    sortOrder,
+  });
+
   const reportHandOrigin: ReportHandOrigin = useCallback(
     (cards, cause, { cribRole: role, handId, isDrillLoad = false }) => {
       /*
@@ -335,6 +334,8 @@ export const useDiscardTally = ({
       ) {
         setSummary(recordSkippedHand(Date.now()));
       }
+      // The board that offered Retry may be leaving, so its waiting choices retry themselves.
+      retryWaiting();
       retireOpenHand(abandoned);
       const key = toHandKey(cards, role);
       // A deal inside a seeded session is still study: the hand was chosen by the seed rather than met blind.
@@ -343,7 +344,7 @@ export const useDiscardTally = ({
       openHand.current = { handId, key };
       (reason === null ? writeOwnHand : retireOwnHand)(key);
     },
-    [isSeededSession, notePractice, setSummary],
+    [isSeededSession, notePractice, retryWaiting, setSummary],
   );
 
   /*
@@ -369,6 +370,7 @@ export const useDiscardTally = ({
     (cards, { cribRole: role, completionSortOrder, handId }) => {
       // Batched with the restored board and sort, so the next render re-seeds the capture (see `capture`).
       setCapture(restoredCapture(completionSortOrder));
+      retryWaiting();
       if (role === null) {
         return;
       }
@@ -382,21 +384,20 @@ export const useDiscardTally = ({
         openHand.current = { handId, key };
       }
     },
-    [notePractice],
+    [notePractice, retryWaiting],
   );
 
   const reportAnalysisRendered = useCallback(
     (...args: Parameters<ReportAnalysisRendered>) => {
       const [
-        { cribRole: scoredRole, oppositeRoleExpectedPointsLoss, quality },
+        analysis,
         displayedAs,
         tableIdentity = null,
         admission = null,
         judgeAtDeadline = null,
       ] = args;
-      if (quality === null) {
-        return;
-      }
+      const { cribRole: scoredRole } = analysis;
+      retryWaiting();
       /*
        * Two keys, because a drill puts a relabeled stand-in on the board and
        * the two questions then have different answers. `boardKey` is the
@@ -414,62 +415,43 @@ export const useDiscardTally = ({
         displayedAs === null
           ? dealtCards
           : permuteCardSuits(dealtCards, invertSuitPermutation(displayedAs));
-      const handKey = toHandKey(decidedCards, scoredRole);
-      const discardKey = serializeHand(
-        decidedCards.filter((card) => !card.kept),
-      );
+      const { discardKey, handKey } = toDecisionKeys(decidedCards, scoredRole);
+      const held = displayedAs === null ? findHeld(handKey) : null;
+      // The held first choice is the decision, not a later selection, and waits its turn.
+      if (held !== null && (held.discardKey !== discardKey || isQueued(held))) {
+        return;
+      }
       // Only a capture of this exact occurrence and discard describes the decision being scored.
       const captureKey = `${boardHandId}|${completionKeyFor(dealtCards, scoredRole)}`;
-      const capturedSortOrder =
-        capture?.key === captureKey ? capture.sortOrder : null;
-      const isPractice = practiceByHand.current.get(boardKey) ?? true;
+      /*
+       * Looked up by the hand on screen, which is the key reportHandOrigin
+       * filed this hand under — for a drill, the relabeled cards it loaded.
+       * Keying provenance on cards alone let a hand re-entered under the
+       * opposite role mark the dealt hand as practice, so its authentic
+       * decision was recorded and then left out of every figure shown; the
+       * role is still in this key, so that stays fixed. An unknown hand counts
+       * as practice: it can only be one this session never dealt.
+       */
+      const decision = toDecisionRecord({
+        ...provenanceOf(held, {
+          decisionActiveMs,
+          isPractice: practiceByHand.current.get(boardKey) ?? true,
+          sortOrder: capture?.key === captureKey ? capture.sortOrder : null,
+        }),
+        admission,
+        analysis,
+        cards: decidedCards,
+        tableIdentity,
+      });
+      if (decision === null) {
+        return;
+      }
       const { recorded, summary: nextSummary } = recordDecision(
-        {
-          at: Date.now(),
-          cribRole: scoredRole,
-          ...(decisionActiveMs === null ? {} : { decisionActiveMs }),
-          discardKey,
-          expectedPointsLoss: quality.expectedPointsLoss,
-          handKey,
-          isOptimal: quality.isOptimal,
-          /*
-           * An unknown hand is treated as practice. It can only be one this
-           * session never dealt — a history entry surviving a page load —
-           * and counting it would add a decision whose origin nothing here
-           * can vouch for.
-           */
-          /*
-           * Looked up by the hand on screen, which is the key reportHandOrigin
-           * filed this hand under — for a drill, the relabeled cards it loaded.
-           * Keying provenance on cards alone let a hand re-entered under the
-           * opposite role mark the dealt hand as practice, so its authentic
-           * decision was recorded and then left out of every figure shown; the
-           * role is still in this key, so that stays fixed.
-           *
-           * An unknown hand counts as practice: it can only be one this
-           * session never dealt.
-           */
-          isPractice,
-          /*
-           * Spread rather than assigned, so an unknown figure leaves the
-           * key off the record entirely. Writing it as zero would be
-           * indistinguishable from the discard having been exactly best
-           * for the role the player did not hold, which is the single most
-           * interesting value this field can take (#824).
-           */
-          ...(typeof oppositeRoleExpectedPointsLoss === "number"
-            ? { oppositeRoleExpectedPointsLoss }
-            : {}),
-          // Not a truthiness check: SortOrder.DealOrder is 0.
-          ...(typeof capturedSortOrder === "number"
-            ? { sortOrder: sortUrlValue(capturedSortOrder) }
-            : {}),
-          ...(admission === null ? {} : { recordedAdmission: admission }),
-          tableIdentity,
-        },
+        decision,
         judgeAtDeadline,
       );
-      if (!isPractice && recorded) {
+      markScored(handKey, admission !== "pending");
+      if (!decision.isPractice && recorded) {
         markDiscardCounted(boardHandId, captureKey);
       }
       setSummary(nextSummary);
@@ -479,17 +461,24 @@ export const useDiscardTally = ({
       capture,
       dealtCards,
       decisionActiveMs,
+      findHeld,
+      isQueued,
       markDiscardCounted,
+      markScored,
       recordDecision,
+      retryWaiting,
       setSummary,
     ],
   );
 
   return {
     completionSortOrder: capture?.sortOrder ?? null,
+    heldChoices,
+    holdFirstChoice,
     reportAnalysisRendered,
     reportHandOrigin,
     reportHandRestored,
+    reportHeldChoiceScored,
     summary,
     uncountedReason,
   };

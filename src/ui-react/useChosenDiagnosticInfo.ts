@@ -23,6 +23,10 @@ import {
   roleLossPairLabel,
 } from "../analysis/oppositeRoleLoss";
 import {
+  type ScoredKeepDiscard,
+  allScoredKeepDiscardsByExpectedNetScoreDescending,
+} from "../analysis/analysis";
+import {
   type SidecarUncertainties,
   useSidecarUncertainties,
 } from "./useUncertainty";
@@ -35,7 +39,6 @@ import { type CribRole } from "../game/expectedCribPoints";
 import type { DealtCard } from "../game/DealtCard";
 import { type ExpectedTables } from "./expectedTables";
 import { NOISE_THRESHOLD_QUALIFIER } from "../ui/recordedHistory";
-import type { ScoredKeepDiscard } from "../analysis/analysis";
 import { type UncertaintySource } from "../game/uncertaintyLoader";
 import { serializeHand } from "../game/Card";
 import { toHandKey } from "../ui/handKey";
@@ -66,17 +69,17 @@ const noiseBadgeTitleFor = (threshold: number | null): string =>
     ? ""
     : `Within noise: at or below the approximate ${formatAccessibleNetLoss(threshold)} point threshold, ${NOISE_THRESHOLD_QUALIFIER}.`;
 
-interface ChosenDiagnosticInput {
+export interface ChosenDiagnosticInput {
   readonly cribRole: CribRole;
   readonly cribUncertaintySource: UncertaintySource;
   readonly playUncertaintySource: UncertaintySource;
   readonly dealtCards: readonly DealtCard[];
-  readonly scoredOptions: readonly ScoredKeepDiscard<DealtCard>[];
   readonly tables: ExpectedTables | null;
 }
 
 export interface ChosenDiagnostics extends ChosenDiagnosticInfo {
   readonly quality: DiscardQuality | null;
+  readonly scoredOptions: readonly ScoredKeepDiscard<DealtCard>[];
   readonly sidecars: SidecarUncertainties;
 }
 
@@ -116,9 +119,19 @@ export const useChosenDiagnosticInfo = ({
   cribUncertaintySource,
   dealtCards,
   playUncertaintySource,
-  scoredOptions,
   tables,
 }: ChosenDiagnosticInput): ChosenDiagnostics => {
+  const scoredOptions = useMemo(
+    () =>
+      tables === null
+        ? []
+        : allScoredKeepDiscardsByExpectedNetScoreDescending(
+            dealtCards,
+            cribRole,
+            tables,
+          ),
+    [cribRole, dealtCards, tables],
+  );
   const quality = useMemo(
     () => getDiscardQuality(scoredOptions),
     [scoredOptions],
@@ -247,5 +260,5 @@ export const useChosenDiagnosticInfo = ({
     sidecars,
     tables,
   ]);
-  return { ...info, quality, sidecars };
+  return { ...info, quality, scoredOptions, sidecars };
 };

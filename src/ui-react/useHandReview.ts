@@ -9,7 +9,6 @@ import { CribRole } from "../game/expectedCribPoints";
 import { DEALER } from "../game/pegging";
 import type { DealtCard } from "../game/DealtCard";
 import type { UncertaintySource } from "../game/uncertaintyLoader";
-import { allScoredKeepDiscardsByExpectedNetScoreDescending } from "../analysis/analysis";
 import { loadUnreported } from "../ui/trainingTelemetry";
 import { readSynchronousExpectedTables } from "./expectedTables";
 import { shippedCribUncertainty } from "../game/cribUncertaintyLoader";
@@ -36,27 +35,15 @@ export const useDiscardReview = (hand: BotHandResult) => {
   const tables = useMemo(() => readSynchronousExpectedTables(), []);
   const dealtCards = useMemo(() => playerDeal(hand), [hand]);
   const cribRole = hand.playerSeat === DEALER ? CribRole.Dealer : CribRole.Pone;
-  const scoredOptions = useMemo(
-    () =>
-      tables === null
-        ? []
-        : allScoredKeepDiscardsByExpectedNetScoreDescending(
-            dealtCards,
-            cribRole,
-            tables,
-          ),
-    [cribRole, dealtCards, tables],
-  );
   const diagnostics = useChosenDiagnosticInfo({
     cribRole,
     cribUncertaintySource,
     dealtCards,
     playUncertaintySource,
-    scoredOptions,
     tables,
   });
   return {
-    best: scoredOptions.at(0)?.discard ?? null,
+    best: diagnostics.scoredOptions.at(0)?.discard ?? null,
     diagnostics,
     thrown: dealtCards.filter(({ kept }) => !kept),
   };

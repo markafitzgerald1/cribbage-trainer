@@ -2,6 +2,10 @@ import * as classes from "./ScoredPossibleKeepDiscards.module.css";
 import * as cribLoader from "../game/expectedCribPointsTableLoader";
 import * as playLoader from "../game/expectedPlayPointsTableLoader";
 import {
+  type AnalysisRenderedHandler,
+  useScoredDiscard,
+} from "./useScoredDiscard";
+import {
   type AnnouncementHandler,
   useAnalysisAnnouncement,
 } from "./useAnalysisAnnouncement";
@@ -9,11 +13,7 @@ import {
   CribRole,
   type ExpectedCribPointsTable,
 } from "../game/expectedCribPoints";
-import type {
-  DeadlineJudgment,
-  RecordedAdmission,
-} from "../ui/recordedAdmission";
-import { type MouseEvent, useCallback, useEffect, useMemo } from "react";
+import { type MouseEvent, useCallback, useMemo } from "react";
 import {
   ScoredKeepDiscardSortKey,
   compareByExpectedScoreThenRank,
@@ -21,29 +21,17 @@ import {
 import type { AnalysisOrder } from "../ui/urlAnalysisState";
 import type { DealtCard } from "../game/DealtCard";
 import { type ExpectedPlayPointsTable } from "../game/expectedPlayPoints";
-import type { RenderedAnalysis } from "./useDiscardTelemetry";
 import { SCORE_COLUMN_NAMES } from "./analysisSpeech";
 import { ScoredPossibleKeepDiscard } from "./ScoredPossibleKeepDiscard";
 import { SortOrder } from "../ui/SortOrder";
 import type { TableIdentity } from "../game/tableIdentity";
 import { type UncertaintySource } from "../game/uncertaintyLoader";
-import { allScoredKeepDiscardsByExpectedNetScoreDescending } from "../analysis/analysis";
 import { renderDiscardVerdict } from "./discardVerdict";
 import { shippedCribUncertainty } from "../game/cribUncertaintyLoader";
 import { shippedPlayUncertainty } from "../game/playUncertaintyLoader";
-import { useChosenDiagnosticInfo } from "./useChosenDiagnosticInfo";
-import { useExpectedTables } from "./useExpectedTables";
 import { useScoredKeepDiscardRows } from "./useScoredKeepDiscardRows";
 
-// A rest tuple rather than four parameters, the same shape as the tally's ReportAnalysisRendered.
-export type AnalysisRenderedHandler = (
-  ...args: [
-    analysis: RenderedAnalysis,
-    tableIdentity?: TableIdentity | null,
-    admission?: RecordedAdmission | null,
-    judgeAtDeadline?: DeadlineJudgment | null,
-  ]
-) => void;
+export type { AnalysisRenderedHandler } from "./useScoredDiscard";
 
 export interface ScoredPossibleKeepDiscardsProps {
   readonly analysisOrder?: AnalysisOrder;
@@ -156,69 +144,30 @@ export function ScoredPossibleKeepDiscards({
 }: ScoredPossibleKeepDiscardsProps) {
   const {
     analysisRef,
+    captionAriaLabel,
+    chosenClassification,
     failureId,
     handleRetry,
     loadError,
-    retryButtonRef,
-    tables,
-  } = useExpectedTables(loadCribTable, loadPlayTable, tableIdentity);
-
-  const scoredKeepDiscardsByNetScore = useMemo(
-    () =>
-      tables
-        ? allScoredKeepDiscardsByExpectedNetScoreDescending(
-            dealtCards,
-            cribRole,
-            tables,
-          )
-        : [],
-    [cribRole, dealtCards, tables],
-  );
-  const {
-    admission,
-    judgeAtDeadline,
-    captionAriaLabel,
-    chosenClassification,
     noiseBadgeTitle,
-    oppositeRoleLoss,
     optimalMargin,
-    quality,
+    renderedAnalysis,
+    retryButtonRef,
     rolePair,
+    scoredKeepDiscardsByNetScore,
     sidecars,
+    tables,
     withinNoiseThreshold,
-  } = useChosenDiagnosticInfo({
+  } = useScoredDiscard({
     cribRole,
     cribUncertaintySource,
     dealtCards,
-    playUncertaintySource,
-    scoredOptions: scoredKeepDiscardsByNetScore,
-    tables,
-  });
-  const renderedAnalysis = useMemo(
-    (): RenderedAnalysis => ({
-      cribRole,
-      oppositeRoleExpectedPointsLoss: oppositeRoleLoss,
-      quality,
-    }),
-    [cribRole, oppositeRoleLoss, quality],
-  );
-  useEffect(() => {
-    // The scored options are a dependency because Back and Forward swap the hand while this component stays mounted.
-    if (tables !== null) {
-      onAnalysisRendered(
-        renderedAnalysis,
-        tables.tableIdentity ?? null,
-        admission,
-        judgeAtDeadline,
-      );
-    }
-  }, [
-    admission,
-    judgeAtDeadline,
+    loadCribTable,
+    loadPlayTable,
     onAnalysisRendered,
-    renderedAnalysis,
-    tables,
-  ]);
+    playUncertaintySource,
+    tableIdentity,
+  });
   // Separate from the report above: a sub-optimal verdict now arrives after the sidecars settle (#774), and sharing one effect re-sent the analysis each time the caption changed.
   useAnalysisAnnouncement({
     captionAriaLabel,
