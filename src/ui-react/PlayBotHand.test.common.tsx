@@ -8,6 +8,7 @@ import type { PlayEvent } from "../ui/trackEvent";
 import { type Rank } from "../game/Card";
 import { botHandDeal } from "../game/botHand.test.common";
 import { jest } from "@jest/globals";
+import { mine } from "./PlayBotHand.module.css";
 
 export const button = (name: string): HTMLButtonElement =>
   screen.getByRole("button", { name });
@@ -37,14 +38,19 @@ export const starterRowText = () => {
   return hidden ? null : row?.textContent;
 };
 
-export const scoreLineText = () =>
+const scoreLine = () =>
   screen.getByRole("list", { name: "Pegging history" }).parentElement
-    ?.nextElementSibling?.textContent ?? null;
+    ?.nextElementSibling;
+
+export const scoreLineText = () => scoreLine()?.textContent ?? null;
+
+export const scoreLineIsMine = () => scoreLine()?.classList.contains(mine);
 
 export const scoredCards = () =>
   within(screen.getByRole("list", { name: "Pegging history" }))
     .queryAllByRole("button")
-    .map((card) => card.getAttribute("aria-label"));
+    .map((card) => String(card.getAttribute("aria-label")))
+    .filter((label) => label.includes(" for "));
 
 export const cut = () => {
   click("Discard 2 of hearts");
