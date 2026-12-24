@@ -141,12 +141,29 @@
 }
 
 .play-table {
-  align-items: stretch;
-  display: flex;
+  display: grid;
   font-size: 0.92em;
   gap: 0.35em;
+  grid-template-columns: auto minmax(0, 1fr);
   min-width: 0;
   width: 100%;
+}
+
+/* The line ends the starter's row, so its card cannot read as the first lead. */
+.starter-row {
+  border-block-end: 1px solid var(--secondary-border-color, #a7c7ad);
+  display: grid;
+  grid-column: 1 / -1;
+  grid-template-columns: subgrid;
+  padding-block: 4px 6px;
+  place-items: center start;
+}
+
+.starter-spot {
+  align-items: center;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.3em 0.8em;
 }
 
 .seat-labels {
@@ -278,6 +295,11 @@
   text-transform: capitalize;
 }
 
+/* Narrower than a seat, so the longest play still fits beside the labels. */
+.go-badge {
+  padding-inline: 0.2em;
+}
+
 .reset-item {
   align-self: stretch;
   border-inline-start: 2px dashed var(--secondary-border-color, #a7c7ad);
@@ -372,6 +394,11 @@
   outline-offset: 2px;
   display: inline-block;
   margin-inline: 4px;
+}
+
+/* In line with the first card played: the timeline's inset, in this card's em. */
+.starter-spot .starter {
+  margin-inline: calc(0.12em / 1.7) 4px;
 }
 
 /*

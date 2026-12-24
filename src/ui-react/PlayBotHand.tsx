@@ -28,11 +28,7 @@ import {
   renderHistory,
   seatValue,
 } from "./playBotHandHistory";
-import {
-  inOrder,
-  renderCounting,
-  renderMiniCards,
-} from "./playBotHandCounting";
+import { inOrder, renderCounting } from "./playBotHandCounting";
 import { useCallback, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { CARDS_PER_DISCARD } from "../game/facts";
 import { CardLabel } from "./CardLabel";
@@ -85,7 +81,6 @@ type AttemptScreen =
 type Screen =
   { readonly kind: "ready" } | (AttemptScreen & { readonly tryId: string });
 
-const cardFace = (card: Card) => `${card.rankLabel}${card.suit}`;
 function screenSeat(screen: Screen): Seat | null {
   switch (screen.kind) {
     case "dealing":
@@ -450,14 +445,6 @@ export function PlayBotHand({
         })}
       {sideHand !== null && (
         <div className={`${classes.panel} ${classes.side}`}>
-          <div className={classes.row}>
-            <span aria-hidden="true">
-              {renderMiniCards([sideHand.starter])}
-            </span>
-            <p>
-              Starter: {cardFace(sideHand.starter)}. Heels: {sideHand.heels}.
-            </p>
-          </div>
           {renderHistory(sideHand, pickedScore, setPickedScore)}
           <p
             className={trainerClasses.visuallyHidden}

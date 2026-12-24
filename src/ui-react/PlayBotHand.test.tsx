@@ -23,6 +23,7 @@ import {
   scoreLineText,
   scoredCards,
   singlePickRow,
+  starterRowText,
 } from "./PlayBotHand.test.common";
 import { describe, expect, it, jest } from "@jest/globals";
 import { render, screen, within } from "@testing-library/react";
@@ -137,13 +138,13 @@ describe("play a hand against the bot", () => {
       cribHidden: screen.queryByText(/Dealer crib/u),
       cutDraws: random.mock.calls.length,
       scoresHidden: scoredCards(),
-      starter: screen.getByText("Starter: Q♥. Heels: 0.").textContent,
+      starter: starterRowText(),
     }).toStrictEqual({
       countAtOpening: "Your play. Count 10. Pegging: you 0, bot 0.",
       cribHidden: null,
       cutDraws: 1,
       scoresHidden: [],
-      starter: "Starter: Q♥. Heels: 0.",
+      starter: "StarterQ♥",
     });
 
     click("Play K of hearts");
@@ -290,7 +291,7 @@ describe("play a hand against the bot", () => {
     await screen.findByRole("alert");
 
     expect(historyText().at(-1)).toBe("Reset");
-    expect(screen.getByText("Starter: J♣. Heels: 2.")).toBeTruthy();
+    expect(starterRowText()).toBe("StarterJ♣Bot heels for 2");
 
     click("Try again");
     const result = await screen.findByRole("region", { name: "Hand complete" });

@@ -28,6 +28,9 @@ export const countedRowText = (result: HTMLElement) =>
 export const historyText = () =>
   listItemText(screen.getByRole("list", { name: "Pegging history" }));
 
+export const starterRowText = () =>
+  screen.getByText("Starter").parentElement?.textContent ?? null;
+
 export const scoreLineText = () =>
   screen.getByRole("list", { name: "Pegging history" }).parentElement
     ?.nextElementSibling?.textContent ?? null;
