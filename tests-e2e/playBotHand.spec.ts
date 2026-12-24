@@ -401,7 +401,7 @@ test("landscape and desktop show split pegging table and scoring reasons", async
   expect(desktopScroll.timelineOverflowX).toBe(0);
 });
 
-test("each closed counted row shows the starter after its cards on narrow phones", async ({
+test("each closed counted row outlines the starter among its cards on narrow phones", async ({
   page,
 }) => {
   await openLandscapeScoringHand(page);
@@ -412,11 +412,11 @@ test("each closed counted row shows the starter after its cards on narrow phones
     "J of hearts",
   ]);
 
-  await expectStarterInCountedRows(page, "6 of diamonds");
+  await expectStarterInCountedRows(page, "6♦");
   await applyViewportSize(page, NARROW_PORTRAIT_VIEWPORT);
-  await expectStarterInCountedRows(page, "6 of diamonds");
+  await expectStarterInCountedRows(page, "6♦");
   await applyViewportSize(page, SHORT_LANDSCAPE_VIEWPORT);
-  await expectStarterInCountedRows(page, "6 of diamonds");
+  await expectStarterInCountedRows(page, "6♦");
 });
 
 test("forced colors still marks the tapped card", async ({

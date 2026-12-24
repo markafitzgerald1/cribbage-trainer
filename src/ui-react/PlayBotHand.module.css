@@ -375,14 +375,11 @@
 }
 
 /*
- * A closed row keeps the outline, which here reaches 3px past the card, off its
- * border. It is tighter than in an open row, as each pixel of height adds up.
+ * An outline takes no room of its own. In a closed row it sits closer, and the
+ * margin keeps it off the row's border and off the cards of a wrapped line.
  */
-.counting .breakdown summary {
-  padding-block: max(0.22em, 4px);
-}
-
 .breakdown summary .starter {
+  margin-block: 1px;
   outline-offset: 1px;
 }
 

@@ -1,3 +1,4 @@
+import * as classes from "./PlayBotHand.module.css";
 import * as trainerClasses from "./Trainer.module.css";
 import { cribPoints, handPoints } from "../game/handPoints";
 import { describe, expect, it } from "@jest/globals";
@@ -42,6 +43,11 @@ const closedRowsWithout = (selector: string) =>
     });
     return copy.textContent.replace(/\s+/gu, " ");
   });
+
+const outlinedInClosedRows = () =>
+  [...document.querySelectorAll(`summary .${classes.starter}`)].map(
+    (card) => card.textContent,
+  );
 
 const botScoreLines = (
   dealt: string,
@@ -91,26 +97,23 @@ describe("play a hand score breakdown", () => {
   });
 
   it.each([
+    { marked: "5♣ starter", reader: "spoken", unread: '[aria-hidden="true"]' },
     {
-      reader: "spoken",
-      starterText: "with starter 5 of clubs",
-      unread: '[aria-hidden="true"]',
-    },
-    {
+      marked: "5♣",
       reader: "shown",
-      starterText: "+ 5♣",
       unread: `.${trainerClasses.visuallyHidden}`,
     },
   ])(
-    "has the starter $reader once in each closed row, after the counted cards",
-    ({ starterText, unread }) => {
-      render(renderCounting(hand, SortOrder.DealOrder));
+    "has the starter $reader once in each closed row, in its sorted place",
+    ({ marked, unread }) => {
+      render(renderCounting(hand, SortOrder.Ascending));
 
       expect(closedRowsWithout(unread)).toStrictEqual([
-        `Bot (pone): 2♦ 4♦ 6♦ 8♦ ${starterText} for ${hand.handScores[0].total}. Pegging 1.`,
-        `You (dealer): 5♥ 5♠ 5♦ J♣ ${starterText} for 29. Pegging 2.`,
-        `Dealer crib: A♠ 2♠ 3♠ 9♥ ${starterText} for ${hand.cribScore.total}.`,
+        `Bot (pone): 2♦ 4♦ ${marked} 6♦ 8♦ for ${hand.handScores[0].total}. Pegging 1.`,
+        `You (dealer): 5♦ 5♥ 5♠ ${marked} J♣ for 29. Pegging 2.`,
+        `Dealer crib: A♠ 2♠ 3♠ ${marked} 9♥ for ${hand.cribScore.total}.`,
       ]);
+      expect(outlinedInClosedRows()).toStrictEqual(["5♣", "5♣", "5♣"]);
     },
   );
 
@@ -177,17 +180,11 @@ describe("play a hand score breakdown", () => {
 
   it.each([
     {
-      expected: [
-        "Run of 3 for 3: 3♠ 2♠ A♠",
-        "9♥ 3♠ 2♠ A♠ with starter 5 of clubs + 5♣",
-      ],
+      expected: ["Run of 3 for 3: 3♠ 2♠ A♠", "9♥ 5♣ starter 3♠ 2♠ A♠"],
       order: SortOrder.Descending,
     },
     {
-      expected: [
-        "Run of 3 for 3: A♠ 2♠ 3♠",
-        "A♠ 2♠ 3♠ 9♥ with starter 5 of clubs + 5♣",
-      ],
+      expected: ["Run of 3 for 3: A♠ 2♠ 3♠", "A♠ 2♠ 3♠ 5♣ starter 9♥"],
       order: SortOrder.Ascending,
     },
   ])("lists cards in sort order $order", ({ expected, order }) => {

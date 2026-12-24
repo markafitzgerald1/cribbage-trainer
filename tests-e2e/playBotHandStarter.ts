@@ -5,60 +5,60 @@ const COUNTED_ROWS = 3;
 const NORMAL_TEXT = 1;
 const LARGER_TEXT = 1.3;
 const DOUBLE_TEXT = 2;
-// A mini card is 0.9em wide in text 1.7 times its row's; rounding needs the slack.
-const MIN_CARD_EMS = 1.5;
+const CHECKED = {
+  cardsInRow: 5,
+  // A mini card is 0.9em wide in text 1.7 times its row's; rounding needs the slack.
+  minimumCard: 1.5,
+  normal: NORMAL_TEXT,
+  rows: COUNTED_ROWS,
+  zooms: [NORMAL_TEXT, LARGER_TEXT, DOUBLE_TEXT],
+};
 
-// Lists what is wrong with the starter in each closed counted row, at each text size.
+// Lists what is wrong with the cards of each closed counted row, at each text size.
 const findStarterFaults = (
   panel: HTMLElement,
-  {
-    minimumCard,
-    normal,
-    rows,
-    zooms,
-  }: {
-    minimumCard: number;
-    normal: number;
-    rows: number;
-    zooms: readonly number[];
-  },
+  { cardsInRow, minimumCard, normal, rows, zooms }: typeof CHECKED,
 ) => {
   const boxOf = (element: Element) => element.getBoundingClientRect();
   const faultsIn = (row: Element, zoom: number) => {
-    const sum = row.querySelector(':scope > [aria-hidden="true"]') as Element;
-    const outlined = sum.querySelector(":scope > span") as Element;
-    const starter = boxOf(outlined);
-    const cards = [...row.children]
-      .slice(0, [...row.children].indexOf(sum))
-      .filter((child) => child.querySelector("svg") !== null)
-      .map((child) => boxOf(child.firstElementChild as Element));
-    const last = cards.pop() as DOMRect;
-    const { outlineOffset, outlineStyle, outlineWidth } =
-      getComputedStyle(outlined);
+    const dashed = [...row.querySelectorAll("span")].filter(
+      (span) => getComputedStyle(span).outlineStyle === "dashed",
+    );
+    const [outlined] = dashed;
+    if (typeof outlined === "undefined" || dashed.length > 1) {
+      return [`${dashed.length} outlined cards`];
+    }
+    const { outlineOffset, outlineWidth } = getComputedStyle(outlined);
     const reach = parseFloat(outlineOffset) + parseFloat(outlineWidth);
+    const starter = boxOf(outlined);
     const outer = boxOf(row);
-    const plus = document.createRange();
-    plus.selectNodeContents(sum.firstChild as ChildNode);
-    const { bottom, top } = plus.getBoundingClientRect();
-    // Only larger text may push the starter to the next line.
-    const isBelow = zoom !== normal && starter.top >= last.bottom;
-    const isBeside =
-      starter.left - reach > last.right && starter.top < last.bottom;
+    // The label inside each card is a div, and the card is what holds it.
+    const cards = [...row.querySelectorAll("div")].map((label) => ({
+      box: boxOf(label.parentElement as Element),
+      isStarter: outlined.contains(label),
+    }));
+    const others = cards.filter(({ isStarter }) => !isStarter);
     const least = minimumCard * parseFloat(getComputedStyle(row).fontSize);
-    const starterCard = outlined.firstElementChild?.firstElementChild;
+    const touchesOutline = ({ bottom, left, right, top }: DOMRect) =>
+      left < starter.right + reach &&
+      right > starter.left - reach &&
+      top < starter.bottom + reach &&
+      bottom > starter.top - reach;
+    const lines = new Set(cards.map(({ box }) => Math.round(box.top)));
     return [
-      ...(isBelow || isBeside ? [] : ["not after"]),
-      ...(bottom > starter.top && top < starter.bottom ? [] : ["lone plus"]),
-      ...(outlineStyle === "dashed" ? [] : ["no dashed outline"]),
+      ...(cards.length === cardsInRow ? [] : [`${cards.length} cards`]),
+      // Only larger text may push a card to the next line.
+      ...(zoom === normal && lines.size > 1 ? ["cards on two lines"] : []),
+      ...(others.some(({ box }) => touchesOutline(box))
+        ? ["outline meets a card"]
+        : []),
       ...(starter.top - reach >= outer.top &&
       starter.bottom + reach <= outer.bottom &&
       starter.left - reach >= outer.left &&
       starter.right + reach <= outer.right
         ? []
         : ["outline leaves the row"]),
-      ...([...cards, last, boxOf(starterCard as Element)].every(
-        ({ width }) => width >= least,
-      )
+      ...(cards.every(({ box }) => box.width >= least)
         ? []
         : ["shrunken card"]),
     ];
@@ -79,18 +79,12 @@ const findStarterFaults = (
   return faults;
 };
 
-export const expectStarterInCountedRows = async (page: Page, name: string) => {
+export const expectStarterInCountedRows = async (page: Page, face: string) => {
   const panel = page.getByRole("region", { name: "Hand complete" });
   await expect(
-    panel.locator("summary", { hasText: `with starter ${name}` }),
+    panel.locator("summary", { hasText: `${face} starter` }),
   ).toHaveCount(COUNTED_ROWS);
-  const checked = {
-    minimumCard: MIN_CARD_EMS,
-    normal: NORMAL_TEXT,
-    rows: COUNTED_ROWS,
-    zooms: [NORMAL_TEXT, LARGER_TEXT, DOUBLE_TEXT],
-  };
-  expect(await panel.evaluate(findStarterFaults, checked)).toStrictEqual([]);
+  expect(await panel.evaluate(findStarterFaults, CHECKED)).toStrictEqual([]);
   const { regionOverflowX } = await measureNoScroll(page);
   expect(regionOverflowX).toBe(0);
 };
