@@ -16,6 +16,7 @@ import {
   reviewRow,
 } from "./playBotHandSetup";
 import { applyViewportSize, requireBoundingBox } from "./layoutMeasurements";
+import { COSTS_PER_POINT } from "../src/game/pegPolicyShard";
 import { Rank } from "../src/game/Card";
 
 const LARGEST_COST = 2060;
@@ -97,7 +98,17 @@ const expectReviewFits = async (
   expect(regionOverflowX).toBe(0);
 };
 
+const LOSSES_KEY = "playLosses/cribbage-trainer";
+const EARLIER_HAND = { discard: 1, id: "earlier", pegging: null };
+
 const openReviewedHand = async (page: Page) => {
+  // An earlier hand with a play not rated gives the averages their longest text.
+  await page.addInitScript(
+    ({ hand, key }) => {
+      localStorage.setItem(key, JSON.stringify({ items: [hand], version: 1 }));
+    },
+    { hand: EARLIER_HAND, key: LOSSES_KEY },
+  );
   await openSeededPlayHand(page, {
     botSpec: "5D,10D,JD,QD,8S,2H",
     playerSeat: DEALER,
@@ -137,6 +148,19 @@ test("the review shows every card held at each play, with one over 31 struck out
     "you played 2♣ from 9♣ (would pass 31) 2♣ A♣",
   );
   await expect(pegging.getByText("Crossed out: would pass 31.")).toHaveCount(1);
+
+  await expect(
+    page.getByRole("region", { name: "Recent hands" }),
+  ).toContainText(
+    /Over your last 2 hands, .*pegging 20\.60.*every play rated: 1\./u,
+  );
+  const stored = await page.evaluate(
+    (key) => JSON.parse(String(localStorage.getItem(key))) as unknown,
+    LOSSES_KEY,
+  );
+  expect(stored).toMatchObject({
+    items: [EARLIER_HAND, { pegging: LARGEST_COST / COSTS_PER_POINT }],
+  });
 
   await expectReviewFits(page, { height: 640, width: 320 });
   await expectReviewFits(page, { height: 740, width: 360 });
