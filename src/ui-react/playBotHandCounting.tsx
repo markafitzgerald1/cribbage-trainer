@@ -57,7 +57,6 @@ const PART_LABELS = new Map<ScorePart["type"], string>([
 const partName = ({ cards, points, type }: ScorePart) =>
   `${PART_LABELS.get(type)}${type === "run" ? ` of ${cards.length}` : ""} for ${points}`;
 
-// The outline alone would say nothing to a screen reader.
 // The mark is seen as a style on the card and heard as words after it.
 export const renderMarkedCard = (
   card: Card,

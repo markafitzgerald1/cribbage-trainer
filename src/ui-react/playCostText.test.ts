@@ -120,7 +120,7 @@ describe("play cost text", () => {
       bot: [[Rank.QUEEN, 1000, 0]] as const,
       count: 0,
       name: "the one card the bot leads",
-      text: "The bot leads Q instead; the cost difference is too small to show.",
+      text: "The bot leads Q instead; any cost difference is too small to show.",
     },
     {
       bot: [
@@ -131,7 +131,7 @@ describe("play cost text", () => {
       ] as const,
       count: 12,
       name: "every card the bot plays, most frequent first",
-      text: "The bot plays Q, 10, or 5 instead; the cost difference is too small to show.",
+      text: "The bot plays Q, 10, or 5 instead; any cost difference is too small to show.",
     },
     {
       bot: [[Rank.TEN, 1000, 2]] as const,

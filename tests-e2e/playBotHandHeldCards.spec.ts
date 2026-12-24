@@ -71,7 +71,10 @@ const findReviewFaults = (panel: HTMLElement, zooms: readonly number[]) => {
       const strike = getComputedStyle(span, "::after");
       const top = span.getBoundingClientRect().top + parseFloat(strike.top);
       const { bottom, top: cardTop, width } = card.getBoundingClientRect();
-      return top < cardTop || top > bottom || parseFloat(strike.width) < width;
+      // Asked as what must hold, so a size that is not a number is a fault too.
+      const crosses =
+        top > cardTop && top < bottom && parseFloat(strike.width) >= width;
+      return !crosses;
     });
     return [
       ...(struck.length === 1 ? [] : [`${struck.length} struck cards`]),
@@ -128,7 +131,7 @@ test("the review shows every card held at each play, with one over 31 struck out
   const pegging = await openReviewedHand(page);
 
   await expect(pegging).toContainText(
-    "The bot plays 9 instead; the cost difference is too small to show.",
+    "The bot plays 9 instead; any cost difference is too small to show.",
   );
   await expect(pegging).toContainText(
     "you played 2♣ from 9♣ (would pass 31) 2♣ A♣",

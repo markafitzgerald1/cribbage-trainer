@@ -269,14 +269,14 @@ describe("post-hand review", () => {
 
     await expect(neverMark()).resolves.toBeInTheDocument();
     expect(pegging()).toHaveTextContent(
-      /never makes this play\. It may cost more than shown, because the bot may answer it badly\./u,
+      /never makes this play\. Your play may cost more than shown, because the bot may answer it badly\./u,
     );
     expect(chipsIn("Points each costs")).toStrictEqual([
       ["9: 0.00", "8: 0.18"],
     ]);
     expect(pegging()).not.toHaveTextContent(/Not rated/u);
     expect(pegging()).toHaveTextContent(
-      /how often the bot plays it\. After a play the bot never makes, only its cost is shown\.At/u,
+      /how often the bot plays it\. Once you make a play the bot never makes, your later plays show only costs\.At/u,
     );
   });
 
@@ -399,23 +399,30 @@ describe("post-hand review, card by card", () => {
 
     await expect(
       screen.findByText(
-        "The bot plays 9 instead; the cost difference is too small to show.",
+        "The bot plays 9 instead; any cost difference is too small to show.",
       ),
     ).resolves.toBeInTheDocument();
     expect(pegging()).toHaveTextContent(
-      /too small to show\. It may cost more/u,
+      /too small to show\. Your play may cost more/u,
     );
     expect(pegging()).not.toHaveTextContent(/never makes this play/u);
   });
 
   it("strikes out a held card that would pass 31, and says so", async () => {
-    mount(() => policyShardAt([]), { hand: blockedHand });
-
+    const { unmount } = mount(() => policyShardAt([]), {
+      hand: blockedHand,
+      sortOrder: SortOrder.Ascending,
+    });
     await screen.findAllByText(/^Not rated: /u);
 
     expect(pegging()).toHaveTextContent(
-      /you played K♣ from K♣ 9♣ 2♣ A♣Not rated/u,
+      /you played K♣ from A♣ 2♣ 9♣ K♣Not rated/u,
     );
+
+    unmount();
+    mount(() => policyShardAt([]), { hand: blockedHand });
+    await screen.findAllByText(/^Not rated: /u);
+
     expect(pegging()).toHaveTextContent(
       /\(count 25\), you played 2♣ from 9♣ \(would pass 31\) 2♣ A♣Crossed out: would pass 31\.Not rated/u,
     );
@@ -425,8 +432,10 @@ describe("post-hand review, card by card", () => {
       ),
     ).toStrictEqual(["9♣"]);
     expect(
-      screen.getByText("(would pass 31)").closest("[aria-hidden]"),
-    ).toBeNull();
+      ["(would pass 31)", "Crossed out: would pass 31."].map(
+        (text) => screen.getByText(text).closest("[aria-hidden]") !== null,
+      ),
+    ).toStrictEqual([false, true]);
   });
 
   it("folds the explanation away without closing the review", async () => {
@@ -440,7 +449,9 @@ describe("post-hand review, card by card", () => {
 
     expect(explanation).not.toHaveAttribute("open");
     expect(explanation).not.toHaveAttribute("name");
-    expect(explanation).toHaveTextContent(/A cost is.*Percentages are/u);
+    expect(explanation).toHaveTextContent(
+      /A cost is.*never plays can look cheaper.*Percentages are/u,
+    );
 
     fireEvent.click(screen.getByText("How these figures are worked out"));
 
