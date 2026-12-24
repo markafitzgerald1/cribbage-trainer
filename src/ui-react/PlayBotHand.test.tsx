@@ -294,7 +294,10 @@ describe("play a hand against the bot", () => {
     click("Play 2 of clubs");
     await screen.findByRole("alert");
 
-    expect(historyText().at(-1)).toBe("Reset");
+    expect([historyText().at(-1), scoreLineText()]).toStrictEqual([
+      "Reset",
+      "You go for 1",
+    ]);
     expect(starterRowText()).toBe("StarterJ♣Bot heels for 2");
 
     click("Try again");

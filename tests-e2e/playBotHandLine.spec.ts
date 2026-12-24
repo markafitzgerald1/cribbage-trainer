@@ -2,6 +2,7 @@ import { PONE, historyKey } from "../src/game/pegging";
 import { type Page, expect, test } from "@playwright/test";
 import {
   applyViewportSize,
+  finishTransitions,
   phoneLandscapeViewport,
   phonePortraitViewport,
   requireBoundingBox,
@@ -32,6 +33,7 @@ const latestLine = (page: Page) =>
   page.locator("div:has(> [aria-label='Pegging history']) + p");
 
 const measure = async (page: Page) => {
+  await finishTransitions(page);
   const line = await requireBoundingBox(latestLine(page));
   const hand = await requireBoundingBox(
     page.getByRole("group", { name: "Your remaining cards" }),
@@ -63,6 +65,7 @@ for (const [mode, viewport] of Object.entries({
 
     await playCards(page, ["5 of hearts"]);
     await expect(line).toHaveText("Bot 15 for 2");
+    await expect(line).toBeVisible();
     expect(await measure(page)).toStrictEqual(before);
 
     await playCards(page, ["6 of hearts"]);

@@ -14,6 +14,7 @@ import {
 import { type Locator, type Page, expect, test } from "@playwright/test";
 import {
   applyViewportSize,
+  finishTransitions,
   phoneLandscapeViewport,
   requireBoundingBox,
 } from "./layoutMeasurements";
@@ -463,11 +464,6 @@ test("tapping a played card again, or a card too high to play, clears its count"
   await blocked.click({ force: true });
   await expect(opening).toHaveAttribute("aria-pressed", "false");
 });
-
-const finishTransitions = (page: Page) =>
-  page.evaluate(async () => {
-    await Promise.all(document.getAnimations().map(({ finished }) => finished));
-  });
 
 const uncoveredWidths = (page: Page) =>
   page.getByRole("list", { name: "Pegging history" }).evaluate((list) =>

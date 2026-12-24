@@ -18,6 +18,7 @@ import {
   mountReportedHand,
   openDeal,
   openDealerPegging,
+  scoreLineIsMine,
   scoreLineText,
   scoredCards,
   singlePickRow,
@@ -105,6 +106,7 @@ describe("play a hand compact pegging table", () => {
   it("lets go of a tapped card when the bot's reply scores nothing", async () => {
     using random = cutAtQueen();
     await leadKing();
+    const mineAfterMyPlay = scoreLineIsMine();
     click("K of hearts: Count 20");
     const tapped = scoreLineText();
     await screen.findByText(/^Your play\. Count 25\./u);
@@ -112,11 +114,13 @@ describe("play a hand compact pegging table", () => {
     expect({
       drawCount: random.mock.calls.length,
       line: scoreLineText(),
+      mine: [mineAfterMyPlay, scoreLineIsMine()],
       pressed: button("K of hearts: Count 20").getAttribute("aria-pressed"),
       tapped,
     }).toStrictEqual({
       drawCount: 1,
       line: "Count 25",
+      mine: [true, false],
       pressed: "false",
       tapped: "Count 20",
     });
