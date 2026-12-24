@@ -54,7 +54,10 @@ const countedCards = () =>
     .slice(0, 3)
     .map((row) => row?.replace(/^[^:]*: /u, "").replace(/ for .*$/u, ""));
 
-const countedAscending = ["5♣ 5♦ 9♣ Q♣", "6♥ J♥ K♣ K♥", "2♥ 3♥ 4♥ 8♥"];
+// The starter follows the sorted cards even where its rank would sort among them.
+const countedAscending = ["5♣ 5♦ 9♣ Q♣", "6♥ J♥ K♣ K♥", "2♥ 3♥ 4♥ 8♥"].map(
+  (cards) => `${cards} with starter Q of hearts + Q♥`,
+);
 
 const sortFromFocus = (name: string) => {
   const radio = sortRadio(name);

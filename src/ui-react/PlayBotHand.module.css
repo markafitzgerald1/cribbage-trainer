@@ -308,12 +308,15 @@
   padding: 0 0.45em;
 }
 
-/* The row is the control, so it takes a full touch target. */
+/*
+ * The row is the control, so it takes a full touch target. The padding keeps
+ * the starter's outline, which reaches 3px past its card, off the row's border.
+ */
 .breakdown summary {
   align-content: center;
   cursor: pointer;
   min-block-size: 44px;
-  padding-block: 0.22em;
+  padding-block: max(0.22em, 4px);
 }
 
 .breakdown summary:focus-visible {
@@ -372,6 +375,11 @@
   outline-offset: 2px;
   display: inline-block;
   margin-inline: 4px;
+}
+
+/* Tighter in a closed row, where each pixel of height adds to the page. */
+.breakdown summary .starter {
+  outline-offset: 1px;
 }
 
 /* Padding, as .panel p zeroes margins. The starter outline reaches upward. */

@@ -3,7 +3,7 @@ import * as trainerClasses from "./Trainer.module.css";
 import { type Card, serializeCard } from "../game/Card";
 import { DEALER, PONE } from "../game/pegging";
 import { type ScorePart, scoreParts } from "../game/handPoints";
-import { seatName, seatValue } from "./playBotHandHistory";
+import { cardName, seatName, seatValue } from "./playBotHandHistory";
 import type { BotHandResult } from "../game/botHand";
 import { PossibleHandCard } from "./PossibleHandCard";
 import type { ReactNode } from "react";
@@ -68,6 +68,25 @@ const renderPartCard = (card: Card, starter: Card) =>
   ) : (
     <span key={serializeCard(card)}> {renderMiniCards([card])}</span>
   );
+
+// The starter stays outside the sorted cards, so it never reads as one of them.
+const renderCounted = (
+  cards: readonly Card[],
+  { sortOrder, starter }: { sortOrder: SortOrder; starter: Card },
+) => (
+  <>
+    {renderMiniCards(inOrder(cards, sortOrder))}{" "}
+    <span className={trainerClasses.visuallyHidden}>
+      with starter {cardName(starter)}{" "}
+    </span>
+    <span
+      aria-hidden="true"
+      className={classes.pair}
+    >
+      + <span className={classes.starter}>{renderMiniCards([starter])}</span>
+    </span>{" "}
+  </>
+);
 
 const renderStarterKey = (parts: readonly ScorePart[], starter: Card) =>
   parts.some((part) => part.cards.includes(starter)) ? (
@@ -170,9 +189,10 @@ export function renderCounting(
               <>
                 {seatName(seat, hand.playerSeat)} (
                 {seat === PONE ? "pone" : "dealer"}):{" "}
-                {renderMiniCards(
-                  inOrder(seatValue(hand.keeps, seat), sortOrder),
-                )}{" "}
+                {renderCounted(seatValue(hand.keeps, seat), {
+                  sortOrder,
+                  starter: hand.starter,
+                })}
                 {renderPair(`for ${seatValue(hand.handScores, seat).total}.`)}{" "}
                 {renderPair(`Pegging ${seatValue(hand.pegging.points, seat)}.`)}
               </>,
@@ -187,7 +207,8 @@ export function renderCounting(
         <li>
           {renderBreakdown(
             <>
-              Dealer crib: {renderMiniCards(inOrder(hand.crib, sortOrder))}{" "}
+              Dealer crib:{" "}
+              {renderCounted(hand.crib, { sortOrder, starter: hand.starter })}
               {renderPair(`for ${hand.cribScore.total}.`)}
             </>,
             renderParts(hand.crib, hand.starter, { crib: true, sortOrder }),

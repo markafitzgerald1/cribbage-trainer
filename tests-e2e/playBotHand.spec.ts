@@ -28,6 +28,7 @@ import {
   playCards,
 } from "./playBotHandSetup";
 import { Rank } from "../src/game/Card";
+import { expectStarterInCountedRows } from "./playBotHandStarter";
 
 const trainerPath = "/cribbage-trainer/";
 const seed = "play-entry";
@@ -56,6 +57,8 @@ const SHARD_PATH = /\/pegging-policy-shards\//u;
 const SHARD_FAILURES_BEFORE_SUCCESS = 2;
 const SHARD_REQUESTS_WITH_RETRY = SHARD_FAILURES_BEFORE_SUCCESS + 1;
 const DESKTOP_VIEWPORT = { height: 720, width: 1280 };
+const NARROW_PORTRAIT_VIEWPORT = { height: 740, width: 360 };
+const SHORT_LANDSCAPE_VIEWPORT = { height: 320, width: 640 };
 
 // CPS1 opening row for 7_8_9_T, with all policy mass on seven.
 const OPENING_SHARD = Buffer.from(
@@ -396,6 +399,24 @@ test("landscape and desktop show split pegging table and scoring reasons", async
   await expectPlayTableOrder(page);
   const desktopScroll = await measureNoScroll(page);
   expect(desktopScroll.timelineOverflowX).toBe(0);
+});
+
+test("each closed counted row shows the starter after its cards on narrow phones", async ({
+  page,
+}) => {
+  await openLandscapeScoringHand(page);
+  await playCards(page, [
+    "5 of hearts",
+    "6 of hearts",
+    "K of hearts",
+    "J of hearts",
+  ]);
+
+  await expectStarterInCountedRows(page, "6 of diamonds");
+  await applyViewportSize(page, NARROW_PORTRAIT_VIEWPORT);
+  await expectStarterInCountedRows(page, "6 of diamonds");
+  await applyViewportSize(page, SHORT_LANDSCAPE_VIEWPORT);
+  await expectStarterInCountedRows(page, "6 of diamonds");
 });
 
 test("forced colors still marks the tapped card", async ({

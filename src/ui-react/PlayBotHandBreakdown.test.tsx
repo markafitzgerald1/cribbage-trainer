@@ -80,6 +80,24 @@ describe("play a hand score breakdown", () => {
     }).toStrictEqual({ open: true, shown: true, sum: total });
   });
 
+  it("says the starter once in each closed row, after the counted cards", () => {
+    render(renderCounting(hand, SortOrder.DealOrder));
+
+    const spoken = [...document.querySelectorAll("summary")].map((row) => {
+      const copy = row.cloneNode(true) as HTMLElement;
+      copy.querySelectorAll("[aria-hidden]").forEach((hidden) => {
+        hidden.remove();
+      });
+      return copy.textContent.replace(/\s+/gu, " ");
+    });
+
+    expect(spoken).toStrictEqual([
+      `Bot (pone): 2♦ 4♦ 6♦ 8♦ with starter 5 of clubs for ${hand.handScores[0].total}. Pegging 1.`,
+      "You (dealer): 5♥ 5♠ 5♦ J♣ with starter 5 of clubs for 29. Pegging 2.",
+      `Dealer crib: A♠ 2♠ 3♠ 9♥ with starter 5 of clubs for ${hand.cribScore.total}.`,
+    ]);
+  });
+
   it("names each score with its cards and names the starter", () => {
     render(renderCounting(hand, SortOrder.DealOrder));
 
@@ -143,11 +161,17 @@ describe("play a hand score breakdown", () => {
 
   it.each([
     {
-      expected: ["Run of 3 for 3: 3♠ 2♠ A♠", "9♥ 3♠ 2♠ A♠"],
+      expected: [
+        "Run of 3 for 3: 3♠ 2♠ A♠",
+        "9♥ 3♠ 2♠ A♠ with starter 5 of clubs + 5♣",
+      ],
       order: SortOrder.Descending,
     },
     {
-      expected: ["Run of 3 for 3: A♠ 2♠ 3♠", "A♠ 2♠ 3♠ 9♥"],
+      expected: [
+        "Run of 3 for 3: A♠ 2♠ 3♠",
+        "A♠ 2♠ 3♠ 9♥ with starter 5 of clubs + 5♣",
+      ],
       order: SortOrder.Ascending,
     },
   ])("lists cards in sort order $order", ({ expected, order }) => {
