@@ -282,6 +282,25 @@ export const useDiscardTally = ({
     [setHandReason],
   );
 
+  const {
+    findHeld,
+    heldChoices,
+    holdFirstChoice,
+    isQueued,
+    markScored,
+    reportHeldChoiceScored,
+    retryWaiting,
+  } = useHeldChoices({
+    boardHandId,
+    cribRole,
+    decidedHands,
+    markDiscardCounted,
+    practiceByHand,
+    recordDecision,
+    setSummary,
+    sortOrder,
+  });
+
   const reportHandOrigin: ReportHandOrigin = useCallback(
     (cards, cause, { cribRole: role, handId, isDrillLoad = false }) => {
       /*
@@ -315,6 +334,8 @@ export const useDiscardTally = ({
       ) {
         setSummary(recordSkippedHand(Date.now()));
       }
+      // The board that offered Retry may be leaving, so its waiting choices retry themselves.
+      retryWaiting();
       retireOpenHand(abandoned);
       const key = toHandKey(cards, role);
       // A deal inside a seeded session is still study: the hand was chosen by the seed rather than met blind.
@@ -323,7 +344,7 @@ export const useDiscardTally = ({
       openHand.current = { handId, key };
       (reason === null ? writeOwnHand : retireOwnHand)(key);
     },
-    [isSeededSession, notePractice, setSummary],
+    [isSeededSession, notePractice, retryWaiting, setSummary],
   );
 
   /*
@@ -349,6 +370,7 @@ export const useDiscardTally = ({
     (cards, { cribRole: role, completionSortOrder, handId }) => {
       // Batched with the restored board and sort, so the next render re-seeds the capture (see `capture`).
       setCapture(restoredCapture(completionSortOrder));
+      retryWaiting();
       if (role === null) {
         return;
       }
@@ -362,26 +384,8 @@ export const useDiscardTally = ({
         openHand.current = { handId, key };
       }
     },
-    [notePractice],
+    [notePractice, retryWaiting],
   );
-
-  const {
-    findHeld,
-    heldChoices,
-    holdFirstChoice,
-    markScored,
-    reportHeldChoiceScored,
-    retryWaiting,
-  } = useHeldChoices({
-    boardHandId,
-    cribRole,
-    decidedHands,
-    markDiscardCounted,
-    practiceByHand,
-    recordDecision,
-    setSummary,
-    sortOrder,
-  });
 
   const reportAnalysisRendered = useCallback(
     (...args: Parameters<ReportAnalysisRendered>) => {
@@ -413,8 +417,8 @@ export const useDiscardTally = ({
           : permuteCardSuits(dealtCards, invertSuitPermutation(displayedAs));
       const { discardKey, handKey } = toDecisionKeys(decidedCards, scoredRole);
       const held = displayedAs === null ? findHeld(handKey) : null;
-      // The held first choice is the decision, not a later selection.
-      if (held !== null && held.discardKey !== discardKey) {
+      // The held first choice is the decision, not a later selection, and waits its turn.
+      if (held !== null && (held.discardKey !== discardKey || isQueued(held))) {
         return;
       }
       // Only a capture of this exact occurrence and discard describes the decision being scored.
@@ -458,6 +462,7 @@ export const useDiscardTally = ({
       dealtCards,
       decisionActiveMs,
       findHeld,
+      isQueued,
       markDiscardCounted,
       markScored,
       recordDecision,

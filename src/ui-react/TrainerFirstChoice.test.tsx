@@ -102,10 +102,9 @@ const decideWhileLoading = async (
   return first;
 };
 
-// Completes a discard on the dealt hand whose load fails, then deals on.
-const dealOnAfterFailedLoad = async (
-  // Done on the next hand while loading still fails.
-  onNextHand: () => Promise<unknown> = () => Promise.resolve(),
+// Completes a discard on the dealt hand whose load fails, then does `after` while still offline.
+const afterFailedLoad = async (
+  after: (stopFailing: () => void) => Promise<unknown>,
 ) => {
   startOnDealtHand();
   const spy = jest
@@ -118,14 +117,27 @@ const dealOnAfterFailedLoad = async (
     const first = discardParam();
 
     await screen.findByText("Failed to load analysis.", {}, patiently);
-    clickTrainerButton(/^Deal$/u);
-    await onNextHand();
+    await after(() => spy.mockRestore());
     return first;
   } finally {
     spy.mockRestore();
     setAnalysisTables();
   }
 };
+
+const dealOnAfterFailedLoad = (
+  // Done on the next hand while loading still fails.
+  onNextHand: () => Promise<unknown> = () => Promise.resolve(),
+) =>
+  afterFailedLoad(() => {
+    clickTrainerButton(/^Deal$/u);
+    return onNextHand();
+  });
+
+const awaitRecordCount = (count: number) =>
+  waitFor(() => {
+    expect(recordedChoices()).toHaveLength(count);
+  }, patiently);
 
 const awaitRecordsToContain = (discardKey: string | null) =>
   waitFor(() => {
@@ -146,6 +158,8 @@ const recordScoredLater = async (chosenAt: number, writtenAt: number) => {
 describe("a discard completed while the analysis is still loading", () => {
   it("is the one recorded when it is changed before the means arrive", async () => {
     const first = await decideWhileLoading(changeDiscard);
+
+    await awaitRecordsToContain(first);
 
     expect(recordedChoices()).toStrictEqual([authentic(first)]);
     expect(discardParam()).not.toBe(first);
@@ -230,13 +244,17 @@ describe("a discard completed while the analysis is still loading", () => {
   it("is recorded for a hand dealt away before the means arrive", async () => {
     const first = await decideWhileLoading(
       () => clickTrainerButton(/^Deal$/u),
-      () =>
-        waitFor(() => {
-          expect(readTallyForDisplay().records).not.toStrictEqual([]);
-        }, patiently),
+      () => awaitRecordCount(1),
     );
 
-    expect(recordedChoices()).toStrictEqual([authentic(first)]);
+    expect(readTallyForDisplay().records).toStrictEqual([
+      expect.objectContaining({
+        decisionActiveMs: expect.any(Number),
+        discardKey: first,
+        isPractice: false,
+        sortOrder: "deal-order",
+      }),
+    ]);
     expect(readDiscardTally(Date.now())).toMatchObject({
       decisions: 1,
       skippedHands: 0,
@@ -298,6 +316,64 @@ describe("a discard completed while the analysis is still loading", () => {
     );
 
     expect(recordedChoices()).toHaveLength(2);
+  });
+
+  // The board that offered Retry is gone by the time the retry resolves.
+  it.each([
+    { leave: () => clickTrainerButton(/^Deal$/u), name: "dealt away" },
+    { leave: () => window.history.back(), name: "left with Back" },
+  ])("is recorded when $name while a retry is loading", async ({ leave }) => {
+    const first = await afterFailedLoad((stopFailing) => {
+      stopFailing();
+      return withHeldCribTable(
+        async () => {
+          const completed = discardParam();
+          clickTrainerButton(/^Retry$/u);
+          leave();
+          await waitFor(() => {
+            expect(discardParam()).not.toBe(completed);
+          }, patiently);
+        },
+        () => awaitRecordCount(1),
+      );
+    });
+
+    expect(recordedChoices().map(({ discardKey }) => discardKey)).toStrictEqual(
+      [first],
+    );
+  });
+
+  // A duplicated tab that dealt this hand away has already counted it.
+  it("is not held for a hand another tab already counted as skipped", async () => {
+    await decideWhileLoading(
+      () => clickTrainerButton(/^Deal$/u),
+      () => Promise.resolve(),
+      () => {
+        claimSkip("3D,AC,2C,3C,4C,5C|Dealer");
+      },
+    );
+    await act(
+      () =>
+        new Promise((resolve) => {
+          setTimeout(resolve, 100);
+        }),
+    );
+
+    expect(recordedChoices()).toStrictEqual([]);
+  });
+
+  it("is recorded ahead of a later hand waiting on the same load", async () => {
+    const chosen: (string | null)[] = [];
+    await decideWhileLoading(
+      () => {
+        chosen.push(discardParam());
+        clickTrainerButton(/^Deal$/u);
+        chosen.push(completeDiscard());
+      },
+      () => awaitRecordCount(2),
+    );
+
+    expect(recordedChoices()).toStrictEqual(chosen.map(authentic));
   });
 
   // A second session counts a pending verdict's deadline from this stamp.

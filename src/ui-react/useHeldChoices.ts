@@ -101,8 +101,10 @@ export const useHeldChoices = ({
       ) {
         return;
       }
-      // Another tab on this hand must not charge it a skip while the choice waits to be scored.
-      claimSkip(handKey);
+      // Claimed so another tab cannot charge a skip while this waits; a hand one already charged is not held.
+      if (!claimSkip(handKey)) {
+        return;
+      }
       update([
         ...held.current,
         {
@@ -141,7 +143,15 @@ export const useHeldChoices = ({
     [findHeld, update],
   );
 
-  // The board has just scored, so the means are here for any choice still waiting.
+  // The board's report waits for an earlier choice, so history stays in the order chosen.
+  const isQueued = useCallback(
+    (choice: HeldChoice) =>
+      held.current.find((other) => !scored.current.has(other.handKey))
+        ?.handKey !== choice.handKey,
+    [],
+  );
+
+  // Another chance for any choice still waiting, when a load may now succeed.
   const retryWaiting = useCallback(() => {
     if (held.current.some((choice) => !scored.current.has(choice.handKey))) {
       update(
@@ -191,6 +201,7 @@ export const useHeldChoices = ({
     findHeld,
     heldChoices: choices,
     holdFirstChoice,
+    isQueued,
     markScored,
     reportHeldChoiceScored: reportHeldScored,
     retryWaiting,
