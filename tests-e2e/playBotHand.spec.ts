@@ -27,8 +27,11 @@ import {
   openSeededPlayHand,
   playCards,
 } from "./playBotHandSetup";
+import {
+  expectStarterInCountedRows,
+  expectStarterSetApart,
+} from "./playBotHandStarter";
 import { Rank } from "../src/game/Card";
-import { expectStarterInCountedRows } from "./playBotHandStarter";
 
 const trainerPath = "/cribbage-trainer/";
 const seed = "play-entry";
@@ -287,7 +290,7 @@ test("reloading and playing before returning to a seeded trainer preserves its f
   await dealButton(page).click();
   await expect(page.getByRole("group", { name: "Your deal" })).toBeVisible();
   await selectDiscards(page);
-  await expect(page.getByText(/^Starter: /u)).toBeVisible();
+  await expect(page.getByText("Starter", { exact: true })).toBeVisible();
   await backToTrainer(page).press("Enter");
   await expect(trainerHeading(page)).toBeFocused();
   expect(trainerDeal(page)).toEqual(first);
@@ -429,4 +432,16 @@ test("forced colors still marks the tapped card", async ({
   await playCards(page, ["5 of hearts"]);
   const card = scoredCard(page, "5 of hearts: You 15 for 2");
   await expectPressedBadgeToChange(card);
+});
+
+test("the starter is set apart from the cards played on narrow phones", async ({
+  page,
+}) => {
+  await openLandscapeScoringHand(page);
+
+  await expectStarterSetApart(page, "6♦");
+  await applyViewportSize(page, NARROW_PORTRAIT_VIEWPORT);
+  await expectStarterSetApart(page, "6♦");
+  await applyViewportSize(page, SHORT_LANDSCAPE_VIEWPORT);
+  await expectStarterSetApart(page, "6♦");
 });

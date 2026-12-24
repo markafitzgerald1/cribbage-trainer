@@ -24,6 +24,7 @@ import { requireBoundingBox } from "./layoutMeasurements";
 
 // The measured policy's largest cost, 20.60 points.
 const LARGEST_COST = 2060;
+const GO_CALLS = 6;
 const PORTRAIT_PHONE_VIEWPORT = { height: 800, width: 412 };
 
 const eightCardGoRows = (): ShardRowSpec[] => {
@@ -102,7 +103,7 @@ for (const { name, review, rows } of [
     rows: costedEightCardGoRows(),
   },
 ]) {
-  test(`longest eight-card play with go calls fits 412x800 portrait without scrolling, ${name}`, async ({
+  test(`an eight-card play with go calls fits 412x800 portrait without scrolling, ${name}`, async ({
     page,
   }) => {
     await openSeededPlayHand(page, {
@@ -154,3 +155,28 @@ for (const { name, review, rows } of [
     await expectReviewOpens(page, review);
   });
 }
+
+test("eight cards, six go calls and two resets fit 412x800 portrait without scrolling", async ({
+  page,
+}) => {
+  await openSeededPlayHand(page, {
+    botSpec: "KC,KD,KH,KS,4H,8H",
+    playerSeat: PONE,
+    playerSpec: "QC,7C,3C,QD,AD,2D",
+    // Four kings leave the bot no choice, so it reads no row.
+    shard: encodeShard(eightCardGoRows()),
+    starterSpec: "6D",
+    viewport: PORTRAIT_PHONE_VIEWPORT,
+  });
+  await discardTwo(page, ["A of diamonds", "2 of diamonds"]);
+  await playCards(page, ["Q of clubs", "7 of clubs"]);
+  await playCards(page, ["3 of clubs", "Q of diamonds"]);
+
+  await expect(
+    page.getByRole("region", { name: "Hand complete" }),
+  ).toBeVisible();
+  await expect(
+    page.getByRole("list", { name: "Pegging history" }).getByText("Go"),
+  ).toHaveCount(GO_CALLS);
+  await expectNoScrollAtPortrait(page);
+});

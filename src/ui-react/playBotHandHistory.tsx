@@ -5,6 +5,7 @@ import { type Card, Suit, serializeCard } from "../game/Card";
 import { DEALER, PONE, type PeggingStep, type Seat } from "../game/pegging";
 import { describeScore, scoreEvents } from "../game/pegScoreMarks";
 import { CardLabel } from "./CardLabel";
+import { PossibleHandCard } from "./PossibleHandCard";
 
 export const seatName = (seat: Seat, player: Seat): string =>
   seat === player ? "You" : "Bot";
@@ -66,6 +67,29 @@ export function announceHand(
   const activity = screen.busy ? "Resolving pegging" : "Your play";
   return `${activity}. Count ${hand.pegging.count}. Pegging: you ${peggingPointsFor(hand, false)}, bot ${peggingPointsFor(hand, true)}.`;
 }
+
+const renderStarterRow = ({
+  heels,
+  playerSeat,
+  starter,
+}: PlayingBotHand | BotHandResult) => (
+  <div className={classes.starterRow}>
+    <span className={classes.seatLabel}>Starter</span>
+    <div className={classes.starterSpot}>
+      <span className={`${classes.mini} ${classes.starter}`}>
+        <PossibleHandCard
+          rank={starter.rank}
+          suit={starter.suit}
+        />
+      </span>
+      {heels === 0 ? null : (
+        <span>
+          {seatName(DEALER, playerSeat)} heels for {heels}
+        </span>
+      )}
+    </div>
+  </div>
+);
 
 export function renderHistory(
   hand: PlayingBotHand | BotHandResult,
@@ -162,6 +186,7 @@ export function renderHistory(
   return (
     <>
       <div className={classes.playTable}>
+        {renderStarterRow(hand)}
         <div
           aria-hidden="true"
           className={classes.seatLabels}
