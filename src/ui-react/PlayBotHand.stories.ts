@@ -134,10 +134,15 @@ export const WholeHand: Story = {
 
     await expectFinishedPegging(canvas);
 
-    await expect(args.reportEvent).toHaveBeenCalledTimes(4);
-    await expect(args.reportEvent).toHaveBeenLastCalledWith(
+    await expect(args.reportEvent).toHaveBeenCalledTimes(5);
+    await expect(args.reportEvent).toHaveBeenNthCalledWith(
+      4,
       "play_hand_completed",
       expect.objectContaining({ botPeggingPoints: 1, playerPeggingPoints: 3 }),
+    );
+    await expect(args.reportEvent).toHaveBeenLastCalledWith(
+      "play_count_tapped",
+      expect.objectContaining({ seat: "dealer" }),
     );
 
     canvas.getByRole("button", { name: "Deal" }).focus();
@@ -152,7 +157,7 @@ export const WholeHand: Story = {
     await expect(
       canvas.queryByRole("region", { name: "Hand complete" }),
     ).not.toBeInTheDocument();
-    await expect(args.reportEvent).toHaveBeenCalledTimes(5);
+    await expect(args.reportEvent).toHaveBeenCalledTimes(6);
   },
 };
 
