@@ -1,0 +1,157 @@
+import {
+  DEALER,
+  GO,
+  type PeggingEvent,
+  RESET,
+  historyKey,
+} from "../src/game/pegging";
+import { type Page, expect, test } from "@playwright/test";
+import {
+  type ShardRowSpec,
+  discardTwo,
+  encodeShard,
+  measureNoScroll,
+  openSeededPlayHand,
+  playCards,
+  reviewRow,
+} from "./playBotHandSetup";
+import { applyViewportSize, requireBoundingBox } from "./layoutMeasurements";
+import { Rank } from "../src/game/Card";
+
+const LARGEST_COST = 2060;
+const TOUCH_TARGET = 44;
+const NORMAL_TEXT = 1;
+const DOUBLE_TEXT = 2;
+const TEXT_ZOOMS = [NORMAL_TEXT, DOUBLE_TEXT];
+
+const secondTurn: PeggingEvent[] = [Rank.TEN, Rank.KING];
+const opening: PeggingEvent[] = [...secondTurn, Rank.FIVE];
+// The player's rows: a king the bot never plays at no visible cost, then a dear two.
+const rows: ShardRowSpec[] = [
+  {
+    history: 0,
+    pick: Rank.TEN,
+    ranks: [Rank.FIVE, Rank.TEN, Rank.JACK, Rank.QUEEN],
+  },
+  {
+    history: historyKey(secondTurn),
+    pick: Rank.FIVE,
+    ranks: [Rank.FIVE, Rank.TEN, Rank.JACK, Rank.QUEEN].filter(
+      (rank) => rank !== Rank.TEN,
+    ),
+  },
+  {
+    history: historyKey([...opening, Rank.TWO, GO, Rank.ACE, GO, GO, RESET]),
+    pick: Rank.QUEEN,
+    ranks: [Rank.JACK, Rank.QUEEN],
+  },
+  {
+    costs: [LARGEST_COST, LARGEST_COST, 0, 0],
+    history: historyKey([Rank.TEN]),
+    pick: Rank.NINE,
+    ranks: [Rank.ACE, Rank.TWO, Rank.NINE, Rank.KING],
+  },
+  {
+    costs: [0, LARGEST_COST],
+    history: historyKey(opening),
+    pick: Rank.ACE,
+    ranks: [Rank.ACE, Rank.TWO],
+  },
+];
+
+// The strike has to cross its own card at every text size, and nothing may overflow.
+const findReviewFaults = (panel: HTMLElement, zooms: readonly number[]) => {
+  const faults = zooms.flatMap((zoom) => {
+    panel.style.fontSize = `${zoom}em`;
+    const struck = [...panel.querySelectorAll("section span")].filter(
+      (span) => getComputedStyle(span, "::after").position === "absolute",
+    );
+    const offCard = struck.filter((span) => {
+      const card = span.querySelector("div")?.parentElement as HTMLElement;
+      const strike = getComputedStyle(span, "::after");
+      const top = span.getBoundingClientRect().top + parseFloat(strike.top);
+      const { bottom, top: cardTop, width } = card.getBoundingClientRect();
+      return top < cardTop || top > bottom || parseFloat(strike.width) < width;
+    });
+    return [
+      ...(struck.length === 1 ? [] : [`${struck.length} struck cards`]),
+      ...(offCard.length === 0 ? [] : ["strike off its card"]),
+      ...(panel.scrollWidth > panel.clientWidth ? ["sideways overflow"] : []),
+    ].map((fault) => `${fault} at text zoom ${zoom}`);
+  });
+  panel.style.fontSize = "";
+  return faults;
+};
+
+const expectReviewFits = async (
+  page: Page,
+  viewport: { readonly height: number; readonly width: number },
+) => {
+  await applyViewportSize(page, viewport);
+  const panel = page.getByRole("region", { name: "Hand complete" });
+  expect(await panel.evaluate(findReviewFaults, TEXT_ZOOMS)).toStrictEqual([]);
+  const { regionOverflowX } = await measureNoScroll(page);
+  expect(regionOverflowX).toBe(0);
+};
+
+const openReviewedHand = async (page: Page) => {
+  await openSeededPlayHand(page, {
+    botSpec: "5D,10D,JD,QD,8S,2H",
+    playerSeat: DEALER,
+    playerSpec: "AC,2C,9C,KC,3D,4D",
+    shard: encodeShard(
+      rows.map((row) => ({
+        ...row,
+        costs: row.costs ?? row.ranks.map(() => 0),
+      })),
+    ),
+    starterSpec: "6D",
+    viewport: { height: 640, width: 320 },
+  });
+  await discardTwo(page, ["3 of diamonds", "4 of diamonds"]);
+  await playCards(page, [
+    "K of clubs",
+    "2 of clubs",
+    "A of clubs",
+    "9 of clubs",
+  ]);
+
+  const review = reviewRow(page);
+  await expect(review.locator("> summary")).toHaveText(/pegging lost 20\.60$/u);
+  await review.locator("> summary").press("Enter");
+  return page.getByRole("region", { name: "Pegging choices" });
+};
+
+test("the review shows every card held at each play, with one over 31 struck out", async ({
+  page,
+}) => {
+  const pegging = await openReviewedHand(page);
+
+  await expect(pegging).toContainText(
+    "The bot plays 9 instead; the cost difference is too small to show.",
+  );
+  await expect(pegging).toContainText(
+    "you played 2♣ from 9♣ (would pass 31) 2♣ A♣",
+  );
+  await expect(pegging.getByText("Crossed out: would pass 31.")).toHaveCount(1);
+
+  await expectReviewFits(page, { height: 640, width: 320 });
+  await expectReviewFits(page, { height: 740, width: 360 });
+  await expectReviewFits(page, { height: 390, width: 844 });
+});
+
+test("the review keeps its explanation folded until asked", async ({
+  page,
+}) => {
+  const pegging = await openReviewedHand(page);
+  const explanation = pegging.locator("details");
+  const control = explanation.locator("summary");
+  await expect(pegging.getByText(/^A cost is the pegging/u)).toBeHidden();
+  expect((await requireBoundingBox(control)).height).toBeGreaterThanOrEqual(
+    TOUCH_TARGET,
+  );
+  await control.press("Enter");
+  await expect(pegging.getByText(/^A cost is the pegging/u)).toBeVisible();
+  await expect(pegging.getByText(/^Percentages are/u)).toBeVisible();
+  await expect(control).toBeFocused();
+});

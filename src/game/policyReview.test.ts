@@ -1,6 +1,7 @@
 import {
   FIRST_CHOICE,
   SECOND_CHOICE,
+  blockedHand,
   costedNeverShard,
   costedRow,
   costedShard,
@@ -160,6 +161,22 @@ describe("post-hand pegging review", () => {
         count: 24,
         kind: "rated",
         laid: [ten, king, four],
+      },
+    ]);
+  });
+
+  it("lists what the player still held, with any card over 31 not playable", async () => {
+    await expect(
+      reviewPegging(blockedHand, () => policyShardAt([])),
+    ).resolves.toMatchObject([
+      {
+        held: parseHand("AC,2C,9C,KC"),
+        legal: [Rank.ACE, Rank.TWO, Rank.NINE, Rank.KING],
+      },
+      {
+        count: 25,
+        held: parseHand("AC,2C,9C"),
+        legal: [Rank.ACE, Rank.TWO],
       },
     ]);
   });

@@ -120,6 +120,14 @@ export const playedHand = ({
   } as unknown as BotHandResult;
 };
 
+// At 25 the player still holds a 9, which would pass 31.
+export const blockedHand = playedHand({
+  discard: "3D,4D",
+  keeps: ["10D,5D,QD,JD", "AC,2C,9C,KC"],
+  playerSeat: DEALER,
+  plays: "10D,KC,5D,2C,AC,QD,9C,JD",
+});
+
 // A dealer throwing 9S AD from these six trails the best discard by 0.0006.
 export const reviewedHand = playedHand({
   discard: "9S,AD",

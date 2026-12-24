@@ -1,5 +1,6 @@
 import "@testing-library/jest-dom";
 import "@testing-library/jest-dom/jest-globals";
+import * as classes from "./PlayBotHand.module.css";
 import * as cribLoader from "../game/expectedCribPointsTableLoader";
 import * as playLoader from "../game/expectedPlayPointsTableLoader";
 import type { BotHandResult, BotShardLookup } from "../game/botHand";
@@ -7,6 +8,7 @@ import { DEALER, PONE } from "../game/pegging";
 import {
   FIRST_CHOICE,
   SECOND_CHOICE,
+  blockedHand,
   costedNeverShard,
   costedShard,
   firstMenu,
@@ -108,7 +110,7 @@ const chipsIn = (name: string) =>
     );
 
 describe("post-hand review", () => {
-  it("speaks a tiny loss in words and names the better discard", async () => {
+  it("speaks a tiny loss in words and names the better discard with what each kept", async () => {
     mount();
 
     await expect(
@@ -117,7 +119,7 @@ describe("post-hand review", () => {
       ),
     ).resolves.toBeInTheDocument();
     expect(screen.getByRole("region", { name: "Discard" })).toHaveTextContent(
-      /You threw 9♠ A♦Best by the app.s tables: A♦ A♣/u,
+      /You threw 9♠ A♦, kept J♣ 9♣ 8♣ A♣Best by the app.s tables: throw A♦ A♣, kept J♣ 9♠ 9♣ 8♣/u,
     );
     expect(
       screen.getByRole("group", { name: /^Sub-optimal: less than 0\.01/u }),
@@ -145,10 +147,10 @@ describe("post-hand review", () => {
       sortOrder: SortOrder.DealOrder,
     });
 
-    await screen.findByText(/^Percentages are/u);
+    await screen.findByText(/^Best by the app/u);
 
     expect(screen.getByRole("region", { name: "Discard" })).toHaveTextContent(
-      /You threw A♦ 2♦Best by the app.s tables: A♦ 10♣/u,
+      /You threw A♦ 2♦, kept 2♣ 3♣ 4♣ 10♣Best by the app.s tables: throw A♦ 10♣, kept 2♣ 2♦ 3♣ 4♣/u,
     );
   });
 
@@ -168,6 +170,9 @@ describe("post-hand review", () => {
     await expect(screen.findByText(/^Optimal, /u)).resolves.toBeInTheDocument();
     expect(summary()).toHaveTextContent("Review: best discard, ");
     expect(screen.queryByText(/Best by the app/u)).toBeNull();
+    expect(screen.getByRole("region", { name: "Discard" })).toHaveTextContent(
+      /You threw A♦ A♣, kept J♣ 9♠ 9♣ 8♣Optimal/u,
+    );
   });
 
   it("says when the discard cannot be compared", async () => {
@@ -187,11 +192,15 @@ describe("post-hand review", () => {
       ["J: 80%", "9: 20%", "8: <1%less than 1%", "A: 0%"],
       ["9: 75%", "8: 25%"],
     ]);
-    expect(pegging()).toHaveTextContent(/At Q♣ \(count 10\), you played J♣/u);
-    expect(pegging()).toHaveTextContent(/At 5♣ \(count 5\), you played 8♣/u);
-    expect(pegging()).not.toHaveTextContent(/never makes this play/u);
     expect(pegging()).toHaveTextContent(
-      /not a cost in points\. Costs are not available for this hand\.$/u,
+      /At Q♣ \(count 10\), you played J♣ from J♣ 9♣ 8♣ A♣J: 80%/u,
+    );
+    expect(pegging()).toHaveTextContent(
+      /At 5♣ \(count 5\), you played 8♣ from 9♣ 8♣9: 75%/u,
+    );
+    expect(pegging()).not.toHaveTextContent(/never makes this play|pass 31/u);
+    expect(pegging()).toHaveTextContent(
+      /^PeggingEach card shows how often the bot plays it\. That is not a cost in points: costs are not available for this hand\.At/u,
     );
   });
 
@@ -222,7 +231,7 @@ describe("post-hand review", () => {
       ["9: 0.00, 75%", "8: 0.18, 25%"],
     ]);
     expect(pegging()).toHaveTextContent(
-      /you played J♣Close call \(0\.04\).*you played 8♣Probably worse \(0\.18\)/u,
+      /Each card shows the points it costs on average against this bot, then how often the bot plays it\.At.*A♣Close call \(0\.04\).*8♣Probably worse \(0\.18\)/u,
     );
     expect(pegging()).not.toHaveTextContent(/not available/u);
     expect(summary()).toHaveTextContent(/, pegging lost 0\.22$/u);
@@ -243,7 +252,7 @@ describe("post-hand review", () => {
     ]);
   });
 
-  it("says what a cost leaves out and how it can mislead", async () => {
+  it("says what a cost leaves out", async () => {
     mount(() => costedNeverShard);
 
     const note = await screen.findByText(/^A cost is the pegging margin/u);
@@ -251,9 +260,7 @@ describe("post-hand review", () => {
     expect(note).toHaveTextContent(/\(your points minus the bot.s\)/u);
     expect(note).toHaveTextContent(/if you then play as well as possible/u);
     expect(note).toHaveTextContent(/leaves out your discards and the starter/u);
-    expect(note).toHaveTextContent(
-      /a play the bot never makes can look cheaper.*lost. adds up the costs of your plays/u,
-    );
+    expect(note).toHaveTextContent(/lost. adds up the costs of your plays/u);
     expect(screen.getByText("9: 0.00").closest("[aria-hidden]")).toBeNull();
   });
 
@@ -261,12 +268,15 @@ describe("post-hand review", () => {
     mount(() => costedNeverShard);
 
     await expect(neverMark()).resolves.toBeInTheDocument();
+    expect(pegging()).toHaveTextContent(
+      /never makes this play\. It may cost more than shown, because the bot may answer it badly\./u,
+    );
     expect(chipsIn("Points each costs")).toStrictEqual([
       ["9: 0.00", "8: 0.18"],
     ]);
     expect(pegging()).not.toHaveTextContent(/Not rated/u);
     expect(pegging()).toHaveTextContent(
-      /never makes, percentages are left out\.$/u,
+      /how often the bot plays it\. After a play the bot never makes, only its cost is shown\.At/u,
     );
   });
 
@@ -284,8 +294,9 @@ describe("post-hand review", () => {
 
     await expect(neverMark()).resolves.toBeInTheDocument();
     expect(summary()).toHaveTextContent("1 play the bot never makes");
+    expect(pegging()).not.toHaveTextContent(/cost more than shown/u);
     expect(pegging()).toHaveTextContent(
-      "At 5♣ (count 5), you played 8♣Not rated: it follows a play the bot never makes.",
+      "At 5♣ (count 5), you played 8♣ from 9♣ 8♣Not rated: it follows a play the bot never makes.",
     );
   });
 
@@ -295,12 +306,13 @@ describe("post-hand review", () => {
     await expect(
       screen.findAllByText("Not rated: the bot's policy has no entry here."),
     ).resolves.toHaveLength(3);
+    expect(pegging()).not.toHaveTextContent(/Each card shows|worked out/u);
 
     const spoken = pegging().cloneNode(true) as HTMLElement;
     spoken.querySelectorAll("[aria-hidden]").forEach((node) => node.remove());
 
     expect(spoken).toHaveTextContent(
-      /You led 10♣.*At 10♣ K♣ \(count 20\), you played 4♣.*At 10♣ K♣ 4♣ \(count 24\), you played 3♣/u,
+      /You led 10♣ from 10♣ 4♣ 3♣ 2♣.*At 10♣ K♣ \(count 20\), you played 4♣ from 4♣ 3♣ 2♣.*At 10♣ K♣ 4♣ \(count 24\), you played 3♣ from 3♣ 2♣/u,
     );
     expect(summary()).toHaveTextContent("some plays not rated");
   });
@@ -378,5 +390,61 @@ describe("post-hand review", () => {
     });
 
     expect(summary()).toHaveTextContent("no pegging choices");
+  });
+});
+
+describe("post-hand review, card by card", () => {
+  it("names what the bot plays when a never-made play costs 0.00", async () => {
+    mount(() => costedShard([0, 0, 1000, 0], [31, 9, 0, 0]));
+
+    await expect(
+      screen.findByText(
+        "The bot plays 9 instead; the cost difference is too small to show.",
+      ),
+    ).resolves.toBeInTheDocument();
+    expect(pegging()).toHaveTextContent(
+      /too small to show\. It may cost more/u,
+    );
+    expect(pegging()).not.toHaveTextContent(/never makes this play/u);
+  });
+
+  it("strikes out a held card that would pass 31, and says so", async () => {
+    mount(() => policyShardAt([]), { hand: blockedHand });
+
+    await screen.findAllByText(/^Not rated: /u);
+
+    expect(pegging()).toHaveTextContent(
+      /you played K♣ from K♣ 9♣ 2♣ A♣Not rated/u,
+    );
+    expect(pegging()).toHaveTextContent(
+      /\(count 25\), you played 2♣ from 9♣ \(would pass 31\) 2♣ A♣Crossed out: would pass 31\.Not rated/u,
+    );
+    expect(
+      [...pegging().querySelectorAll(`.${classes.blocked}`)].map(
+        (card) => card.textContent,
+      ),
+    ).toStrictEqual(["9♣"]);
+    expect(
+      screen.getByText("(would pass 31)").closest("[aria-hidden]"),
+    ).toBeNull();
+  });
+
+  it("folds the explanation away without closing the review", async () => {
+    mount(() => costedNeverShard);
+
+    const [review, explanation] = [
+      summary(),
+      await screen.findByText("How these figures are worked out"),
+    ].map((each) => each.closest("details")!);
+    fireEvent.click(summary());
+
+    expect(explanation).not.toHaveAttribute("open");
+    expect(explanation).not.toHaveAttribute("name");
+    expect(explanation).toHaveTextContent(/A cost is.*Percentages are/u);
+
+    fireEvent.click(screen.getByText("How these figures are worked out"));
+
+    expect(explanation).toHaveAttribute("open");
+    expect(review).toHaveAttribute("open");
   });
 });

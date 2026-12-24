@@ -58,15 +58,27 @@ const partName = ({ cards, points, type }: ScorePart) =>
   `${PART_LABELS.get(type)}${type === "run" ? ` of ${cards.length}` : ""} for ${points}`;
 
 // The outline alone would say nothing to a screen reader.
-const renderPartCard = (card: Card, starter: Card) =>
-  serializeCard(card) === serializeCard(starter) ? (
+// The mark is seen as a style on the card and heard as words after it.
+export const renderMarkedCard = (
+  card: Card,
+  mark: { readonly className: string; readonly spoken: string } | null,
+) =>
+  mark === null ? (
+    <span key={serializeCard(card)}> {renderMiniCards([card])}</span>
+  ) : (
     <span key={serializeCard(card)}>
       {" "}
-      <span className={classes.starter}>{renderMiniCards([card])}</span>
-      <span className={trainerClasses.visuallyHidden}> starter</span>
+      <span className={mark.className}>{renderMiniCards([card])}</span>
+      <span className={trainerClasses.visuallyHidden}> {mark.spoken}</span>
     </span>
-  ) : (
-    <span key={serializeCard(card)}> {renderMiniCards([card])}</span>
+  );
+
+const renderPartCard = (card: Card, starter: Card) =>
+  renderMarkedCard(
+    card,
+    serializeCard(card) === serializeCard(starter)
+      ? { className: classes.starter, spoken: "starter" }
+      : null,
   );
 
 // Counted as five cards, so the starter takes its sorted place among them.
