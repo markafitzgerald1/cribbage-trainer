@@ -366,12 +366,16 @@ export const renderVerdict = (
   harness.render(analysisOf(false, PENDING_LOSS), null, admission);
 };
 
-// The document is gone with its timers; only storage reaches the next one.
-export const reload = (): Harness => {
+// A page that closes takes its timers with it. Clearing them also rewinds the fake clock, which closing does not.
+export const dropTimers = () => {
   const now = Date.now();
   jest.clearAllTimers();
-  // Clearing also rewinds the fake clock, which a reload does not.
   jest.setSystemTime(now);
+};
+
+// The document is gone with its timers; only storage reaches the next one.
+export const reload = (): Harness => {
+  dropTimers();
   return setupHarness({ followLoadedHand: true });
 };
 

@@ -224,9 +224,13 @@ describe("a retry whose verdict is still pending", () => {
     { name: "the same hand starts again", next: mockItemA },
     { name: "a different hand has started", next: mockItemB },
   ])("grades a left retry in attempt order when $name", ({ next }) => {
-    recordEarlierSuccess();
     withFakeTimers(() => {
       const harness = pendingRetry(() => WORSE);
+      // Seeded once the harness exists, because making one clears the tally.
+      recordEarlierSuccess();
+
+      expect(readTallyForDisplay().practice[0]?.consecutiveSuccesses).toBe(1);
+
       harness.exit();
       harness.start(next);
       elapseDeadline();

@@ -4,6 +4,7 @@ import {
   PENDING_LOSS,
   WITHIN_NOISE,
   analysisOf,
+  dropTimers,
   elapse,
   elapseDeadline,
   freshHarness,
@@ -11,6 +12,7 @@ import {
   pendingRetry,
   reload,
   renderVerdict,
+  setupHarness,
   storedGrades,
   withFakeTimers,
 } from "./usePracticeDrill.test.common";
@@ -59,6 +61,12 @@ const pendingFirstRetry = (): Harness => {
   const harness = chosenRetry();
   awaitVerdict(harness);
   return harness;
+};
+
+const pendingSecondTab = () => {
+  const harness = setupHarness({ followLoadedHand: true });
+  retryAgain(harness);
+  awaitVerdict(harness);
 };
 
 // A left retry still waiting, then a second one the player has already chosen.
@@ -161,10 +169,26 @@ describe("a retry still waiting when the page reloads", () => {
     expect(storedGrades()).toStrictEqual(grades);
   });
 
-  it("is recorded before a retry the new page makes of the same hand", () => {
+  it.each([
+    {
+      name: "a retry the new page makes of the same hand",
+      retryBoth: () => {
+        pendingRetry(() => WITHIN_NOISE);
+        retryOptimally(reload());
+      },
+    },
+    {
+      name: "the later retry of a tab that was already open",
+      retryBoth: () => {
+        const already = freshHarness({ followLoadedHand: true, seed: true });
+        pendingSecondTab();
+        dropTimers();
+        retryOptimally(already);
+      },
+    },
+  ])("is recorded before $name", ({ retryBoth }) => {
     withFakeTimers(() => {
-      pendingRetry(() => WITHIN_NOISE);
-      retryOptimally(reload());
+      retryBoth();
 
       expect(storedGrades()).toStrictEqual([]);
 

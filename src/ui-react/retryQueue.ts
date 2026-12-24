@@ -180,56 +180,17 @@ export const createRetryQueue = () => {
     }, SIDECAR_SETTLE_TIMEOUT_MS);
   };
 
-  const submit = (
-    retry: PendingRetry,
-    judge: () => SettledAdmission,
-    onGraded: GradedHandler,
-  ) => {
-    const isSettled = retry.admission !== "pending";
-    const own = [...queue].find((entry) => entry.drillId === currentDrillId);
-    if (isSettled) {
-      isRecordedNow = true;
-    }
-    if (own) {
-      if (isSettled) {
-        // The screen has spoken, so the deadline must not judge it again.
-        stopTimer(own);
-        resolve(own, { ...retry, at: own.retry.at });
-      }
-      return;
-    }
-    const isBlocked = waitingFor(retry.handKey).length > 0;
-    const entry: QueuedRetry = {
-      drillId: currentDrillId,
-      isRefused: false,
-      isStored: false,
-      onGraded,
-      retry,
-      timer: null,
-    };
-    queue.add(entry);
-    if (isSettled && !isBlocked) {
-      drain(retry.handKey);
-      return;
-    }
-    entry.isStored = savePendingRetry(retry);
-    entry.isRefused = !entry.isStored;
-    if (!isSettled) {
-      awaitDeadline(entry, judge);
-    }
-  };
-
   /*
    * A page that closed took its timers with it, but a page still open may own
    * these, so each waits out the owner's deadline and grace first. Without the
    * analysis to judge it, an undecided one is graded exactly, as a pending
    * decision is. Recovering twice is harmless, as only one claim records.
    */
-  const recover = () => {
+  const recover = (isWanted: (retry: PendingRetry) => boolean = () => true) => {
     const maximumWait = SIDECAR_SETTLE_TIMEOUT_MS + RECOVERY_GRACE_MS;
-    for (const retry of readPendingRetries().sort(
-      (one, other) => one.at - other.at,
-    )) {
+    for (const retry of readPendingRetries()
+      .filter(isWanted)
+      .sort((one, other) => one.at - other.at)) {
       const entry: QueuedRetry = {
         drillId: null,
         isRefused: false,
@@ -254,6 +215,56 @@ export const createRetryQueue = () => {
           Math.min(storedAt(retry) + maximumWait - Date.now(), maximumWait),
         ),
       );
+    }
+  };
+
+  // Another tab may have left an earlier retry of this hand waiting since this page loaded.
+  const adoptEarlier = (handKey: string) => {
+    const known = waitingFor(handKey);
+    recover(
+      (stored) =>
+        stored.handKey === handKey &&
+        known.every((entry) => entry.retry.at !== stored.at),
+    );
+  };
+
+  const submit = (
+    retry: PendingRetry,
+    judge: () => SettledAdmission,
+    onGraded: GradedHandler,
+  ) => {
+    const isSettled = retry.admission !== "pending";
+    const own = [...queue].find((entry) => entry.drillId === currentDrillId);
+    if (isSettled) {
+      isRecordedNow = true;
+    }
+    if (own) {
+      if (isSettled) {
+        // The screen has spoken, so the deadline must not judge it again.
+        stopTimer(own);
+        resolve(own, { ...retry, at: own.retry.at });
+      }
+      return;
+    }
+    adoptEarlier(retry.handKey);
+    const isBlocked = waitingFor(retry.handKey).length > 0;
+    const entry: QueuedRetry = {
+      drillId: currentDrillId,
+      isRefused: false,
+      isStored: false,
+      onGraded,
+      retry,
+      timer: null,
+    };
+    queue.add(entry);
+    if (isSettled && !isBlocked) {
+      drain(retry.handKey);
+      return;
+    }
+    entry.isStored = savePendingRetry(retry);
+    entry.isRefused = !entry.isStored;
+    if (!isSettled) {
+      awaitDeadline(entry, judge);
     }
   };
 
