@@ -21,6 +21,8 @@ const parseJson = (stored: string): unknown => {
 /*
  * A short list kept in this browser, newest last. The oldest items go once it
  * passes its limit, so it cannot grow into the space other stored data needs.
+ * An older build carries through fields added to an item, but not ones added
+ * beside the list, so those need a new version.
  */
 export function createStoredList<Item>({
   isItem,
@@ -39,7 +41,8 @@ export function createStoredList<Item>({
         return [];
       }
       const { items, version } = parsed as Record<string, unknown>;
-      if (version !== VERSION) {
+      // A newer build's list is left as it is for that build to read.
+      if (typeof version === "number" && version > VERSION) {
         return null;
       }
       return Array.isArray(items) ? items.filter(isStoredItem) : [];

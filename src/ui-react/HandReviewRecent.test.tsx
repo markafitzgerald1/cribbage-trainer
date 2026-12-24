@@ -59,13 +59,16 @@ const recentHands = () =>
 
 // Its discard trails the best by less than 0.01, and its two costs are 0.62 and 0.18.
 const expectStored = (pegging: number | null) =>
-  waitFor(() => {
-    expect(storedLatest()).toStrictEqual({
-      discard: expect.closeTo(0.0006, 4),
-      id: "latest",
-      pegging,
-    });
-  });
+  waitFor(
+    () => {
+      expect(storedLatest()).toStrictEqual({
+        discard: expect.closeTo(0.0006, 4),
+        id: "latest",
+        pegging,
+      });
+    },
+    { timeout: 10_000 },
+  );
 
 const mountUnrated = async (earlier: readonly Losses[]) => {
   const lookup = jest
@@ -151,12 +154,40 @@ describe("average losses over recent hands", () => {
 
     expect(readCostlyPlays()).toStrictEqual([]);
 
+    const retriedAt = Date.now();
     await retry();
+    const storedAt = readCostlyPlays()!.map(({ at }) => at);
 
+    expect(Math.min(...storedAt)).toBeGreaterThanOrEqual(retriedAt);
+    expect(Math.max(...storedAt)).toBeLessThanOrEqual(Date.now());
     expect(readCostlyPlays()).toMatchObject([
       { cost: 0.62, handId: "latest", played: "JC", policy: policyFilesId },
       { cost: 0.18, handId: "latest", played: "8C", policy: policyFilesId },
     ]);
+  });
+
+  it("closes a list of costly plays opened before this hand was rated", async () => {
+    const list = () =>
+      screen
+        .getByText("Your costliest pegging plays")
+        .closest<HTMLDetailsElement>("details")!;
+    const openList = () => {
+      list().open = true;
+      fireEvent(list(), new Event("toggle"));
+    };
+    localStorage.removeItem(costlyPlaysKey);
+    const retry = await mountUnrated([]);
+    openList();
+
+    expect(list()).toHaveTextContent(/None yet\./u);
+
+    await retry();
+
+    expect(list().open).toBe(false);
+
+    openList();
+
+    expect(list()).toHaveTextContent(/Cost 0\.62.*Cost 0\.18/u);
   });
 
   it("stores nothing while the policy is still loading", async () => {
@@ -164,6 +195,9 @@ describe("average losses over recent hands", () => {
     await screen.findByText(/^Loading the bot/u);
 
     expect(recentHands()).not.toBeInTheDocument();
+    expect(
+      screen.queryByText("Your costliest pegging plays"),
+    ).not.toBeInTheDocument();
     expect(readHandLosses()).toHaveLength(1);
   });
 

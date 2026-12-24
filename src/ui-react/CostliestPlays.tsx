@@ -48,7 +48,7 @@ const renderCostlyPlay = (play: CostlyPlay, sortOrder: SortOrder) => {
       </div>
       <div>Best: {alternatives.format(play.best)}</div>
       {play.policy === policyFilesId ? null : (
-        <p>Measured against an earlier version of the bot.</p>
+        <p>Measured against another version of the bot.</p>
       )}
     </li>
   );

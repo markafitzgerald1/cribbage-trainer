@@ -173,11 +173,13 @@ export const renderBreakdown = (
   extraClass: string | null,
 ) => renderToggledBreakdown(summary, parts, { extraClass });
 
+// Listed in the order the points are scored: heels, the play, then the hands.
 export function renderCounting(
   hand: BotHandResult,
   sortOrder: SortOrder,
   review: ReactNode = null,
 ) {
+  const botSeat = hand.playerSeat === PONE ? DEALER : PONE;
   return (
     <section
       aria-label="Hand complete"
@@ -190,13 +192,23 @@ export function renderCounting(
           <strong className={classes.mine}>
             You {seatValue(hand.totals, hand.playerSeat)}
           </strong>{" "}
-          <strong>
-            Bot{" "}
-            {seatValue(hand.totals, hand.playerSeat === PONE ? DEALER : PONE)}
-          </strong>
+          <strong>Bot {seatValue(hand.totals, botSeat)}</strong>
         </p>
       </div>
       <ul className={`${classes.list} ${classes.counting}`}>
+        {hand.heels === 0 ? null : (
+          <li className={classes.item}>
+            {seatName(DEALER, hand.playerSeat)}{" "}
+            {renderPair(`heels for ${hand.heels}.`)}
+          </li>
+        )}
+        <li className={classes.item}>
+          Pegging:{" "}
+          {renderPair(
+            `You ${seatValue(hand.pegging.points, hand.playerSeat)},`,
+          )}{" "}
+          {renderPair(`Bot ${seatValue(hand.pegging.points, botSeat)}.`)}
+        </li>
         {([PONE, DEALER] as const).map((seat) => (
           <li key={seat}>
             {renderBreakdown(
@@ -207,8 +219,7 @@ export function renderCounting(
                   sortOrder,
                   starter: hand.starter,
                 })}{" "}
-                {renderPair(`for ${seatValue(hand.handScores, seat).total}.`)}{" "}
-                {renderPair(`Pegging ${seatValue(hand.pegging.points, seat)}.`)}
+                {renderPair(`for ${seatValue(hand.handScores, seat).total}.`)}
               </>,
               renderParts(seatValue(hand.keeps, seat), hand.starter, {
                 crib: false,
@@ -232,7 +243,6 @@ export function renderCounting(
             null,
           )}
         </li>
-        <li className={classes.item}>Dealer heels: {hand.heels}.</li>
       </ul>
       {review}
     </section>

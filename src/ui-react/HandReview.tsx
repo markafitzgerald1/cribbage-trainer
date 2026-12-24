@@ -426,7 +426,8 @@ export function HandReview({
         {renderPegging()}
       </section>
       {renderRecentLosses(recentHands)}
-      <CostliestPlays sortOrder={sortOrder} />
+      {/* Shown once this hand is rated or cannot be, so an open list is not left without it. */}
+      {review === "loading" ? null : <CostliestPlays sortOrder={sortOrder} />}
     </>,
     { extraClass: classes.review, onToggle: handleToggle },
   );

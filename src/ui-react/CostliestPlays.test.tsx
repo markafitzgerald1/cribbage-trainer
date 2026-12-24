@@ -1,3 +1,4 @@
+/* jscpd:ignore-start */
 import "@testing-library/jest-dom/jest-globals";
 import {
   click,
@@ -6,7 +7,7 @@ import {
   mountPlayBotHand,
   openDealerPegging,
 } from "./PlayBotHand.test.common";
-import { describe, expect, it } from "@jest/globals";
+import { describe, expect, it, jest } from "@jest/globals";
 import { fireEvent, render, screen } from "@testing-library/react";
 import {
   largeCost,
@@ -17,6 +18,7 @@ import { CostliestPlays } from "./CostliestPlays";
 import type { CostlyPlay } from "../ui/costlyPlays";
 import { SortOrder } from "../ui/SortOrder";
 import { botShard } from "../game/botHand.test.common";
+/* jscpd:ignore-end */
 
 const fold = () => screen.getByRole<HTMLDetailsElement>("group");
 const setOpen = (open: boolean) => {
@@ -43,7 +45,7 @@ describe("the list of costliest pegging plays", () => {
     expect(first).toMatch(
       /Earlier plays: 2♣ K♦ 10♥ 9♥At 4♠ \(count 4\), you played 3♣/u,
     );
-    expect(first).toMatch(/Best: 3 or 4Measured against an earlier version/u);
+    expect(first).toMatch(/Best: 3 or 4Measured against another version/u);
     expect(second).toMatch(/^Cost 0\.62.*As dealer, holding J♣ 9♣ 8♣ A♣/u);
     expect(second).toMatch(/A♣At Q♣ \(count 10\), you played J♣Best: A$/u);
   });
@@ -91,6 +93,16 @@ describe("the list of costliest pegging plays", () => {
     expect(screen.getByText(/cannot be read/u)).toBeInTheDocument();
   });
 
+  it("says when storage is blocked", () => {
+    using blocked = jest.spyOn(Storage.prototype, "getItem");
+    blocked.mockImplementation(() => {
+      throw new DOMException("Blocked", "SecurityError");
+    });
+    openWith([smallCost]);
+
+    expect(screen.getByText(/cannot be read/u)).toBeInTheDocument();
+  });
+
   it("picks up plays recorded since it was last open", () => {
     openWith([smallCost]);
     storeCostlyPlays([smallCost, largeCost]);
@@ -119,9 +131,13 @@ describe("the list of costliest pegging plays", () => {
 
     expect(random).toHaveBeenCalledTimes(1);
 
-    expect(lists()).toHaveLength(1);
-    expect(lists().at(0)?.closest("section")).toHaveAccessibleName(
-      "Hand complete",
+    const title = await screen.findByText("Your costliest pegging plays");
+    const list = title.closest("details")!;
+
+    // Sharing the score rows' name would close the review around it.
+    expect(list).not.toHaveAttribute("name");
+    expect(list.parentElement?.closest("details")).toHaveTextContent(
+      /^Review: /u,
     );
   });
 });

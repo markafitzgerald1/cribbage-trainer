@@ -111,7 +111,8 @@ for (const { name, review, rows } of [
       playerSeat: PONE,
       playerSpec: "2C,3C,4C,10C,AD,2D",
       shard: encodeShard(rows),
-      starterSpec: "6D",
+      // A jack adds the heels row, so the panel is at its tallest.
+      starterSpec: "JD",
       viewport: PORTRAIT_PHONE_VIEWPORT,
     });
     await discardTwo(page, ["A of diamonds", "2 of diamonds"]);

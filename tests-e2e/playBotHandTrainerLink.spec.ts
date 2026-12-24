@@ -76,9 +76,25 @@ test("the review opens its discard in the trainer and Back returns to the same p
   await expect(trainerLink(page)).toBeFocused();
   expect(await scrollTop(page)).toBe(left);
 
+  await playScreen(page).evaluate((section) => {
+    section.scrollTop -= 1;
+  });
   await page.goForward();
   await expect(playScreen(page)).toBeHidden();
   await expect(page.getByRole("table")).toBeVisible();
+
+  await page.goBack();
+  await expect(trainerLink(page)).toBeFocused();
+  expect(await scrollTop(page)).toBe(left - 1);
+});
+
+test("a visit sorts the trainer's cards, not the hidden hand's", async ({
+  page,
+}) => {
+  await openReviewOnAShortPhone(page);
+  await visitTrainer(page);
+  await page.getByTitle("Ascending Sort").filter({ visible: true }).click();
+  await expect(page).toHaveURL(/[?&]sort=ascending/u);
 });
 
 test("changing the discard in the trainer still leads back to the review", async ({

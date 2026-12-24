@@ -11,33 +11,52 @@ import { getInitialProps } from "../ui/getInitialProps";
 
 type View =
   | {
-      // A hand opened from its review: play waits, hidden, for the way back.
-      readonly linkedHand: ReturnType<typeof getInitialProps>;
-      readonly mode: "linked";
+      // Read from the address now, as a reload may have started on another hand.
+      readonly hand: ReturnType<typeof getInitialProps>;
+      // Linked is a hand opened from its review: play waits, hidden, for the way back.
+      readonly mode: "linked" | "returned";
     }
-  | { readonly mode: "play" | "returned" | "trainer" };
+  | { readonly mode: "play" | "trainer" };
 
-const linkedView = (): View => ({
-  linkedHand: getInitialProps(window.location.search),
-  mode: "linked",
+const trainerView = (mode: "linked" | "returned"): View => ({
+  hand: getInitialProps(window.location.search),
+  mode,
 });
+
+// Hiding the screen loses its scroll position and its focus.
+const capturePlace = (focused: HTMLElement) => {
+  const screen = document.querySelector<HTMLElement>(
+    `.${classes.screen}:not([hidden])`,
+  );
+  return screen === null
+    ? null
+    : {
+        focused,
+        screen,
+        scrollTop: screen.scrollTop,
+      };
+};
 
 const viewAfterNavigation = (previous: View): View => {
   if (hasPlayFlag(window.location.search)) {
     return { mode: "play" };
   }
   // Any other step is between two trainer hands, which the trainer restores itself.
-  return previous.mode === "play" ? linkedView() : previous;
+  return previous.mode === "play" ? trainerView("linked") : previous;
 };
 
 export function usePlayVisit() {
   const [view, setView] = useState<View>(() => ({
     mode: hasPlayFlag(window.location.search) ? "play" : "trainer",
   }));
-  const restorePlace = useRef<(() => void) | null>(null);
+  const place = useRef<ReturnType<typeof capturePlace>>(null);
 
   useEffect(() => {
-    const handlePopState = () => setView(viewAfterNavigation);
+    const handlePopState = () => {
+      place.current =
+        capturePlace(document.activeElement as HTMLElement) ?? place.current;
+      setView(viewAfterNavigation);
+    };
     window.addEventListener("popstate", handlePopState);
     return () => {
       window.removeEventListener("popstate", handlePopState);
@@ -45,23 +64,19 @@ export function usePlayVisit() {
   }, []);
 
   useLayoutEffect(() => {
-    if (view.mode === "play") {
-      restorePlace.current?.();
-      restorePlace.current = null;
+    if (view.mode === "play" && place.current !== null) {
+      const { focused, screen, scrollTop } = place.current;
+      focused.focus({ preventScroll: true });
+      screen.scrollTop = scrollTop;
     }
   }, [view]);
 
   const handleOpenTrainer = useCallback((link: HTMLAnchorElement) => {
-    // Hiding the screen loses its scroll position and the link's focus.
-    const screen = link.closest(`.${classes.screen}`) as HTMLElement;
-    const { scrollTop } = screen;
-    restorePlace.current = () => {
-      link.focus({ preventScroll: true });
-      screen.scrollTop = scrollTop;
-    };
+    // Not every browser focuses a clicked link, so it is named here.
+    place.current = capturePlace(link);
     // Null state is what marks a fresh link rather than a restored decision.
     window.history.pushState(null, "", link.href);
-    setView(linkedView());
+    setView(trainerView("linked"));
   }, []);
 
   const handleReturn = useCallback(() => {
@@ -71,7 +86,7 @@ export function usePlayVisit() {
       "",
       `${pathname}${removePlayFlag(search)}${hash}`,
     );
-    setView({ mode: "returned" });
+    setView(trainerView("returned"));
   }, []);
 
   return { handleOpenTrainer, handleReturn, view };
