@@ -6,6 +6,7 @@ const COUNTED_ROWS = 3;
 const NORMAL_TEXT = 1;
 const LARGER_TEXT = 1.3;
 const DOUBLE_TEXT = 2;
+const OUTLINE_REACH = 4;
 const CHECKED = {
   cardsInRow: 5,
   // A mini card is 0.9em wide in text 1.7 times its row's; rounding needs the slack.
@@ -114,12 +115,20 @@ export const expectStarterSetApart = async (page: Page, face: string) => {
   await expect(row).toHaveCSS("border-bottom-style", "solid");
   const line = await requireBoundingBox(row);
   const starter = await requireBoundingBox(card);
+  const label = await requireBoundingBox(
+    page.getByText("Starter", { exact: true }),
+  );
+  const seat = await requireBoundingBox(
+    page.getByText("Bot", { exact: true }).first(),
+  );
   const firstPlayed = await requireBoundingBox(
     history.locator("li > :last-child").first(),
   );
   const lineBottom = line.y + line.height;
   expect(Math.abs(starter.x - firstPlayed.x)).toBeLessThanOrEqual(ALIGNED);
-  expect(starter.y + starter.height).toBeLessThan(lineBottom);
+  expect(Math.abs(label.x - seat.x)).toBeLessThanOrEqual(ALIGNED);
+  expect(starter.y + starter.height + OUTLINE_REACH).toBeLessThan(lineBottom);
+  expect(label.x + label.width).toBeLessThan(starter.x - OUTLINE_REACH);
   expect(firstPlayed.y).toBeGreaterThan(lineBottom);
   const { regionOverflowX } = await measureNoScroll(page);
   expect(regionOverflowX).toBe(0);

@@ -33,6 +33,10 @@ import { type PolicyShard } from "../game/pegPolicyShard";
 
 jest.mock("../game/botHandDeal");
 
+// Both tests that use it cut to the jack of clubs, counting from the ace.
+const cutAtRemaining = (index: number) =>
+  jest.spyOn(Math, "random").mockReturnValue((index + 0.5) / 40);
+
 const mountPoneHandWithRejectedLookup = () => {
   const deal: BotHandDeal = {
     ...botHandDeal,
@@ -274,9 +278,19 @@ describe("play a hand against the bot", () => {
     });
   });
 
+  it("gives heels to you when you deal and a jack is cut", async () => {
+    using random = cutAtRemaining(8);
+    mountPlayBotHand(jest.fn<BotShardLookup>().mockResolvedValue(botShard));
+    await openDealerPegging();
+
+    expect({
+      cutDraws: random.mock.calls.length,
+      starter: starterRowText(),
+    }).toStrictEqual({ cutDraws: 1, starter: "StarterJ♣You heels for 2" });
+  });
+
   it("resumes a pone hand after a rejected lookup following a pegging reset", async () => {
-    // The fifth remaining card in this deal is the jack of clubs.
-    using random = jest.spyOn(Math, "random").mockReturnValue(4.5 / 40);
+    using random = cutAtRemaining(4);
     const reportEvent = mountPoneHandWithRejectedLookup();
 
     await openDeal();

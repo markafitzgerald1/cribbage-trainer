@@ -140,6 +140,7 @@
   text-align: end;
 }
 
+/* The spacing leaves room for eight cards, six go calls and two resets at 412px. */
 .play-table {
   display: grid;
   font-size: 0.92em;
@@ -291,20 +292,15 @@
   font-size: 0.7em;
   font-weight: 700;
   line-height: 1.1;
-  padding: 0.12em 0.3em;
+  padding: 0.12em 0.2em;
   text-transform: capitalize;
-}
-
-/* Narrower than a seat, so the longest play still fits beside the labels. */
-.go-badge {
-  padding-inline: 0.2em;
 }
 
 .reset-item {
   align-self: stretch;
   border-inline-start: 2px dashed var(--secondary-border-color, #a7c7ad);
   flex-shrink: 0;
-  margin-inline: 0.16em;
+  margin-inline: 0.08em;
 }
 
 .list {

@@ -28,8 +28,11 @@ export const countedRowText = (result: HTMLElement) =>
 export const historyText = () =>
   listItemText(screen.getByRole("list", { name: "Pegging history" }));
 
-export const starterRowText = () =>
-  screen.getByText("Starter").parentElement?.textContent ?? null;
+// Null when the row is hidden from screen readers.
+export const starterRowText = () => {
+  const row = screen.getByText("Starter").parentElement;
+  return row?.closest("[aria-hidden]") ? null : row?.textContent;
+};
 
 export const scoreLineText = () =>
   screen.getByRole("list", { name: "Pegging history" }).parentElement
