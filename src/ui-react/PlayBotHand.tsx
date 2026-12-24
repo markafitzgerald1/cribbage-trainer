@@ -20,6 +20,7 @@ import {
   type Seat,
   THIRTY_ONE,
   legalRanks,
+  otherSeat,
 } from "../game/pegging";
 import {
   type PickedCard,
@@ -97,6 +98,14 @@ function screenSeat(screen: Screen): Seat | null {
   }
 }
 
+// The deal passes across the table, so only a visit's first hand draws a seat.
+const seatAfter = (last: Seat | null): Seat => {
+  if (last !== null) {
+    return otherSeat(last);
+  }
+  return randomCribRole(Math.random) === CribRole.Dealer ? DEALER : PONE;
+};
+
 interface CardAction {
   readonly action: "Discard" | "Play";
   readonly disabled: boolean;
@@ -171,7 +180,7 @@ function renderPegging(
   const statusClass = busy ? classes.marker : classes.mine;
   const activity = busy ? "Resolving pegging" : "Your play";
   const mine = seatValue(pegging.points, playerSeat);
-  const theirs = pegging.points[playerSeat === PONE ? DEALER : PONE];
+  const theirs = pegging.points[otherSeat(playerSeat)];
   return (
     <>
       <div className={`${classes.panel} ${statusClass}`}>
@@ -319,10 +328,7 @@ export function PlayBotHand({
       case "complete": {
         const { pegging, playerSeat: completedSeat } = screen.hand;
         reportEvent("play_hand_completed", {
-          botPeggingPoints: seatValue(
-            pegging.points,
-            completedSeat === PONE ? DEALER : PONE,
-          ),
+          botPeggingPoints: seatValue(pegging.points, otherSeat(completedSeat)),
           playerPeggingPoints: seatValue(pegging.points, completedSeat),
           seat: seatLabel(completedSeat),
           tryId: screen.tryId,
@@ -334,11 +340,10 @@ export function PlayBotHand({
     }
   }, [reportEvent, screen]);
 
+  const lastSeat = screenSeat(screen);
   const handleDeal = useCallback(() => {
     const tryId = crypto.randomUUID();
-    const nextSeat =
-      playerSeat ??
-      (randomCribRole(Math.random) === CribRole.Dealer ? DEALER : PONE);
+    const nextSeat = playerSeat ?? seatAfter(lastSeat);
     const loadDeal = async () =>
       setScreen({ deal: await deal(nextSeat), kind: "discard", tryId });
     reportEvent("play_hand_started", {
@@ -351,7 +356,7 @@ export function PlayBotHand({
     loadDeal().catch(() => {
       setScreen({ kind: "deal-error", tryId });
     });
-  }, [deal, playerSeat, reportEvent]);
+  }, [deal, lastSeat, playerSeat, reportEvent]);
 
   const continuePegging = (
     hand: PlayingBotHand | BotHandResult,

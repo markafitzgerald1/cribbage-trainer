@@ -239,8 +239,6 @@ describe("play a hand against the bot", () => {
 
     expect(laterReport).not.toHaveBeenCalled();
 
-    random.mockReturnValueOnce(0.5);
-
     expect(document.activeElement).toBe(button("Deal"));
 
     await openDeal();
