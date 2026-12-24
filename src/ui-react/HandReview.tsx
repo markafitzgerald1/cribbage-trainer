@@ -187,7 +187,7 @@ const renderPlay = (play: ReviewedPlay, sortOrder: SortOrder) => (
       {play.count === 0 ? null : (
         <>
           At {renderMiniCards(play.laid)}{" "}
-          <span className={classes.pair}>(count {play.count}),</span>{" "}
+          <span className={classes.pair}>(count {play.count}),</span> <br />
         </>
       )}
       <span className={classes.pair}>

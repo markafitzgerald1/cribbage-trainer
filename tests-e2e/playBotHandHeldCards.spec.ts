@@ -86,6 +86,30 @@ const findReviewFaults = (panel: HTMLElement, zooms: readonly number[]) => {
   return faults;
 };
 
+// The play starts its own line after the count, and "from" stays beside the card played wherever both fit.
+const findBreakFaults = (panel: HTMLElement, zooms: readonly number[]) => {
+  const played = [...panel.querySelectorAll("section li span")].filter((span) =>
+    /^you played/u.test(span.textContent),
+  );
+  const faults = zooms.flatMap((zoom) => {
+    panel.style.fontSize = `${zoom}em`;
+    return played.flatMap((span) => {
+      const line = span.parentElement as HTMLElement;
+      const { left, width } = line.getBoundingClientRect();
+      const held = (line.lastElementChild as Element).getBoundingClientRect();
+      const play = span.getBoundingClientRect();
+      const space = parseFloat(getComputedStyle(span).fontSize);
+      const fits = play.width + space + held.width < width;
+      return [
+        ...(Math.abs(play.left - left) < 1 ? [] : ["play not on a new line"]),
+        ...(fits && held.top >= play.bottom ? ["held cards parted"] : []),
+      ].map((fault) => `${fault} at text zoom ${zoom}`);
+    });
+  });
+  panel.style.fontSize = "";
+  return played.length === 0 ? ["no counted plays"] : faults;
+};
+
 const expectReviewFits = async (
   page: Page,
   viewport: { readonly height: number; readonly width: number },
@@ -93,6 +117,7 @@ const expectReviewFits = async (
   await applyViewportSize(page, viewport);
   const panel = page.getByRole("region", { name: "Hand complete" });
   expect(await panel.evaluate(findReviewFaults, TEXT_ZOOMS)).toStrictEqual([]);
+  expect(await panel.evaluate(findBreakFaults, TEXT_ZOOMS)).toStrictEqual([]);
   const { regionOverflowX } = await measureNoScroll(page);
   expect(regionOverflowX).toBe(0);
 };
