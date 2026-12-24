@@ -119,7 +119,7 @@ describe("post-hand review", () => {
       ),
     ).resolves.toBeInTheDocument();
     expect(screen.getByRole("region", { name: "Discard" })).toHaveTextContent(
-      /You threw 9♠ A♦, kept J♣ 9♣ 8♣ A♣Best by the app.s tables: throw A♦ A♣, kept J♣ 9♠ 9♣ 8♣/u,
+      /You kept J♣ 9♣ 8♣ A♣, threw 9♠ A♦Best by the app.s tables: keep J♣ 9♠ 9♣ 8♣, throw A♦ A♣/u,
     );
     expect(
       screen.getByRole("group", { name: /^Sub-optimal: less than 0\.01/u }),
@@ -150,7 +150,7 @@ describe("post-hand review", () => {
     await screen.findByText(/^Best by the app/u);
 
     expect(screen.getByRole("region", { name: "Discard" })).toHaveTextContent(
-      /You threw A♦ 2♦, kept 2♣ 3♣ 4♣ 10♣Best by the app.s tables: throw A♦ 10♣, kept 2♣ 2♦ 3♣ 4♣/u,
+      /You kept 2♣ 3♣ 4♣ 10♣, threw A♦ 2♦Best by the app.s tables: keep 2♣ 2♦ 3♣ 4♣, throw A♦ 10♣/u,
     );
   });
 
@@ -171,7 +171,7 @@ describe("post-hand review", () => {
     expect(summary()).toHaveTextContent("Review: best discard, ");
     expect(screen.queryByText(/Best by the app/u)).toBeNull();
     expect(screen.getByRole("region", { name: "Discard" })).toHaveTextContent(
-      /You threw A♦ A♣, kept J♣ 9♠ 9♣ 8♣Optimal/u,
+      /You kept J♣ 9♠ 9♣ 8♣, threw A♦ A♣Optimal/u,
     );
   });
 
