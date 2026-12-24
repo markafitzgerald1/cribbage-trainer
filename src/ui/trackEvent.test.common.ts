@@ -107,6 +107,7 @@ export const FULL_PAYLOADS = [
   ["play_opened", { source: "url", tryId: "t" }],
   ["play_hand_started", { seat: "dealer", tryId: "t" }],
   ["play_discarded", { seat: "dealer", tryId: "t" }],
+  ["play_count_tapped", { seat: "dealer", tryId: "t" }],
   [
     "play_hand_completed",
     {

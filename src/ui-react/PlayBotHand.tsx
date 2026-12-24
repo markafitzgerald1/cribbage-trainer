@@ -23,7 +23,7 @@ import {
   otherSeat,
 } from "../game/pegging";
 import {
-  type PickedScore,
+  type PickedCard,
   announceHand,
   cardName,
   renderHistory,
@@ -40,6 +40,7 @@ import { SortOrderInput } from "./SortOrderInput";
 import { createPolicyShardLoader } from "../game/pegPolicyShardLoader";
 import { focusButton } from "./PlayUnavailable";
 import { normalizePlayHandKey } from "../game/expectedPlayPoints";
+import { usePickedCard } from "./usePickedCard";
 import { useSortOrder } from "./useSortOrder";
 
 interface PlayBotHandProps {
@@ -296,7 +297,7 @@ export function PlayBotHand({
 }: PlayBotHandProps) {
   const [screen, setScreen] = useState<Screen>({ kind: "ready" });
   const [discards, setDiscards] = useState<readonly Card[]>([]);
-  const [pickedScore, setPickedScore] = useState<PickedScore | null>(null);
+  const { picked, screenRef, setPicked } = usePickedCard();
   const loadShardsForHand = useMemo(() => createPolicyShardLoader(), []);
   const { changeSortOrder, sortOrder } = useSortOrder(
     initialSortOrder,
@@ -350,7 +351,6 @@ export function PlayBotHand({
       tryId,
     });
     setDiscards([]);
-    setPickedScore(null);
     setResorted(false);
     setScreen({ kind: "dealing", playerSeat: nextSeat, tryId });
     loadDeal().catch(() => {
@@ -417,12 +417,26 @@ export function PlayBotHand({
     onSortOrderChange(next);
   };
 
+  const pickCard = (
+    { hand, tryId }: Extract<Screen, { readonly hand: unknown }>,
+    next: PickedCard | null,
+  ) => {
+    setPicked(next);
+    if (next !== null) {
+      reportEvent("play_count_tapped", {
+        seat: seatLabel(hand.playerSeat),
+        tryId,
+      });
+    }
+  };
+
   const sideHand = "hand" in screen ? screen.hand : null;
 
   return (
     <section
       aria-label="Play a hand"
       className={`${classes.screen}${sideHand === null ? "" : ` ${classes.split}`}`}
+      ref={screenRef}
     >
       <header className={`${classes.row} ${classes.header}`}>
         <h1 className={trainerClasses.appTitle}>Play a hand</h1>
@@ -448,14 +462,14 @@ export function PlayBotHand({
           handleCut: () => cut(screen.deal, screen.tryId),
           onToggle,
         })}
-      {sideHand !== null && (
+      {"hand" in screen && (
         <div className={`${classes.panel} ${classes.side}`}>
-          {renderHistory(sideHand, pickedScore, setPickedScore)}
+          {renderHistory(screen.hand, picked, (next) => pickCard(screen, next))}
           <p
             className={trainerClasses.visuallyHidden}
             role="status"
           >
-            {announceHand(screen, sideHand)}
+            {announceHand(screen, screen.hand)}
           </p>
         </div>
       )}
