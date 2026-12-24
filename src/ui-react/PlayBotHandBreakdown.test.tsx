@@ -1,3 +1,4 @@
+import * as trainerClasses from "./Trainer.module.css";
 import { cribPoints, handPoints } from "../game/handPoints";
 import { describe, expect, it } from "@jest/globals";
 import { fireEvent, render, screen, within } from "@testing-library/react";
@@ -32,6 +33,15 @@ const openRow = (name: RegExp) => {
   fireEvent.click(summary);
   return summary.closest<HTMLDetailsElement>("details")!;
 };
+
+const closedRowsWithout = (selector: string) =>
+  [...document.querySelectorAll("summary")].map((row) => {
+    const copy = row.cloneNode(true) as HTMLElement;
+    copy.querySelectorAll(selector).forEach((unread) => {
+      unread.remove();
+    });
+    return copy.textContent.replace(/\s+/gu, " ");
+  });
 
 const botScoreLines = (
   dealt: string,
@@ -80,23 +90,29 @@ describe("play a hand score breakdown", () => {
     }).toStrictEqual({ open: true, shown: true, sum: total });
   });
 
-  it("says the starter once in each closed row, after the counted cards", () => {
-    render(renderCounting(hand, SortOrder.DealOrder));
+  it.each([
+    {
+      reader: "spoken",
+      starterText: "with starter 5 of clubs",
+      unread: '[aria-hidden="true"]',
+    },
+    {
+      reader: "shown",
+      starterText: "+ 5♣",
+      unread: `.${trainerClasses.visuallyHidden}`,
+    },
+  ])(
+    "has the starter $reader once in each closed row, after the counted cards",
+    ({ starterText, unread }) => {
+      render(renderCounting(hand, SortOrder.DealOrder));
 
-    const spoken = [...document.querySelectorAll("summary")].map((row) => {
-      const copy = row.cloneNode(true) as HTMLElement;
-      copy.querySelectorAll("[aria-hidden]").forEach((hidden) => {
-        hidden.remove();
-      });
-      return copy.textContent.replace(/\s+/gu, " ");
-    });
-
-    expect(spoken).toStrictEqual([
-      `Bot (pone): 2♦ 4♦ 6♦ 8♦ with starter 5 of clubs for ${hand.handScores[0].total}. Pegging 1.`,
-      "You (dealer): 5♥ 5♠ 5♦ J♣ with starter 5 of clubs for 29. Pegging 2.",
-      `Dealer crib: A♠ 2♠ 3♠ 9♥ with starter 5 of clubs for ${hand.cribScore.total}.`,
-    ]);
-  });
+      expect(closedRowsWithout(unread)).toStrictEqual([
+        `Bot (pone): 2♦ 4♦ 6♦ 8♦ ${starterText} for ${hand.handScores[0].total}. Pegging 1.`,
+        `You (dealer): 5♥ 5♠ 5♦ J♣ ${starterText} for 29. Pegging 2.`,
+        `Dealer crib: A♠ 2♠ 3♠ 9♥ ${starterText} for ${hand.cribScore.total}.`,
+      ]);
+    },
+  );
 
   it("names each score with its cards and names the starter", () => {
     render(renderCounting(hand, SortOrder.DealOrder));
