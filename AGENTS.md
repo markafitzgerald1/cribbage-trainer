@@ -594,8 +594,9 @@
   `CPS2` adds two bytes per card, exact hundredths of a point with no cap, and
   a cost that breaks its contract rejects the whole file. An unpublished draft
   stored one byte; the reader refuses it by length and the installer by the
-  index's `no_value`. The installer accepts both index schemas. When the pin
-  moves to version 2, version 1 support can go.
+  index's `no_value`. The installer accepts both index schemas. The pin names
+  version 2 files, so version 1 support can go in a change of its own; several
+  unit and e2e fixtures still use it.
 - `eslint-plugin-spellcheck` splits identifiers at digits, so `Uint8Array`
   is checked as `uint` and `array`; the skip word is `uint`. jsdom has no
   `TextEncoder`, so a module that builds bytes at load time breaks every
