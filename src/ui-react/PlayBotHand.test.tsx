@@ -200,7 +200,7 @@ describe("play a hand against the bot", () => {
       ],
       scoreLine: "You last card for 1",
       scoredCards: [
-        "6 of hearts: Count 31; You 31 for 2",
+        "6 of hearts: You 31 for 2",
         "5 of diamonds: Count 24; Bot go for 1",
         "J of hearts: Count 10; You last card for 1",
       ],
@@ -349,7 +349,7 @@ describe("play a hand against the bot", () => {
       cutDraws: 1,
       scoreLine: "Bot last card for 1",
       scoredCards: [
-        "2 of clubs: Count 29; You 29 for 3 (run of 3); You go for 1",
+        "2 of clubs: You 29 for 3 (run of 3); You go for 1",
         "8 of clubs: Count 27; Bot last card for 1",
       ],
       scores: [

@@ -67,8 +67,9 @@
   outline-offset: var(--focus-ring-offset);
 }
 
+/* Its click goes to the list instead, which clears a picked card. */
 .card:disabled {
-  cursor: not-allowed;
+  pointer-events: none;
 }
 
 /* Only unplayable pegging cards dim: a kept card must not look discarded. */

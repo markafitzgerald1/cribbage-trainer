@@ -3,7 +3,7 @@ import * as trainerClasses from "./Trainer.module.css";
 import type { BotHandResult, PlayingBotHand } from "../game/botHand";
 import { type Card, Suit, serializeCard } from "../game/Card";
 import { DEALER, PONE, type PeggingStep, type Seat } from "../game/pegging";
-import { describeScore, tallyPlays } from "../game/pegScoreMarks";
+import { describeScore, statesCount, tallyPlays } from "../game/pegScoreMarks";
 import { CardLabel } from "./CardLabel";
 import { PossibleHandCard } from "./PossibleHandCard";
 
@@ -23,10 +23,10 @@ export function seatValue<T>(values: readonly [T, T], seat: Seat): T {
   return seat === PONE ? values[0] : values[1];
 }
 
-// A tapped card holds the score line until the next score.
+// A tapped card holds the score line until the next play, go or reset.
 export interface PickedCard {
   readonly play: number;
-  readonly total: number;
+  readonly steps: number;
 }
 
 const talliesOf = ({ pegging, plays }: PlayingBotHand | BotHandResult) =>
@@ -99,7 +99,8 @@ export function renderHistory(
   const { pegging, plays, playerSeat } = hand;
   let played = 0;
   const { counts, events } = talliesOf(hand);
-  const pickedPlay = picked?.total === events.length ? picked.play : null;
+  const pickedPlay =
+    picked?.steps === pegging.steps.length ? picked.play : null;
   const latest = events.at(events.length - 1);
   const describe = (scores: typeof events) =>
     scores
@@ -112,8 +113,11 @@ export function renderHistory(
     events.filter((event) => event.play === play);
   const describePlay = (play: number) => {
     const scores = scoresOf(play);
-    const count = `Count ${counts.at(play)}`;
-    return scores.length === 0 ? count : `${count}; ${describe(scores)}`;
+    // Said once, as saying it twice wraps the line on a phone and moves the hand.
+    return [
+      ...(scores.some(statesCount) ? [] : [`Count ${counts.at(play)}`]),
+      ...(scores.length === 0 ? [] : [describe(scores)]),
+    ].join("; ");
   };
   const shown =
     pickedPlay === null
@@ -136,7 +140,9 @@ export function renderHistory(
         aria-label={`${cardName(card)}: ${describePlay(play)}`}
         aria-pressed={pressed}
         className={`${classes.playedCard} ${classes.cardButton}`}
-        onClick={handlePick(pressed ? null : { play, total: events.length })}
+        onClick={handlePick(
+          pressed ? null : { play, steps: pegging.steps.length },
+        )}
         type="button"
       >
         <CardLabel

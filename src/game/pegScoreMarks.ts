@@ -49,12 +49,15 @@ export const tallyPlays = (
 const UNCOUNTED_REASONS = new Set(["go", "last card"]);
 const COUNT_REASONS = new Set(["fifteen", "thirty-one"]);
 
+export const statesCount = ({ reasons }: Pick<ScoreEvent, "reasons">) =>
+  !UNCOUNTED_REASONS.has(reasons.join(", "));
+
 export const describeScore = (
   { count, points, reasons }: Pick<ScoreEvent, "count" | "points" | "reasons">,
   who: string,
 ): string => {
   const reason = reasons.join(", ");
-  if (UNCOUNTED_REASONS.has(reason)) {
+  if (!statesCount({ reasons })) {
     return `${who} ${reason} for ${points}`;
   }
   const scored = `${who} ${count} for ${points}`;

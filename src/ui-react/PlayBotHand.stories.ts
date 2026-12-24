@@ -64,12 +64,12 @@ async function expectFinishedPegging(
   await expect(firstCardBounds.left).toBeLessThan(secondCardBounds.left);
 
   const scored = canvas.getByRole("button", {
-    name: "6 of hearts: Count 31; You 31 for 2",
+    name: "6 of hearts: You 31 for 2",
   });
   await userEvent.click(scored);
 
   await expect(scored).toHaveAttribute("aria-pressed", "true");
-  await expect(canvas.getByText("Count 31; You 31 for 2")).toBeVisible();
+  await expect(canvas.getByText("You 31 for 2")).toBeVisible();
   await expect(result).toHaveTextContent(/Hand score: You \d+ Bot \d+/u);
   await expect(result).toHaveTextContent(/You \(dealer\).*Pegging 3\./u);
   await expect(result).toHaveTextContent(/Dealer crib: 2♥ 3♥ 4♥ 8♥/u);

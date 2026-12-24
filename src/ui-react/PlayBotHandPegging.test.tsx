@@ -96,14 +96,32 @@ describe("play a hand compact pegging table", () => {
       count: "20",
       drawCount: 1,
       line: "Bot 20 for 2 (pair)",
-      scored: [
-        "5 of hearts: Count 15; You 15 for 2",
-        "5 of clubs: Count 20; Bot 20 for 2 (pair)",
-      ],
+      scored: ["5 of hearts: You 15 for 2", "5 of clubs: Bot 20 for 2 (pair)"],
     });
   });
 
-  it("shows a tapped card's score until it is tapped again or a new score lands", async () => {
+  it("lets go of a tapped card when the bot's reply scores nothing", async () => {
+    using random = cutAtQueen();
+    await leadKing();
+    const hint = scoreLineText();
+    click("K of hearts: Count 20");
+    const tapped = scoreLineText();
+    await screen.findByText(/^Your play\. Count 25\./u);
+
+    expect({
+      drawCount: random.mock.calls.length,
+      line: scoreLineText(),
+      pressed: button("K of hearts: Count 20").getAttribute("aria-pressed"),
+      tapped,
+    }).toStrictEqual({
+      drawCount: 1,
+      line: hint,
+      pressed: "false",
+      tapped: "Count 20",
+    });
+  });
+
+  it("shows a tapped card's score until it is tapped again or another card is played", async () => {
     using random = cutAtQueen();
     await leadKing();
     await screen.findByText(/^Your play\. Count 25\./u);
@@ -111,7 +129,7 @@ describe("play a hand compact pegging table", () => {
     click("Play 6 of hearts");
     await screen.findByText(/^Your play\. Count 9\./u);
     const latest = scoreLineText();
-    const card = "6 of hearts: Count 31; You 31 for 2";
+    const card = "6 of hearts: You 31 for 2";
     click("Play K of clubs");
     await screen.findByText(/^Your play\. Count 0\./u);
     const afterGo = scoreLineText();
@@ -138,7 +156,7 @@ describe("play a hand compact pegging table", () => {
       drawCount: 1,
       latest: "You 31 for 2",
       newScore: "You last card for 1",
-      tapped: ["Count 31; You 31 for 2", "true"],
+      tapped: ["You 31 for 2", "true"],
       untapped: ["Bot go for 1", "false"],
     });
   });
@@ -174,7 +192,7 @@ describe("play a hand compact pegging table", () => {
     };
 
     tap("A of diamonds: Count 16");
-    tap("5 of diamonds: Count 10; Bot 10 for 2 (pair)");
+    tap("5 of diamonds: Bot 10 for 2 (pair)");
     fireEvent.click(screen.getByRole("heading", { name: "Play a hand" }));
     const cleared = scoreLineText();
     tap("5 of clubs: Count 5");
@@ -194,10 +212,7 @@ describe("play a hand compact pegging table", () => {
       pressed: [],
       shown: [
         ["A of diamonds: Count 16", "Count 16"],
-        [
-          "5 of diamonds: Count 10; Bot 10 for 2 (pair)",
-          "Count 10; Bot 10 for 2 (pair)",
-        ],
+        ["5 of diamonds: Bot 10 for 2 (pair)", "Bot 10 for 2 (pair)"],
         ["5 of clubs: Count 5", "Count 5"],
       ],
     });

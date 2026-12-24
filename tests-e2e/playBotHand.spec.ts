@@ -358,10 +358,8 @@ const expectLandscapeScoreLine = async (page: Page) => {
   await expect(page.getByText("You 15 for 2", { exact: true })).toBeVisible();
   await playCards(page, ["6 of hearts", "K of hearts"]);
   await expect(page.getByText("Bot go for 1", { exact: true })).toBeVisible();
-  await playedCard(page, "6 of hearts: Count 31; You 31 for 2").press("Enter");
-  await expect(
-    page.getByText("Count 31; You 31 for 2", { exact: true }),
-  ).toBeVisible();
+  await playedCard(page, "6 of hearts: You 31 for 2").press("Enter");
+  await expect(page.getByText("You 31 for 2", { exact: true })).toBeVisible();
   await playCards(page, ["J of hearts"]);
   await expect(
     page.getByRole("region", { name: "Hand complete" }),
@@ -440,11 +438,13 @@ test("forced colors still marks the tapped card", async ({
   await pointless.press("Enter");
   await expect(pointless).toHaveCSS("border-top-width", "3px");
   await playCards(page, ["5 of hearts"]);
-  const card = playedCard(page, "5 of hearts: Count 15; You 15 for 2");
+  const card = playedCard(page, "5 of hearts: You 15 for 2");
   await expectPressedBadgeToChange(card);
 });
 
-test("tapping a played card again clears its count", async ({ page }) => {
+test("tapping a played card again, or a card too high to play, clears its count", async ({
+  page,
+}) => {
   await openLandscapeScoringHand(page);
   await applyViewportSize(page, NARROW_PORTRAIT_VIEWPORT);
   const opening = playedCard(page, "Q of clubs: Count 10");
@@ -454,6 +454,14 @@ test("tapping a played card again clears its count", async ({ page }) => {
   await expect(opening).toHaveAttribute("aria-pressed", "false");
   await opening.click();
   await expect(opening).toHaveAttribute("aria-pressed", "true");
+
+  await playCards(page, ["5 of hearts"]);
+  await opening.click();
+  await expect(opening).toHaveAttribute("aria-pressed", "true");
+  const blocked = page.getByRole("button", { name: "Play K of hearts" });
+  await expect(blocked).toBeDisabled();
+  await blocked.click({ force: true });
+  await expect(opening).toHaveAttribute("aria-pressed", "false");
 });
 
 const finishTransitions = (page: Page) =>
