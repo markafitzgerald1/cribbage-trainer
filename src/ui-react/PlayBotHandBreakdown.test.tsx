@@ -1,3 +1,5 @@
+import * as classes from "./PlayBotHand.module.css";
+import * as trainerClasses from "./Trainer.module.css";
 import { cribPoints, handPoints } from "../game/handPoints";
 import { describe, expect, it } from "@jest/globals";
 import { fireEvent, render, screen, within } from "@testing-library/react";
@@ -33,6 +35,20 @@ const openRow = (name: RegExp) => {
   return summary.closest<HTMLDetailsElement>("details")!;
 };
 
+const closedRowsWithout = (selector: string) =>
+  [...document.querySelectorAll("summary")].map((row) => {
+    const copy = row.cloneNode(true) as HTMLElement;
+    copy.querySelectorAll(selector).forEach((unread) => {
+      unread.remove();
+    });
+    return copy.textContent.replace(/\s+/gu, " ");
+  });
+
+const outlinedInClosedRows = () =>
+  [...document.querySelectorAll(`summary .${classes.starter}`)].map(
+    (card) => card.textContent,
+  );
+
 const botScoreLines = (
   dealt: string,
   cutCard: string,
@@ -45,7 +61,8 @@ const botScoreLines = (
       {
         ...hand,
         handScores: [handPoints([...keep, cut]), hand.handScores[1]],
-        keeps: [keep, keeps[1]],
+        // Shares no card with any hand or cut these scenarios deal.
+        keeps: [keep, cards("7H,8C,9H,KH")],
         starter: cut,
       },
       sortOrder,
@@ -78,6 +95,45 @@ describe("play a hand score breakdown", () => {
         .textContent.includes(` for ${total}.`),
       sum: shownPoints(row).reduce((sum, points) => sum + points, 0),
     }).toStrictEqual({ open: true, shown: true, sum: total });
+  });
+
+  it.each([
+    {
+      marked: "5♣ starter",
+      reader: "spoken",
+      unread: '[aria-hidden="true"], [hidden]',
+    },
+    {
+      marked: "5♣",
+      reader: "shown",
+      unread: `.${trainerClasses.visuallyHidden}`,
+    },
+  ])(
+    "has the starter $reader once in each closed row, in its sorted place",
+    ({ marked, unread }) => {
+      render(renderCounting(hand, SortOrder.Ascending));
+
+      expect(closedRowsWithout(unread)).toStrictEqual([
+        `Bot (pone): 2♦ 4♦ ${marked} 6♦ 8♦ for ${hand.handScores[0].total}. Pegging 1.`,
+        `You (dealer): 5♦ 5♥ 5♠ ${marked} J♣ for 29. Pegging 2.`,
+        `Dealer crib: A♠ 2♠ 3♠ ${marked} 9♥ for ${hand.cribScore.total}.`,
+      ]);
+      expect(outlinedInClosedRows()).toStrictEqual(["5♣", "5♣", "5♣"]);
+    },
+  );
+
+  it("puts the starter last in each closed row in deal order", () => {
+    render(renderCounting(hand, SortOrder.DealOrder));
+
+    expect(
+      closedRowsWithout('[aria-hidden="true"]').map(
+        (row) => /(?<=: ).+?(?= for )/u.exec(row)![0],
+      ),
+    ).toStrictEqual([
+      "2♦ 4♦ 6♦ 8♦ 5♣ starter",
+      "5♥ 5♠ 5♦ J♣ 5♣ starter",
+      "A♠ 2♠ 3♠ 9♥ 5♣ starter",
+    ]);
   });
 
   it("names each score with its cards and names the starter", () => {
@@ -143,11 +199,11 @@ describe("play a hand score breakdown", () => {
 
   it.each([
     {
-      expected: ["Run of 3 for 3: 3♠ 2♠ A♠", "9♥ 3♠ 2♠ A♠"],
+      expected: ["Run of 3 for 3: 3♠ 2♠ A♠", "9♥ 5♣ starter 3♠ 2♠ A♠"],
       order: SortOrder.Descending,
     },
     {
-      expected: ["Run of 3 for 3: A♠ 2♠ 3♠", "A♠ 2♠ 3♠ 9♥"],
+      expected: ["Run of 3 for 3: A♠ 2♠ 3♠", "A♠ 2♠ 3♠ 5♣ starter 9♥"],
       order: SortOrder.Ascending,
     },
   ])("lists cards in sort order $order", ({ expected, order }) => {
