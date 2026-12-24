@@ -40,11 +40,13 @@ const parseHands = (stored: string | null): readonly HandLosses[] | null => {
     return [];
   }
   const { items, version } = parsed as Record<string, unknown>;
-  // Another build's figures are left as they are for that build to read.
-  if (version !== VERSION) {
+  // A newer build's figures are left as they are for that build to read.
+  if (typeof version === "number" && version > VERSION) {
     return null;
   }
-  return Array.isArray(items) ? items.filter(isHandLosses) : [];
+  return version === VERSION && Array.isArray(items)
+    ? items.filter(isHandLosses)
+    : [];
 };
 
 // Null when nothing here may be written: storage is blocked, or holds data this build cannot read.
