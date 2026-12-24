@@ -12,18 +12,20 @@ export interface ScoreEvent {
 
 interface Tally {
   readonly count: number;
+  // The running count after each card played.
+  readonly counts: readonly number[];
   readonly events: readonly ScoreEvent[];
   readonly play: number;
 }
 
-export const scoreEvents = (
+export const tallyPlays = (
   steps: readonly PeggingStep[],
   playedRanks: readonly Rank[],
-): readonly ScoreEvent[] =>
+): Pick<Tally, "counts" | "events"> =>
   steps.reduce<Tally>(
-    ({ count, events, play }, { kind, score }) => {
+    ({ count, counts, events, play }, { kind, score }) => {
       if (kind === "reset") {
-        return { count: 0, events, play };
+        return { count: 0, counts, events, play };
       }
       const nextPlay = kind === "play" ? play + 1 : play;
       const nextCount =
@@ -33,6 +35,7 @@ export const scoreEvents = (
       // A go point has no card of its own, so it joins the last card played.
       return {
         count: nextCount,
+        counts: kind === "play" ? [...counts, nextCount] : counts,
         events:
           score === null
             ? events
@@ -40,8 +43,8 @@ export const scoreEvents = (
         play: nextPlay,
       };
     },
-    { count: 0, events: [], play: -1 },
-  ).events;
+    { count: 0, counts: [], events: [], play: -1 },
+  );
 
 const UNCOUNTED_REASONS = new Set(["go", "last card"]);
 const COUNT_REASONS = new Set(["fifteen", "thirty-one"]);

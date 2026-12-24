@@ -3,7 +3,7 @@ import * as trainerClasses from "./Trainer.module.css";
 import type { BotHandResult, PlayingBotHand } from "../game/botHand";
 import { type Card, Suit, serializeCard } from "../game/Card";
 import { DEALER, PONE, type PeggingStep, type Seat } from "../game/pegging";
-import { describeScore, scoreEvents } from "../game/pegScoreMarks";
+import { describeScore, tallyPlays } from "../game/pegScoreMarks";
 import { CardLabel } from "./CardLabel";
 import { PossibleHandCard } from "./PossibleHandCard";
 
@@ -19,24 +19,24 @@ const suitNames: Record<Suit, string> = {
 export const cardName = (card: Card) =>
   `${card.rankLabel} of ${suitNames[card.suit]}`;
 
-// A tapped card stays on the score line only until the next score.
 export function seatValue<T>(values: readonly [T, T], seat: Seat): T {
   return seat === PONE ? values[0] : values[1];
 }
 
-export interface PickedScore {
+// A tapped card holds the score line until the next score.
+export interface PickedCard {
   readonly play: number;
   readonly total: number;
 }
 
-const scoresOf = ({ pegging, plays }: PlayingBotHand | BotHandResult) =>
-  scoreEvents(
+const talliesOf = ({ pegging, plays }: PlayingBotHand | BotHandResult) =>
+  tallyPlays(
     pegging.steps,
     plays.map(({ card }) => card.rank),
   );
 
 const describeLatestScore = (hand: BotHandResult): string => {
-  const events = scoresOf(hand);
+  const { events } = talliesOf(hand);
   return events
     .slice(events.length - 1)
     .map((event) => describeScore(event, seatName(event.seat, hand.playerSeat)))
@@ -93,18 +93,14 @@ const renderStarterRow = ({
 
 export function renderHistory(
   hand: PlayingBotHand | BotHandResult,
-  picked: PickedScore | null,
-  onPick: (next: PickedScore | null) => void,
+  picked: PickedCard | null,
+  onPick: (next: PickedCard | null) => void,
 ) {
   const { pegging, plays, playerSeat } = hand;
   let played = 0;
-  const events = scoresOf(hand);
+  const { counts, events } = talliesOf(hand);
   const pickedPlay = picked?.total === events.length ? picked.play : null;
-  const shown =
-    pickedPlay === null
-      ? events.slice(events.length - 1)
-      : events.filter(({ play }) => play === pickedPlay);
-  const [firstShown] = shown;
+  const latest = events.at(events.length - 1);
   const describe = (scores: typeof events) =>
     scores
       .map((event) => describeScore(event, seatName(event.seat, playerSeat)))
@@ -112,37 +108,50 @@ export function renderHistory(
   const mineClass = (seat: Seat) =>
     seat === playerSeat ? ` ${classes.mine}` : "";
 
-  const handlePick = (next: PickedScore | null) => () => onPick(next);
+  const scoresOf = (play: number) =>
+    events.filter((event) => event.play === play);
+  const describePlay = (play: number) => {
+    const scores = scoresOf(play);
+    const count = `Count ${counts.at(play)}`;
+    return scores.length === 0 ? count : `${count}; ${describe(scores)}`;
+  };
+  const shown =
+    pickedPlay === null
+      ? latest && { seat: latest.seat, text: describe([latest]) }
+      : {
+          seat: (plays.at(pickedPlay) as (typeof plays)[number]).seat,
+          text: describePlay(pickedPlay),
+        };
+
+  const handlePick = (next: PickedCard | null) => () => onPick(next);
 
   const renderCard = (card: Card, play: number) => {
-    const scores = events.filter((event) => event.play === play);
-    const face = (
-      <CardLabel
-        cornerIndex
-        rank={card.rank}
-        suit={card.suit}
-      />
+    const points = scoresOf(play).reduce(
+      (total, event) => total + event.points,
+      0,
     );
-    if (scores.length === 0) {
-      return <span className={classes.playedCard}>{face}</span>;
-    }
-    const points = scores.reduce((total, event) => total + event.points, 0);
     const pressed = pickedPlay === play;
     return (
       <button
-        aria-label={`${cardName(card)}: ${describe(scores)}`}
+        aria-label={`${cardName(card)}: ${describePlay(play)}`}
         aria-pressed={pressed}
-        className={`${classes.playedCard} ${classes.scoredCard}`}
+        className={`${classes.playedCard} ${classes.cardButton}`}
         onClick={handlePick(pressed ? null : { play, total: events.length })}
         type="button"
       >
-        {face}
-        <span
-          aria-hidden="true"
-          className={classes.scoreBadge}
-        >
-          +{points}
-        </span>
+        <CardLabel
+          cornerIndex
+          rank={card.rank}
+          suit={card.suit}
+        />
+        {points === 0 ? null : (
+          <span
+            aria-hidden="true"
+            className={classes.scoreBadge}
+          >
+            +{points}
+          </span>
+        )}
       </button>
     );
   };
@@ -201,13 +210,12 @@ export function renderHistory(
           {pegging.steps.map(renderStep)}
         </ol>
       </div>
-      {firstShown ? (
-        <p
-          className={`${classes.item} ${classes.scoreLine}${mineClass(firstShown.seat)}`}
-        >
-          {describe(shown)}
-        </p>
-      ) : null}
+      {/* Always there, so tapping a card never moves the hand below it. */}
+      <p
+        className={`${classes.item} ${classes.scoreLine}${shown ? mineClass(shown.seat) : ""}`}
+      >
+        {shown?.text ?? "Tap a played card for its count"}
+      </p>
     </>
   );
 }

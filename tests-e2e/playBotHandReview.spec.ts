@@ -129,13 +129,13 @@ for (const { name, review, rows } of [
     await expect(
       page.getByRole("button", {
         exact: true,
-        name: "2 of clubs: You 29 for 3 (run of 3); You go for 1",
+        name: "2 of clubs: Count 29; You 29 for 3 (run of 3); You go for 1",
       }),
     ).toBeVisible();
     await expect(
       page.getByRole("button", {
         exact: true,
-        name: "8 of clubs: Bot last card for 1",
+        name: "8 of clubs: Count 27; Bot last card for 1",
       }),
     ).toBeVisible();
     await expect(

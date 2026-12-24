@@ -237,7 +237,7 @@
 }
 
 /* The whole card is the touch target; the badge only marks it. */
-.scored-card {
+.card-button {
   color: inherit;
   cursor: pointer;
   font-family: inherit;
@@ -245,18 +245,22 @@
   margin: 0;
 }
 
-.scored-card:focus-visible {
+.card-button:focus-visible {
   outline: var(--focus-ring);
   outline-offset: var(--focus-ring-offset);
 }
 
-.scored-card[aria-pressed="true"] {
+.card-button[aria-pressed="true"] {
   box-shadow: 0 0 0 3px var(--chip-checked-background-color, #34c754);
 }
 
-/* Forced colors drops the shadow, so the badge carries the pressed state. */
+/* Forced colors drops the shadow, so the border and badge carry the pressed state. */
 @media (forced-colors: active) {
-  .scored-card[aria-pressed="true"] .score-badge {
+  .card-button[aria-pressed="true"] {
+    border: 3px solid Highlight;
+  }
+
+  .card-button[aria-pressed="true"] .score-badge {
     background: Highlight;
     color: HighlightText;
     forced-color-adjust: none;

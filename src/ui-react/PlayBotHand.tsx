@@ -22,7 +22,6 @@ import {
   legalRanks,
 } from "../game/pegging";
 import {
-  type PickedScore,
   announceHand,
   cardName,
   renderHistory,
@@ -39,6 +38,7 @@ import { SortOrderInput } from "./SortOrderInput";
 import { createPolicyShardLoader } from "../game/pegPolicyShardLoader";
 import { focusButton } from "./PlayUnavailable";
 import { normalizePlayHandKey } from "../game/expectedPlayPoints";
+import { usePickedCard } from "./usePickedCard";
 import { useSortOrder } from "./useSortOrder";
 
 interface PlayBotHandProps {
@@ -287,7 +287,7 @@ export function PlayBotHand({
 }: PlayBotHandProps) {
   const [screen, setScreen] = useState<Screen>({ kind: "ready" });
   const [discards, setDiscards] = useState<readonly Card[]>([]);
-  const [pickedScore, setPickedScore] = useState<PickedScore | null>(null);
+  const { picked, screenRef, setPicked } = usePickedCard();
   const loadShardsForHand = useMemo(() => createPolicyShardLoader(), []);
   const { changeSortOrder, sortOrder } = useSortOrder(
     initialSortOrder,
@@ -345,7 +345,6 @@ export function PlayBotHand({
       tryId,
     });
     setDiscards([]);
-    setPickedScore(null);
     setResorted(false);
     setScreen({ kind: "dealing", playerSeat: nextSeat, tryId });
     loadDeal().catch(() => {
@@ -418,6 +417,7 @@ export function PlayBotHand({
     <section
       aria-label="Play a hand"
       className={`${classes.screen}${sideHand === null ? "" : ` ${classes.split}`}`}
+      ref={screenRef}
     >
       <header className={`${classes.row} ${classes.header}`}>
         <h1 className={trainerClasses.appTitle}>Play a hand</h1>
@@ -445,7 +445,7 @@ export function PlayBotHand({
         })}
       {sideHand !== null && (
         <div className={`${classes.panel} ${classes.side}`}>
-          {renderHistory(sideHand, pickedScore, setPickedScore)}
+          {renderHistory(sideHand, picked, setPicked)}
           <p
             className={trainerClasses.visuallyHidden}
             role="status"

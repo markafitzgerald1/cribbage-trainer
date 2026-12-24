@@ -44,7 +44,8 @@ export const scoreLineText = () =>
 export const scoredCards = () =>
   within(screen.getByRole("list", { name: "Pegging history" }))
     .queryAllByRole("button")
-    .map((card) => card.getAttribute("aria-label"));
+    .map((card) => String(card.getAttribute("aria-label")))
+    .filter((label) => label.includes("; "));
 
 export const cut = () => {
   click("Discard 2 of hearts");
