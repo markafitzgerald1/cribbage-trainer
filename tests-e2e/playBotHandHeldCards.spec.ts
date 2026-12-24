@@ -196,3 +196,27 @@ test("the review keeps its explanation folded until asked", async ({
   await expect(pegging.getByText(/^Percentages are/u)).toBeVisible();
   await expect(control).toBeFocused();
 });
+
+const findWideZooms = (list: HTMLElement, zooms: readonly number[]) => {
+  const wide = zooms.filter((zoom) => {
+    list.style.fontSize = `${zoom}em`;
+    return list.scrollWidth > list.clientWidth;
+  });
+  list.style.fontSize = "";
+  return wide;
+};
+
+test("a costly play joins the list of costliest plays, which fits a phone", async ({
+  page,
+}) => {
+  await openReviewedHand(page);
+  const list = page.getByText("Your costliest pegging plays").locator("..");
+  await list.locator("summary").press("Enter");
+
+  await expect(list.getByRole("listitem")).toHaveText(
+    /^Cost 20\.60.*As dealer, holding 9♣ 2♣ A♣.*At 10♦ K♣ 5♦ \(count 25\), you played 2♣.*Best: A$/u,
+  );
+  expect(await list.evaluate(findWideZooms, TEXT_ZOOMS)).toStrictEqual([]);
+  const { regionOverflowX } = await measureNoScroll(page);
+  expect(regionOverflowX).toBe(0);
+});

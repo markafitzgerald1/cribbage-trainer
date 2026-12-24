@@ -1,0 +1,127 @@
+import "@testing-library/jest-dom/jest-globals";
+import {
+  click,
+  cutAtQueen,
+  finishDealerPegging,
+  mountPlayBotHand,
+  openDealerPegging,
+} from "./PlayBotHand.test.common";
+import { describe, expect, it } from "@jest/globals";
+import { fireEvent, render, screen } from "@testing-library/react";
+import {
+  largeCost,
+  smallCost,
+  storeCostlyPlays,
+} from "../ui/costlyPlays.test.common";
+import { CostliestPlays } from "./CostliestPlays";
+import type { CostlyPlay } from "../ui/costlyPlays";
+import { SortOrder } from "../ui/SortOrder";
+import { botShard } from "../game/botHand.test.common";
+
+const fold = () => screen.getByRole<HTMLDetailsElement>("group");
+const setOpen = (open: boolean) => {
+  fold().open = open;
+  fireEvent(fold(), new Event("toggle"));
+};
+const openWith = (items: readonly CostlyPlay[], version = 1) => {
+  storeCostlyPlays(items, version);
+  render(<CostliestPlays sortOrder={SortOrder.Descending} />);
+  setOpen(true);
+};
+const rows = () =>
+  screen
+    .queryAllByRole("listitem")
+    .map(({ textContent }) => textContent.replaceAll(/\s+/gu, " "));
+
+describe("the list of costliest pegging plays", () => {
+  it("shows the largest cost first, with the position it was made in", () => {
+    openWith([smallCost, largeCost]);
+
+    const [first, second] = rows();
+
+    expect(first).toMatch(/^Cost 2\.06.*As pone, holding 4♣ 3♣/u);
+    expect(first).toMatch(
+      /Earlier plays: 2♣ K♦ 10♥ 9♥At 4♠ \(count 4\), you played 3♣/u,
+    );
+    expect(first).toMatch(/Best: 3 or 4Measured against an earlier version/u);
+    expect(second).toMatch(/^Cost 0\.62.*As dealer, holding J♣ 9♣ 8♣ A♣/u);
+    expect(second).toMatch(/A♣At Q♣ \(count 10\), you played J♣Best: A$/u);
+  });
+
+  it("says a lead was a lead", () => {
+    openWith([{ ...smallCost, before: "" }]);
+
+    expect(rows()).toStrictEqual([
+      expect.stringMatching(/A♣You led J♣Best: A$/u),
+    ]);
+  });
+
+  it("speaks a cost in points", () => {
+    openWith([smallCost]);
+
+    expect(screen.getByText("0.62 points")).toBeInTheDocument();
+  });
+
+  it("puts the newest first among equal costs and shows at most 20", () => {
+    openWith([
+      ...Array.from({ length: 20 }, (_, index) => ({
+        ...smallCost,
+        handId: `${index}`,
+      })),
+      { ...smallCost, best: ["9"], handId: "newest" },
+    ]);
+
+    expect(rows()).toHaveLength(20);
+    expect(rows().at(0)).toMatch(/Best: 9$/u);
+    expect(
+      screen.getByText(/The 20 costliest of 21 recorded plays\./u),
+    ).toBeInTheDocument();
+  });
+
+  it("explains an empty list", () => {
+    openWith([]);
+
+    expect(rows()).toStrictEqual([]);
+    expect(screen.getByText(/^None yet\./u)).toBeInTheDocument();
+  });
+
+  it("says when a newer build's list cannot be read", () => {
+    openWith([smallCost], 2);
+
+    expect(screen.getByText(/cannot be read/u)).toBeInTheDocument();
+  });
+
+  it("picks up plays recorded since it was last open", () => {
+    openWith([smallCost]);
+    storeCostlyPlays([smallCost, largeCost]);
+    setOpen(false);
+
+    expect(rows()).toHaveLength(1);
+
+    setOpen(true);
+
+    expect(rows()).toHaveLength(2);
+  });
+
+  it("is on the first screen, and then only inside the finished hand's review", async () => {
+    const lists = () => screen.queryAllByText("Your costliest pegging plays");
+    mountPlayBotHand(() => botShard);
+
+    expect(lists()).toHaveLength(1);
+
+    using random = cutAtQueen();
+    await openDealerPegging();
+    click("Play K of hearts");
+
+    expect(lists()).toHaveLength(0);
+
+    await finishDealerPegging();
+
+    expect(random).toHaveBeenCalledTimes(1);
+
+    expect(lists()).toHaveLength(1);
+    expect(lists().at(0)?.closest("section")).toHaveAccessibleName(
+      "Hand complete",
+    );
+  });
+});

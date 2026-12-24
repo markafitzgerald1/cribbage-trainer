@@ -17,6 +17,7 @@ import {
   secondMenu,
 } from "../game/botHand.test.common";
 import { describe, expect, it, jest } from "@jest/globals";
+import { smallCost, storeCostlyPlays } from "./costlyPlays.test.common";
 import type { BotHandResult } from "../game/botHand";
 import type { PolicyShard } from "../game/pegPolicyShard";
 import { Rank } from "../game/Card";
@@ -26,19 +27,8 @@ const origin = { at: 5, handId: "hand", policy: "files" };
 const findIn = async (hand: BotHandResult, shard: PolicyShard) =>
   findCostlyPlays(hand, (await reviewPegging(hand, () => shard)) ?? [], origin);
 
-const play: CostlyPlay = {
-  ...origin,
-  before: "QC",
-  best: ["A"],
-  cost: 0.62,
-  keep: "AC,8C,9C,JC",
-  played: "JC",
-  seat: "dealer",
-};
+const play: CostlyPlay = { ...smallCost, ...origin };
 const playOf = (handId: string) => ({ ...play, handId });
-const storeItems = (items: readonly unknown[], version = 1) => {
-  localStorage.setItem(costlyPlaysKey, JSON.stringify({ items, version }));
-};
 const handsStored = () => readCostlyPlays()?.map(({ handId }) => handId);
 const refuseWrites = () => {
   const refused = jest.spyOn(Storage.prototype, "setItem");
@@ -111,7 +101,7 @@ describe("the list of costly plays", () => {
   });
 
   it("replaces only the same hand when its review is retried", () => {
-    storeItems([playOf("a"), playOf("b")]);
+    storeCostlyPlays([playOf("a"), playOf("b")]);
     recordCostlyPlays("a", [playOf("a")]);
 
     expect(handsStored()).toStrictEqual(["b", "a"]);
@@ -122,7 +112,7 @@ describe("the list of costly plays", () => {
   });
 
   it("writes nothing for a hand that cost nothing", () => {
-    storeItems([playOf("a")]);
+    storeCostlyPlays([playOf("a")]);
     using write = jest.spyOn(Storage.prototype, "setItem");
     recordCostlyPlays("b", []);
 
@@ -130,7 +120,7 @@ describe("the list of costly plays", () => {
   });
 
   it("drops the oldest plays past the limit, and stays small", () => {
-    storeItems(
+    storeCostlyPlays(
       Array.from({ length: MAX_COSTLY_PLAYS }, (_, index) => ({
         ...play,
         at: Number.MAX_SAFE_INTEGER,
@@ -168,21 +158,21 @@ describe("the list of costly plays", () => {
     { policy: null },
     { seat: "crib" },
   ])("skips a stored play with %j and keeps the rest", (damage) => {
-    storeItems([{ ...play, ...damage }, null, playOf("good")]);
+    storeCostlyPlays([{ ...play, ...damage }, null, playOf("good")]);
 
     expect(handsStored()).toStrictEqual(["good"]);
   });
 
   it("keeps details a later build adds to a play", () => {
     const later = { ...play, practiced: 3 };
-    storeItems([later]);
+    storeCostlyPlays([later]);
     recordCostlyPlays("b", [playOf("b")]);
 
     expect(readCostlyPlays()).toStrictEqual([later, playOf("b")]);
   });
 
   it("leaves a newer build's list untouched", () => {
-    storeItems([play], 2);
+    storeCostlyPlays([play], 2);
     const before = localStorage.getItem(costlyPlaysKey);
     recordCostlyPlays("b", [playOf("b")]);
 
@@ -193,7 +183,7 @@ describe("the list of costly plays", () => {
   it("keeps everything already stored when storage is full", () => {
     localStorage.clear();
     localStorage.setItem("other", "kept");
-    storeItems([playOf("a")]);
+    storeCostlyPlays([playOf("a")]);
     using refused = refuseWrites();
     recordCostlyPlays("b", [playOf("b")]);
 

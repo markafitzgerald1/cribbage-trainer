@@ -39,6 +39,7 @@ import { inOrder, renderCounting } from "./playBotHandCounting";
 import { useCallback, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { CARDS_PER_DISCARD } from "../game/facts";
 import { CardLabel } from "./CardLabel";
+import { CostliestPlays } from "./CostliestPlays";
 import type { PlayEvent } from "../ui/trackEvent";
 import { SortOrder } from "../ui/SortOrder";
 import { SortOrderInput } from "./SortOrderInput";
@@ -243,6 +244,26 @@ function renderDiscards(
   );
 }
 
+// After a hand the review holds the list, as one more row here would make a phone scroll.
+const renderDeal = (
+  kind: Screen["kind"],
+  handleDeal: () => void,
+  sortOrder: SortOrder,
+) =>
+  kind === "ready" || kind === "complete" ? (
+    <>
+      <button
+        className={`${practiceClasses.primary} ${classes.action}`}
+        onClick={handleDeal}
+        ref={focusButton}
+        type="button"
+      >
+        Deal
+      </button>
+      {kind === "ready" ? <CostliestPlays sortOrder={sortOrder} /> : null}
+    </>
+  ) : null;
+
 export function PlayBotHand({
   deal = dealBotHand,
   initialSortOrder = null,
@@ -445,16 +466,7 @@ export function PlayBotHand({
             tryId={screen.tryId}
           />,
         )}
-      {(screen.kind === "ready" || screen.kind === "complete") && (
-        <button
-          className={`${practiceClasses.primary} ${classes.action}`}
-          onClick={handleDeal}
-          ref={focusButton}
-          type="button"
-        >
-          Deal
-        </button>
-      )}
+      {renderDeal(screen.kind, handleDeal, sortOrder)}
     </section>
   );
 }

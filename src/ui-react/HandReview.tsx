@@ -45,6 +45,7 @@ import {
   renderRecentLosses,
   useRecentLosses,
 } from "./recentLosses";
+import { CostliestPlays } from "./CostliestPlays";
 import type { DealtCard } from "../game/DealtCard";
 import { POLICY_DENOMINATOR } from "../game/pegPolicyShard";
 import type { PlayEvent } from "../ui/trackEvent";
@@ -425,6 +426,7 @@ export function HandReview({
         {renderPegging()}
       </section>
       {renderRecentLosses(recentHands)}
+      <CostliestPlays sortOrder={sortOrder} />
     </>,
     { extraClass: classes.review, onToggle: handleToggle },
   );

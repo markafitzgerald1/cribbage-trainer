@@ -10,6 +10,7 @@
     "!src/game/uncertaintySidecar.test.common.ts",
     "!src/game/cribUncertaintyV2.test.common.ts",
     "!src/analysis/analysis.test.common.ts",
+    "!src/ui/costlyPlays.test.common.ts",
     "!src/ui/discardQualityTrend.test.common.ts",
     "!src/ui/discardTally.test.common.ts",
     "!src/ui/blockedStorage.test.common.ts",
