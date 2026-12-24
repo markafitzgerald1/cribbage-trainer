@@ -1,0 +1,204 @@
+import {
+  type CostlyPlay,
+  MAX_COSTLY_PLAYS,
+  costlyPlaysKey,
+  findCostlyPlays,
+  readCostlyPlays,
+  recordCostlyPlays,
+} from "./costlyPlays";
+import {
+  SECOND_CHOICE,
+  costedNeverShard,
+  costedShard,
+  leadingHand,
+  policyRow,
+  policyShardAt,
+  reviewedHand,
+  secondMenu,
+} from "../game/botHand.test.common";
+import { describe, expect, it, jest } from "@jest/globals";
+import type { BotHandResult } from "../game/botHand";
+import type { PolicyShard } from "../game/pegPolicyShard";
+import { Rank } from "../game/Card";
+import { reviewPegging } from "../game/policyReview";
+
+const origin = { at: 5, handId: "hand", policy: "files" };
+const findIn = async (hand: BotHandResult, shard: PolicyShard) =>
+  findCostlyPlays(hand, (await reviewPegging(hand, () => shard)) ?? [], origin);
+
+const play: CostlyPlay = {
+  ...origin,
+  before: "QC",
+  best: ["A"],
+  cost: 0.62,
+  keep: "AC,8C,9C,JC",
+  played: "JC",
+  seat: "dealer",
+};
+const playOf = (handId: string) => ({ ...play, handId });
+const storeItems = (items: readonly unknown[], version = 1) => {
+  localStorage.setItem(costlyPlaysKey, JSON.stringify({ items, version }));
+};
+const handsStored = () => readCostlyPlays()?.map(({ handId }) => handId);
+const refuseWrites = () => {
+  const refused = jest.spyOn(Storage.prototype, "setItem");
+  refused.mockImplementation(() => {
+    throw new DOMException("Full", "QuotaExceededError");
+  });
+  return refused;
+};
+
+describe("plays worth recording", () => {
+  it("describes each play that cost points, with every card before it", async () => {
+    await expect(findIn(reviewedHand, costedNeverShard)).resolves.toStrictEqual(
+      [
+        play,
+        {
+          ...play,
+          before: "QC,JC,QH,AC,5C",
+          best: ["9"],
+          cost: 0.18,
+          played: "8C",
+        },
+      ],
+    );
+  });
+
+  it("leaves out a play that cost nothing", async () => {
+    const plays = await findIn(
+      reviewedHand,
+      costedShard([0, 3, 200, 797], [20, 31, 0, 0]),
+    );
+
+    expect(plays.map(({ played }) => played)).toStrictEqual(["8C"]);
+  });
+
+  it("leaves out plays without a cost, rated or not", async () => {
+    await expect(
+      findIn(
+        reviewedHand,
+        policyShardAt([[SECOND_CHOICE, policyRow(secondMenu, [250, 750])]]),
+      ),
+    ).resolves.toStrictEqual([]);
+  });
+
+  it("names every rank tied for best on a lead from pone", async () => {
+    const menu = [Rank.TWO, Rank.THREE, Rank.FOUR, Rank.TEN];
+    const lead = {
+      ...policyRow(menu, [500, 500, 0, 0]),
+      costs: [0, 0, 7, 206],
+    };
+
+    await expect(
+      findIn(leadingHand, policyShardAt([[[], lead]])),
+    ).resolves.toMatchObject([
+      { before: "", best: ["2", "3"], cost: 2.06, played: "10C", seat: "pone" },
+    ]);
+  });
+});
+
+describe("the list of costly plays", () => {
+  it("adds a hand's plays after earlier ones", () => {
+    localStorage.clear();
+    recordCostlyPlays("a", [playOf("a")]);
+    recordCostlyPlays("b", [playOf("b"), playOf("b")]);
+
+    expect(readCostlyPlays()).toStrictEqual([
+      playOf("a"),
+      playOf("b"),
+      playOf("b"),
+    ]);
+  });
+
+  it("replaces only the same hand when its review is retried", () => {
+    storeItems([playOf("a"), playOf("b")]);
+    recordCostlyPlays("a", [playOf("a")]);
+
+    expect(handsStored()).toStrictEqual(["b", "a"]);
+
+    recordCostlyPlays("a", []);
+
+    expect(handsStored()).toStrictEqual(["b"]);
+  });
+
+  it("writes nothing for a hand that cost nothing", () => {
+    storeItems([playOf("a")]);
+    using write = jest.spyOn(Storage.prototype, "setItem");
+    recordCostlyPlays("b", []);
+
+    expect(write).not.toHaveBeenCalled();
+  });
+
+  it("drops the oldest plays past the limit, and stays small", () => {
+    storeItems(
+      Array.from({ length: MAX_COSTLY_PLAYS }, (_, index) => ({
+        ...play,
+        at: Number.MAX_SAFE_INTEGER,
+        before: "10C,10D,10H,10S,9C,9D,9H",
+        best: ["10", "9", "8"],
+        handId: `${index}`.padStart(crypto.randomUUID().length, "0"),
+        keep: "10C,10D,10H,JC",
+        policy: "f".repeat(64),
+      })),
+    );
+    recordCostlyPlays("latest", [playOf("latest")]);
+    const stored = handsStored();
+
+    expect(stored).toHaveLength(MAX_COSTLY_PLAYS);
+    expect(stored?.at(-1)).toBe("latest");
+    expect(Number(stored?.at(0))).toBe(1);
+    // Browsers allow a site about five million characters.
+    expect(localStorage.getItem(costlyPlaysKey)?.length).toBeLessThan(200_000);
+  });
+
+  it.each([
+    { at: "5" },
+    { before: "QC,QC" },
+    { before: 1 },
+    { best: "A" },
+    { best: [] },
+    { best: ["1"] },
+    { cost: null },
+    { handId: 1 },
+    { keep: "AC,8C,JC" },
+    { keep: "no cards" },
+    { keep: [play.keep] },
+    { before: [play.before] },
+    { played: "QC" },
+    { policy: null },
+    { seat: "crib" },
+  ])("skips a stored play with %j and keeps the rest", (damage) => {
+    storeItems([{ ...play, ...damage }, null, playOf("good")]);
+
+    expect(handsStored()).toStrictEqual(["good"]);
+  });
+
+  it("keeps details a later build adds to a play", () => {
+    const later = { ...play, practiced: 3 };
+    storeItems([later]);
+    recordCostlyPlays("b", [playOf("b")]);
+
+    expect(readCostlyPlays()).toStrictEqual([later, playOf("b")]);
+  });
+
+  it("leaves a newer build's list untouched", () => {
+    storeItems([play], 2);
+    const before = localStorage.getItem(costlyPlaysKey);
+    recordCostlyPlays("b", [playOf("b")]);
+
+    expect(localStorage.getItem(costlyPlaysKey)).toBe(before);
+    expect(readCostlyPlays()).toBeNull();
+  });
+
+  it("keeps everything already stored when storage is full", () => {
+    localStorage.clear();
+    localStorage.setItem("other", "kept");
+    storeItems([playOf("a")]);
+    using refused = refuseWrites();
+    recordCostlyPlays("b", [playOf("b")]);
+
+    expect(refused).toHaveBeenCalledTimes(1);
+    expect(handsStored()).toStrictEqual(["a"]);
+    expect(localStorage.getItem("other")).toBe("kept");
+  });
+});

@@ -3,6 +3,8 @@ import { type PolicyShard, parsePolicyShard } from "./pegPolicyShard";
 import type { BotShardLookup } from "./botHand";
 import { index_sha256 as indexDigest } from "../policy-shards.json";
 
+export const policyFilesId = indexDigest;
+
 const HAND_KEY = /^[A2-9TJQK](?:_[A2-9TJQK]){3}$/u;
 const GZIP_FIRST_BYTE = 0x1f;
 const GZIP_SECOND_BYTE = 0x8b;
