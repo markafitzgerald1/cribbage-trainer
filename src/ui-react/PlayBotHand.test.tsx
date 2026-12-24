@@ -193,8 +193,8 @@ describe("play a hand against the bot", () => {
       scoreLine: "You last card for 1",
       scoredCards: [
         "6 of hearts: You 31 for 2",
-        "5 of diamonds: Bot go for 1",
-        "J of hearts: You last card for 1",
+        "5 of diamonds: Count 24; Bot go for 1",
+        "J of hearts: Count 10; You last card for 1",
       ],
       scores: [
         "Pegging: You 3, Bot 1.",
@@ -294,7 +294,10 @@ describe("play a hand against the bot", () => {
     click("Play 2 of clubs");
     await screen.findByRole("alert");
 
-    expect(historyText().at(-1)).toBe("Reset");
+    expect([historyText().at(-1), scoreLineText()]).toStrictEqual([
+      "Reset",
+      "You go for 1",
+    ]);
     expect(starterRowText()).toBe("StarterJ♣Bot heels for 2");
 
     click("Try again");
@@ -340,7 +343,7 @@ describe("play a hand against the bot", () => {
       scoreLine: "Bot last card for 1",
       scoredCards: [
         "2 of clubs: You 29 for 3 (run of 3); You go for 1",
-        "8 of clubs: Bot last card for 1",
+        "8 of clubs: Count 27; Bot last card for 1",
       ],
       scores: [
         "Bot heels for 2.",

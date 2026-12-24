@@ -28,6 +28,11 @@ export const applyViewportSize = async (
   await page.setViewportSize(size);
 };
 
+export const finishTransitions = (page: Page) =>
+  page.evaluate(async () => {
+    await Promise.all(document.getAnimations().map(({ finished }) => finished));
+  });
+
 export const requireBoundingBox = async (locator: Locator) => {
   const bounds = await locator.boundingBox();
   if (bounds === null) {
