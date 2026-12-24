@@ -22,6 +22,7 @@ import {
   legalRanks,
 } from "../game/pegging";
 import {
+  type PickedCard,
   announceHand,
   cardName,
   renderHistory,
@@ -411,6 +412,19 @@ export function PlayBotHand({
     onSortOrderChange(next);
   };
 
+  const pickCard = (
+    { hand, tryId }: Extract<Screen, { readonly hand: unknown }>,
+    next: PickedCard | null,
+  ) => {
+    setPicked(next);
+    if (next !== null) {
+      reportEvent("play_count_tapped", {
+        seat: seatLabel(hand.playerSeat),
+        tryId,
+      });
+    }
+  };
+
   const sideHand = "hand" in screen ? screen.hand : null;
 
   return (
@@ -443,14 +457,14 @@ export function PlayBotHand({
           handleCut: () => cut(screen.deal, screen.tryId),
           onToggle,
         })}
-      {sideHand !== null && (
+      {"hand" in screen && (
         <div className={`${classes.panel} ${classes.side}`}>
-          {renderHistory(sideHand, picked, setPicked)}
+          {renderHistory(screen.hand, picked, (next) => pickCard(screen, next))}
           <p
             className={trainerClasses.visuallyHidden}
             role="status"
           >
-            {announceHand(screen, sideHand)}
+            {announceHand(screen, screen.hand)}
           </p>
         </div>
       )}

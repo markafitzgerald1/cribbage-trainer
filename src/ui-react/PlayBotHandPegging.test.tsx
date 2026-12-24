@@ -15,6 +15,7 @@ import {
   finishDealerPegging,
   mountCustomBotHandDeal,
   mountPlayBotHand,
+  mountReportedHand,
   openDeal,
   openDealerPegging,
   scoreLineText,
@@ -120,6 +121,49 @@ describe("play a hand compact pegging table", () => {
       tapped: "Count 20",
     });
   });
+
+  it.each([
+    {
+      firstPlay: openDealerPegging,
+      playerSeat: DEALER,
+      seat: "dealer",
+      shard: botShard,
+    },
+    {
+      // With no policy the bot never answers, so the led card stays the latest.
+      firstPlay: async () => {
+        await openDeal();
+        cut();
+        click("Play K of hearts");
+      },
+      playerSeat: PONE,
+      seat: "pone",
+      shard: null,
+    },
+  ] as const)(
+    "reports a count shown to the $seat, not one put away",
+    async ({ firstPlay, playerSeat, seat, shard }) => {
+      using random = cutAtQueen();
+      const reportEvent = mountReportedHand(() => shard, {
+        ...botHandDeal,
+        playerSeat,
+      });
+      await firstPlay();
+      const card = await screen.findByRole("button", { name: /: Count 10$/u });
+      fireEvent.click(card);
+      fireEvent.click(card);
+      const reports = reportEvent.mock.calls;
+      const started = reports.find(([name]) => name === "play_hand_started");
+
+      expect({
+        drawCount: random.mock.calls.length,
+        taps: reports.filter(([name]) => name === "play_count_tapped"),
+      }).toStrictEqual({
+        drawCount: 1,
+        taps: [["play_count_tapped", { seat, tryId: started?.[1].tryId }]],
+      });
+    },
+  );
 
   it("shows a tapped card's score until it is tapped again or another card is played", async () => {
     using random = cutAtQueen();

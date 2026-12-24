@@ -67,14 +67,17 @@
   outline-offset: var(--focus-ring-offset);
 }
 
-/* Its click goes to the list instead, which clears a picked card. */
 .card:disabled {
-  pointer-events: none;
+  cursor: not-allowed;
 }
 
-/* Only unplayable pegging cards dim: a kept card must not look discarded. */
+/*
+ * Only unplayable pegging cards dim: a kept card must not look discarded.
+ * Their clicks go to the list instead, which clears a picked card.
+ */
 .card:disabled:not([aria-pressed]) {
   opacity: 0.5;
+  pointer-events: none;
 }
 
 .mini {

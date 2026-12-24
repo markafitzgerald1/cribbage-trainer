@@ -89,6 +89,22 @@ export const mountCustomBotHandDeal = (
 ) =>
   mountPlayBotHand(lookupShard, deal.playerSeat, () => Promise.resolve(deal));
 
+export const mountReportedHand = (
+  lookupShard: BotShardLookup,
+  deal: BotHandDeal,
+) => {
+  const reportEvent = recordPlayEvents();
+  render(
+    <PlayBotHand
+      deal={() => Promise.resolve(deal)}
+      lookupShard={lookupShard}
+      playerSeat={deal.playerSeat}
+      reportEvent={(...[name, parameters]) => reportEvent(name, parameters)}
+    />,
+  );
+  return reportEvent;
+};
+
 export const openDeal = async () => {
   click("Deal");
   await screen.findByRole("group", { name: "Your deal" });
