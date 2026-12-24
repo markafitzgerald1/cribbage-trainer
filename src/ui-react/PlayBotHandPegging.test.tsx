@@ -21,6 +21,7 @@ import {
   scoreLineText,
   scoredCards,
   singlePickRow,
+  starterRowText,
 } from "./PlayBotHand.test.common";
 import { describe, expect, it, jest } from "@jest/globals";
 import { fireEvent, screen, within } from "@testing-library/react";
@@ -104,7 +105,6 @@ describe("play a hand compact pegging table", () => {
   it("lets go of a tapped card when the bot's reply scores nothing", async () => {
     using random = cutAtQueen();
     await leadKing();
-    const hint = scoreLineText();
     click("K of hearts: Count 20");
     const tapped = scoreLineText();
     await screen.findByText(/^Your play\. Count 25\./u);
@@ -116,7 +116,7 @@ describe("play a hand compact pegging table", () => {
       tapped,
     }).toStrictEqual({
       drawCount: 1,
-      line: hint,
+      line: "Count 25",
       pressed: "false",
       tapped: "Count 20",
     });
@@ -173,7 +173,7 @@ describe("play a hand compact pegging table", () => {
 
     click("Play 6 of hearts");
     await screen.findByText(/^Your play\. Count 9\./u);
-    const latest = scoreLineText();
+    const afterReply = scoreLineText();
     const card = "6 of hearts: You 31 for 2";
     click("Play K of clubs");
     await screen.findByText(/^Your play\. Count 0\./u);
@@ -191,15 +191,15 @@ describe("play a hand compact pegging table", () => {
 
     expect({
       afterGo,
+      afterReply,
       drawCount: random.mock.calls.length,
-      latest,
       newScore: scoreLineText(),
       tapped,
       untapped,
     }).toStrictEqual({
       afterGo: "Bot go for 1",
+      afterReply: "Count 9",
       drawCount: 1,
-      latest: "You 31 for 2",
       newScore: "You last card for 1",
       tapped: ["You 31 for 2", "true"],
       untapped: ["Bot go for 1", "false"],
@@ -251,8 +251,8 @@ describe("play a hand compact pegging table", () => {
       pressed: screen.queryAllByRole("button", { pressed: true }),
       shown,
     }).toStrictEqual({
-      afterPlay: "You 15 for 8 (fifteen, three of a kind)",
-      cleared: "You 15 for 8 (fifteen, three of a kind)",
+      afterPlay: "Count 28",
+      cleared: "Count 16",
       drawCount: 1,
       pressed: [],
       shown: [
@@ -295,7 +295,7 @@ describe("play a hand compact pegging table", () => {
     });
   });
 
-  it("shows zero running count when player opens as pone", async () => {
+  it("shows zero running count and an empty line when player opens as pone", async () => {
     using random = cutAtQueen();
     await openPoneHand(botShard);
 
@@ -303,9 +303,26 @@ describe("play a hand compact pegging table", () => {
       count:
         document.querySelector("progress")?.nextElementSibling?.textContent,
       drawCount: random.mock.calls.length,
+      line: scoreLineText(),
     }).toStrictEqual({
       count: "0",
       drawCount: 1,
+      line: "",
+    });
+  });
+
+  it("leaves dealer heels beside the starter while the line waits for a play", async () => {
+    using random = jest.spyOn(Math, "random").mockReturnValue(8.5 / 40);
+    await openPoneHand(botShard);
+
+    expect({
+      drawCount: random.mock.calls.length,
+      line: scoreLineText(),
+      starter: starterRowText(),
+    }).toStrictEqual({
+      drawCount: 1,
+      line: "",
+      starter: "StarterJ♣Bot heels for 2",
     });
   });
 });

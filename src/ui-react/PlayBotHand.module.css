@@ -473,6 +473,15 @@
   margin: 0;
 }
 
+/* Keeps its height with nothing to say. */
+.score-line:empty {
+  visibility: hidden;
+}
+
+.score-line:empty::before {
+  content: "\a0";
+}
+
 .marker {
   background: #26323d;
   border-color: #aab7c4;

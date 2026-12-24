@@ -355,7 +355,7 @@ const landscapeScoringShard = () =>
 const expectLandscapeScoreLine = async (page: Page) => {
   await expect(page.locator("progress + span")).toHaveText("10");
   await playCards(page, ["5 of hearts"]);
-  await expect(page.getByText("You 15 for 2", { exact: true })).toBeVisible();
+  await expect(page.getByText("Count 25", { exact: true })).toBeVisible();
   await playCards(page, ["6 of hearts", "K of hearts"]);
   await expect(page.getByText("Bot go for 1", { exact: true })).toBeVisible();
   await playedCard(page, "6 of hearts: You 31 for 2").press("Enter");
@@ -496,7 +496,7 @@ test("a played card shows its count, stays easy to tap and leaves the next play 
 
   await nextPlay.click();
   await expect(count).toBeHidden();
-  await expect(page.getByText("You 15 for 2", { exact: true })).toBeVisible();
+  await expect(page.getByText("Count 25", { exact: true })).toBeVisible();
 
   await playCards(page, ["6 of hearts", "K of hearts", "J of hearts"]);
   await expect(

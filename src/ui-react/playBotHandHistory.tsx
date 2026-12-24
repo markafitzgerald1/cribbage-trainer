@@ -101,7 +101,6 @@ export function renderHistory(
   const { counts, events } = talliesOf(hand);
   const pickedPlay =
     picked?.steps === pegging.steps.length ? picked.play : null;
-  const latest = events.at(events.length - 1);
   const describe = (scores: typeof events) =>
     scores
       .map((event) => describeScore(event, seatName(event.seat, playerSeat)))
@@ -119,13 +118,16 @@ export function renderHistory(
       ...(scores.length === 0 ? [] : [describe(scores)]),
     ].join("; ");
   };
-  const shown =
-    pickedPlay === null
-      ? latest && { seat: latest.seat, text: describe([latest]) }
-      : {
-          seat: (plays.at(pickedPlay) as (typeof plays)[number]).seat,
-          text: describePlay(pickedPlay),
-        };
+  const latestPlay = plays.length - 1;
+  const latestScore = events.at(events.length - 1);
+  // A go point comes after the card's own score, so only the newer one shows.
+  const describeLatest = () =>
+    latestScore?.play === latestPlay
+      ? describe([latestScore])
+      : describePlay(latestPlay);
+  const shown = plays.at(pickedPlay ?? latestPlay);
+  const lineText =
+    pickedPlay === null ? describeLatest() : describePlay(pickedPlay);
 
   const handlePick = (next: PickedCard | null) => () => onPick(next);
 
@@ -216,11 +218,11 @@ export function renderHistory(
           {pegging.steps.map(renderStep)}
         </ol>
       </div>
-      {/* Always there, so tapping a card never moves the hand below it. */}
+      {/* There before the first play too, so that play never moves the hand below. */}
       <p
         className={`${classes.item} ${classes.scoreLine}${shown ? mineClass(shown.seat) : ""}`}
       >
-        {shown?.text ?? "Tap a played card for its count"}
+        {shown ? lineText : null}
       </p>
     </>
   );
