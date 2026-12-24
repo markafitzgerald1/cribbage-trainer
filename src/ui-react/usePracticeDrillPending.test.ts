@@ -199,6 +199,20 @@ describe("a retry still waiting when the page reloads", () => {
   });
 });
 
+describe("a retry another tab checked after this one", () => {
+  it("does not hold back this tab's earlier one", () => {
+    withFakeTimers(() => {
+      const earlier = freshHarness({ followLoadedHand: true, seed: true });
+      retryAgain(earlier);
+      elapse(1000);
+      pendingSecondTab();
+      earlier.render(analysisOf(true, 0));
+    });
+
+    expect(storedGrades()).toStrictEqual([EXACT_SUCCESS]);
+  });
+});
+
 describe("a retry whose verdict arrives on screen", () => {
   it("is recorded under the time it was made", () => {
     let madeAt = 0;

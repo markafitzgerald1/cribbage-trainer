@@ -219,11 +219,12 @@ export const createRetryQueue = () => {
   };
 
   // Another tab may have left an earlier retry of this hand waiting since this page loaded.
-  const adoptEarlier = (handKey: string) => {
-    const known = waitingFor(handKey);
+  const adoptEarlier = (retry: PendingRetry) => {
+    const known = waitingFor(retry.handKey);
     recover(
       (stored) =>
-        stored.handKey === handKey &&
+        stored.handKey === retry.handKey &&
+        stored.at < retry.at &&
         known.every((entry) => entry.retry.at !== stored.at),
     );
   };
@@ -246,7 +247,7 @@ export const createRetryQueue = () => {
       }
       return;
     }
-    adoptEarlier(retry.handKey);
+    adoptEarlier(retry);
     const isBlocked = waitingFor(retry.handKey).length > 0;
     const entry: QueuedRetry = {
       drillId: currentDrillId,
