@@ -254,7 +254,7 @@ const findLayoutFaults = (
     [...panel.querySelectorAll(":scope > ul > li")].flatMap((row) => {
       const glyphs = glyphsOf(row);
       const text = glyphs.map(({ letter }) => letter).join("");
-      return [...text.matchAll(/(?:for|You|Bot) \d+/gu)]
+      return [...text.matchAll(/(?:heels for|for|You|Bot) \d+/gu)]
         .filter((match) => {
           const tops = glyphs
             .slice(match.index, match.index + match[0].length)

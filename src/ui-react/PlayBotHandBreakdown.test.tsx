@@ -1,10 +1,11 @@
+import "@testing-library/jest-dom/jest-globals";
 import * as classes from "./PlayBotHand.module.css";
 import * as trainerClasses from "./Trainer.module.css";
+import { DEALER, PONE, type Seat } from "../game/pegging";
 import { cribPoints, handPoints } from "../game/handPoints";
 import { describe, expect, it } from "@jest/globals";
 import { fireEvent, render, screen, within } from "@testing-library/react";
 import type { BotHandResult } from "../game/botHand";
-import { DEALER } from "../game/pegging";
 import { SortOrder } from "../ui/SortOrder";
 import { parseCard } from "../game/Card";
 import { renderCounting } from "./playBotHandCounting";
@@ -28,6 +29,13 @@ const hand = {
   starter,
   totals: [0, 0],
 } as unknown as BotHandResult;
+
+// What a screen reader reaches, in order, without the rows' own breakdowns.
+const readableRows = (panel: HTMLElement) =>
+  within(panel)
+    .getAllByRole("listitem")
+    .filter((item) => item.parentElement?.parentElement === panel)
+    .map((item) => item.textContent.split(":").at(0));
 
 const openRow = (name: RegExp) => {
   const summary = screen.getByText(name, { selector: "summary" });
@@ -96,6 +104,50 @@ describe("play a hand score breakdown", () => {
       sum: shownPoints(row).reduce((sum, points) => sum + points, 0),
     }).toStrictEqual({ open: true, shown: true, sum: total });
   });
+
+  it.each([
+    {
+      heels: "You heels for 2.",
+      pegging: "Pegging: You 2, Bot 1.",
+      playerSeat: DEALER,
+      rows: ["Bot (pone)", "You (dealer)"],
+      totals: "Hand score: You 40 Bot 7",
+    },
+    {
+      heels: "Bot heels for 2.",
+      pegging: "Pegging: You 1, Bot 2.",
+      playerSeat: PONE,
+      rows: ["You (pone)", "Bot (dealer)"],
+      totals: "Hand score: You 7 Bot 40",
+    },
+  ])(
+    "reads in the order scored: $heels",
+    ({ heels, pegging, playerSeat, rows, totals }) => {
+      render(
+        renderCounting(
+          {
+            ...hand,
+            heels: 2,
+            playerSeat: playerSeat as Seat,
+            totals: [7, 40],
+          },
+          SortOrder.Ascending,
+          <p>The review</p>,
+        ),
+      );
+      const panel = screen.getByRole("region", { name: "Hand complete" });
+
+      expect(readableRows(panel)).toStrictEqual([
+        heels,
+        "Pegging",
+        ...rows,
+        "Dealer crib",
+      ]);
+      expect(panel).toHaveTextContent(totals);
+      expect(panel).toHaveTextContent(pegging);
+      expect(panel).toHaveTextContent(/Dealer crib.*The review$/u);
+    },
+  );
 
   it.each([
     {
