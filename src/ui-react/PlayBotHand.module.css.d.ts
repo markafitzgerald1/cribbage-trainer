@@ -43,3 +43,5 @@ export const starterKey: string;
 export const swatch: string;
 export const chosen: string;
 export const review: string;
+export const starterRow: string;
+export const starterSpot: string;
