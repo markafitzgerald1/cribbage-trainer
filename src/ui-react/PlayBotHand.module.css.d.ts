@@ -47,3 +47,4 @@ export const starterRow: string;
 export const starterSpot: string;
 export const blocked: string;
 export const together: string;
+export const trainerLink: string;

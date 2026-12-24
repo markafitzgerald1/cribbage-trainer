@@ -21,6 +21,7 @@ import {
   THIRTY_ONE,
   legalRanks,
 } from "../game/pegging";
+import { HandReview, type OpenTrainer } from "./HandReview";
 import {
   type PickedScore,
   announceHand,
@@ -32,7 +33,6 @@ import { inOrder, renderCounting } from "./playBotHandCounting";
 import { useCallback, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { CARDS_PER_DISCARD } from "../game/facts";
 import { CardLabel } from "./CardLabel";
-import { HandReview } from "./HandReview";
 import type { PlayEvent } from "../ui/trackEvent";
 import { SortOrder } from "../ui/SortOrder";
 import { SortOrderInput } from "./SortOrderInput";
@@ -44,7 +44,9 @@ import { useSortOrder } from "./useSortOrder";
 interface PlayBotHandProps {
   readonly deal?: typeof dealBotHand;
   readonly initialSortOrder?: SortOrder | null;
+  readonly isHidden?: boolean;
   readonly lookupShard?: BotShardLookup | null;
+  readonly onOpenTrainer?: OpenTrainer | null;
   readonly onReturn?: (() => void) | null;
   readonly onSortOrderChange?: (sortOrder: SortOrder) => void;
   readonly playerSeat?: Seat | null;
@@ -279,7 +281,9 @@ function renderDiscards(
 export function PlayBotHand({
   deal = dealBotHand,
   initialSortOrder = null,
+  isHidden,
   lookupShard = null,
+  onOpenTrainer,
   onReturn = null,
   onSortOrderChange = ignoreSortOrder,
   playerSeat = null,
@@ -418,6 +422,7 @@ export function PlayBotHand({
     <section
       aria-label="Play a hand"
       className={`${classes.screen}${sideHand === null ? "" : ` ${classes.split}`}`}
+      hidden={isHidden}
     >
       <header className={`${classes.row} ${classes.header}`}>
         <h1 className={trainerClasses.appTitle}>Play a hand</h1>
@@ -473,6 +478,7 @@ export function PlayBotHand({
           <HandReview
             hand={screen.hand}
             lookup={screen.lookup}
+            onOpenTrainer={onOpenTrainer}
             sortOrder={sortOrder}
           />,
         )}
@@ -493,7 +499,9 @@ export function PlayBotHand({
 PlayBotHand.defaultProps = {
   deal: dealBotHand,
   initialSortOrder: null,
+  isHidden: false,
   lookupShard: null,
+  onOpenTrainer: null,
   onReturn: null,
   onSortOrderChange: ignoreSortOrder,
   playerSeat: null,

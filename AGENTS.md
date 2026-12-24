@@ -759,6 +759,12 @@ they bind any PR that makes a claim about a phone or ships a guard.
   deal, sort capture, telemetry and tally start together. Test a rejected
   play module request separately from a failed policy shard request. A module
   failure still needs a path back.
+- The hand review's trainer link is the one step that adds a history entry
+  from play. It pushes null state, which marks a fresh link rather than a
+  restored decision, and drops `own`, so the hand is stored as practice. Play
+  stays mounted but hidden, because the finished hand lives only in React
+  state. A play URL can carry a `hand`, so `Trainer`'s own `popstate` handler
+  must ignore one; otherwise Back reports a hand nobody started.
 
 ## Lint gauntlet interplay (agent checklist)
 

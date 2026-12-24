@@ -4,6 +4,7 @@ import * as trainerClasses from "./Trainer.module.css";
 import * as verdictClasses from "./ScoredPossibleKeepDiscards.module.css";
 import type { BotHandResult, BotShardLookup } from "../game/botHand";
 import { CARD_LABELS, serializeCard } from "../game/Card";
+import { type MouseEvent, useCallback } from "react";
 import {
   type PeggingReview,
   useDiscardReview,
@@ -32,15 +33,24 @@ import {
   renderMarkedCard,
   renderMiniCards,
 } from "./playBotHandCounting";
+import {
+  removePlayFlag,
+  serializeUrlAnalysisState,
+} from "../ui/urlAnalysisState";
 import type { DealtCard } from "../game/DealtCard";
 import { POLICY_DENOMINATOR } from "../game/pegPolicyShard";
+import { ScoredKeepDiscardSortKey } from "../analysis/compareByExpectedScoreDescending";
 import type { SortOrder } from "../ui/SortOrder";
 import { renderDiscardVerdict } from "./discardVerdict";
 import { sortCards } from "../ui/sortCards";
 
+// Takes the link itself, so that focus can come back to it.
+export type OpenTrainer = (link: HTMLAnchorElement) => void;
+
 interface HandReviewProps {
   readonly hand: BotHandResult;
   readonly lookup: BotShardLookup;
+  readonly onOpenTrainer?: OpenTrainer | null;
   readonly sortOrder: SortOrder;
 }
 
@@ -261,11 +271,20 @@ const renderPlays = (plays: readonly ReviewedPlay[], sortOrder: SortOrder) => {
   );
 };
 
-export function HandReview({ hand, lookup, sortOrder }: HandReviewProps) {
+const opensElsewhere = (event: MouseEvent) =>
+  event.altKey || event.ctrlKey || event.metaKey || event.shiftKey;
+
+export function HandReview({
+  hand,
+  lookup,
+  onOpenTrainer = null,
+  sortOrder,
+}: HandReviewProps) {
   const discardReview = useDiscardReview(hand);
   const { analysisRef, failureId, handleRetry, retryButtonRef, review } =
     usePeggingReview(hand, lookup);
-  const { best, diagnostics, kept, thrown } = discardReview;
+  const { best, cribRole, dealtCards, diagnostics, kept, thrown } =
+    discardReview;
   const { captionAriaLabel, chosenClassification } = diagnostics;
 
   const renderSplit = (
@@ -280,6 +299,30 @@ export function HandReview({ hand, lookup, sortOrder }: HandReviewProps) {
         kept {renderMiniCards(sortCards(rest, sortOrder))}
       </span>
     </>
+  );
+  // Another tab opens its own copy of the page, so only a plain click is taken over.
+  const handleOpenTrainer = useCallback(
+    (event: MouseEvent<HTMLAnchorElement>) => {
+      if (onOpenTrainer !== null && !opensElsewhere(event)) {
+        event.preventDefault();
+        onOpenTrainer(event.currentTarget);
+      }
+    },
+    [onOpenTrainer],
+  );
+  const renderTrainerLink = () => (
+    <a
+      className={classes.trainerLink}
+      href={serializeUrlAnalysisState(removePlayFlag(window.location.search), {
+        cribRole,
+        dealtCards,
+        scoreSortKey: ScoredKeepDiscardSortKey.ExpectedNetPoints,
+        sortOrder,
+      })}
+      onClick={handleOpenTrainer}
+    >
+      Compare every discard in the trainer
+    </a>
   );
   const renderDiscard = () => (
     <>
@@ -300,6 +343,7 @@ export function HandReview({ hand, lookup, sortOrder }: HandReviewProps) {
           {renderDiscardVerdict(diagnostics)}
         </div>
       )}
+      {renderTrainerLink()}
     </>
   );
 
@@ -347,3 +391,5 @@ export function HandReview({ hand, lookup, sortOrder }: HandReviewProps) {
     classes.review,
   );
 }
+
+HandReview.defaultProps = { onOpenTrainer: null };

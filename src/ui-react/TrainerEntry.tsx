@@ -8,17 +8,20 @@ import {
 } from "react";
 import { PlayUnavailable, renderPlayNotice } from "./PlayUnavailable";
 import { Trainer, type TrainerProps } from "./Trainer";
-import { hasPlayFlag, removePlayFlag } from "../ui/urlAnalysisState";
 import {
   readAnalyticsChoice,
   readPlayEventsConsent,
 } from "../ui/analyticsConsent";
+import type { OpenTrainer } from "./HandReview";
 import type { PlayEvent } from "../ui/trackEvent";
 import type { SortOrder } from "../ui/SortOrder";
+import { usePlayVisit } from "./usePlayVisit";
 
 const PlayBotHand = lazy<
   ComponentType<{
     readonly initialSortOrder: SortOrder | null;
+    readonly isHidden: boolean;
+    readonly onOpenTrainer: OpenTrainer;
     readonly onReturn: () => void;
     readonly onSortOrderChange: (sortOrder: SortOrder) => void;
     readonly reportEvent: (...event: PlayEvent) => void;
@@ -35,22 +38,11 @@ const focusTrainerHeading = (heading: HTMLHeadingElement | null) => {
 };
 
 export function TrainerEntry(props: Omit<TrainerProps, "headingRef">) {
-  const [mode, setMode] = useState(() =>
-    hasPlayFlag(window.location.search) ? "play" : "trainer",
-  );
+  const { handleOpenTrainer, handleReturn, view } = usePlayVisit();
   const { initialSortOrder } = props;
   // The address is left alone in play, so a choice made there is handed back here.
   const [playSortOrder, setPlaySortOrder] = useState<SortOrder | null>(null);
   const sortOrder = playSortOrder ?? initialSortOrder ?? null;
-  const handleReturn = useCallback(() => {
-    const { hash, pathname, search } = window.location;
-    window.history.replaceState(
-      window.history.state,
-      "",
-      `${pathname}${removePlayFlag(search)}${hash}`,
-    );
-    setMode("returned");
-  }, []);
   const { loadGoogleAnalytics, trackEvent } = props;
   const reportPlayEvent = useCallback(
     (...event: PlayEvent) => {
@@ -68,28 +60,35 @@ export function TrainerEntry(props: Omit<TrainerProps, "headingRef">) {
     [loadGoogleAnalytics, trackEvent],
   );
 
-  if (mode === "play") {
-    return (
-      <Suspense
-        fallback={renderPlayNotice({
-          message: "Loading hand…",
-          onReturn: handleReturn,
-          role: "status",
-        })}
-      >
-        <PlayBotHand
-          initialSortOrder={sortOrder}
-          onReturn={handleReturn}
-          onSortOrderChange={setPlaySortOrder}
-          reportEvent={reportPlayEvent}
-        />
-      </Suspense>
-    );
-  }
-
-  return createElement(Trainer, {
-    ...props,
-    headingRef: mode === "returned" ? focusTrainerHeading : null,
-    initialSortOrder: sortOrder,
-  });
+  const isPlayShown = view.mode === "play";
+  return (
+    <>
+      {isPlayShown || view.mode === "linked" ? (
+        <Suspense
+          fallback={renderPlayNotice({
+            message: "Loading hand…",
+            onReturn: handleReturn,
+            role: "status",
+          })}
+        >
+          <PlayBotHand
+            initialSortOrder={sortOrder}
+            isHidden={!isPlayShown}
+            onOpenTrainer={handleOpenTrainer}
+            onReturn={handleReturn}
+            onSortOrderChange={setPlaySortOrder}
+            reportEvent={reportPlayEvent}
+          />
+        </Suspense>
+      ) : null}
+      {isPlayShown
+        ? null
+        : createElement(Trainer, {
+            ...props,
+            headingRef: view.mode === "trainer" ? null : focusTrainerHeading,
+            initialSortOrder: sortOrder,
+            ...(view.mode === "linked" ? view.linkedHand : null),
+          })}
+    </>
+  );
 }

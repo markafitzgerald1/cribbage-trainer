@@ -1,3 +1,4 @@
+/* jscpd:ignore-start */
 import "@testing-library/jest-dom";
 import {
   DECISION_QUALITY_MEASUREMENT,
@@ -16,20 +17,23 @@ import {
   startTelemetryCapture,
   withPlayFlag,
 } from "./Trainer.test.common";
-import { botHandDeal, botShard } from "../game/botHand.test.common";
+import {
+  cutPlay,
+  finishPegging,
+  openPlayEntry,
+  playClicker,
+} from "./TrainerPlayEntry.test.common";
 import { describe, expect, it, jest } from "@jest/globals";
 import { discardTallyKey, readTallyForDisplay } from "../ui/discardTally";
-import { fireEvent, screen, within } from "@testing-library/react";
+import { fireEvent, screen } from "@testing-library/react";
 import type { BotShardLookup } from "../game/botHand";
-import { CribRole } from "../game/expectedCribPoints";
 import { PONE } from "../game/pegging";
 import type { TrackEvent } from "../ui/trackEvent";
-import { createPolicyShardLoader } from "../game/pegPolicyShardLoader";
+import { botShard } from "../game/botHand.test.common";
 import { createSampleMistakeTally } from "./MistakeQueueDialog.test.common";
-import { dealBotHand } from "../game/botHandDeal";
 import { ownHandKey } from "../ui/ownHandKey";
 import { parseHand } from "../game/Card";
-import userEvent from "@testing-library/user-event";
+/* jscpd:ignore-end */
 
 jest.mock("../game/botHandDeal");
 jest.mock("../game/pegPolicyShardLoader");
@@ -59,56 +63,6 @@ const blockPolicyVersionRead = () => {
       return read.call(this, key);
     });
 };
-
-const openPlayEntry = async (
-  props: Parameters<typeof renderTrainerWithInitialProps>[0] = {},
-  getShard = jest.fn<BotShardLookup>(() => botShard),
-) => {
-  const forHand = jest.fn<ReturnType<typeof createPolicyShardLoader>>(
-    () => getShard,
-  );
-  jest.mocked(createPolicyShardLoader).mockReturnValue(forHand);
-  jest.mocked(dealBotHand).mockResolvedValue(botHandDeal);
-  renderTrainerWithInitialProps({
-    initialCards: parseHand(SIX_HEARTS_HAND),
-    initialCribRole: CribRole.Pone,
-    ...props,
-  });
-  const play = within(
-    await screen.findByRole("region", { name: "Play a hand" }),
-  );
-  fireEvent.click(play.getByRole("button", { name: "Deal" }));
-  await play.findByRole("group", { name: "Your deal" });
-  return { forHand, getShard, play };
-};
-
-type PlayRegion = Awaited<ReturnType<typeof openPlayEntry>>["play"];
-
-const playClicker = (play: PlayRegion) => {
-  const user = userEvent.setup();
-  return (name: string) => user.click(play.getByRole("button", { name }));
-};
-
-const cutPlay = async (click: ReturnType<typeof playClicker>) => {
-  await click("Discard 2 of hearts");
-  await click("Discard 3 of hearts");
-  await click("Discard and cut");
-};
-
-async function finishPegging(
-  play: PlayRegion,
-  click: ReturnType<typeof playClicker>,
-) {
-  const pegAt = async (count: number, card: string) => {
-    await play.findByText(new RegExp(`^Your play\\. Count ${count}\\.`, "u"));
-    await click(`Play ${card}`);
-  };
-  await pegAt(10, "K of hearts");
-  await pegAt(25, "6 of hearts");
-  await pegAt(9, "K of clubs");
-  await pegAt(0, "J of hearts");
-  await play.findByRole("region", { name: "Hand complete" });
-}
 
 const capturePlayFunnel = async (allowPlay: boolean) => {
   const choice = storePlayConsent(allowPlay);

@@ -57,6 +57,8 @@ export const useDiscardReview = (hand: BotHandResult) => {
   });
   return {
     best: scoredOptions.at(0) ?? null,
+    cribRole,
+    dealtCards,
     diagnostics,
     kept: dealtCards.filter(({ kept }) => kept),
     thrown: dealtCards.filter(({ kept }) => !kept),
