@@ -152,7 +152,7 @@
 
 /* The line ends the starter's row, so its card cannot read as the first lead. */
 .starter-row {
-  border-block-end: 1px solid var(--secondary-border-color, #a7c7ad);
+  border-block-end: 1px solid var(--secondary-border-color);
   display: grid;
   grid-column: 1 / -1;
   grid-template-columns: subgrid;
