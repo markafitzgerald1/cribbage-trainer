@@ -65,7 +65,13 @@ export const policyRow = (
   ranks: readonly Rank[],
   frequencies: readonly number[],
   supported = true,
-): PolicyRow => ({ counts: frequencies, ranks, supported });
+): PolicyRow => ({ costs: null, counts: frequencies, ranks, supported });
+
+export const costedRow = (
+  ranks: readonly Rank[],
+  frequencies: readonly number[],
+  costs: readonly number[],
+): PolicyRow => ({ ...policyRow(ranks, frequencies), costs });
 
 export const policyShardAt = (
   entries: readonly (readonly [
@@ -132,6 +138,19 @@ export const SECOND_CHOICE: readonly PeggingEvent[] = [
 ];
 export const firstMenu = [Rank.ACE, Rank.EIGHT, Rank.NINE, Rank.JACK];
 export const secondMenu = [Rank.EIGHT, Rank.NINE];
+
+// The hand's first play is the last rank of the first menu; its second costs 0.18.
+export const costedShard = (
+  firstFrequencies: readonly number[],
+  firstCosts: readonly number[],
+) =>
+  policyShardAt([
+    [FIRST_CHOICE, costedRow(firstMenu, firstFrequencies, firstCosts)],
+    [SECOND_CHOICE, costedRow(secondMenu, [250, 750], [18, 0])],
+  ]);
+
+// The policy always leads the ace here, so the jack played is one it never makes.
+export const costedNeverShard = costedShard([1000, 0, 0, 0], [0, 40, 50, 62]);
 
 // Leads from pone, and still has a choice after the bot's first go.
 export const leadingHand = playedHand({
