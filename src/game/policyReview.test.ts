@@ -13,10 +13,10 @@ import {
   secondMenu,
 } from "./botHand.test.common";
 import { GO, PONE } from "./pegging";
+import { Rank, parseHand } from "./Card";
 import { describe, expect, it, jest } from "@jest/globals";
 import type { BotShardLookup } from "./botHand";
 import type { PolicyRow } from "./pegPolicyShard";
-import { Rank } from "./Card";
 import { reviewPegging } from "./policyReview";
 
 const afterGo = [Rank.TEN, Rank.KING, Rank.FOUR, GO] as const;
@@ -155,7 +155,29 @@ describe("post-hand pegging review", () => {
     ).resolves.toMatchObject([
       { count: 0, kind: "missing", laid: [] },
       { count: 20, kind: "missing", laid: [ten, king] },
-      { card: { rank: Rank.THREE }, count: 24, laid: [ten, king, four] },
+      {
+        card: { rank: Rank.THREE },
+        count: 24,
+        kind: "rated",
+        laid: [ten, king, four],
+      },
+    ]);
+  });
+
+  it("names the very cards played, not others of their rank", async () => {
+    const hand = playedHand({
+      discard: "AD,2D",
+      keeps: ["2C,3C,4C,10D", "8C,9C,10C,JC"],
+      playerSeat: PONE,
+      plays: "10D,10C,2C,8C,3C,9C,4C,JC",
+    });
+
+    await expect(
+      reviewPegging(hand, () => policyShardAt([])),
+    ).resolves.toMatchObject([
+      { laid: [] },
+      { count: 20, laid: parseHand("10D,10C") },
+      { laid: [] },
     ]);
   });
 

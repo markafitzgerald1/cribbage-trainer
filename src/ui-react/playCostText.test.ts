@@ -66,7 +66,7 @@ describe("play cost text", () => {
     },
     {
       name: "the total of every cost",
-      plays: [rated(5), rated(56), rated(0)],
+      plays: [rated(5), rated(0), rated(56)],
       text: "pegging lost 0.61",
     },
     {
@@ -76,7 +76,11 @@ describe("play cost text", () => {
     },
     {
       name: "costs beside an unrated play as a floor",
-      plays: [unrated, rated(2060), rated(4)],
+      plays: [
+        { ...unrated, kind: "unexpected" as const },
+        rated(2060),
+        rated(4),
+      ],
       text: "pegging lost at least 20.64, some plays not rated",
     },
   ])("summarizes $name", ({ plays, text }) => {

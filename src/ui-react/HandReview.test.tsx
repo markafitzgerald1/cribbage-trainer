@@ -295,7 +295,11 @@ describe("post-hand review", () => {
     await expect(
       screen.findAllByText("Not rated: the bot's policy has no entry here."),
     ).resolves.toHaveLength(3);
-    expect(pegging()).toHaveTextContent(
+
+    const spoken = pegging().cloneNode(true) as HTMLElement;
+    spoken.querySelectorAll("[aria-hidden]").forEach((node) => node.remove());
+
+    expect(spoken).toHaveTextContent(
       /You led 10♣.*At 10♣ K♣ \(count 20\), you played 4♣.*At 10♣ K♣ 4♣ \(count 24\), you played 3♣/u,
     );
     expect(summary()).toHaveTextContent("some plays not rated");
