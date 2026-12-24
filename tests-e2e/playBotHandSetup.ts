@@ -434,7 +434,7 @@ export const expectBadgesClearOfIndexes = async (page: Page) => {
       const indexes = [
         ...list.querySelectorAll("li div > span:first-child, li div svg"),
       ].map((glyph) => glyph.getBoundingClientRect());
-      return [...list.querySelectorAll("button")].map((card) => {
+      return [...list.querySelectorAll("button:has(> span)")].map((card) => {
         const badge = card.lastElementChild as HTMLElement;
         const box = badge.getBoundingClientRect();
         const { height, left, top } = card.getBoundingClientRect();

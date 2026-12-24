@@ -15,14 +15,17 @@ import {
   finishDealerPegging,
   mountCustomBotHandDeal,
   mountPlayBotHand,
+  mountReportedHand,
   openDeal,
   openDealerPegging,
+  scoreLineIsMine,
   scoreLineText,
   scoredCards,
   singlePickRow,
+  starterRowText,
 } from "./PlayBotHand.test.common";
 import { describe, expect, it, jest } from "@jest/globals";
-import { screen, within } from "@testing-library/react";
+import { fireEvent, screen, within } from "@testing-library/react";
 import type { BotHandDeal } from "../game/botHandDeal";
 import type { PolicyShard } from "../game/pegPolicyShard";
 /* jscpd:ignore-end */
@@ -100,14 +103,81 @@ describe("play a hand compact pegging table", () => {
     });
   });
 
-  it("shows a tapped card's score until it is tapped again or a new score lands", async () => {
+  it("lets go of a tapped card when the bot's reply scores nothing", async () => {
+    using random = cutAtQueen();
+    await leadKing();
+    const mineAfterMyPlay = scoreLineIsMine();
+    click("K of hearts: Count 20");
+    const tapped = scoreLineText();
+    await screen.findByText(/^Your play\. Count 25\./u);
+
+    expect({
+      drawCount: random.mock.calls.length,
+      line: scoreLineText(),
+      mine: [mineAfterMyPlay, scoreLineIsMine()],
+      pressed: button("K of hearts: Count 20").getAttribute("aria-pressed"),
+      tapped,
+    }).toStrictEqual({
+      drawCount: 1,
+      line: "Count 25",
+      mine: [true, false],
+      pressed: "false",
+      tapped: "Count 20",
+    });
+  });
+
+  it.each([
+    {
+      firstPlay: openDealerPegging,
+      playerSeat: DEALER,
+      seat: "dealer",
+      shard: botShard,
+    },
+    {
+      // With no policy the bot never answers, so the led card stays the latest.
+      firstPlay: async () => {
+        await openDeal();
+        cut();
+        click("Play K of hearts");
+        await screen.findByRole("alert");
+      },
+      playerSeat: PONE,
+      seat: "pone",
+      shard: null,
+    },
+  ] as const)(
+    "reports a count shown to the $seat, not one put away",
+    async ({ firstPlay, playerSeat, seat, shard }) => {
+      using random = cutAtQueen();
+      const reportEvent = mountReportedHand(() => shard, {
+        ...botHandDeal,
+        playerSeat,
+      });
+      await firstPlay();
+      const card = await screen.findByRole("button", { name: /: Count 10$/u });
+      fireEvent.click(card);
+      fireEvent.click(card);
+      const reports = reportEvent.mock.calls;
+      const started = reports.find(([name]) => name === "play_hand_started");
+
+      expect({
+        drawCount: random.mock.calls.length,
+        taps: reports.filter(([name]) => name === "play_count_tapped"),
+      }).toStrictEqual({
+        drawCount: 1,
+        taps: [["play_count_tapped", { seat, tryId: started?.[1].tryId }]],
+      });
+    },
+  );
+
+  it("shows a tapped card's score until it is tapped again or another card is played", async () => {
     using random = cutAtQueen();
     await leadKing();
     await screen.findByText(/^Your play\. Count 25\./u);
 
     click("Play 6 of hearts");
     await screen.findByText(/^Your play\. Count 9\./u);
-    const latest = scoreLineText();
+    const afterReply = scoreLineText();
     const card = "6 of hearts: You 31 for 2";
     click("Play K of clubs");
     await screen.findByText(/^Your play\. Count 0\./u);
@@ -125,22 +195,22 @@ describe("play a hand compact pegging table", () => {
 
     expect({
       afterGo,
+      afterReply,
       drawCount: random.mock.calls.length,
-      latest,
       newScore: scoreLineText(),
       tapped,
       untapped,
     }).toStrictEqual({
       afterGo: "Bot go for 1",
+      afterReply: "Count 9",
       drawCount: 1,
-      latest: "You 31 for 2",
       newScore: "You last card for 1",
       tapped: ["You 31 for 2", "true"],
       untapped: ["Bot go for 1", "false"],
     });
   });
 
-  it("keeps the tapped card's score through a turn that scores nothing", async () => {
+  it("shows any tapped card's count, scoring or not, until a click elsewhere", async () => {
     using random = cutAtQueen();
     const botRanks = [Rank.ACE, Rank.TWO, Rank.FIVE, Rank.NINE];
     const shard = policyShardFromRows(
@@ -164,20 +234,36 @@ describe("play a hand compact pegging table", () => {
     await screen.findByText(/^Your play\. Count 10\./u);
     click("Play 5 of hearts");
     await screen.findByText(/^Your play\. Count 16\./u);
-    const card = "5 of diamonds: Bot 10 for 2 (pair)";
+    const shown: (string | null)[][] = [];
+    const tap = (name: string) => {
+      click(name);
+      shown.push([name, scoreLineText()]);
+    };
 
-    click(card);
+    tap("A of diamonds: Count 16");
+    tap("5 of diamonds: Bot 10 for 2 (pair)");
+    fireEvent.click(screen.getByRole("heading", { name: "Play a hand" }));
+    const cleared = scoreLineText();
+    tap("5 of clubs: Count 5");
     click("Play K of clubs");
     await screen.findByText(/^Your play\. Count 28\./u);
 
     expect({
+      afterPlay: scoreLineText(),
+      cleared,
       drawCount: random.mock.calls.length,
-      line: scoreLineText(),
-      pressed: button(card).getAttribute("aria-pressed"),
+      pressed: screen.queryAllByRole("button", { pressed: true }),
+      shown,
     }).toStrictEqual({
+      afterPlay: "Count 28",
+      cleared: "Count 16",
       drawCount: 1,
-      line: "Bot 10 for 2 (pair)",
-      pressed: "true",
+      pressed: [],
+      shown: [
+        ["A of diamonds: Count 16", "Count 16"],
+        ["5 of diamonds: Bot 10 for 2 (pair)", "Bot 10 for 2 (pair)"],
+        ["5 of clubs: Count 5", "Count 5"],
+      ],
     });
   });
 
@@ -213,7 +299,7 @@ describe("play a hand compact pegging table", () => {
     });
   });
 
-  it("shows zero running count when player opens as pone", async () => {
+  it("shows zero running count and an empty line when player opens as pone", async () => {
     using random = cutAtQueen();
     await openPoneHand(botShard);
 
@@ -221,9 +307,26 @@ describe("play a hand compact pegging table", () => {
       count:
         document.querySelector("progress")?.nextElementSibling?.textContent,
       drawCount: random.mock.calls.length,
+      line: scoreLineText(),
     }).toStrictEqual({
       count: "0",
       drawCount: 1,
+      line: "",
+    });
+  });
+
+  it("leaves dealer heels beside the starter while the line waits for a play", async () => {
+    using random = jest.spyOn(Math, "random").mockReturnValue(8.5 / 40);
+    await openPoneHand(botShard);
+
+    expect({
+      drawCount: random.mock.calls.length,
+      line: scoreLineText(),
+      starter: starterRowText(),
+    }).toStrictEqual({
+      drawCount: 1,
+      line: "",
+      starter: "StarterJ♣Bot heels for 2",
     });
   });
 });

@@ -26,7 +26,7 @@ export const row: string;
 export const scoreBadge: string;
 export const scoreLine: string;
 export const scoreboard: string;
-export const scoredCard: string;
+export const cardButton: string;
 export const screen: string;
 export const seat: string;
 export const seatRow: string;
