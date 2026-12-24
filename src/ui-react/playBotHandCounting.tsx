@@ -69,6 +69,15 @@ const renderPartCard = (card: Card, starter: Card) =>
     <span key={serializeCard(card)}> {renderMiniCards([card])}</span>
   );
 
+// Counted as five cards, so the starter takes its sorted place among them.
+const renderCounted = (
+  cards: readonly Card[],
+  { sortOrder, starter }: { sortOrder: SortOrder; starter: Card },
+) =>
+  inOrder([...cards, starter], sortOrder, starter).map((card) =>
+    renderPartCard(card, starter),
+  );
+
 const renderStarterKey = (parts: readonly ScorePart[], starter: Card) =>
   parts.some((part) => part.cards.includes(starter)) ? (
     <p className={classes.starterKey}>
@@ -140,11 +149,13 @@ export const renderBreakdown = (
   </details>
 );
 
+// Listed in the order the points are scored: heels, the play, then the hands.
 export function renderCounting(
   hand: BotHandResult,
   sortOrder: SortOrder,
   review: ReactNode = null,
 ) {
+  const botSeat = hand.playerSeat === PONE ? DEALER : PONE;
   return (
     <section
       aria-label="Hand complete"
@@ -157,24 +168,34 @@ export function renderCounting(
           <strong className={classes.mine}>
             You {seatValue(hand.totals, hand.playerSeat)}
           </strong>{" "}
-          <strong>
-            Bot{" "}
-            {seatValue(hand.totals, hand.playerSeat === PONE ? DEALER : PONE)}
-          </strong>
+          <strong>Bot {seatValue(hand.totals, botSeat)}</strong>
         </p>
       </div>
       <ul className={`${classes.list} ${classes.counting}`}>
+        {hand.heels === 0 ? null : (
+          <li className={classes.item}>
+            {seatName(DEALER, hand.playerSeat)}{" "}
+            {renderPair(`heels for ${hand.heels}.`)}
+          </li>
+        )}
+        <li className={classes.item}>
+          Pegging:{" "}
+          {renderPair(
+            `You ${seatValue(hand.pegging.points, hand.playerSeat)},`,
+          )}{" "}
+          {renderPair(`Bot ${seatValue(hand.pegging.points, botSeat)}.`)}
+        </li>
         {([PONE, DEALER] as const).map((seat) => (
           <li key={seat}>
             {renderBreakdown(
               <>
                 {seatName(seat, hand.playerSeat)} (
-                {seat === PONE ? "pone" : "dealer"}):{" "}
-                {renderMiniCards(
-                  inOrder(seatValue(hand.keeps, seat), sortOrder),
-                )}{" "}
-                {renderPair(`for ${seatValue(hand.handScores, seat).total}.`)}{" "}
-                {renderPair(`Pegging ${seatValue(hand.pegging.points, seat)}.`)}
+                {seat === PONE ? "pone" : "dealer"}):
+                {renderCounted(seatValue(hand.keeps, seat), {
+                  sortOrder,
+                  starter: hand.starter,
+                })}{" "}
+                {renderPair(`for ${seatValue(hand.handScores, seat).total}.`)}
               </>,
               renderParts(seatValue(hand.keeps, seat), hand.starter, {
                 crib: false,
@@ -187,14 +208,17 @@ export function renderCounting(
         <li>
           {renderBreakdown(
             <>
-              Dealer crib: {renderMiniCards(inOrder(hand.crib, sortOrder))}{" "}
+              Dealer crib:
+              {renderCounted(hand.crib, {
+                sortOrder,
+                starter: hand.starter,
+              })}{" "}
               {renderPair(`for ${hand.cribScore.total}.`)}
             </>,
             renderParts(hand.crib, hand.starter, { crib: true, sortOrder }),
             null,
           )}
         </li>
-        <li className={classes.item}>Dealer heels: {hand.heels}.</li>
       </ul>
       {review}
     </section>

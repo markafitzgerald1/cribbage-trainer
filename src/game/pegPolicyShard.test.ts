@@ -27,8 +27,7 @@ const charCodes = (text: string): number[] =>
 const ACE_THEN_THREE = 0x31;
 
 // A two-row shard in the documented layout; the simulate-cribbage-games exporter's tests build these same bytes.
-const PINNED = [
-  ...charCodes("CPS1"),
+const COLUMNS = [
   ...uint32(2),
   // History deltas: the opening lead, then after an ace and a three.
   ...uint64(0, ACE_THEN_THREE),
@@ -41,6 +40,13 @@ const PINNED = [
   // Plays per thousand: always the three, then the ace a quarter and the ten three quarters of the time.
   ...uint16s(1000, 0, 250, 0, 750),
 ];
+const PINNED = [...charCodes("CPS1"), ...COLUMNS];
+const COSTS_AT = PINNED.length;
+const NO_COST = 65535;
+// Version 2 adds each card's cost: the six is 0.31 worse, and 65535 marks the unsupported row.
+const withCosts = (...costs: number[]): Uint8Array =>
+  Uint8Array.from([...charCodes("CPS2"), ...COLUMNS, ...uint16s(...costs)]);
+const PINNED_COSTS = withCosts(0, 31, NO_COST, NO_COST, NO_COST);
 
 const payload = (bytes: number[]): Uint8Array => Uint8Array.from(bytes);
 
@@ -86,24 +92,57 @@ const pinnedRow = (): PolicyRow =>
   parsePolicyShard(payload(PINNED))?.lookup(ACE_THEN_THREE) as PolicyRow;
 
 describe("pegging policy shard", () => {
-  it("reads the pinned rows by history", () => {
+  it.each([
+    { bytes: payload(PINNED), costs: null, name: "version 1, without costs" },
+    { bytes: PINNED_COSTS, costs: [0, 31], name: "version 2, with costs" },
+  ])("reads the pinned rows of $name", ({ bytes, costs }) => {
     expect.hasAssertions();
 
-    const shard = parsePolicyShard(payload(PINNED));
+    const shard = parsePolicyShard(bytes);
 
     expect(shard?.rowCount).toBe(2);
     expect(shard?.lookup(0)).toStrictEqual({
+      costs,
       counts: [1000, 0],
       ranks: [2, 5],
       supported: true,
     });
     expect(shard?.lookup(ACE_THEN_THREE)).toStrictEqual({
+      costs: null,
       counts: [250, 0, 750],
       ranks: [0, 3, 9],
       supported: false,
     });
     expect(shard?.lookup(0x30)).toBeNull();
     expect(shard?.lookup(0x32)).toBeNull();
+  });
+
+  it.each([
+    {
+      costs: [2060, 0, 255, 0, 65534],
+      name: "each supported row, in both bytes",
+      rows: [
+        [2060, 0],
+        [255, 0, 65534],
+      ],
+      support: [1, 1],
+    },
+    {
+      costs: [NO_COST, NO_COST, 255, 0, 0],
+      name: "the row after an unsupported one, with a tie",
+      rows: [null, [255, 0, 0]],
+      support: [0, 1],
+    },
+  ])("gives its own costs to $name", ({ costs, rows, support }) => {
+    expect.hasAssertions();
+
+    const bytes = withCosts(...costs);
+    bytes.set(support, SUPPORT_AT);
+    const shard = parsePolicyShard(bytes);
+
+    expect(
+      [0, ACE_THEN_THREE].map((key) => shard?.lookup(key)?.costs),
+    ).toStrictEqual(rows);
   });
 
   it("reads a slice of a larger buffer at its own offset", () => {
@@ -141,6 +180,7 @@ describe("pegging policy shard", () => {
     expect.hasAssertions();
 
     expect(parsePolicyShard(payload(WIDTH_FOUR_ROW))?.lookup(0)).toStrictEqual({
+      costs: null,
       counts: [0, 250, 750, 0],
       ranks: [0, 3, 9, 12],
       supported: false,
@@ -171,6 +211,45 @@ describe("pegging policy shard", () => {
     {
       bytes: withByte(SUPPORT_AT + 2, 0xe9),
       name: "counts not summing to 1000",
+    },
+    {
+      bytes: withCosts(1, 31, NO_COST, NO_COST, NO_COST),
+      name: "no best card",
+    },
+    {
+      bytes: withCosts(0, NO_COST, NO_COST, NO_COST, NO_COST),
+      name: "a cost left out",
+    },
+    {
+      bytes: withCosts(0, 31, NO_COST, 0, NO_COST),
+      name: "an unsupported cost",
+    },
+    {
+      bytes: withCosts(0, 31, NO_COST, 5, NO_COST),
+      name: "an unsupported nonzero cost",
+    },
+    { bytes: withCosts(0, 31, NO_COST, NO_COST), name: "too few costs" },
+    { bytes: withCosts(), name: "no costs at all" },
+    { bytes: PINNED_COSTS.slice(0, -1), name: "half a cost" },
+    {
+      bytes: payload([...PINNED_COSTS, 255]),
+      name: "a byte too many",
+    },
+    {
+      bytes: payload([...charCodes("CPS2"), ...COLUMNS, 0, 31, 255, 255, 255]),
+      name: "the unpublished draft's one-byte costs",
+    },
+    {
+      bytes: payload([...PINNED, ...PINNED_COSTS.slice(COSTS_AT)]),
+      name: "costs under version 1's magic",
+    },
+    {
+      bytes: payload([...charCodes("CPS3"), ...COLUMNS]),
+      name: "a later version without costs",
+    },
+    {
+      bytes: payload([...charCodes("CPS3"), ...PINNED_COSTS.slice(4)]),
+      name: "a later version with costs",
     },
   ])("refuses $name", ({ bytes }) => {
     expect.hasAssertions();
@@ -228,7 +307,12 @@ describe("pegging policy shard", () => {
   ])("refuses a hand-built row with $name", ({ counts, ranks }) => {
     expect.hasAssertions();
 
-    const row: PolicyRow = { counts, ranks: asRanks(ranks), supported: true };
+    const row: PolicyRow = {
+      costs: null,
+      counts,
+      ranks: asRanks(ranks),
+      supported: true,
+    };
 
     expect(() => drawPolicyRank(row, asRanks([0, 3, 9, 12]), 250)).toThrow(
       "does not fit",
@@ -240,6 +324,7 @@ describe("pegging policy shard", () => {
 
     const menu = asRanks(withHole([0, 3, 9, 12], 1));
     const row: PolicyRow = {
+      costs: null,
       counts: [250, 750, 0, 0],
       ranks: menu,
       supported: true,
