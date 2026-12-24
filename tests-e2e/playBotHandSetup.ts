@@ -393,7 +393,7 @@ const expectItemsInOrder = (
 
 export const expectPlayTableOrder = async (page: Page) => {
   const history = page.getByRole("list", { name: "Pegging history" });
-  const labels = history.locator("..").locator("div").first();
+  const labels = history.locator("..").locator("> div").nth(1);
   await expect(labels).toHaveAttribute("aria-hidden", "true");
   const botLabel = await requireBoundingBox(labels.locator("span").nth(0));
   const youLabel = await requireBoundingBox(labels.locator("span").nth(1));
