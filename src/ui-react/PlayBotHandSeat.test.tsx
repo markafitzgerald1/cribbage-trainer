@@ -4,6 +4,7 @@ import { describe, expect, it, jest } from "@jest/globals";
 import { fireEvent, render, screen } from "@testing-library/react";
 import type { BotHandDeal } from "../game/botHandDeal";
 import { PlayBotHand } from "./PlayBotHand";
+import type { PlayEvent } from "../ui/trackEvent";
 import { emptyBotShard } from "../game/botHand.test.common";
 import { parseHand } from "../game/Card";
 /* jscpd:ignore-end */
@@ -11,7 +12,7 @@ import { parseHand } from "../game/Card";
 jest.mock("../game/botHandDeal");
 
 // Four of a rank leave the bot no choice, so it needs no policy.
-const mountForcedBot = () =>
+const mountForcedBot = (events: PlayEvent[]) =>
   render(
     <PlayBotHand
       deal={(playerSeat: BotHandDeal["playerSeat"]) =>
@@ -23,6 +24,9 @@ const mountForcedBot = () =>
         })
       }
       lookupShard={() => emptyBotShard}
+      reportEvent={(...event) => {
+        events.push(event);
+      }}
     />,
   );
 
@@ -47,6 +51,12 @@ const seatOfNextHand = async () => {
   return seat;
 };
 
+// A hand is reported three times: started, discarded and completed.
+const reportedSeats = (events: readonly PlayEvent[]) =>
+  events.flatMap(([, parameters]) =>
+    "seat" in parameters ? [`You are the ${parameters.seat}.`] : [],
+  );
+
 const DEALER_TEXT = "You are the dealer.";
 const PONE_TEXT = "You are the pone.";
 
@@ -58,7 +68,8 @@ describe("the seat in each hand against the bot", () => {
     "draws $first first, swaps every hand, then draws again on a new visit",
     async ({ draw, first, second }) => {
       using random = jest.spyOn(Math, "random").mockReturnValue(draw);
-      const visit = mountForcedBot();
+      const events: PlayEvent[] = [];
+      const visit = mountForcedBot(events);
 
       const seats = [
         await seatOfNextHand(),
@@ -66,10 +77,13 @@ describe("the seat in each hand against the bot", () => {
         await seatOfNextHand(),
       ];
       visit.unmount();
-      mountForcedBot();
+      mountForcedBot(events);
       seats.push(await seatOfNextHand());
 
       expect(seats).toStrictEqual([first, second, first, first]);
+      expect(reportedSeats(events)).toStrictEqual(
+        seats.flatMap((seat) => [seat, seat, seat]),
+      );
       // Each hand cuts once, and only a visit's first hand draws a seat.
       expect(random).toHaveBeenCalledTimes(6);
     },
