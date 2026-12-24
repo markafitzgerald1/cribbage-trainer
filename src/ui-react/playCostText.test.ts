@@ -16,12 +16,14 @@ const rated = (cost: number | null, ...others: number[]): ReviewedPlay => ({
   count: 0,
   isNever: false,
   kind: "rated",
+  laid: [],
   options: optionsOf(cost ?? 1, ...others),
 });
 const unrated: ReviewedPlay = {
   card: parseCard("2C"),
   count: 5,
   kind: "missing",
+  laid: [parseCard("5C")],
 };
 
 describe("play cost text", () => {
@@ -63,14 +65,19 @@ describe("play cost text", () => {
       text: "some plays not rated",
     },
     {
-      name: "the costliest play",
-      plays: [rated(4), rated(62), rated(18)],
-      text: "costliest play 0.62",
+      name: "the total of every cost",
+      plays: [rated(5), rated(56), rated(0)],
+      text: "pegging lost 0.61",
     },
     {
-      name: "a two-digit cost beside an unrated play",
-      plays: [unrated, rated(2060)],
-      text: "costliest play 20.60, some plays not rated",
+      name: "the smallest loss as a loss",
+      plays: [rated(0), rated(1)],
+      text: "pegging lost 0.01",
+    },
+    {
+      name: "costs beside an unrated play as a floor",
+      plays: [unrated, rated(2060), rated(4)],
+      text: "pegging lost at least 20.64, some plays not rated",
     },
   ])("summarizes $name", ({ plays, text }) => {
     expect(summarizeCosts(plays)).toBe(text);

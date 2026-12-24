@@ -167,8 +167,16 @@ const renderPlayRating = (play: ReviewedPlay) => {
 const renderPlay = (play: ReviewedPlay) => (
   <li key={serializeCard(play.card)}>
     <div>
-      {play.count === 0 ? "You led" : `At ${play.count}, you played`}{" "}
-      {renderMiniCards([play.card])}
+      {play.count === 0 ? null : (
+        <>
+          At {renderMiniCards(play.laid)}{" "}
+          <span className={classes.pair}>(count {play.count}),</span>{" "}
+        </>
+      )}
+      <span className={classes.pair}>
+        {play.count === 0 ? "You led" : "you played"}{" "}
+        {renderMiniCards([play.card])}
+      </span>
     </div>
     {renderPlayRating(play)}
   </li>
@@ -182,7 +190,7 @@ const renderCostNote = () => (
     out your discards and the starter, so a small cost may not hold for your
     exact hand. It is against this bot, not a perfect player: a play the bot
     never makes can look cheaper than it is, because the bot may answer it
-    badly.
+    badly. &ldquo;Pegging lost&rdquo; adds up the costs of your plays.
   </p>
 );
 

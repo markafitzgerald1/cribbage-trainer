@@ -187,8 +187,8 @@ describe("post-hand review", () => {
       ["J: 80%", "9: 20%", "8: <1%less than 1%", "A: 0%"],
       ["9: 75%", "8: 25%"],
     ]);
-    expect(pegging()).toHaveTextContent(/At 10, you played J♣/u);
-    expect(pegging()).toHaveTextContent(/At 5, you played 8♣/u);
+    expect(pegging()).toHaveTextContent(/At Q♣ \(count 10\), you played J♣/u);
+    expect(pegging()).toHaveTextContent(/At 5♣ \(count 5\), you played 8♣/u);
     expect(pegging()).not.toHaveTextContent(/never makes this play/u);
     expect(pegging()).toHaveTextContent(
       /not a cost in points\. Costs are not available for this hand\.$/u,
@@ -225,7 +225,7 @@ describe("post-hand review", () => {
       /you played J♣Close call \(0\.04\).*you played 8♣Probably worse \(0\.18\)/u,
     );
     expect(pegging()).not.toHaveTextContent(/not available/u);
-    expect(summary()).toHaveTextContent(/, costliest play 0\.18$/u);
+    expect(summary()).toHaveTextContent(/, pegging lost 0\.22$/u);
   });
 
   it("puts the bot's favorite first among cards level with the best", async () => {
@@ -252,7 +252,7 @@ describe("post-hand review", () => {
     expect(note).toHaveTextContent(/if you then play as well as possible/u);
     expect(note).toHaveTextContent(/leaves out your discards and the starter/u);
     expect(note).toHaveTextContent(
-      /a play the bot never makes can look cheaper/u,
+      /a play the bot never makes can look cheaper.*lost. adds up the costs of your plays/u,
     );
     expect(screen.getByText("9: 0.00").closest("[aria-hidden]")).toBeNull();
   });
@@ -285,7 +285,7 @@ describe("post-hand review", () => {
     await expect(neverMark()).resolves.toBeInTheDocument();
     expect(summary()).toHaveTextContent("1 play the bot never makes");
     expect(pegging()).toHaveTextContent(
-      "At 5, you played 8♣Not rated: it follows a play the bot never makes.",
+      "At 5♣ (count 5), you played 8♣Not rated: it follows a play the bot never makes.",
     );
   });
 
@@ -295,7 +295,9 @@ describe("post-hand review", () => {
     await expect(
       screen.findAllByText("Not rated: the bot's policy has no entry here."),
     ).resolves.toHaveLength(3);
-    expect(pegging()).toHaveTextContent(/You led 10♣/u);
+    expect(pegging()).toHaveTextContent(
+      /You led 10♣.*At 10♣ K♣ \(count 20\), you played 4♣.*At 10♣ K♣ 4♣ \(count 24\), you played 3♣/u,
+    );
     expect(summary()).toHaveTextContent("some plays not rated");
   });
 

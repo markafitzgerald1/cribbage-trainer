@@ -35,7 +35,11 @@ export const describeCost = (
     : `Costs ${shown}`;
 };
 
-// Null when no play has a cost, so the caller falls back to frequencies.
+/*
+ * Costs add up without counting a loss twice, because each is measured against
+ * best play from that point on. Without a cost for every play, the sum is only
+ * a floor. Null when no play has a cost, so the caller falls back to frequencies.
+ */
 export const summarizeCosts = (
   plays: readonly ReviewedPlay[],
 ): string | null => {
@@ -48,12 +52,14 @@ export const summarizeCosts = (
   if (costs.length === 0) {
     return null;
   }
-  const highest = Math.max(...costs);
+  const total = costs.reduce((sum, cost) => sum + cost, 0);
   const isPartial = costs.length < plays.length;
-  if (highest === 0) {
+  if (total === 0) {
     const isShared = costed.some(({ options }) => hasSharedBest(options));
     const whole = isShared ? "pegging level with the best" : "best pegging";
     return isPartial ? "some plays not rated" : whole;
   }
-  return `costliest play ${formatCost(highest)}${isPartial ? ", some plays not rated" : ""}`;
+  return isPartial
+    ? `pegging lost at least ${formatCost(total)}, some plays not rated`
+    : `pegging lost ${formatCost(total)}`;
 };

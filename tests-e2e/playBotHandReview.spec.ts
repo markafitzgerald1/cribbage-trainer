@@ -96,7 +96,7 @@ for (const { name, review, rows } of [
     name: "with costs",
     review: {
       closed:
-        /^Review: (?!checking).+, costliest play 20\.60, some plays not rated$/u,
+        /^Review: (?!checking).+, pegging lost at least 20\.60, some plays not rated$/u,
       open: "Costs 20.60",
     },
     rows: costedEightCardGoRows(),

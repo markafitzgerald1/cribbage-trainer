@@ -45,6 +45,7 @@ describe("post-hand pegging review", () => {
         count: 10,
         isNever: false,
         kind: "rated",
+        laid: [{ rank: Rank.QUEEN }],
         options: [
           { cost: null, frequency: 0, rank: Rank.ACE },
           { frequency: 100, rank: Rank.EIGHT },
@@ -57,6 +58,7 @@ describe("post-hand pegging review", () => {
         count: 5,
         isNever: false,
         kind: "rated",
+        laid: [{ rank: Rank.FIVE }],
         options: [
           { frequency: 250, rank: Rank.EIGHT },
           { frequency: 750, rank: Rank.NINE },
@@ -145,13 +147,15 @@ describe("post-hand pegging review", () => {
     ]);
   });
 
-  it("finds a choice that follows a go", async () => {
+  it("finds a choice that follows a go, on every card since the reset", async () => {
+    const [ten, king, four] = afterGo.map((rank) => ({ rank }));
+
     await expect(
       reviewLeading([afterGo, policyRow([Rank.TWO, Rank.THREE], [400, 600])]),
     ).resolves.toMatchObject([
-      { count: 0, kind: "missing" },
-      { count: 20, kind: "missing" },
-      { card: { rank: Rank.THREE }, count: 24, kind: "rated" },
+      { count: 0, kind: "missing", laid: [] },
+      { count: 20, kind: "missing", laid: [ten, king] },
+      { card: { rank: Rank.THREE }, count: 24, laid: [ten, king, four] },
     ]);
   });
 

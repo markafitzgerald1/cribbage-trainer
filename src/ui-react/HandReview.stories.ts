@@ -83,7 +83,7 @@ export const CostOfEachPlay: Story = {
     lookup: () => costedNeverShard,
   },
   play: async ({ canvasElement }) => {
-    const canvas = await openReview(canvasElement, /costliest play 0\.62$/u);
+    const canvas = await openReview(canvasElement, /pegging lost 0\.80$/u);
 
     await expect(canvas.getByText("Costs 0.62")).toBeVisible();
     await expect(canvas.getByText("Probably worse (0.18)")).toBeVisible();

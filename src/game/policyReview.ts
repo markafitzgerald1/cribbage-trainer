@@ -17,6 +17,8 @@ interface PeggingDecision {
   // The running count the card was played on.
   readonly count: number;
   readonly history: number;
+  // Every card played since the last reset, oldest first; they make the count.
+  readonly laid: readonly Card[];
   readonly legal: readonly Card["rank"][];
 }
 
@@ -30,7 +32,7 @@ export interface PolicyOption {
 
 export type UnratedReason = "after-never" | "missing" | "unexpected";
 
-export type ReviewedPlay = Pick<PeggingDecision, "card" | "count"> &
+export type ReviewedPlay = Omit<PeggingDecision, "history" | "legal"> &
   (
     | {
         readonly kind: "rated";
@@ -50,7 +52,7 @@ const peggingDecisions = (hand: BotHandResult): readonly PeggingDecision[] => {
     pone.map(({ rank }) => rank),
     dealer.map(({ rank }) => rank),
   );
-  return hand.plays.flatMap(({ card, seat }) => {
+  return hand.plays.flatMap(({ card, seat }, index) => {
     while (legalRanks(state).length === 0) {
       state = sayGo(state);
     }
@@ -62,6 +64,9 @@ const peggingDecisions = (hand: BotHandResult): readonly PeggingDecision[] => {
             card,
             count: before.count,
             history: historyKey(before.history),
+            laid: hand.plays
+              .slice(index - before.sinceReset.length, index)
+              .map((play) => play.card),
             legal: legalRanks(before),
           },
         ]
@@ -83,20 +88,20 @@ const ratePlays = (
   shard: PolicyShard,
 ): readonly ReviewedPlay[] => {
   let hasLeftPolicy = false;
-  return decisions.map(({ card, count, history, legal }): ReviewedPlay => {
+  return decisions.map(({ history, legal, ...play }): ReviewedPlay => {
     const row = shard.lookup(history);
     if (row === null || row.ranks.join() !== legal.join()) {
-      return { card, count, kind: "missing" };
+      return { ...play, kind: "missing" };
     }
     // The opponent's own play cannot reach this row, so nothing in it is evidence.
     if (!row.supported) {
-      return { card, count, kind: "unexpected" };
+      return { ...play, kind: "unexpected" };
     }
     const { costs, counts, ranks } = row;
     if (hasLeftPolicy && costs === null) {
-      return { card, count, kind: "after-never" };
+      return { ...play, kind: "after-never" };
     }
-    const played = ranks.indexOf(card.rank);
+    const played = ranks.indexOf(play.card.rank);
     const isNever = !hasLeftPolicy && counts.at(played) === 0;
     const options = ranks.map((rank, index) => ({
       cost: valueAt(costs, index),
@@ -105,9 +110,8 @@ const ratePlays = (
     }));
     hasLeftPolicy ||= isNever;
     return {
-      card,
+      ...play,
       cost: valueAt(costs, played),
-      count,
       isNever,
       kind: "rated",
       options,
