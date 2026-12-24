@@ -42,8 +42,8 @@ follow this table or the app's previous one. This table's advice is a small
 gain for players who peg near-optimally and a small loss for players who peg
 like the simulator's older heuristic, because advice built from pegging values
 fits the pegging it assumes. That is why the app says "Assumes both players peg
-near-optimally". The larger gain is in pegging play itself, which the app does
-not teach yet.
+near-optimally". The larger gain is in pegging play itself, which the main
+trainer does not teach yet.
 
 1. **Pegging well is worth about 5.6 points of win rate.** Two bots discard by
    the app's previous table, so only their pegging differs. The one that pegs

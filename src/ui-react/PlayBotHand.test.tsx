@@ -23,6 +23,7 @@ import {
   scoreLineText,
   scoredCards,
   singlePickRow,
+  starterRowText,
 } from "./PlayBotHand.test.common";
 import { describe, expect, it, jest } from "@jest/globals";
 import { render, screen, within } from "@testing-library/react";
@@ -31,6 +32,10 @@ import { PlayBotHand } from "./PlayBotHand";
 import { type PolicyShard } from "../game/pegPolicyShard";
 
 jest.mock("../game/botHandDeal");
+
+// Both tests that use it cut to the jack of clubs, counting from the ace.
+const cutAtRemaining = (index: number) =>
+  jest.spyOn(Math, "random").mockReturnValue((index + 0.5) / 40);
 
 const mountPoneHandWithRejectedLookup = () => {
   const deal: BotHandDeal = {
@@ -137,13 +142,13 @@ describe("play a hand against the bot", () => {
       cribHidden: screen.queryByText(/Dealer crib/u),
       cutDraws: random.mock.calls.length,
       scoresHidden: scoredCards(),
-      starter: screen.getByText("Starter: Q♥. Heels: 0.").textContent,
+      starter: starterRowText(),
     }).toStrictEqual({
       countAtOpening: "Your play. Count 10. Pegging: you 0, bot 0.",
       cribHidden: null,
       cutDraws: 1,
       scoresHidden: [],
-      starter: "Starter: Q♥. Heels: 0.",
+      starter: "StarterQ♥",
     });
 
     click("Play K of hearts");
@@ -200,10 +205,10 @@ describe("play a hand against the bot", () => {
         "J of hearts: You last card for 1",
       ],
       scores: [
-        "Bot (pone): Q♣ 9♣ 5♦ 5♣ for 12. Pegging 1.",
-        "You (dealer): K♥ K♣ J♥ 6♥ for 9. Pegging 3.",
-        "Dealer crib: 8♥ 4♥ 3♥ 2♥ for 12.",
-        "Dealer heels: 0.",
+        "Pegging: You 3, Bot 1.",
+        "Bot (pone): Q♣ Q♥ starter 9♣ 5♦ 5♣ for 12.",
+        "You (dealer): K♥ K♣ Q♥ starter J♥ 6♥ for 9.",
+        "Dealer crib: Q♥ starter 8♥ 4♥ 3♥ 2♥ for 12.",
       ],
       shardCalls: [
         [PONE, "5_5_9_Q"],
@@ -242,8 +247,6 @@ describe("play a hand against the bot", () => {
 
     expect(laterReport).not.toHaveBeenCalled();
 
-    random.mockReturnValueOnce(0.5);
-
     expect(document.activeElement).toBe(button("Deal"));
 
     await openDeal();
@@ -273,9 +276,19 @@ describe("play a hand against the bot", () => {
     });
   });
 
+  it("gives heels to you when you deal and a jack is cut", async () => {
+    using random = cutAtRemaining(8);
+    mountPlayBotHand(jest.fn<BotShardLookup>().mockResolvedValue(botShard));
+    await openDealerPegging();
+
+    expect({
+      cutDraws: random.mock.calls.length,
+      starter: starterRowText(),
+    }).toStrictEqual({ cutDraws: 1, starter: "StarterJ♣You heels for 2" });
+  });
+
   it("resumes a pone hand after a rejected lookup following a pegging reset", async () => {
-    // The fifth remaining card in this deal is the jack of clubs.
-    using random = jest.spyOn(Math, "random").mockReturnValue(4.5 / 40);
+    using random = cutAtRemaining(4);
     const reportEvent = mountPoneHandWithRejectedLookup();
 
     await openDeal();
@@ -290,7 +303,7 @@ describe("play a hand against the bot", () => {
     await screen.findByRole("alert");
 
     expect(historyText().at(-1)).toBe("Reset");
-    expect(screen.getByText("Starter: J♣. Heels: 2.")).toBeTruthy();
+    expect(starterRowText()).toBe("StarterJ♣Bot heels for 2");
 
     click("Try again");
     const result = await screen.findByRole("region", { name: "Hand complete" });
@@ -338,10 +351,11 @@ describe("play a hand against the bot", () => {
         "8 of clubs: Bot last card for 1",
       ],
       scores: [
-        "You (pone): 10♣ 4♣ 3♣ 2♣ for 12. Pegging 4.",
-        "Bot (dealer): K♣ Q♣ 9♣ 8♣ for 8. Pegging 1.",
-        "Dealer crib: 8♥ 4♥ 3♥ 2♥ for 7.",
-        "Dealer heels: 2.",
+        "Bot heels for 2.",
+        "Pegging: You 4, Bot 1.",
+        "You (pone): J♣ starter 10♣ 4♣ 3♣ 2♣ for 12.",
+        "Bot (dealer): K♣ Q♣ J♣ starter 9♣ 8♣ for 8.",
+        "Dealer crib: J♣ starter 8♥ 4♥ 3♥ 2♥ for 7.",
       ],
     });
   });

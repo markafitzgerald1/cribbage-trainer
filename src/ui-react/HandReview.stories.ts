@@ -1,6 +1,7 @@
 import {
   FIRST_CHOICE,
   SECOND_CHOICE,
+  costedNeverShard,
   firstMenu,
   policyRow,
   policyShardAt,
@@ -76,6 +77,26 @@ export const PlayTheBotNeverMakes: Story = showReview(
   /1 play the bot never/u,
   ["The bot never makes this play.", /^Not rated: /u],
 );
+
+export const CostOfEachPlay: Story = {
+  args: {
+    lookup: () => costedNeverShard,
+  },
+  play: async ({ canvasElement }) => {
+    const canvas = await openReview(canvasElement, /pegging lost 0\.80$/u);
+
+    await expect(canvas.getByText("Costs 0.62")).toBeVisible();
+    await expect(canvas.getByText("Probably worse (0.18)")).toBeVisible();
+    await expect(canvas.getByText("A: 0.00, 100%")).toBeVisible();
+    await expect(canvas.getByText("9: 0.00")).toBeVisible();
+    await expect(canvas.getByText("J: 0.62, 0%")).toHaveStyle({
+      fontWeight: "700",
+    });
+    await expect(canvas.getByText("A: 0.00, 100%")).not.toHaveStyle({
+      fontWeight: "700",
+    });
+  },
+};
 
 export const PolicyNotAvailable: Story = {
   args: { lookup: () => null },
