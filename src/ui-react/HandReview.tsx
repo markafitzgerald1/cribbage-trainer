@@ -308,15 +308,15 @@ export function HandReview({
   const recentHands = useRecentLosses(losses);
 
   const renderSplit = (
-    away: readonly DealtCard[],
-    rest: readonly DealtCard[],
+    [keepVerb, keep]: readonly [string, readonly DealtCard[]],
+    [throwVerb, away]: readonly [string, readonly DealtCard[]],
   ) => (
     <>
       <span className={classes.together}>
-        {renderMiniCards(sortCards(away, sortOrder))},
+        {keepVerb} {renderMiniCards(sortCards(keep, sortOrder))},
       </span>{" "}
       <span className={classes.together}>
-        kept {renderMiniCards(sortCards(rest, sortOrder))}
+        {throwVerb} {renderMiniCards(sortCards(away, sortOrder))}
       </span>
     </>
   );
@@ -362,11 +362,11 @@ export function HandReview({
   const renderDiscard = () => (
     <>
       <h4>Discard</h4>
-      <div>You threw {renderSplit(thrown, kept)}</div>
+      <div>You {renderSplit(["kept", kept], ["threw", thrown])}</div>
       {best !== null && chosenClassification !== null ? (
         <div>
-          Best by the app&rsquo;s tables: throw{" "}
-          {renderSplit(best.discard, best.keep)}
+          Best by the app&rsquo;s tables:{" "}
+          {renderSplit(["keep", best.keep], ["throw", best.discard])}
         </div>
       ) : null}
       {captionAriaLabel === null ? null : (
