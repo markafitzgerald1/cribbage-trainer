@@ -1,5 +1,6 @@
 """Verify and install the published pegging policy shard ZIP."""
 
+from gzip import GzipFile
 import hashlib
 from http.client import HTTPConnection, HTTPException
 from io import BytesIO
@@ -27,6 +28,10 @@ PRODUCTION_URL = "https://markafitzgerald1.github.io/cribbage-trainer"
 STAGING_PREFIX = f".{TAG}-"
 DIGEST = r"[0-9a-f]{64}"
 ASSET_NAME = rf"{TAG}-({DIGEST})(?:-[1-9][0-9]*)?\.zip"
+# A capped cost would read as an exact one, so an index that names a cap is refused.
+V2_SCALE = {"values_per_point": 100, "no_value": 65535, "value_cap": None}
+# Each index schema with its files' magic and the scale it must declare.
+SCHEMAS = {f"{TAG}.v1": (b"CPS1", {}), f"{TAG}.v2": (b"CPS2", V2_SCALE)}
 SHARD_PATH = r"(pone|dealer)/[A2-9TJQK](?:_[A2-9TJQK]){3}\.bin\.gz"
 INDEX_NAME = "shards.json"
 
@@ -64,17 +69,26 @@ def check_digest(data, digest, name):
         raise ValueError(f"{name} SHA-256 mismatch")
 
 
+def gzip_start(data, length):
+    try:
+        return GzipFile(fileobj=BytesIO(data)).read(length)
+    except (EOFError, OSError):
+        return None
+
+
 def verified_files(read, names, index_digest):
     index_bytes = read(INDEX_NAME)
     check_digest(index_bytes, index_digest, INDEX_NAME)
     index = json.loads(index_bytes)
+    magic, scale = SCHEMAS.get(index["schema"], (None, {}))
     if (
-        index["schema"] != "pegging-policy-shards.v1"
+        magic is None
+        or any(index.get(name) != value for name, value in scale.items())
         or index["probability_denominator"] != 1000
         or not isinstance(index["shards"], list)
         or not index["shards"]
     ):
-        raise ValueError("Expected a nonempty pegging-policy-shards.v1 index")
+        raise ValueError("Expected a nonempty pegging-policy-shards v1 or v2 index")
 
     files = {INDEX_NAME: index_bytes}
     for shard in index["shards"]:
@@ -85,6 +99,8 @@ def verified_files(read, names, index_digest):
         check_digest(data, shard["sha256"], name)
         if len(data) != shard["bytes"]:
             raise ValueError(f"{name} byte count mismatch")
+        if gzip_start(data, len(magic)) != magic:
+            raise ValueError(f"{name} is not the version its index names")
         files[name] = data
 
     if sorted(names) != sorted(files):

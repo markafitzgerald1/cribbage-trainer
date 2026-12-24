@@ -22,9 +22,11 @@ const HALF = 2;
 // WCAG 2.5.8 asks for 24 CSS pixels; the whole card is the target.
 const MIN_TARGET = 24;
 const HALVES = 2;
-const MAGIC_HEADER = Array.from("CPS1", (letter) => letter.charCodeAt(0));
+const MAGIC_HEADER = Array.from("CPS", (letter) => letter.charCodeAt(0));
 
 export interface ShardRowSpec {
+  // In hundredths of a point; given for every row or for none.
+  readonly costs?: readonly number[];
   readonly history: number;
   readonly pick: Rank;
   readonly ranks: readonly Rank[];
@@ -83,12 +85,20 @@ export function encodeShard(rows: readonly ShardRowSpec[]): Buffer {
     HEADER_BYTES +
     sorted.length * (HISTORY_BYTES + RANK_SLOTS + ROW_META_BYTES) +
     rankCount * COUNT_BYTES;
-  const bytes = new Uint8Array(totalBytes);
+  const costs = sorted.flatMap((row) => row.costs ?? []);
+  const bytes = new Uint8Array(totalBytes + costs.length * COUNT_BYTES);
+  bytes.set(
+    [(costs.length > 0 ? "2" : "1").charCodeAt(0)],
+    MAGIC_HEADER.length,
+  );
   for (let index = 0; index < MAGIC_HEADER.length; index += 1) {
     bytes.set([MAGIC_HEADER.at(index) as number], index);
   }
   const view = new DataView(bytes.buffer);
   view.setUint32(RANK_SLOTS, sorted.length, true);
+  costs.forEach((cost, index) => {
+    view.setUint16(totalBytes + index * COUNT_BYTES, cost, true);
+  });
   const rowsStart = writeShardHistories(view, sorted);
   writeShardRanksAndCounts(view, sorted, rowsStart);
   return Buffer.from(bytes);
@@ -244,7 +254,7 @@ const findLayoutFaults = (
     [...panel.querySelectorAll(":scope > ul > li")].flatMap((row) => {
       const glyphs = glyphsOf(row);
       const text = glyphs.map(({ letter }) => letter).join("");
-      return [...text.matchAll(/(?:for|Pegging|heels:) \d+/gu)]
+      return [...text.matchAll(/(?:heels for|for|You|Bot) \d+/gu)]
         .filter((match) => {
           const tops = glyphs
             .slice(match.index, match.index + match[0].length)
@@ -321,14 +331,17 @@ const findKeyFaults = (
 const reviewRow = (page: Page) =>
   page.locator("details", { hasText: "Review: " });
 
-const expectReviewSettled = (page: Page) =>
-  expect(reviewRow(page).locator("summary")).toHaveText(
-    /^Review: (?!checking).+, 1 play the bot never makes$/u,
-  );
+export interface ReviewText {
+  readonly closed: RegExp;
+  readonly open: string;
+}
 
-export const expectHandCompleteLayout = async (page: Page) => {
+export const expectHandCompleteLayout = async (
+  page: Page,
+  { closed }: ReviewText,
+) => {
   // The longest closed text has to be there before the fit is measured.
-  await expectReviewSettled(page);
+  await expect(reviewRow(page).locator("summary")).toHaveText(closed);
   await expectSortBesideSeat(page);
   const panel = page.getByRole("region", { name: "Hand complete" });
   const limits = { space: MIN_ROW_SPACE, zooms: TEXT_ZOOMS };
@@ -380,7 +393,7 @@ const expectItemsInOrder = (
 
 export const expectPlayTableOrder = async (page: Page) => {
   const history = page.getByRole("list", { name: "Pegging history" });
-  const labels = history.locator("..").locator("div").first();
+  const labels = history.locator("..").locator("> div").nth(1);
   await expect(labels).toHaveAttribute("aria-hidden", "true");
   const botLabel = await requireBoundingBox(labels.locator("span").nth(0));
   const youLabel = await requireBoundingBox(labels.locator("span").nth(1));
@@ -488,10 +501,10 @@ export const openSeededPlayHand = async (
   await page.getByRole("button", { exact: true, name: "Deal" }).click();
 };
 
-export const expectReviewOpens = async (page: Page) => {
+export const expectReviewOpens = async (page: Page, { open }: ReviewText) => {
   const row = reviewRow(page);
   await row.locator("summary").press("Enter");
-  await expect(row.getByText("The bot never makes this play.")).toBeVisible();
+  await expect(row.getByText(open)).toBeVisible();
   await expect(
     row.getByText(/^(?:Sub-optimal|Within noise|Optimal)/u),
   ).toBeVisible();

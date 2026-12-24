@@ -30,7 +30,7 @@ updates:
       # prompts a periodic compatibility re-check, matching the eslint entry.
       # Blocked by @typescript-eslint peer range (ERESOLVE in PR #662).
       - dependency-name: "typescript"
-        versions: [">=7.0.0 <=7.0.2"]
+        versions: [">=7.0.0 <=7.1.2"]
       - dependency-name: "playwright"
       - dependency-name: "@playwright/test"
 

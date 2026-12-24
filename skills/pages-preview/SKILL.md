@@ -117,7 +117,7 @@ and deploy-rerun rules that any PR can trip live in "CI workflow notes" in
   `dist/`. Preview builds hash the deployed `shards.json` at the versioned
   production URL. A match lets them use that same-origin path with no extra
   shard files in the shared tree. Otherwise the preview installs its pinned
-  copy, adding about 33 MB to the site. The `pr` merge command checks the
+  copy, adding about 63 MB to the site. The `pr` merge command checks the
   pinned index and every listed shard at the loader's chosen path in the
   merged checkout before the action pushes or uploads it. A failed production
   deploy can leave the live index matching the pin while the checkout already

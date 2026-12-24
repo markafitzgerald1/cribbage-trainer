@@ -48,13 +48,17 @@ const dealtDescending = [
   "2 of hearts",
 ];
 
-// The dealer's hand, the bot's and the crib, without the scores after them.
+// The bot's hand as pone, the dealer's and the crib, without their scores.
 const countedCards = () =>
   countedRowText(screen.getByRole("region", { name: "Hand complete" }))
-    .slice(0, 3)
+    .filter((row) => !row?.startsWith("Pegging"))
     .map((row) => row?.replace(/^[^:]*: /u, "").replace(/ for .*$/u, ""));
 
-const countedAscending = ["5♣ 5♦ 9♣ Q♣", "6♥ J♥ K♣ K♥", "2♥ 3♥ 4♥ 8♥"];
+const countedAscending = [
+  "5♣ 5♦ 9♣ Q♣ Q♥ starter",
+  "6♥ J♥ Q♥ starter K♣ K♥",
+  "2♥ 3♥ 4♥ 8♥ Q♥ starter",
+];
 
 const sortFromFocus = (name: string) => {
   const radio = sortRadio(name);
