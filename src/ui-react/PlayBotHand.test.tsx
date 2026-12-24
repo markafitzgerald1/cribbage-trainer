@@ -17,6 +17,7 @@ import {
   historyText,
   mountCustomBotHandDeal,
   mountPlayBotHand,
+  mountReportedHand,
   openDeal,
   openDealerPegging,
   recordPlayEvents,
@@ -76,16 +77,7 @@ const mountPoneHandWithRejectedLookup = () => {
     .mockReturnValue(shard)
     .mockReturnValueOnce(shard)
     .mockRejectedValueOnce(new Error("shard failure"));
-  const reportEvent = recordPlayEvents();
-  render(
-    <PlayBotHand
-      deal={() => Promise.resolve(deal)}
-      lookupShard={lookup}
-      playerSeat={PONE}
-      reportEvent={(...[name, parameters]) => reportEvent(name, parameters)}
-    />,
-  );
-  return reportEvent;
+  return mountReportedHand(lookup, deal);
 };
 
 describe("play a hand against the bot", () => {

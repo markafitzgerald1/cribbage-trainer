@@ -13,10 +13,8 @@ import {
   startBotHand,
 } from "../game/botHand";
 import { type Card, serializeCard } from "../game/Card";
-import { CribRole, randomCribRole } from "../game/expectedCribPoints";
 import {
   DEALER,
-  PONE,
   type Seat,
   THIRTY_ONE,
   legalRanks,
@@ -30,6 +28,13 @@ import {
   renderHistory,
   seatValue,
 } from "./playBotHandHistory";
+import {
+  type Screen,
+  ignorePlayEvent,
+  screenSeat,
+  seatAfter,
+  seatLabel,
+} from "./playBotHandScreen";
 import { inOrder, renderCounting } from "./playBotHandCounting";
 import { useCallback, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { CARDS_PER_DISCARD } from "../game/facts";
@@ -54,58 +59,9 @@ interface PlayBotHandProps {
   readonly reportEvent?: (...event: PlayEvent) => void;
 }
 
-const ignorePlayEvent = () => null;
 const ignoreSortOrder = () => null;
 // Play writes no history entry, so a sort change has nothing to mark.
 const markNoHistory = () => null;
-const seatLabel = (seat: Seat) => (seat === DEALER ? "dealer" : "pone");
-
-type AttemptScreen =
-  | { readonly kind: "dealing"; readonly playerSeat: Seat }
-  | { readonly kind: "deal-error" }
-  | { readonly kind: "discard"; readonly deal: BotHandDeal }
-  | {
-      readonly kind: "pegging";
-      readonly hand: PlayingBotHand;
-      readonly busy: boolean;
-      readonly lookup: BotShardLookup;
-    }
-  | {
-      readonly kind: "complete";
-      readonly hand: BotHandResult;
-      readonly lookup: BotShardLookup;
-    }
-  | {
-      readonly kind: "retry-policy";
-      readonly hand: PlayingBotHand;
-      readonly lookup: BotShardLookup;
-    };
-
-type Screen =
-  { readonly kind: "ready" } | (AttemptScreen & { readonly tryId: string });
-
-function screenSeat(screen: Screen): Seat | null {
-  switch (screen.kind) {
-    case "dealing":
-      return screen.playerSeat;
-    case "discard":
-      return screen.deal.playerSeat;
-    case "pegging":
-    case "retry-policy":
-    case "complete":
-      return screen.hand.playerSeat;
-    default:
-      return null;
-  }
-}
-
-// The deal passes across the table, so only a visit's first hand draws a seat.
-const seatAfter = (last: Seat | null): Seat => {
-  if (last !== null) {
-    return otherSeat(last);
-  }
-  return randomCribRole(Math.random) === CribRole.Dealer ? DEALER : PONE;
-};
 
 interface CardAction {
   readonly action: "Discard" | "Play";
@@ -484,7 +440,9 @@ export function PlayBotHand({
             hand={screen.hand}
             lookup={screen.lookup}
             onOpenTrainer={onOpenTrainer}
+            reportEvent={reportEvent}
             sortOrder={sortOrder}
+            tryId={screen.tryId}
           />,
         )}
       {(screen.kind === "ready" || screen.kind === "complete") && (

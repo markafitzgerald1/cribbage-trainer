@@ -557,6 +557,11 @@ be inferred from repository changes.
   still be joined to its start. Carry that ID through policy retries and
   use only started attempts for per-hand joins on `try_id`. Count
   completion when the results commit and report only pegging-engine points.
+- The hand review sends `play_review_opened` each time it opens, and
+  `play_trainer_opened` for each click on its trainer link, including one
+  that opens another tab. Both carry only the seat and the try ID, never a
+  card. The trainer the link opens then reports its own events as a linked
+  hand.
 - Assert the exact completion payload for both player seats, with unequal
   pegging scores and nonzero heels in at least one fixture. A dealer-only
   assertion lets hardcoded seat indexes pass, and zero heels hides leakage

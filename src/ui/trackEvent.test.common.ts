@@ -116,6 +116,8 @@ export const FULL_PAYLOADS = [
       tryId: "t",
     },
   ],
+  ["play_review_opened", { seat: "dealer", tryId: "t" }],
+  ["play_trainer_opened", { seat: "dealer", tryId: "t" }],
   ["play_error", { stage: "bot_policy", tryId: "t" }],
   [
     "drill_attempt_scored",

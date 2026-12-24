@@ -76,6 +76,7 @@ const mount = (
       hand={hand}
       lookup={lookup}
       sortOrder={sortOrder}
+      tryId="try"
     />,
   );
 };
@@ -378,6 +379,7 @@ describe("post-hand review", () => {
         hand={forcedHand}
         lookup={() => null}
         sortOrder={SortOrder.Descending}
+        tryId="try"
       />,
     );
     await screen.findByText("Each of your plays was forced.");
