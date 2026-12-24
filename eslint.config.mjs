@@ -95,6 +95,15 @@ export default [
           exceptions: ["_"],
         },
       ],
+      // A box that scrolls must be reachable by keyboard, so a region may take a tab stop.
+      "jsx-a11y/no-noninteractive-tabindex": [
+        "error",
+        {
+          allowExpressionValues: true,
+          roles: ["region", "tabpanel"],
+          tags: [],
+        },
+      ],
       "max-lines": [
         "error",
         {
@@ -338,6 +347,7 @@ export default [
             "containsCutGroup",
             "expectCardLabelRendered",
             "expectPracticePlay",
+            "expectDeepLinkScoreWithoutDuration",
             "expectCardLabelHasClass",
             "expectKeptAndDiscardedAfterClick",
             "expectCalculationsAfterClicks",
@@ -391,6 +401,7 @@ export default [
             "containsCutGroup",
             "expectCardLabelRendered",
             "expectPracticePlay",
+            "expectDeepLinkScoreWithoutDuration",
             "expectCalculationsAfterClicks",
             "expectSort",
             "expectHandsInDescendingExpectedScoreOrder",

@@ -95,7 +95,7 @@ const buildQuantileOptions = (
 };
 
 function renderEmptyState(options: {
-  readonly hasLifetimeMistakes: boolean;
+  readonly hasAgedOutMistakes: boolean;
   readonly hasPendingMistake: boolean;
   readonly isAllMastered: boolean;
   readonly totalCount: number;
@@ -119,7 +119,7 @@ function renderEmptyState(options: {
 
   let message = "No hands match the selected filters.";
   if (options.totalCount === 0) {
-    message = options.hasLifetimeMistakes
+    message = options.hasAgedOutMistakes
       ? "All recorded mistake hands have aged out of the recent history window. Play more hands to add new mistakes to your practice queue."
       : "No mistake hands recorded yet. Play authentic hands to build your practice queue.";
     if (options.hasPendingMistake) {
@@ -141,7 +141,7 @@ function renderEmptyState(options: {
 interface MistakeQueueBaseData {
   readonly activeCount: number;
   readonly allItems: readonly MistakeQueueItem[];
-  readonly hasLifetimeMistakes: boolean;
+  readonly hasAgedOutMistakes: boolean;
   readonly hasPendingMistake: boolean;
   readonly masteredCount: number;
   readonly quantileOptions: readonly DialogFilterOption<MistakeQueueQuantileFilter>[];
@@ -160,14 +160,19 @@ function buildMistakeQueueBaseData(
   const totalCount = allItems.length;
   const activeCount = allItems.filter((item) => !item.isMastered).length;
   const masteredCount = allItems.filter((item) => item.isMastered).length;
-  const hasLifetimeMistakes =
-    tally.lifetime.decisions > tally.lifetime.optimalDecisions;
+  // Lifetime counters count a within-noise choice as not best, so only more of those than the history still holds shows that one aged out.
+  const retainedNotBest = tally.records.filter(
+    (record) => !record.isOptimal && !record.isPractice,
+  ).length;
+  const hasAgedOutMistakes =
+    tally.lifetime.decisions - tally.lifetime.optimalDecisions >
+    retainedNotBest;
   const hasPendingMistake = tally.records.some(isPendingMistake);
 
   return {
     activeCount,
     allItems,
-    hasLifetimeMistakes,
+    hasAgedOutMistakes,
     hasPendingMistake,
     masteredCount,
     quantileOptions,
@@ -285,6 +290,14 @@ export function MistakeQueueDialog({
     filters.status,
   ]);
 
+  const handlePractice = useMemo(
+    () =>
+      onStartDrill === null || baseQueueData === null
+        ? null
+        : (item: MistakeQueueItem) =>
+            onStartDrill(item, "queue", baseQueueData.totalCount),
+    [baseQueueData, onStartDrill],
+  );
   const getClassification = useMistakeQueueClassifications(
     show,
     derivedQueueData?.sortedItems ?? null,
@@ -296,7 +309,7 @@ export function MistakeQueueDialog({
   }
   const {
     activeCount,
-    hasLifetimeMistakes,
+    hasAgedOutMistakes,
     hasPendingMistake,
     masteredCount,
     quantileOptions,
@@ -306,6 +319,7 @@ export function MistakeQueueDialog({
 
   return (
     <Modal
+      label="Practice queue"
       onClose={onClose}
       show={show}
     >
@@ -401,7 +415,7 @@ export function MistakeQueueDialog({
         <div className={classes.itemsList}>
           {sortedItems.length === 0 ? (
             renderEmptyState({
-              hasLifetimeMistakes,
+              hasAgedOutMistakes,
               hasPendingMistake,
               isAllMastered,
               totalCount,
@@ -413,7 +427,7 @@ export function MistakeQueueDialog({
                   classification={getClassification(item)}
                   item={item}
                   key={item.handKey}
-                  onPractice={onStartDrill}
+                  onPractice={handlePractice}
                   sortOrder={sortOrder}
                 />
               ))}

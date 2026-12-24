@@ -5,6 +5,10 @@ import {
   type MistakeQueueDialogProps,
 } from "./MistakeQueueDialog";
 import {
+  RECORDED_OPTIMAL,
+  RECORDED_WITHIN_NOISE,
+} from "./discardTallyNoise.test.common";
+import {
   createAgedOutTally,
   createSampleMistakeTally,
 } from "./MistakeQueueDialog.test.common";
@@ -106,5 +110,28 @@ describe("mistake queue while a decision is pending", () => {
     );
 
     expectOnlyMessage(rendered, /match the selected filters/iu);
+  });
+});
+
+describe("mistake queue with nothing to practice", () => {
+  it.each([
+    {
+      name: "does not say a retained within-noise choice aged out",
+      retained: RECORDED_WITHIN_NOISE,
+      shown: /No mistake hands recorded yet/iu,
+    },
+    {
+      name: "says one aged out when the history holds fewer than were counted",
+      retained: { ...RECORDED_WITHIN_NOISE, isPractice: true },
+      shown: /aged out/iu,
+    },
+  ])("$name", ({ retained, shown }) => {
+    const { getByRole } = renderQueue({
+      ...agedOut,
+      lifetime: { ...agedOut.lifetime, decisions: 2, optimalDecisions: 1 },
+      records: [RECORDED_OPTIMAL, retained],
+    });
+
+    expect(getByRole("status")).toHaveTextContent(shown);
   });
 });

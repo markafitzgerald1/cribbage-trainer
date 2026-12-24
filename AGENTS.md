@@ -524,22 +524,23 @@
   with `!== null`. Its canonical key order is derived from the contract
   (`CANONICAL_PLAY_HAND_KEYS`), never from the means table, for the reason the
   sidecar section gives. `joint_policy_converged` is checked for type only.
-- **The updater runs this reader on Vite's own decoding, and checks the
-  tokens neither can see.** Vite hands the reader a parsed object, and
-  parsing rounds: `-1e-400` reads as `-0` and `13000.0000000000001` as
-  `13000`. So the updater first refuses a token whose decimal is not the
-  shortest spelling of its parsed double, or, for an integer token, not
-  that double's exact integer (`assertExactNumbers` in
-  `scripts/artifactJson.mjs`). It then imports the published bytes as JSON
-  and `pegLines.ts` itself, both through Vite's `runnerImport`, so it cannot
-  write a file the app would refuse and there is no second copy of the
-  contract to drift. Vite's JSON parser is not Node's: it refuses a lone
-  surrogate escape that `JSON.parse` accepts. Last, counts, ranks and the
-  seed must be JSON integer lexemes, as `decode_lines` requires (it accepts
-  `3.0` for precision, so the updater does too). Negative zero is the one
-  rounding the reader can see; the contract publishes rounded mean zeros
-  positive, so it rejects a `-0` mean but keeps a `-0` standard error, which
-  the producer can emit. Because of `runnerImport`, the table tests need
+- **The updater runs this reader on Vite's own decoding, and checks the tokens
+  neither can see.** Vite hands the reader a parsed object, and parsing
+  rounds: `-1e-400` reads as `-0` and `13000.0000000000001` as `13000`. So the
+  updater first refuses a token whose decimal is not the shortest spelling of
+  its parsed double, or, for an integer token, not that double's exact integer
+  (`assertExactNumbers` in `scripts/artifactJson.mjs`). It then imports the
+  published bytes as JSON and `pegLines.ts` itself, both through Vite's
+  `runnerImport`, so it refuses what that reader refuses and there is no
+  second copy of the contract to drift. The app decodes the file with
+  `response.json()`, so the Vite import is an extra compatibility check, not
+  the app's own path. Vite's JSON parser is not Node's and can differ by
+  version: it refused a lone surrogate escape until Vite 8.4. Last, counts,
+  ranks and the seed must be JSON integer lexemes, as `decode_lines` requires
+  (it accepts `3.0` for precision, so the updater does too). Negative zero is
+  the one rounding the reader can see; the contract publishes rounded mean
+  zeros positive, so it rejects a `-0` mean but keeps a `-0` standard error,
+  which the producer can emit. Because of `runnerImport`, the table tests need
   `npm clean-install`, so CI runs them in their own `vendored-tables` job.
 - **A validator must not coerce or normalize what it validates.** Review
   found `String(value)` before a digest regex (a one-element array holding a
@@ -578,6 +579,24 @@
   every feasible opponent keep for a few real shards and comparing the
   decision histories and menus to the shard's rows, as #910 did for six
   hands (dealer `7_T_J_K` alone has 74,389 rows); unit tests cannot see it.
+- **A `supported` row is not evidence once its reader has left the policy.**
+  In 16 shards sampled for #910 (316,615 rows), supported rows after an own
+  play with a zero count were exact even splits 86% of the time (109,908
+  rows), against 39% of the other 52,539. An even split there is the solver's
+  untouched default, not advice. So `src/game/policyReview.ts` shows no
+  frequency after a play the policy never makes, and takes nothing from a row
+  that is not `supported`. A version 2 file's costs still hold after such a
+  play, because they assume the player's best plays from there, not the
+  policy's.
+- **The parser reads two shard versions, and the magic alone tells them
+  apart.** `CPS1` has no costs, so `PolicyRow.costs` is `null`. Test it with
+  `!== null`: 0 is a real cost, of a card level with the best to 0.01 point.
+  `CPS2` adds two bytes per card, exact hundredths of a point with no cap, and
+  a cost that breaks its contract rejects the whole file. An unpublished draft
+  stored one byte; the reader refuses it by length and the installer by the
+  index's `no_value`. The installer accepts both index schemas. The pin names
+  version 2 files, so version 1 support can go in a change of its own; several
+  unit and e2e fixtures still use it.
 - `eslint-plugin-spellcheck` splits identifiers at digits, so `Uint8Array`
   is checked as `uint` and `array`; the skip word is `uint`. jsdom has no
   `TextEncoder`, so a module that builds bytes at load time breaks every
@@ -651,12 +670,14 @@ they bind any PR that makes a claim about a phone or ships a guard.
 - `src/ui/urlAnalysisState.ts` is the single source of truth for the
   URL-parameter contract (`hand`, `role`, `discard`, `sort`, `analysis-sort`,
   `seed`, `own`). `own` is a random id the app writes for a hand it dealt and
-  also stores in `localStorage` (`src/ui/ownHandKey.ts`); a reload counts as the
-  player's own resumed hand only when the URL's id matches the stored one and
-  the stored marker names that hand, so a pasted link to the identical hand
-  does not. A duplicated tab shares the URL and so still counts as the
-  player's own, but the hand is charged one skip between the tabs
-  (`src/ui/skippedHandKeys.ts`) and none once any tab has decided it. The
+  also stores in `localStorage` (`src/ui/ownHandKey.ts`, one marker for each
+  of the newest 20 undecided deals); a reload counts as the player's own
+  resumed hand only when the URL's id matches the stored marker naming that
+  hand, so a pasted link to the identical hand does not. Retire markers one
+  hand at a time: clearing them all strands other tabs' deals. A duplicated
+  tab shares the URL and so still counts as the player's own, but the hand is
+  charged one skip between the tabs (`src/ui/skippedHandKeys.ts`) and none
+  once any tab has decided it. The
   parse functions validate strictly but fail soft (return `null`, never
   throw), and serialization writes normalized card text (rank label + suit
   letter) in deal order — never generated object identity or
@@ -727,6 +748,17 @@ they bind any PR that makes a claim about a phone or ships a guard.
   negative-check the guard against a build that does consume a draw. Keep
   the practice drill out of that comparison, or it fails on shipped
   behavior instead of on the feature under test.
+
+- The private play entry leaves the URL and history state intact while play
+  is showing. Returning removes the flag in place and normalizes the trainer
+  URL. A reload must preserve an incoming ownership token and advance a
+  seed-only session to deal two after the player sees and leaves deal one.
+  Serializing before the trainer opens makes the hidden deal look shared on
+  reload and bypasses the initial seeded draws. The play seat, cards and
+  starter use their own draws. Mount the trainer on return so its initial
+  deal, sort capture, telemetry and tally start together. Test a rejected
+  play module request separately from a failed policy shard request. A module
+  failure still needs a path back.
 
 ## Lint gauntlet interplay (agent checklist)
 
@@ -971,9 +1003,18 @@ they bind any PR that makes a claim about a phone or ships a guard.
 - A separate workflow, `.github/workflows/pull-request-size.yml`, measures
   how much **reviewable source** a pull request changes and fails above 400
   lines, warning above 250. The measurement is `scripts/prSizeGate.mjs`,
-  unit-tested by `npm run test:pr-size-gate`. It exists because review cost
-  is superlinear in diff size — every round re-reads the whole diff — and
-  #814 spent 34 review threads across eight rounds where #826 spent six.
+  unit-tested by `npm run test:pr-size-gate`. It exists because larger diffs
+  have drawn more review threads: #814 spent 34 review threads across eight
+  rounds where #826 needed six rounds.
+- **Do not say review cost grows faster than size; our data does not show
+  it.** Measured 2026-12-09 on 81 trainer pull requests merged since the gate,
+  those over 400 lines averaged 5.3 review threads against 1.1 for 251-400,
+  and stayed open a median 64 hours against 28. Across 25 pull requests in
+  this repository and the simulator with logged human review time, median
+  minutes rose from 10 (251-400) to 30 (over 400), but minutes per 100 lines
+  were 3.0 and 4.6, below the 11.6 of pull requests up to 250 lines. The
+  samples are small, the minutes mostly agents' estimates, and local review rounds
+  leave no threads.
 - What counts: added plus deleted lines, three-dot against the merge base,
   with lockfiles, Markdown, `tests-e2e/`, `*.test.*`/`*.spec.*`,
   `*.stories.*`/`stories.*`, and binary rows each reported in their own

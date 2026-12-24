@@ -1,0 +1,111 @@
+import {
+  FIRST_CHOICE,
+  SECOND_CHOICE,
+  costedNeverShard,
+  firstMenu,
+  policyRow,
+  policyShardAt,
+  reviewedHand,
+  secondMenu,
+} from "../game/botHand.test.common";
+import type { Meta, StoryObj } from "@storybook/react-vite";
+import { expect, userEvent, within } from "storybook/test";
+import { HandReview } from "./HandReview";
+import { SortOrder } from "../ui/SortOrder";
+import { loadTable as loadCribTable } from "../game/expectedCribPointsTableLoader";
+import { loadTable as loadPlayTable } from "../game/expectedPlayPointsTableLoader";
+
+const lookupWith = (firstCounts: readonly number[]) => () =>
+  policyShardAt([
+    [FIRST_CHOICE, policyRow(firstMenu, firstCounts)],
+    [SECOND_CHOICE, policyRow(secondMenu, [250, 750])],
+  ]);
+
+const meta = {
+  args: { hand: reviewedHand, sortOrder: SortOrder.Descending },
+  // In the app the bot's own discard has already loaded both.
+  beforeEach: async () => {
+    await Promise.all([loadCribTable(), loadPlayTable()]);
+  },
+  component: HandReview,
+  title: "HandReview",
+} satisfies Meta<typeof HandReview>;
+
+export default meta;
+type Story = StoryObj<typeof meta>;
+
+const openReview = async (canvasElement: HTMLElement, settled: RegExp) => {
+  const canvas = within(canvasElement);
+  await userEvent.click(await canvas.findByText(settled));
+  return canvas;
+};
+
+const showReview = (
+  firstCounts: readonly number[],
+  settled: RegExp,
+  shown: readonly (RegExp | string)[],
+): Story => ({
+  args: { lookup: lookupWith(firstCounts) },
+  play: async ({ canvasElement }) => {
+    const canvas = await openReview(canvasElement, settled);
+    await Promise.all(
+      shown.map((text) => expect(canvas.getByText(text)).toBeVisible()),
+    );
+  },
+});
+
+export const PeggedAsTheBotMight: Story = showReview(
+  [0, 3, 200, 797],
+  /^Review: discard within noise, pegged as the bot might$/u,
+  ["J: 80%", /^Within noise: /u],
+);
+
+export const MarksThePlayedRank: Story = {
+  args: { lookup: lookupWith([0, 3, 200, 797]) },
+  play: async ({ canvasElement }) => {
+    const canvas = await openReview(canvasElement, /as the bot might$/u);
+
+    await expect(canvas.getByText("J: 80%")).toHaveStyle({ fontWeight: "700" });
+    await expect(canvas.getByText("9: 20%")).not.toHaveStyle({
+      fontWeight: "700",
+    });
+  },
+};
+
+export const PlayTheBotNeverMakes: Story = showReview(
+  [1000, 0, 0, 0],
+  /1 play the bot never/u,
+  ["The bot never makes this play.", /^Not rated: /u],
+);
+
+export const CostOfEachPlay: Story = {
+  args: {
+    lookup: () => costedNeverShard,
+  },
+  play: async ({ canvasElement }) => {
+    const canvas = await openReview(canvasElement, /pegging lost 0\.80$/u);
+
+    await expect(canvas.getByText("Costs 0.62")).toBeVisible();
+    await expect(canvas.getByText("Probably worse (0.18)")).toBeVisible();
+    await expect(canvas.getByText("A: 0.00, 100%")).toBeVisible();
+    await expect(canvas.getByText("9: 0.00")).toBeVisible();
+    await expect(canvas.getByText("J: 0.62, 0%")).toHaveStyle({
+      fontWeight: "700",
+    });
+    await expect(canvas.getByText("A: 0.00, 100%")).not.toHaveStyle({
+      fontWeight: "700",
+    });
+  },
+};
+
+export const PolicyNotAvailable: Story = {
+  args: { lookup: () => null },
+  play: async ({ canvasElement }) => {
+    const canvas = await openReview(canvasElement, /pegging not available$/u);
+    const requests = () => canvas.findByRole("button", { name: "Try again" });
+
+    await userEvent.click(await requests());
+
+    await expect(await requests()).toHaveFocus();
+  },
+};

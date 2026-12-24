@@ -68,7 +68,7 @@ const asPlaying = (state: Awaited<ReturnType<typeof advanceBotHand>>) => {
 
 // A one-row dealer shard, and the decision it answers.
 const singleRowShard = (counts: number[], ranks: Rank[]) => () => ({
-  lookup: () => ({ counts, ranks, supported: true }),
+  lookup: () => ({ costs: null, counts, ranks, supported: true }),
   rowCount: 1,
 });
 const drawZero = () =>
@@ -186,6 +186,12 @@ describe("one hand against the bot", () => {
     },
   );
 
+  it("keeps the player's six cards in the order they were dealt", () => {
+    expect(startBotHand(deal, parseHand("KC,2H")).playerDeal).toStrictEqual(
+      deal.playerCards,
+    );
+  });
+
   it.each([null, EMPTY_SHARD])(
     "reports an absent policy row",
     async (shard) => {
@@ -209,6 +215,7 @@ describe("one hand against the bot", () => {
   it("uses dealer policy rows and counts the hand after the bot's last card", async () => {
     using cryptoRandom = drawZero();
     const row = jest.fn(() => ({
+      costs: null,
       counts: [1000, 0],
       ranks: [Rank.ACE, Rank.TWO],
       supported: true,

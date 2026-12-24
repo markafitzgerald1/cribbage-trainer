@@ -154,17 +154,37 @@ baselines so CI agrees with what was generated locally.
     baselines are silently NOT rewritten. Confirm the build passed (or that
     `git status` actually shows changed `tests-e2e` images) before assuming the
     regeneration took effect.
-  - On an Apple Silicon (arm64) host, Docker runs the test image as arm64,
-    whose text antialiasing differs from CI's native amd64 by a few pixels,
-    so every locally generated baseline carries a small cross-arch delta.
-    `maxDiffPixels` (`playwright.config.ts`) must therefore sit above that
-    noise floor, not below it, or CI flakes on baselines that look correct
-    locally. The global threshold is 800. A modal shot is far noisier
-    because `Modal`'s overlay is translucent (`rgb(0 0 0 / 50%)`), so the
-    dimmed hand behind the panel shows through the margins and its
-    antialiasing swings ~1100px across arch. Screenshot the opaque panel
+  - `maxDiffPixels` (`playwright.config.ts`) is 5. On a CI run at a limit of
+    zero (trainer #1047, 2026-12-05), Playwright's comparator counted no
+    differing pixels on CI's amd64 for 52 of 60 baselines generated on arm64,
+    and 2 and 3 pixels for two more; the other six held outdated content. That
+    is one run, not a bound on the noise. One changed digit on the live app
+    (2026-12-10, desktop Chromium in the Docker test image, `Mobile Chrome`
+    not measured) differed by these pixel counts:
+
+    | change | 393x727 | 1280x720 |
+    | ------ | ------: | -------: |
+    | 8 to 3 |       6 |       16 |
+    | 6 to 5 |      11 |       25 |
+    | 1 to 7 |      23 |       58 |
+    | 4 to 9 |      37 |      125 |
+
+    A limit of 100 would therefore pass every one of those changes at the phone
+    width. Do not raise the limit to make a shot pass without reading its
+    diff: at 800, a reworded badge (about 420 pixels) passed CI for ten days.
+
+  - A plain `--update-snapshots` rewrites only baselines that differ beyond
+    the limit, so a change at or below it leaves the old image in place with no
+    message. At a limit of 800, one regeneration after #986 rewrote four
+    landscape cards (883 pixels) and left their four portrait twins (about
+    420). A change of no more than the limit can still slip through; assert text
+    that matters in the spec, or pass the `all` mode and keep only the images
+    you meant to change: on `main` it rewrote 42 of 60 files where the
+    comparator found differences in 8.
+  - `Modal`'s overlay is translucent (`rgb(0 0 0 / 50%)`), so the dimmed page
+    behind the panel shows through the margins. Screenshot the opaque panel
     itself (`getByRole("button", { name: "Close modal" }).locator("..")`),
-    not the whole `page`, so that incidental show-through is never captured —
+    not the whole `page`, unless the page behind is part of what is checked;
     prefer that over a per-shot `maxDiffPixels` override. Do **not** chase
     exact CI-matching baselines by regenerating under qemu
     (`--platform linux/amd64`): its rendering is a third variant matching
@@ -287,6 +307,11 @@ baselines so CI agrees with what was generated locally.
   strip satisfied while cropping a label — the row assertion was what the
   cropping mechanism existed to satisfy.
 
+- **Blocked site data takes the full browser to reproduce.** Chromium's
+  "block site data" preference makes `window.localStorage` itself throw, but
+  the default headless shell ignores it and runs on ordinary storage.
+  `blockedStorage.spec.ts` launches `channel: "chromium"` and first asserts
+  that the read throws.
 - Normalize ancestor scroll positions before paired layout measurements.
   Trial clicks can scroll the outer layout even when the measured panel has
   `scrollTop === 0`, changing how many analysis rows fit in the viewport

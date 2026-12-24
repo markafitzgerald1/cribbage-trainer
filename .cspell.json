@@ -20,6 +20,7 @@
     "/tsconfig.tsbuildinfo"
   ],
   "words": [
+    "pageshow",
     "combobox",
     "rng",
     "precut",
@@ -103,7 +104,6 @@
     "stylelintignore",
     "stylesheet",
     "subshells",
-    "superlinear",
     "tsbuildinfo",
     "unclustered",
     "unpermuted",
