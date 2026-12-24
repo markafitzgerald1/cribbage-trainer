@@ -69,6 +69,15 @@ const renderPartCard = (card: Card, starter: Card) =>
     <span key={serializeCard(card)}> {renderMiniCards([card])}</span>
   );
 
+// Counted as five cards, so the starter takes its sorted place among them.
+const renderCounted = (
+  cards: readonly Card[],
+  { sortOrder, starter }: { sortOrder: SortOrder; starter: Card },
+) =>
+  inOrder([...cards, starter], sortOrder, starter).map((card) =>
+    renderPartCard(card, starter),
+  );
+
 const renderStarterKey = (parts: readonly ScorePart[], starter: Card) =>
   parts.some((part) => part.cards.includes(starter)) ? (
     <p className={classes.starterKey}>
@@ -169,10 +178,11 @@ export function renderCounting(
             {renderBreakdown(
               <>
                 {seatName(seat, hand.playerSeat)} (
-                {seat === PONE ? "pone" : "dealer"}):{" "}
-                {renderMiniCards(
-                  inOrder(seatValue(hand.keeps, seat), sortOrder),
-                )}{" "}
+                {seat === PONE ? "pone" : "dealer"}):
+                {renderCounted(seatValue(hand.keeps, seat), {
+                  sortOrder,
+                  starter: hand.starter,
+                })}{" "}
                 {renderPair(`for ${seatValue(hand.handScores, seat).total}.`)}{" "}
                 {renderPair(`Pegging ${seatValue(hand.pegging.points, seat)}.`)}
               </>,
@@ -187,7 +197,11 @@ export function renderCounting(
         <li>
           {renderBreakdown(
             <>
-              Dealer crib: {renderMiniCards(inOrder(hand.crib, sortOrder))}{" "}
+              Dealer crib:
+              {renderCounted(hand.crib, {
+                sortOrder,
+                starter: hand.starter,
+              })}{" "}
               {renderPair(`for ${hand.cribScore.total}.`)}
             </>,
             renderParts(hand.crib, hand.starter, { crib: true, sortOrder }),

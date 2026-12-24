@@ -374,6 +374,15 @@
   margin-inline: 4px;
 }
 
+/*
+ * An outline takes no room of its own. In a closed row it sits closer, and the
+ * margin keeps it off the row's border and off the cards of a wrapped line.
+ */
+.breakdown summary .starter {
+  margin-block: 1px;
+  outline-offset: 1px;
+}
+
 /* Padding, as .panel p zeroes margins. The starter outline reaches upward. */
 .starter-key {
   font-size: 0.85em;
