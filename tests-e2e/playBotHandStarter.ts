@@ -17,7 +17,14 @@ const CHECKED = {
 // Lists what is wrong with the cards of each closed counted row, at each text size.
 const findStarterFaults = (
   panel: HTMLElement,
-  { cardsInRow, minimumCard, normal, rows, zooms }: typeof CHECKED,
+  {
+    cardsInRow,
+    face,
+    minimumCard,
+    normal,
+    rows,
+    zooms,
+  }: typeof CHECKED & { readonly face: string },
 ) => {
   const boxOf = (element: Element) => element.getBoundingClientRect();
   const faultsIn = (row: Element, zoom: number) => {
@@ -47,6 +54,9 @@ const findStarterFaults = (
     const lines = new Set(cards.map(({ box }) => Math.round(box.top)));
     return [
       ...(cards.length === cardsInRow ? [] : [`${cards.length} cards`]),
+      ...(outlined.textContent === face && parseFloat(outlineWidth) > 0
+        ? []
+        : ["starter not outlined"]),
       // Only larger text may push a card to the next line.
       ...(zoom === normal && lines.size > 1 ? ["cards on two lines"] : []),
       ...(others.some(({ box }) => touchesOutline(box))
@@ -84,7 +94,9 @@ export const expectStarterInCountedRows = async (page: Page, face: string) => {
   await expect(
     panel.locator("summary", { hasText: `${face} starter` }),
   ).toHaveCount(COUNTED_ROWS);
-  expect(await panel.evaluate(findStarterFaults, CHECKED)).toStrictEqual([]);
+  expect(
+    await panel.evaluate(findStarterFaults, { ...CHECKED, face }),
+  ).toStrictEqual([]);
   const { regionOverflowX } = await measureNoScroll(page);
   expect(regionOverflowX).toBe(0);
 };

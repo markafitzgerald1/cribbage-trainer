@@ -48,7 +48,7 @@ const dealtDescending = [
   "2 of hearts",
 ];
 
-// The dealer's hand, the bot's and the crib, without the scores after them.
+// The bot's hand as pone, the dealer's and the crib, without the scores after them.
 const countedCards = () =>
   countedRowText(screen.getByRole("region", { name: "Hand complete" }))
     .slice(0, 3)

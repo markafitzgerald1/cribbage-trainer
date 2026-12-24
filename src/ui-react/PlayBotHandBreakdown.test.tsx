@@ -61,7 +61,8 @@ const botScoreLines = (
       {
         ...hand,
         handScores: [handPoints([...keep, cut]), hand.handScores[1]],
-        keeps: [keep, keeps[1]],
+        // Shares no card with any hand or cut these scenarios deal.
+        keeps: [keep, cards("7H,8C,9H,KH")],
         starter: cut,
       },
       sortOrder,
@@ -97,7 +98,11 @@ describe("play a hand score breakdown", () => {
   });
 
   it.each([
-    { marked: "5♣ starter", reader: "spoken", unread: '[aria-hidden="true"]' },
+    {
+      marked: "5♣ starter",
+      reader: "spoken",
+      unread: '[aria-hidden="true"], [hidden]',
+    },
     {
       marked: "5♣",
       reader: "shown",
@@ -116,6 +121,20 @@ describe("play a hand score breakdown", () => {
       expect(outlinedInClosedRows()).toStrictEqual(["5♣", "5♣", "5♣"]);
     },
   );
+
+  it("puts the starter last in each closed row in deal order", () => {
+    render(renderCounting(hand, SortOrder.DealOrder));
+
+    expect(
+      closedRowsWithout('[aria-hidden="true"]').map(
+        (row) => /(?<=: ).+?(?= for )/u.exec(row)![0],
+      ),
+    ).toStrictEqual([
+      "2♦ 4♦ 6♦ 8♦ 5♣ starter",
+      "5♥ 5♠ 5♦ J♣ 5♣ starter",
+      "A♠ 2♠ 3♠ 9♥ 5♣ starter",
+    ]);
+  });
 
   it("names each score with its cards and names the starter", () => {
     render(renderCounting(hand, SortOrder.DealOrder));
