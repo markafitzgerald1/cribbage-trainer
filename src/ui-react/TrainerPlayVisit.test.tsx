@@ -9,6 +9,7 @@ import {
   finishPegging,
   openPlayEntry,
   playClicker,
+  reloadLinkedHand,
 } from "./TrainerPlayEntry.test.common";
 import { describe, expect, it, jest } from "@jest/globals";
 import { fireEvent, screen, waitFor } from "@testing-library/react";
@@ -120,6 +121,57 @@ describe("trainer link from a finished hand", () => {
 
     expect(first).toStrictEqual(countedAsPractice);
     expect(reopened).toStrictEqual(countedAsPractice);
+  });
+
+  it("comes back to wherever play was last left, not only the first time", async () => {
+    const focused = await visitTrainer(async () => {
+      const leaveAndReturn = async () => {
+        await stepHistory("forward");
+        await findAnalysis();
+        await stepHistory("back");
+        return document.activeElement?.textContent;
+      };
+      await stepHistory("back");
+      const second = await leaveAndReturn();
+      screen.getByRole("button", { name: "Back to trainer" }).focus();
+      return [second, await leaveAndReturn()];
+    });
+
+    expect(focused).toStrictEqual([TRAINER_LINK, "Back to trainer"]);
+  });
+
+  it("sorts the trainer's cards, not those of the hidden hand", async () => {
+    const [playSorts, search] = await visitTrainer(() => {
+      const labels = screen.getAllByTitle("Ascending Sort");
+      fireEvent.click(labels.at(-1)!);
+      return Promise.resolve([labels.length - 1, window.location.search]);
+    });
+
+    expect(playSorts).toBe(1);
+    expect(search).toContain("&sort=ascending");
+  });
+
+  it("does not hand on the mark of a hand the trainer dealt", async () => {
+    const link = await visitTrainer(
+      () => Promise.resolve(window.location.search),
+      { search: `?hand=${SIX_HEARTS_HAND}&role=pone&own=mark&play=1` },
+    );
+
+    expect(link).toContain("?hand=KC,KH,6H,JH,2H,3H");
+    expect(link).not.toContain("own=");
+  });
+
+  it("deals afresh after a reload in the trainer, Back and a return", async () => {
+    const generateRandomNumber = jest.fn(() => 0);
+    const seen = await withPlayFlag(async () => {
+      reloadLinkedHand({ generateRandomNumber });
+      await stepHistory("back");
+      const drawsBefore = generateRandomNumber.mock.calls.length;
+      fireEvent.click(screen.getByRole("button", { name: "Back to trainer" }));
+      return [drawsBefore, generateRandomNumber.mock.calls.length];
+    });
+
+    expect(seen).toStrictEqual([0, DRAWS_PER_DEAL]);
   });
 
   it("takes no draw from the seeded deals until the trainer itself opens", async () => {

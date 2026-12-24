@@ -22,6 +22,7 @@ export function SortOrderInput({ sortOrder, onChange }: SortOrderInputProps) {
     [onChange],
   );
 
+  // A hidden play screen can be mounted beside the trainer, so a shared name would send clicks to it.
   const name = `sort-${useId()}`;
 
   return (
@@ -35,7 +36,7 @@ export function SortOrderInput({ sortOrder, onChange }: SortOrderInputProps) {
             // eslint-disable-next-line security/detect-object-injection
             checked={sortOrder === SortOrder[key]}
             className={classes.input}
-            id={key}
+            id={`${name}-${key}`}
             name={name}
             onChange={handleChange}
             type="radio"
@@ -43,7 +44,7 @@ export function SortOrderInput({ sortOrder, onChange }: SortOrderInputProps) {
           />
           <label
             className={classes.label}
-            htmlFor={key}
+            htmlFor={`${name}-${key}`}
             title={`${key} Sort`}
           >
             {

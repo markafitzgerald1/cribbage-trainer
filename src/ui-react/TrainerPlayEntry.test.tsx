@@ -174,16 +174,23 @@ describe("trainer play entry", () => {
   );
 
   it.each([
-    { cards: null, discards: null, exposures: 0, name: "fresh deal" },
+    {
+      cards: null,
+      discards: null,
+      exposures: 0,
+      name: "fresh deal",
+      search: "?play=1",
+    },
     {
       cards: parseHand(SIX_HEARTS_HAND),
       discards: parseHand("2H,3H"),
       exposures: 1,
       name: "complete deep link",
+      search: `?hand=${SIX_HEARTS_HAND}&discard=2H,3H&play=1`,
     },
   ])(
     "starts trainer telemetry only on return for a $name",
-    async ({ cards, discards, exposures }) => {
+    async ({ cards, discards, exposures, search }) => {
       const trackEvent = startTelemetryCapture(true);
       storePlayConsent(false);
       const loadGoogleAnalytics = jest.fn();
@@ -215,7 +222,7 @@ describe("trainer play entry", () => {
           clearAnalyticsChoice();
           localStorage.removeItem(ownHandKey);
         }
-      });
+      }, search);
 
       expect(shown).toHaveLength(exposures);
     },
@@ -313,7 +320,7 @@ describe("trainer play entry", () => {
       ).toHaveFocus();
 
       return window.location.search;
-    });
+    }, `?seed=check&hand=${SIX_HEARTS_HAND}&role=pone&play=1`);
 
     expect(returnedSearch).toBe(
       `?seed=check&hand=${SIX_HEARTS_HAND}&role=pone&sort=descending&analysis-sort=net`,
