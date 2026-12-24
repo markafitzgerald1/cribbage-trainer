@@ -176,7 +176,7 @@ const renderPlayRating = (play: ReviewedPlay) => {
           <strong>{describeNever(play)}</strong>
           {play.cost === null
             ? null
-            : " It may cost more than shown, because the bot may answer it badly."}
+            : " Your play may cost more than shown, because the bot may answer it badly."}
         </p>
       ) : null}
       <ul
@@ -227,7 +227,7 @@ const renderLegend = (rated: readonly RatedPlay[], hasCosts: boolean) => (
       ? "Each card shows the points it costs on average against this bot, then how often the bot plays it."
       : "Each card shows how often the bot plays it. That is not a cost in points: costs are not available for this hand."}
     {rated.some(({ options }) => options.at(0)?.frequency === null)
-      ? " After a play the bot never makes, only its cost is shown."
+      ? " Once you make a play the bot never makes, your later plays show only costs."
       : null}
   </p>
 );
@@ -244,8 +244,9 @@ const renderExplanation = (hasCosts: boolean) => (
           you then play as well as possible. It averages over the hands the bot
           may hold and leaves out your discards and the starter, so a small cost
           may not hold for your exact hand. It is against this bot, not a
-          perfect player. &ldquo;Pegging lost&rdquo; adds up the costs of your
-          plays.
+          perfect player. A card the bot never plays can look cheaper than it
+          is, because the bot may answer it badly. &ldquo;Pegging lost&rdquo;
+          adds up the costs of your plays.
         </p>
       ) : null}
       <p>

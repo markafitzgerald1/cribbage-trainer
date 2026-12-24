@@ -1,3 +1,4 @@
+import { DEALER, GO, PONE } from "./pegging";
 import {
   FIRST_CHOICE,
   SECOND_CHOICE,
@@ -13,7 +14,6 @@ import {
   reviewedHand,
   secondMenu,
 } from "./botHand.test.common";
-import { GO, PONE } from "./pegging";
 import { Rank, parseHand } from "./Card";
 import { describe, expect, it, jest } from "@jest/globals";
 import type { BotShardLookup } from "./botHand";
@@ -181,22 +181,43 @@ describe("post-hand pegging review", () => {
     ]);
   });
 
-  it("names the very cards played, not others of their rank", async () => {
-    const hand = playedHand({
-      discard: "AD,2D",
-      keeps: ["2C,3C,4C,10D", "8C,9C,10C,JC"],
-      playerSeat: PONE,
-      plays: "10D,10C,2C,8C,3C,9C,4C,JC",
-    });
-
-    await expect(
-      reviewPegging(hand, () => policyShardAt([])),
-    ).resolves.toMatchObject([
-      { laid: [] },
-      { count: 20, laid: parseHand("10D,10C") },
-      { laid: [] },
-    ]);
-  });
+  it.each([
+    {
+      hand: {
+        discard: "AC,AD",
+        keeps: ["5C,5D,QC,QH", "8C,9C,9S,JC"],
+        playerSeat: DEALER,
+        plays: "QC,9C,QH,9S,5C,JC,5D,8C",
+      },
+      plays: [
+        { held: parseHand("8C,9C,9S,JC") },
+        { held: parseHand("8C,9S,JC") },
+        { held: parseHand("8C,JC") },
+      ],
+      what: "keeps in hand",
+    },
+    {
+      hand: {
+        discard: "AD,2D",
+        keeps: ["2C,3C,4C,10D", "8C,9C,10C,JC"],
+        playerSeat: PONE,
+        plays: "10D,10C,2C,8C,3C,9C,4C,JC",
+      },
+      plays: [
+        { laid: [] },
+        { count: 20, laid: parseHand("10D,10C") },
+        { laid: [] },
+      ],
+      what: "names on the table",
+    },
+  ] as const)(
+    "$what the very cards, not others of their rank",
+    async ({ hand, plays }) => {
+      await expect(
+        reviewPegging(playedHand(hand), () => policyShardAt([])),
+      ).resolves.toMatchObject(plays);
+    },
+  );
 
   it("asks for the player's own seat and keep, and reports a failed read as null", async () => {
     const lookup = missingShard();

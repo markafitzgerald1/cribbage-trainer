@@ -56,7 +56,7 @@ export const describeNever = ({ cost, count, options }: RatedPlay): string => {
   const start = `The bot ${count === 0 ? "leads" : "plays"} ${names} instead`;
   const dearest = Math.max(...chosen.map((option) => Number(option.cost)));
   if (dearest === 0) {
-    return `${start}; the cost difference is too small to show.`;
+    return `${start}; any cost difference is too small to show.`;
   }
   return chosen.length === 1
     ? `${start}, which costs ${formatCost(dearest)} by this measure.`
