@@ -276,6 +276,8 @@ const renderPlays = (plays: readonly ReviewedPlay[], sortOrder: SortOrder) => {
   );
 };
 
+const MIDDLE_BUTTON = 1;
+
 const opensElsewhere = (event: MouseEvent) =>
   event.altKey || event.ctrlKey || event.metaKey || event.shiftKey;
 
@@ -332,6 +334,15 @@ export function HandReview({
     },
     [onOpenTrainer, reportUse],
   );
+  // A middle click never reaches onClick, and a right click arrives here too.
+  const handleAuxClick = useCallback(
+    (event: MouseEvent) => {
+      if (event.button === MIDDLE_BUTTON) {
+        reportUse("play_trainer_opened");
+      }
+    },
+    [reportUse],
+  );
   const renderTrainerLink = () => (
     <a
       className={classes.trainerLink}
@@ -341,6 +352,7 @@ export function HandReview({
         scoreSortKey: ScoredKeepDiscardSortKey.ExpectedNetPoints,
         sortOrder,
       })}
+      onAuxClick={handleAuxClick}
       onClick={handleOpenTrainer}
     >
       Compare every discard in the discard trainer

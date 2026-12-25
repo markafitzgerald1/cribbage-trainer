@@ -26,6 +26,8 @@ jest.mock("../game/botHandDeal");
 const shard = costedShard([0, 3, 200, 797], [0, 0, 0, 0]);
 const REVIEW = /^Review: /u;
 const EXPLANATION = "How these figures are worked out";
+const MIDDLE_BUTTON = 1;
+const RIGHT_BUTTON = 2;
 const TRAINER_LINK = "Compare every discard in the discard trainer";
 
 // Jsdom sends a toggle event in a later task, as browsers do.
@@ -74,6 +76,22 @@ describe("reports from the post-hand review", () => {
 
     expect(reportEvent.mock.calls).toStrictEqual([
       ["play_review_opened", { seat: "pone", tryId: "try" }],
+    ]);
+  });
+
+  it("counts a middle click on the trainer link, but not a right click", async () => {
+    const reportEvent = mountReview(reviewedHand);
+    const link = await screen.findByRole("link", { name: TRAINER_LINK });
+    const auxClick = (button: number) =>
+      fireEvent(link, new MouseEvent("auxclick", { bubbles: true, button }));
+    auxClick(RIGHT_BUTTON);
+
+    expect(reportEvent).not.toHaveBeenCalled();
+
+    auxClick(MIDDLE_BUTTON);
+
+    expect(reportEvent.mock.calls).toStrictEqual([
+      ["play_trainer_opened", { seat: "dealer", tryId: "try" }],
     ]);
   });
 

@@ -7,6 +7,7 @@ export const spellcheckSkipWords = [
   "antialiasing",
   "arm64",
   "autodocs",
+  "auxclick",
   "bijection",
   "bijections",
   "bitwise",
