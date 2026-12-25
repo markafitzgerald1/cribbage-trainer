@@ -13,7 +13,7 @@ import { createStoredList } from "./storedList";
 import { isFiniteNonNegative } from "./isFiniteNonNegative";
 
 export const costlyPlaysKey = `costlyPlays${import.meta.env.BASE_URL}`;
-export const MAX_COSTLY_PLAYS = 500;
+const MAX_COSTLY_PLAYS = 500;
 const KEEP_SIZE = 4;
 
 // One play that gave up points. Cards are written as in a game link, such as "KC,9C".
