@@ -45,7 +45,9 @@ export function createStoredList<Item>({
       if (typeof version === "number" && version > VERSION) {
         return null;
       }
-      return Array.isArray(items) ? items.filter(isStoredItem) : [];
+      return version === VERSION && Array.isArray(items)
+        ? items.filter(isStoredItem)
+        : [];
     } catch {
       return null;
     }

@@ -25,11 +25,19 @@ const setOpen = (open: boolean) => {
   fold().open = open;
   fireEvent(fold(), new Event("toggle"));
 };
-const openWith = (items: readonly CostlyPlay[], version = 1) => {
+const openWith = (
+  items: readonly CostlyPlay[],
+  {
+    sortOrder = SortOrder.Descending,
+    version = 1,
+  }: { readonly sortOrder?: SortOrder; readonly version?: number } = {},
+) => {
   storeCostlyPlays(items, version);
-  render(<CostliestPlays sortOrder={SortOrder.Descending} />);
+  render(<CostliestPlays sortOrder={sortOrder} />);
   setOpen(true);
 };
+const equalCosts = (length: number) =>
+  Array.from({ length }, (_, index) => ({ ...smallCost, handId: `${index}` }));
 const rows = () =>
   screen
     .queryAllByRole("listitem")
@@ -58,26 +66,46 @@ describe("the list of costliest pegging plays", () => {
     ]);
   });
 
+  it("says a lead was a lead when earlier plays ended at a go", () => {
+    openWith([{ ...smallCost, before: "QC,KD,9D", played: "8C" }]);
+
+    expect(rows()).toStrictEqual([
+      expect.stringMatching(/Earlier plays: Q♣ K♦ 9♦You led 8♣Best: A$/u),
+    ]);
+  });
+
+  it("lists the cards held in the order chosen for the hand", () => {
+    openWith([smallCost], { sortOrder: SortOrder.Ascending });
+
+    expect(rows()[0]).toMatch(/holding A♣ 8♣ 9♣ J♣/u);
+  });
+
   it("speaks a cost in points", () => {
     openWith([smallCost]);
 
     expect(screen.getByText("0.62 points")).toBeInTheDocument();
   });
 
-  it("puts the newest first among equal costs and shows at most 20", () => {
+  it("shows the 20 costliest, the newest first among equal costs", () => {
     openWith([
-      ...Array.from({ length: 20 }, (_, index) => ({
-        ...smallCost,
-        handId: `${index}`,
-      })),
+      largeCost,
+      ...equalCosts(19),
       { ...smallCost, best: ["9"], handId: "newest" },
     ]);
 
     expect(rows()).toHaveLength(20);
-    expect(rows().at(0)).toMatch(/Best: 9$/u);
+    expect(rows()[0]).toMatch(/^Cost 2\.06/u);
+    expect(rows()[1]).toMatch(/Best: 9$/u);
     expect(
       screen.getByText(/The 20 costliest of 21 recorded plays\./u),
     ).toBeInTheDocument();
+  });
+
+  it("does not say 20 plays are only part of the list", () => {
+    openWith(equalCosts(20));
+
+    expect(rows()).toHaveLength(20);
+    expect(screen.queryByText(/costliest of/u)).not.toBeInTheDocument();
   });
 
   it("explains an empty list", () => {
@@ -88,7 +116,7 @@ describe("the list of costliest pegging plays", () => {
   });
 
   it("says when a newer build's list cannot be read", () => {
-    openWith([smallCost], 2);
+    openWith([smallCost], { version: 2 });
 
     expect(screen.getByText(/cannot be read/u)).toBeInTheDocument();
   });

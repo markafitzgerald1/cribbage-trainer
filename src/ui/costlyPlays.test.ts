@@ -1,6 +1,5 @@
 import {
   type CostlyPlay,
-  MAX_COSTLY_PLAYS,
   costlyPlaysKey,
   findCostlyPlays,
   readCostlyPlays,
@@ -10,6 +9,7 @@ import { Rank, parseHand } from "../game/Card";
 import {
   SECOND_CHOICE,
   costedNeverShard,
+  costedRow,
   costedShard,
   leadingHand,
   policyRow,
@@ -23,6 +23,7 @@ import type { BotHandResult } from "../game/botHand";
 import type { PolicyShard } from "../game/pegPolicyShard";
 import { reviewPegging } from "../game/policyReview";
 
+const LIMIT = 500;
 const origin = { at: 5, handId: "hand", policy: "files" };
 const findIn = async (hand: BotHandResult, shard: PolicyShard) =>
   findCostlyPlays(hand, (await reviewPegging(hand, () => shard)) ?? [], origin);
@@ -85,17 +86,25 @@ describe("plays worth recording", () => {
     ).resolves.toStrictEqual([]);
   });
 
-  it("names every rank tied for best on a lead from pone", async () => {
+  it("stores and reads back a lead from pone that cost the least there is", async () => {
     const menu = [Rank.TWO, Rank.THREE, Rank.FOUR, Rank.TEN];
-    const lead = {
-      ...policyRow(menu, [500, 500, 0, 0]),
-      costs: [0, 0, 7, 206],
-    };
+    const lead = costedRow(menu, [500, 500, 0, 0], [0, 0, 7, 1]);
+    localStorage.clear();
+    recordCostlyPlays(
+      origin.handId,
+      await findIn(leadingHand, policyShardAt([[[], lead]])),
+    );
 
-    await expect(
-      findIn(leadingHand, policyShardAt([[[], lead]])),
-    ).resolves.toMatchObject([
-      { before: "", best: ["2", "3"], cost: 2.06, played: "10C", seat: "pone" },
+    expect(readCostlyPlays()).toStrictEqual([
+      {
+        ...origin,
+        before: "",
+        best: ["2", "3"],
+        cost: 0.01,
+        keep: "2C,3C,4C,10C",
+        played: "10C",
+        seat: "pone",
+      },
     ]);
   });
 });
@@ -134,7 +143,7 @@ describe("the list of costly plays", () => {
 
   it("drops the oldest plays past the limit, and stays small", () => {
     storeCostlyPlays(
-      Array.from({ length: MAX_COSTLY_PLAYS }, (_, index) => ({
+      Array.from({ length: LIMIT }, (_, index) => ({
         ...play,
         at: Number.MAX_SAFE_INTEGER,
         before: "10C,10D,10H,10S,9C,9D,9H",
@@ -147,7 +156,7 @@ describe("the list of costly plays", () => {
     recordCostlyPlays("latest", [playOf("latest")]);
     const stored = handsStored();
 
-    expect(stored).toHaveLength(MAX_COSTLY_PLAYS);
+    expect(stored).toHaveLength(LIMIT);
     expect(stored?.at(-1)).toBe("latest");
     expect(Number(stored?.at(0))).toBe(1);
     // Far below the few million characters browsers allow a site.
