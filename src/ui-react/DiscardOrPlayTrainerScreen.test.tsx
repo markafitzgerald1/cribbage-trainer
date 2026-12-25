@@ -38,7 +38,7 @@ const countedAsPractice = {
 
 // Six cards and the crib role.
 const DRAWS_PER_DEAL = 7;
-const TRAINER_LINK = "Compare every discard in the trainer";
+const TRAINER_LINK = "Compare every discard in the discard trainer";
 const playIsShown = () =>
   screen.queryByRole("region", { name: "Play a hand" }) !== null;
 const trainerLink = () =>

@@ -148,7 +148,7 @@ export const OpensTheTrainer: Story = {
   play: async ({ args, canvas }) => {
     await openReview(canvas, /pegging lost 0\.80$/u);
     const link = canvas.getByRole("link", {
-      name: "Compare every discard in the trainer",
+      name: "Compare every discard in the discard trainer",
     });
     await userEvent.click(link);
 
