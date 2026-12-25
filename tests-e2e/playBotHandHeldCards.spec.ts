@@ -126,6 +126,12 @@ const expectReviewFits = async (
 const LOSSES_KEY = "playLosses/cribbage-trainer";
 const EARLIER_HAND = { discard: 1, id: "earlier", pegging: null };
 
+const readStored = (page: Page, storageKey: string) =>
+  page.evaluate(
+    (key) => JSON.parse(String(localStorage.getItem(key))) as unknown,
+    storageKey,
+  );
+
 const openReviewedHand = async (page: Page) => {
   // An earlier hand with a play not rated gives the averages their longest text.
   await page.addInitScript(
@@ -179,11 +185,19 @@ test("the review shows every card held at each play, with one over 31 struck out
   ).toContainText(
     /Over your last 2 hands, .*pegging 20\.60.*every play rated: 1\./u,
   );
-  const stored = await page.evaluate(
-    (key) => JSON.parse(String(localStorage.getItem(key))) as unknown,
-    LOSSES_KEY,
-  );
-  expect(stored).toMatchObject({
+  expect(await readStored(page, "costlyPlays/cribbage-trainer")).toMatchObject({
+    items: [
+      {
+        before: "10D,KC,5D",
+        best: ["A"],
+        cost: LARGEST_COST / COSTS_PER_POINT,
+        keep: "AC,2C,9C,KC",
+        played: "2C",
+        seat: "dealer",
+      },
+    ],
+  });
+  expect(await readStored(page, LOSSES_KEY)).toMatchObject({
     items: [EARLIER_HAND, { pegging: LARGEST_COST / COSTS_PER_POINT }],
   });
 
