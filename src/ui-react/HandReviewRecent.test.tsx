@@ -60,6 +60,8 @@ const storedLatest = () => readHandLosses()?.at(-1);
 const recentHands = () =>
   screen.queryByRole("region", { hidden: true, name: "Recent hands" });
 
+const reviewLine = () => screen.getByText(/^Review: /u);
+
 // Its discard trails the best by less than 0.01, and its two costs are 0.62 and 0.18.
 const expectStored = (
   pegging: number | null,
@@ -88,6 +90,7 @@ describe("average losses over recent hands", () => {
   it.each([
     {
       earlier: [[1, 0.4]],
+      folded: "2 hands: discard 0.500.50 points, pegging 0.600.60 points",
       shown:
         "Over your last 2 hands, lost per hand: discard 0.500.50 points, pegging 0.600.60 points.",
       what: "both averages over every hand",
@@ -97,21 +100,25 @@ describe("average losses over recent hands", () => {
         [1, 0.4],
         [0.5, null],
       ],
+      folded: "3 hands: discard 0.500.50 points, pegging 0.600.60 points",
       shown:
         "Over your last 3 hands, lost per hand: discard 0.500.50 points, pegging 0.600.60 points. Pegging counts only hands with every play rated: 2.",
       what: "pegging only over the hands where every play was rated",
     },
     {
       earlier: [[0, 0]],
+      folded:
+        "2 hands: discard < 0.01less than 0.01 points, pegging 0.400.40 points",
       shown:
         "Over your last 2 hands, lost per hand: discard < 0.01less than 0.01 points, pegging 0.400.40 points.",
       what: "a tiny average in words a screen reader can say",
     },
-  ] as const)("shows $what", async ({ earlier, shown }) => {
+  ] as const)("shows $what", async ({ earlier, folded, shown }) => {
     await mountAfter(earlier);
     await expectStored(0.8);
 
     expect(recentHands()).toHaveTextContent(`Recent hands${shown}${GUIDE}`);
+    expect(reviewLine().textContent.split(" Last ").at(-1)).toBe(folded);
   });
 
   it("counts no more than the 20 newest hands", async () => {
@@ -156,6 +163,7 @@ describe("average losses over recent hands", () => {
     await expectStored(0.8);
 
     expect(recentHands()).not.toBeInTheDocument();
+    expect(reviewLine()).not.toHaveTextContent(/Last/u);
   });
 
   it.each([
@@ -177,6 +185,9 @@ describe("average losses over recent hands", () => {
       await expectStored(null);
 
       expect(recentHands()).toHaveTextContent(/pegging not rated\.Pegging is/u);
+      expect(reviewLine()).toHaveTextContent(
+        /Last 2 hands: .*, pegging not rated$/u,
+      );
     },
   );
 
@@ -230,14 +241,16 @@ describe("average losses over recent hands", () => {
   });
 
   it("stores nothing while the policy is still loading", async () => {
-    await mountAfter([[1, 0.4]], () => new Promise<null>(jest.fn()));
+    const earlier = Array<Losses>(2).fill([1, 0.4]);
+    await mountAfter(earlier, () => new Promise<null>(jest.fn()));
     await screen.findByText(/^Loading the bot/u);
 
+    expect(reviewLine()).not.toHaveTextContent(/Last/u);
     expect(recentHands()).not.toBeInTheDocument();
     expect(
       screen.queryByText("Your costliest pegging plays"),
     ).not.toBeInTheDocument();
-    expect(readHandLosses()).toHaveLength(1);
+    expect(readHandLosses()).toHaveLength(2);
   });
 
   it("shows no average beside figures a newer build stored", async () => {

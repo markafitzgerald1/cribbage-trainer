@@ -5,13 +5,13 @@ import {
   RESET,
   historyKey,
 } from "../src/game/pegging";
+import { LOSSES_KEY, openPlayHandAfter } from "./playLossesSetup";
 import { type Page, expect, test } from "@playwright/test";
 import {
   type ShardRowSpec,
   discardTwo,
   encodeShard,
   measureNoScroll,
-  openSeededPlayHand,
   playCards,
   reviewRow,
 } from "./playBotHandSetup";
@@ -135,7 +135,6 @@ const expectReviewFits = async (
   expect(regionOverflowX).toBe(0);
 };
 
-const LOSSES_KEY = "playLosses/cribbage-trainer";
 const EARLIER_HAND = { discard: 1, id: "earlier", pegging: null };
 
 const readStored = (page: Page, storageKey: string) =>
@@ -146,13 +145,7 @@ const readStored = (page: Page, storageKey: string) =>
 
 const openReviewedHand = async (page: Page) => {
   // An earlier hand with a play not rated gives the averages their longest text.
-  await page.addInitScript(
-    ({ hand, key }) => {
-      localStorage.setItem(key, JSON.stringify({ items: [hand], version: 1 }));
-    },
-    { hand: EARLIER_HAND, key: LOSSES_KEY },
-  );
-  await openSeededPlayHand(page, {
+  await openPlayHandAfter(page, [EARLIER_HAND], {
     botSpec: "5D,10D,JD,QD,8S,2H",
     playerSeat: DEALER,
     playerSpec: "AC,2C,9C,KC,3D,4D",
@@ -174,7 +167,10 @@ const openReviewedHand = async (page: Page) => {
   ]);
 
   const review = reviewRow(page);
-  await expect(review.locator("> summary")).toHaveText(/pegging lost 20\.60$/u);
+  await expect(review.locator("> summary")).toHaveText(
+    /pegging lost 20\.60 Last 2 hands: discard 1\.40.+, pegging 20\.60/u,
+  );
+  await expect(page.getByText(/Last 2 hands: /u)).toHaveCSS("display", "block");
   await review.locator("> summary").press("Enter");
   return page.getByRole("region", { name: "Pegging choices" });
 };

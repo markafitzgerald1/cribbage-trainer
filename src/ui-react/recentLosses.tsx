@@ -1,3 +1,4 @@
+import * as classes from "./PlayBotHand.module.css";
 import * as trainerClasses from "./Trainer.module.css";
 import {
   type HandLosses,
@@ -39,25 +40,45 @@ const mean = (losses: readonly number[]) =>
     losses.reduce((sum, loss) => sum + loss, 0) / losses.length,
   );
 
-export const renderRecentLosses = (hands: readonly HandLosses[]) => {
-  // One hand's losses are already above, and an average of one says nothing more.
-  if (hands.length <= 1) {
-    return null;
-  }
+const averageLosses = (hands: readonly HandLosses[]) => {
   const rated = hands.flatMap(({ pegging }) =>
     pegging === null ? [] : [pegging],
   );
-  const unrated = hands.length - rated.length;
+  return {
+    averages: (
+      <>
+        discard {renderLoss(mean(hands.map(({ discard }) => discard)))}, pegging{" "}
+        {rated.length === 0 ? "not rated" : renderLoss(mean(rated))}
+      </>
+    ),
+    ratedCount: rated.length,
+  };
+};
+
+// One hand's losses are shown already, and an average of one says nothing more.
+const hasAverage = (hands: readonly HandLosses[]) => hands.length > 1;
+
+export const renderRecentSummary = (hands: readonly HandLosses[]) =>
+  hasAverage(hands) ? (
+    <span className={classes.summaryLine}>
+      {" "}
+      Last {hands.length} hands: {averageLosses(hands).averages}
+    </span>
+  ) : null;
+
+export const renderRecentLosses = (hands: readonly HandLosses[]) => {
+  if (!hasAverage(hands)) {
+    return null;
+  }
+  const { averages, ratedCount } = averageLosses(hands);
   return (
     <section aria-label="Recent hands">
       <h4>Recent hands</h4>
       <p>
-        Over your last {hands.length} hands, lost per hand: discard{" "}
-        {renderLoss(mean(hands.map(({ discard }) => discard)))}, pegging{" "}
-        {rated.length === 0 ? "not rated" : renderLoss(mean(rated))}.
-        {unrated === 0 || rated.length === 0
+        Over your last {hands.length} hands, lost per hand: {averages}.
+        {ratedCount === hands.length || ratedCount === 0
           ? null
-          : ` Pegging counts only hands with every play rated: ${rated.length}.`}
+          : ` Pegging counts only hands with every play rated: ${ratedCount}.`}
       </p>
       <p>
         Pegging is measured against this bot and the discard by the app&rsquo;s

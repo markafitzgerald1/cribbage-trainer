@@ -47,6 +47,7 @@ import {
 import {
   renderLoss,
   renderRecentLosses,
+  renderRecentSummary,
   useRecentLosses,
 } from "./recentLosses";
 import { CostliestPlays } from "./CostliestPlays";
@@ -428,6 +429,7 @@ export function HandReview({
   return renderToggledBreakdown(
     <>
       Review: {renderDiscardSummary(discardReview)}, {summarizePegging(review)}
+      {renderRecentSummary(recentHands)}
     </>,
     <>
       <section aria-label="Discard">{renderDiscard()}</section>

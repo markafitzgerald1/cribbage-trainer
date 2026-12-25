@@ -19,12 +19,20 @@ import {
   playCards,
 } from "./playBotHandSetup";
 import { expect, test } from "@playwright/test";
+import { COSTS_PER_POINT } from "../src/game/pegPolicyShard";
 import { Rank } from "../src/game/Card";
+import { openPlayHandAfter } from "./playLossesSetup";
 import { requireBoundingBox } from "./layoutMeasurements";
 
 // The measured policy's largest cost, 20.60 points.
 const LARGEST_COST = 2060;
 const GO_CALLS = 6;
+// Enough large losses to give the averages in the closed review their longest text.
+const EARLIER_HANDS = Array.from({ length: 19 }, (_, index) => ({
+  discard: 15,
+  id: `${index}`,
+  pegging: LARGEST_COST / COSTS_PER_POINT,
+}));
 const PORTRAIT_PHONE_VIEWPORT = { height: 800, width: 412 };
 
 const eightCardGoRows = (): ShardRowSpec[] => {
@@ -88,7 +96,8 @@ for (const { name, review, rows } of [
   {
     name: "without costs",
     review: {
-      closed: /^Review: (?!checking).+, 1 play the bot never makes$/u,
+      closed:
+        /^Review: (?!checking).+, 1 play the bot never makes Last 20 hands: discard 14\.\d\d.+, pegging 20\.60/u,
       open: "The bot never makes this play.",
     },
     rows: eightCardGoRows(),
@@ -97,7 +106,7 @@ for (const { name, review, rows } of [
     name: "with costs",
     review: {
       closed:
-        /^Review: (?!checking).+, pegging lost at least 20\.60, some plays not rated$/u,
+        /^Review: (?!checking).+, pegging lost at least 20\.60, some plays not rated Last 20 hands: discard 14\.\d\d.+, pegging 20\.60/u,
       open: "Costs 20.60",
     },
     rows: costedEightCardGoRows(),
@@ -106,7 +115,7 @@ for (const { name, review, rows } of [
   test(`an eight-card play with go calls fits 412x800 portrait without scrolling, ${name}`, async ({
     page,
   }) => {
-    await openSeededPlayHand(page, {
+    await openPlayHandAfter(page, EARLIER_HANDS, {
       botSpec: "8C,9C,QC,KC,AH,2H",
       playerSeat: PONE,
       playerSpec: "2C,3C,4C,10C,AD,2D",
