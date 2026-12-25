@@ -419,7 +419,7 @@
 }
 
 .blocked::after {
-  border-block-start: 3px solid var(--card-red-suit-color, #c41e3a);
+  border-block-start: 3px solid var(--card-red-suit-color);
   content: "";
   inline-size: 100%;
   inset-block-start: 50%;
