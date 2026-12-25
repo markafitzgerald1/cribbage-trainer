@@ -55,6 +55,23 @@ const toAlignedFixed = (points: number): string =>
     .toFixed(EXPECTED_POINTS_FRACTION_DIGITS)
     .replace("-", MINUS_SIGN);
 
+// The score columns are sized for five glyphs, such as "−4.91".
+const WIDEST_PLAIN_LENGTH = 5;
+
+// Only the digits before the point condense, so the decimal points stay in line.
+const condenseWideValue = (text: string) => {
+  if (text.length <= WIDEST_PLAIN_LENGTH) {
+    return text;
+  }
+  const pointIndex = text.indexOf(".");
+  return (
+    <>
+      <span className={classes.wideInteger}>{text.slice(0, pointIndex)}</span>
+      {text.slice(pointIndex)}
+    </>
+  );
+};
+
 const getTierClass = (tier: DiscardHighlightTier): string => {
   if (tier === "chosen") {
     return classes.highlighted;
@@ -275,7 +292,11 @@ export function ScoredPossibleKeepDiscard({
     >
       <div>
         <span aria-hidden="true">
-          {signed ? formatSignedExpectedPoints(points) : toAlignedFixed(points)}
+          {condenseWideValue(
+            signed
+              ? formatSignedExpectedPoints(points)
+              : toAlignedFixed(points),
+          )}
         </span>
         <span className={spokenValue}>
           {`${column} ${formatSpokenPoints(points, signed)}`}

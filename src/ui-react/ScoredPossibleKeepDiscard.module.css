@@ -34,6 +34,27 @@
   font-variant-numeric: tabular-nums;
 }
 
+/*
+ * Plain right alignment gives up once a value is wider than its cell, as a two-digit loss or a wider font can be.
+ * A flex box keeps the right edge and spills such a value to the left instead.
+ */
+.score-cell > div,
+.net-score-cell > div {
+  display: flex;
+  justify-content: flex-end;
+}
+
+/*
+ * Condenses the integer digits of a two-digit loss so it fits its cell.
+ * The negative margin gives back the width the scale frees, and the decimal points stay in line.
+ */
+.wide-integer {
+  display: inline-block;
+  margin-left: -0.38em;
+  transform: scaleX(0.78);
+  transform-origin: right;
+}
+
 .hand-discard-cell {
   display: inline-flex;
   align-items: center;

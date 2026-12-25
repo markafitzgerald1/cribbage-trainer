@@ -23,6 +23,11 @@ const measureScoreCells = (page: Page) =>
                   cell.getBoundingClientRect().right -
                   value.getBoundingClientRect().right -
                   parseFloat(getComputedStyle(cell).paddingRight),
+                spaceBefore:
+                  value.getBoundingClientRect().left -
+                  (cell.previousElementSibling
+                    ?.querySelector("[aria-hidden]")
+                    ?.getBoundingClientRect().right ?? 0),
                 text: value.textContent ?? "",
               },
             ]
@@ -39,6 +44,7 @@ const expectScoresRightAligned = async (page: Page) => {
   expect(
     cells.filter(({ gapError }) => Math.abs(gapError) > SUBPIXEL_TOLERANCE),
   ).toStrictEqual([]);
+  expect(cells.filter(({ spaceBefore }) => spaceBefore < 1)).toStrictEqual([]);
 };
 
 const windowSizes = [
@@ -65,5 +71,22 @@ for (const windowSize of windowSizes) {
     await sortAndExpectAligned(page, "Net");
     await sortAndExpectAligned(page, "Crib");
     await sortAndExpectAligned(page, "Crib");
+  });
+}
+
+// Throwing two fives to the opponent is a two-digit loss, one glyph wider than the score columns are sized for.
+const TWO_DIGIT_LOSS_QUERY = "?hand=5C,5D,7H,10S,QC,KD&role=pone&discard=5C,5D";
+
+for (const windowSize of windowSizes) {
+  test(`keeps a two-digit loss right-aligned at ${windowSize.width}x${windowSize.height}`, async ({
+    page,
+  }) => {
+    await applyViewportSize(page, windowSize);
+    await page.goto(`/${TWO_DIGIT_LOSS_QUERY}`);
+    await waitForAnalysis(page);
+
+    const cells = await measureScoreCells(page);
+    expect(cells.some(({ text }) => /^−\d{2}\./u.test(text))).toBe(true);
+    await expectScoresRightAligned(page);
   });
 }
