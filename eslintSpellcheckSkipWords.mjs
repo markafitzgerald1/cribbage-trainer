@@ -91,6 +91,7 @@ export const spellcheckSkipWords = [
   "readonly",
   "recency",
   "Rect",
+  "rects",
   "redrilled",
   "relabelings",
   "rerender",

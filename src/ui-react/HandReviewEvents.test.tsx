@@ -26,7 +26,7 @@ jest.mock("../game/botHandDeal");
 const shard = costedShard([0, 3, 200, 797], [0, 0, 0, 0]);
 const REVIEW = /^Review: /u;
 const EXPLANATION = "How these figures are worked out";
-const TRAINER_LINK = "Compare every discard in the trainer";
+const TRAINER_LINK = "Compare every discard in the discard trainer";
 
 // Jsdom sends a toggle event in a later task, as browsers do.
 const toggle = async (text: RegExp | string) => {

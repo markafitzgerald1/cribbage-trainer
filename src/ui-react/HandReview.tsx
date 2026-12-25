@@ -343,7 +343,7 @@ export function HandReview({
       })}
       onClick={handleOpenTrainer}
     >
-      Compare every discard in the trainer
+      Compare every discard in the discard trainer
     </a>
   );
   const renderDiscard = () => (
