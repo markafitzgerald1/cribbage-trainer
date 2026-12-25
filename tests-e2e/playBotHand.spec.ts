@@ -14,6 +14,7 @@ import {
 import { type Locator, type Page, expect, test } from "@playwright/test";
 import {
   applyViewportSize,
+  finishTransitions,
   phoneLandscapeViewport,
   requireBoundingBox,
 } from "./layoutMeasurements";
@@ -42,7 +43,7 @@ const playScreen = (page: Page) =>
   page.getByRole("region", { name: "Play a hand" });
 const trainerHeading = (page: Page) =>
   page.getByRole("heading", { name: "Cribbage Trainer" });
-const scoredCard = (page: Page, name: string) =>
+const playedCard = (page: Page, name: string) =>
   page.getByRole("button", { exact: true, name });
 const backToTrainer = (page: Page) =>
   page.getByRole("button", { name: "Back to trainer" });
@@ -58,6 +59,8 @@ const selectDiscards = async (page: Page) => {
 const PLAY_CHUNK = /\/assets\/PlayBotHand-[^/]+\.js$/u;
 const SHARD_PATH = /\/pegging-policy-shards\//u;
 const SHARD_FAILURES_BEFORE_SUCCESS = 2;
+const ALL_PLAYS = 8;
+const MIN_TAP_WIDTH = 24;
 const SHARD_REQUESTS_WITH_RETRY = SHARD_FAILURES_BEFORE_SUCCESS + 1;
 const DESKTOP_VIEWPORT = { height: 720, width: 1280 };
 const NARROW_PORTRAIT_VIEWPORT = { height: 740, width: 360 };
@@ -353,10 +356,10 @@ const landscapeScoringShard = () =>
 const expectLandscapeScoreLine = async (page: Page) => {
   await expect(page.locator("progress + span")).toHaveText("10");
   await playCards(page, ["5 of hearts"]);
-  await expect(page.getByText("You 15 for 2", { exact: true })).toBeVisible();
+  await expect(page.getByText("Count 25", { exact: true })).toBeVisible();
   await playCards(page, ["6 of hearts", "K of hearts"]);
   await expect(page.getByText("Bot go for 1", { exact: true })).toBeVisible();
-  await scoredCard(page, "6 of hearts: You 31 for 2").press("Enter");
+  await playedCard(page, "6 of hearts: You 31 for 2").press("Enter");
   await expect(page.getByText("You 31 for 2", { exact: true })).toBeVisible();
   await playCards(page, ["J of hearts"]);
   await expect(
@@ -365,8 +368,10 @@ const expectLandscapeScoreLine = async (page: Page) => {
   await expect(
     page.getByText("You last card for 1", { exact: true }),
   ).toBeVisible();
-  await scoredCard(page, "8 of clubs: Bot go for 1").press("Enter");
-  await expect(page.getByText("Bot go for 1", { exact: true })).toBeVisible();
+  await playedCard(page, "8 of clubs: Count 27; Bot go for 1").press("Enter");
+  await expect(
+    page.getByText("Count 27; Bot go for 1", { exact: true }),
+  ).toBeVisible();
 };
 
 const openLandscapeScoringHand = async (page: Page) => {
@@ -429,9 +434,73 @@ test("forced colors still marks the tapped card", async ({
   test.skip(browserName === "webkit", "WebKit cannot emulate forced colors");
   await page.emulateMedia({ forcedColors: "active" });
   await openLandscapeScoringHand(page);
+  const pointless = playedCard(page, "Q of clubs: Count 10");
+  await expect(pointless).not.toHaveCSS("border-top-width", "3px");
+  await pointless.press("Enter");
+  await expect(pointless).toHaveCSS("border-top-width", "3px");
   await playCards(page, ["5 of hearts"]);
-  const card = scoredCard(page, "5 of hearts: You 15 for 2");
+  const card = playedCard(page, "5 of hearts: You 15 for 2");
   await expectPressedBadgeToChange(card);
+});
+
+test("tapping a played card again, or a card too high to play, clears its count", async ({
+  page,
+}) => {
+  await openLandscapeScoringHand(page);
+  await applyViewportSize(page, NARROW_PORTRAIT_VIEWPORT);
+  const opening = playedCard(page, "Q of clubs: Count 10");
+  await opening.click();
+  await expect(opening).toHaveAttribute("aria-pressed", "true");
+  await opening.click();
+  await expect(opening).toHaveAttribute("aria-pressed", "false");
+  await opening.click();
+  await expect(opening).toHaveAttribute("aria-pressed", "true");
+
+  await playCards(page, ["5 of hearts"]);
+  await opening.click();
+  await expect(opening).toHaveAttribute("aria-pressed", "true");
+  const blocked = page.getByRole("button", { name: "Play K of hearts" });
+  await expect(blocked).toBeDisabled();
+  await blocked.click({ force: true });
+  await expect(opening).toHaveAttribute("aria-pressed", "false");
+});
+
+const uncoveredWidths = (page: Page) =>
+  page.getByRole("list", { name: "Pegging history" }).evaluate((list) =>
+    [...list.querySelectorAll("button")].map((card) => {
+      const { height, left, top, width } = card.getBoundingClientRect();
+      const middle = top + height / [top, height].length;
+      return Array.from({ length: Math.floor(width) }, (_, offset) =>
+        document.elementFromPoint(left + offset, middle)?.closest("button"),
+      ).filter((hit) => hit === card).length;
+    }),
+  );
+
+test("a played card shows its count, stays easy to tap and leaves the next play one tap away", async ({
+  page,
+}) => {
+  await openLandscapeScoringHand(page);
+  await applyViewportSize(page, NARROW_PORTRAIT_VIEWPORT);
+  const count = page.getByText("Count 10", { exact: true });
+  const nextPlay = page.getByRole("button", { name: "Play 5 of hearts" });
+  await finishTransitions(page);
+  const before = await requireBoundingBox(nextPlay);
+  await playedCard(page, "Q of clubs: Count 10").click();
+  await expect(count).toBeVisible();
+  await finishTransitions(page);
+  expect(await requireBoundingBox(nextPlay)).toStrictEqual(before);
+
+  await nextPlay.click();
+  await expect(count).toBeHidden();
+  await expect(page.getByText("Count 25", { exact: true })).toBeVisible();
+
+  await playCards(page, ["6 of hearts", "K of hearts", "J of hearts"]);
+  await expect(
+    page.getByRole("region", { name: "Hand complete" }),
+  ).toBeVisible();
+  const widths = await uncoveredWidths(page);
+  expect(widths).toHaveLength(ALL_PLAYS);
+  expect(Math.min(...widths)).toBeGreaterThanOrEqual(MIN_TAP_WIDTH);
 });
 
 test("the starter is set apart from the cards played on narrow phones", async ({

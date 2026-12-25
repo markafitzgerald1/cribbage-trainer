@@ -2,14 +2,15 @@ import {
   FIRST_CHOICE,
   SECOND_CHOICE,
   costedNeverShard,
+  costedShard,
   firstMenu,
   policyRow,
   policyShardAt,
   reviewedHand,
   secondMenu,
 } from "../game/botHand.test.common";
-import type { Meta, StoryObj } from "@storybook/react-vite";
-import { expect, userEvent, within } from "storybook/test";
+import type { Meta, StoryContext, StoryObj } from "@storybook/react-vite";
+import { expect, fn, userEvent } from "storybook/test";
 import { HandReview } from "./HandReview";
 import { SortOrder } from "../ui/SortOrder";
 import { loadTable as loadCribTable } from "../game/expectedCribPointsTableLoader";
@@ -22,7 +23,11 @@ const lookupWith = (firstCounts: readonly number[]) => () =>
   ]);
 
 const meta = {
-  args: { hand: reviewedHand, sortOrder: SortOrder.Descending },
+  args: {
+    hand: reviewedHand,
+    sortOrder: SortOrder.Descending,
+    tryId: "story",
+  },
   // In the app the bot's own discard has already loaded both.
   beforeEach: async () => {
     await Promise.all([loadCribTable(), loadPlayTable()]);
@@ -34,11 +39,8 @@ const meta = {
 export default meta;
 type Story = StoryObj<typeof meta>;
 
-const openReview = async (canvasElement: HTMLElement, settled: RegExp) => {
-  const canvas = within(canvasElement);
-  await userEvent.click(await canvas.findByText(settled));
-  return canvas;
-};
+const openReview = async (canvas: StoryContext["canvas"], settled: RegExp) =>
+  userEvent.click(await canvas.findByText(settled));
 
 const showReview = (
   firstCounts: readonly number[],
@@ -46,8 +48,8 @@ const showReview = (
   shown: readonly (RegExp | string)[],
 ): Story => ({
   args: { lookup: lookupWith(firstCounts) },
-  play: async ({ canvasElement }) => {
-    const canvas = await openReview(canvasElement, settled);
+  play: async ({ canvas }) => {
+    await openReview(canvas, settled);
     await Promise.all(
       shown.map((text) => expect(canvas.getByText(text)).toBeVisible()),
     );
@@ -62,8 +64,8 @@ export const PeggedAsTheBotMight: Story = showReview(
 
 export const MarksThePlayedRank: Story = {
   args: { lookup: lookupWith([0, 3, 200, 797]) },
-  play: async ({ canvasElement }) => {
-    const canvas = await openReview(canvasElement, /as the bot might$/u);
+  play: async ({ canvas }) => {
+    await openReview(canvas, /as the bot might$/u);
 
     await expect(canvas.getByText("J: 80%")).toHaveStyle({ fontWeight: "700" });
     await expect(canvas.getByText("9: 20%")).not.toHaveStyle({
@@ -82,13 +84,14 @@ export const CostOfEachPlay: Story = {
   args: {
     lookup: () => costedNeverShard,
   },
-  play: async ({ canvasElement }) => {
-    const canvas = await openReview(canvasElement, /pegging lost 0\.80$/u);
+  play: async ({ canvas }) => {
+    await openReview(canvas, /pegging lost 0\.80$/u);
 
     await expect(canvas.getByText("Costs 0.62")).toBeVisible();
     await expect(canvas.getByText("Probably worse (0.18)")).toBeVisible();
     await expect(canvas.getByText("A: 0.00, 100%")).toBeVisible();
     await expect(canvas.getByText("9: 0.00")).toBeVisible();
+    await expect(canvas.getByText(/^How these figures/u)).toBeVisible();
     await expect(canvas.getByText("J: 0.62, 0%")).toHaveStyle({
       fontWeight: "700",
     });
@@ -98,10 +101,49 @@ export const CostOfEachPlay: Story = {
   },
 };
 
+export const NamesTheBotsPlayAtNoCost: Story = {
+  args: { lookup: () => costedShard([0, 0, 1000, 0], [31, 9, 0, 0]) },
+  play: async ({ canvas }) => {
+    await openReview(canvas, /^Review: /u);
+
+    await expect(
+      await canvas.findByText(/^The bot plays 9 instead; /u),
+    ).toBeVisible();
+  },
+};
+
+export const OpensTheTrainer: Story = {
+  args: {
+    lookup: () => costedNeverShard,
+    onOpenTrainer: fn(),
+    reportEvent: fn(),
+  },
+  play: async ({ args, canvas }) => {
+    await openReview(canvas, /pegging lost 0\.80$/u);
+    const link = canvas.getByRole("link", {
+      name: "Compare every discard in the discard trainer",
+    });
+    await userEvent.click(link);
+
+    await expect(args.onOpenTrainer).toHaveBeenCalledWith(link);
+
+    const details = { seat: "dealer", tryId: "story" };
+
+    await expect(args.reportEvent).toHaveBeenCalledWith(
+      "play_review_opened",
+      details,
+    );
+    await expect(args.reportEvent).toHaveBeenLastCalledWith(
+      "play_trainer_opened",
+      details,
+    );
+  },
+};
+
 export const PolicyNotAvailable: Story = {
   args: { lookup: () => null },
-  play: async ({ canvasElement }) => {
-    const canvas = await openReview(canvasElement, /pegging not available$/u);
+  play: async ({ canvas }) => {
+    await openReview(canvas, /pegging not available$/u);
     const requests = () => canvas.findByRole("button", { name: "Try again" });
 
     await userEvent.click(await requests());
