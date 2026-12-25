@@ -1,4 +1,5 @@
 import * as classes from "./PlayBotHand.module.css";
+import { type Card, parseHand, serializeCard } from "../game/Card";
 import { type CostlyPlay, readCostlyPlays } from "../ui/costlyPlays";
 import { type SyntheticEvent, useCallback, useState } from "react";
 import {
@@ -25,14 +26,23 @@ const costliest = (plays: readonly CostlyPlay[]) =>
     .sort((first, second) => second.cost - first.cost)
     .slice(0, MAX_SHOWN);
 
+// Joins the cards as a sentence would, such as "6♠ or 6♣".
+const renderAlternatives = (cards: readonly Card[]) =>
+  alternatives
+    .formatToParts(cards.map(serializeCard))
+    .map(({ type, value }) =>
+      type === "element" ? renderMiniCards(parseHand(value)) : value,
+    );
+
 const renderCostlyPlay = (play: CostlyPlay, sortOrder: SortOrder) => {
-  const { count, earlier, held, laid, played } = positionOf(play);
+  const { count, earlier, laid, played, ...position } = positionOf(play);
+  const held = inOrder(position.held, sortOrder);
   return (
     <li key={`${play.handId} ${play.played}`}>
       <strong>Cost {renderLoss(play.cost)}</strong>
       <div>
         <span className={classes.together}>
-          As {play.seat}, holding {renderMiniCards(inOrder(held, sortOrder))}
+          As {play.seat}, holding {renderMiniCards(held)}
         </span>
       </div>
       {earlier.length === 0 ? null : (
@@ -45,7 +55,12 @@ const renderCostlyPlay = (play: CostlyPlay, sortOrder: SortOrder) => {
           {renderMiniCards([played])}
         </span>
       </div>
-      <div>Best: {alternatives.format(play.best)}</div>
+      <div>
+        Best:{" "}
+        {renderAlternatives(
+          held.filter(({ rankLabel }) => play.best.includes(rankLabel)),
+        )}
+      </div>
       {play.policy === policyFilesId ? null : (
         <p>Measured against another version of the bot.</p>
       )}

@@ -36,6 +36,13 @@ const openWith = (
   render(<CostliestPlays sortOrder={sortOrder} />);
   setOpen(true);
 };
+const smallLead: CostlyPlay = {
+  ...smallCost,
+  before: "",
+  keep: "6S,6C,5D,3H",
+  played: "5D",
+  seat: "pone",
+};
 const equalCosts = (length: number) =>
   Array.from({ length }, (_, index) => ({ ...smallCost, handId: `${index}` }));
 const rows = () =>
@@ -53,16 +60,16 @@ describe("the list of costliest pegging plays", () => {
     expect(first).toMatch(
       /Earlier plays: 2♣ K♦ 10♥ 9♥At count 4, after 4♠, you played 3♣/u,
     );
-    expect(first).toMatch(/Best: 3 or 4Measured against another version/u);
+    expect(first).toMatch(/Best: 4♣Measured against another version/u);
     expect(second).toMatch(/^Cost 0\.62.*As dealer, holding J♣ 9♣ 8♣ A♣/u);
-    expect(second).toMatch(/A♣At count 10, after Q♣, you played J♣Best: A$/u);
+    expect(second).toMatch(/A♣At count 10, after Q♣, you played J♣Best: A♣$/u);
   });
 
   it("says a lead was a lead", () => {
     openWith([{ ...smallCost, before: "" }]);
 
     expect(rows()).toStrictEqual([
-      expect.stringMatching(/A♣You led J♣Best: A$/u),
+      expect.stringMatching(/A♣You led J♣Best: A♣$/u),
     ]);
   });
 
@@ -70,7 +77,7 @@ describe("the list of costliest pegging plays", () => {
     openWith([{ ...smallCost, before: "QC,KD,9D", played: "8C" }]);
 
     expect(rows()).toStrictEqual([
-      expect.stringMatching(/Earlier plays: Q♣ K♦ 9♦You led 8♣Best: A$/u),
+      expect.stringMatching(/Earlier plays: Q♣ K♦ 9♦You led 8♣Best: A♣$/u),
     ]);
   });
 
@@ -79,6 +86,36 @@ describe("the list of costliest pegging plays", () => {
 
     expect(rows()[0]).toMatch(/holding A♣ 8♣ 9♣ J♣/u);
   });
+
+  it.each([
+    { best: ["6"], shown: "6♠ or 6♣", what: "both cards of a best pair" },
+    { before: "6S,KD", best: ["6"], shown: "6♣", what: "only what is held" },
+    {
+      best: ["3", "6"],
+      shown: "6♠, 6♣, or 3♥",
+      what: "every best rank in the hand's order",
+    },
+    {
+      best: ["6", "3"],
+      shown: "3♥, 6♣, or 6♠",
+      sortOrder: SortOrder.Ascending,
+      what: "every best rank in ascending order",
+    },
+    {
+      best: ["10"],
+      keep: "3H,10C,5D,10S",
+      shown: "10♣ or 10♠",
+      sortOrder: SortOrder.DealOrder,
+      what: "tens in the order dealt",
+    },
+  ])(
+    "names as best $what",
+    ({ shown, sortOrder = SortOrder.Descending, ...position }) => {
+      openWith([{ ...smallLead, ...position }], { sortOrder });
+
+      expect(rows()[0]?.split("Best: ").at(1)).toBe(shown);
+    },
+  );
 
   it("speaks a cost in points", () => {
     openWith([smallCost]);
@@ -95,7 +132,7 @@ describe("the list of costliest pegging plays", () => {
 
     expect(rows()).toHaveLength(20);
     expect(rows()[0]).toMatch(/^Cost 2\.06/u);
-    expect(rows()[1]).toMatch(/Best: 9$/u);
+    expect(rows()[1]).toMatch(/Best: 9♣$/u);
     expect(
       screen.getByText(/The 20 costliest of 21 recorded plays\./u),
     ).toBeInTheDocument();

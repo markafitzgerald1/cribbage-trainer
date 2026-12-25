@@ -16,7 +16,7 @@ export const smallCost: CostlyPlay = {
 export const largeCost: CostlyPlay = {
   ...smallCost,
   before: "2C,KD,10H,9H,4S",
-  best: ["3", "4"],
+  best: ["4"],
   cost: 2.06,
   handId: "second",
   keep: "2C,3C,4C,10H",
