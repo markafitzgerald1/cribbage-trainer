@@ -67,11 +67,11 @@ green build status.
   eleven other tasks and jest itself forks one worker fewer than the machine
   has cores — on the eight-core host these numbers come from, twenty-odd
   CPU-hungry processes for eight cores. The ratio is what travels, not the
-  count. Do not scope a fix like this to whichever spec happened to fail,
-  and do not reach
-  for a `maxWorkers` cap to get the same effect — the full suite passes
-  under that starvation at 15000 with workers uncapped, and a cap would slow
-  a dedicated `npm test` on a many-core CI or Docker machine.
+  count. Do not scope a fix like this to whichever spec happened to fail.
+  The hook alone now caps Jest at `--maxWorkers=50%`, after two tests exceeded
+  15000 ms with workers uncapped while other agent sessions loaded the same
+  Mac. Keep that cap out of `jest.config.json`, where it would also slow a
+  dedicated `npm test` in CI or Docker.
 - **Re-measure the budget on the branch that changes the specs, not the one
   that found the problem.** The 5855/5237/5155ms figures above are the
   pre-fix suite; PR #810, which fixed #804, made `TrainerPracticeDrill` wait
