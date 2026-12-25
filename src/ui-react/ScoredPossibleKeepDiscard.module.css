@@ -167,7 +167,7 @@ button.expand-indicator {
   }
 
   /*
-   * A value wider than its cell ignores right alignment and spills into the gutter, so the font and gutter are sized for "−4.91" to fit a 12.4% column.
+   * The font and gutter are sized for "−4.91" to fit a 12.4% column with a gap before it.
    * The cqw cap also keeps the table from scrolling sideways at an enlarged device font.
    */
   .scored-possible-keep-discard td:nth-child(n + 2) {

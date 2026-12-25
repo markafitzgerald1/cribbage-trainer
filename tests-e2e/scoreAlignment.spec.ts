@@ -36,7 +36,7 @@ const measureScoreCells = (page: Page) =>
     ),
   );
 
-const expectScoresRightAligned = async (page: Page) => {
+const expectRightEdges = async (page: Page) => {
   const cells = await measureScoreCells(page);
 
   expect(cells.some(({ text }) => text.startsWith("−"))).toBe(true);
@@ -44,6 +44,12 @@ const expectScoresRightAligned = async (page: Page) => {
   expect(
     cells.filter(({ gapError }) => Math.abs(gapError) > SUBPIXEL_TOLERANCE),
   ).toStrictEqual([]);
+  return cells;
+};
+
+const expectScoresRightAligned = async (page: Page) => {
+  const cells = await expectRightEdges(page);
+
   expect(cells.filter(({ spaceBefore }) => spaceBefore < 1)).toStrictEqual([]);
 };
 
@@ -90,3 +96,16 @@ for (const windowSize of windowSizes) {
     await expectScoresRightAligned(page);
   });
 }
+
+// No shipped value is this much wider than its cell, so the spacing is forced to stand in for a wider font.
+test("keeps the right edge of a value wider than its cell", async ({
+  page,
+}) => {
+  await applyViewportSize(page, { height: 390, width: 844 });
+  await renderThenSelectTwoDiscards(page, "?seed=1", true);
+  await page.addStyleTag({
+    content: "tbody tr > :nth-child(n + 2) { letter-spacing: 0.3em; }",
+  });
+
+  await expectRightEdges(page);
+});

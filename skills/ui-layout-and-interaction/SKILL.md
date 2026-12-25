@@ -216,8 +216,8 @@ once you are already editing layout or interaction code.
   would also push 2-digit positives wider than the negatives. Instead size
   the column so the widest signed-negative value fits without overflowing
   into the gutter: an oversized score font makes 5-glyph negatives bleed a
-  few px past 4-glyph positives, breaking decimal alignment (portrait only,
-  where columns are tightest).
+  few px past 4-glyph positives, breaking decimal alignment (in either mode;
+  see the next bullet).
 - `text-align: right` does nothing for a value wider than its cell's content
   box: the line starts at the left edge and spills into the right padding. In
   landscape that left the 5-glyph negatives near the cell edge and every
