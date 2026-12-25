@@ -35,6 +35,18 @@ const queuedPublish = {
   queue: "max",
 };
 
+const displayKeys = new Set(["description", "name", "run-name"]);
+
+// Every string in parsed YAML except display text, which configures nothing.
+const settingStrings = (value, key = "") => {
+  if (typeof value === "string") {
+    return displayKeys.has(key) ? [] : [value];
+  }
+  return Object.entries(value ?? {}).flatMap(([childKey, child]) =>
+    settingStrings(child, childKey),
+  );
+};
+
 test("every job that publishes Pages waits its turn instead of being replaced", () => {
   const publishers = workflows
     .flatMap(({ fileName, workflow }) =>
@@ -44,8 +56,8 @@ test("every job that publishes Pages waits its turn instead of being replaced", 
       })),
     )
     .filter(({ job }) =>
-      /pages-deploy|publish-pages-content|actions\/deploy-pages/u.test(
-        JSON.stringify(job),
+      settingStrings(job).some((text) =>
+        /pages-deploy|publish-pages-content|actions\/deploy-pages/u.test(text),
       ),
     );
 
@@ -58,14 +70,10 @@ test("every job that publishes Pages waits its turn instead of being replaced", 
     ].map((name) => [name, queuedPublish]),
   );
   // A member outside a job, or spelled in another case, joins the same group.
-  // Only groups are read, so a name that contains the group's name is no member.
+  // A group can also arrive through an input's default, so all settings count.
   const members = workflows
-    .flatMap(({ workflow }) => [
-      workflow,
-      ...Object.values(workflow.jobs ?? {}),
-    ])
-    .map(({ concurrency }) => concurrency?.group ?? concurrency)
-    .filter((group) => /pages-deploy/iu.test(group));
+    .flatMap(({ workflow }) => settingStrings(workflow))
+    .filter((text) => /pages-deploy/iu.test(text));
   deepStrictEqual(members.length, publishers.length);
 });
 
