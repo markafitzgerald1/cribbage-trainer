@@ -223,7 +223,7 @@ once you are already editing layout or interaction code.
   landscape that left the 5-glyph negatives near the cell edge and every
   positive short of them (#969), while computed style looked correct. The
   score cells end-justify a flex box, so an over-wide value spills left and
-  keeps its right edge, and a 6-glyph loss condenses only its integer digits.
+  keeps its right edge, and a 6-glyph loss condenses what precedes its point.
   Guard it by geometry, as `scoreAlignment.spec.ts` does, and size the
   landscape score font and gutter together. The hand column has no width to
   give back there. Size for the bold highlighted row in Firefox and WebKit,

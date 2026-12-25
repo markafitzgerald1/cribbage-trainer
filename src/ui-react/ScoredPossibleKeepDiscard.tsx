@@ -58,7 +58,7 @@ const toAlignedFixed = (points: number): string =>
 // The score columns are sized for five glyphs, such as "−4.91".
 const WIDEST_PLAIN_LENGTH = 5;
 
-// Only the digits before the point condense, so the decimal points stay in line.
+// Only the sign and digits before the point condense, so the decimal points stay in line.
 const condenseWideValue = (text: string) => {
   if (text.length <= WIDEST_PLAIN_LENGTH) {
     return text;

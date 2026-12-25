@@ -41,7 +41,7 @@ const renderWorstDiscard = () => {
 };
 
 describe("a two-digit loss", () => {
-  it("marks only its integer digits to be condensed", () => {
+  it("marks only what precedes its point to be condensed", () => {
     const { container } = renderWorstDiscard();
 
     expect(

@@ -45,7 +45,7 @@
 }
 
 /*
- * Condenses the integer digits of a two-digit loss so it fits its cell.
+ * Condenses the sign and integer digits of a two-digit loss so it fits its cell.
  * The negative margin gives back the width the scale frees, and the decimal points stay in line.
  */
 .wide-integer {
