@@ -15,7 +15,7 @@ import {
 import type { OpenTrainer } from "./HandReview";
 import type { PlayEvent } from "../ui/trackEvent";
 import type { SortOrder } from "../ui/SortOrder";
-import { usePlayVisit } from "./usePlayVisit";
+import { useDiscardOrPlayTrainerScreen } from "./useDiscardOrPlayTrainerScreen";
 
 const PlayBotHand = lazy<
   ComponentType<{
@@ -38,7 +38,8 @@ const focusTrainerHeading = (heading: HTMLHeadingElement | null) => {
 };
 
 export function TrainerEntry(props: Omit<TrainerProps, "headingRef">) {
-  const { handleOpenTrainer, handleReturn, view } = usePlayVisit();
+  const { handleOpenTrainer, handleReturn, view } =
+    useDiscardOrPlayTrainerScreen();
   const { initialSortOrder } = props;
   // The address is left alone in play, so a choice made there is handed back here.
   const [playSortOrder, setPlaySortOrder] = useState<SortOrder | null>(null);
