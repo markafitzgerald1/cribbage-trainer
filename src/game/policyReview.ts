@@ -1,4 +1,5 @@
 import type { BotHandResult, BotShardLookup } from "./botHand";
+import { type Card, isSamePhysicalCard } from "./Card";
 import {
   PONE,
   historyKey,
@@ -8,7 +9,6 @@ import {
   sayGo,
   startPegging,
 } from "./pegging";
-import type { Card } from "./Card";
 import type { PolicyShard } from "./pegPolicyShard";
 import { normalizePlayHandKey } from "./expectedPlayPoints";
 
@@ -16,6 +16,8 @@ interface PeggingDecision {
   readonly card: Card;
   // The running count the card was played on.
   readonly count: number;
+  // What the player still held, including the card played and any over 31.
+  readonly held: readonly Card[];
   readonly history: number;
   // Every card played since the last reset, oldest first; they make the count.
   readonly laid: readonly Card[];
@@ -32,7 +34,7 @@ export interface PolicyOption {
 
 export type UnratedReason = "after-never" | "missing" | "unexpected";
 
-export type ReviewedPlay = Omit<PeggingDecision, "history" | "legal"> &
+export type ReviewedPlay = Omit<PeggingDecision, "history"> &
   (
     | {
         readonly kind: "rated";
@@ -63,6 +65,12 @@ const peggingDecisions = (hand: BotHandResult): readonly PeggingDecision[] => {
           {
             card,
             count: before.count,
+            held: playerKeep(hand).filter(
+              (kept) =>
+                !hand.plays
+                  .slice(0, index)
+                  .some((earlier) => isSamePhysicalCard(earlier.card, kept)),
+            ),
             history: historyKey(before.history),
             laid: hand.plays
               .slice(index - before.sinceReset.length, index)
@@ -88,9 +96,9 @@ const ratePlays = (
   shard: PolicyShard,
 ): readonly ReviewedPlay[] => {
   let hasLeftPolicy = false;
-  return decisions.map(({ history, legal, ...play }): ReviewedPlay => {
+  return decisions.map(({ history, ...play }): ReviewedPlay => {
     const row = shard.lookup(history);
-    if (row === null || row.ranks.join() !== legal.join()) {
+    if (row === null || row.ranks.join() !== play.legal.join()) {
       return { ...play, kind: "missing" };
     }
     // The opponent's own play cannot reach this row, so nothing in it is evidence.

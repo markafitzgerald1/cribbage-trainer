@@ -1,5 +1,6 @@
 import { describe, expect, it, jest } from "@jest/globals";
 import { use as mockUse } from "react";
+import { noticeAfterForward } from "./TrainerPlayEntry.test.common";
 import { returnFromPlayAfter } from "./Trainer.test.common";
 import { screen } from "@testing-library/react";
 
@@ -7,15 +8,9 @@ const mockPendingChunk = new Promise<never>(jest.fn());
 
 jest.mock<typeof import("./PlayBotHand")>("./PlayBotHand", () => ({
   PlayBotHand: Object.assign(() => mockUse(mockPendingChunk), {
-    defaultProps: {
-      deal: () => mockPendingChunk,
-      initialSortOrder: null,
-      lookupShard: null,
-      onReturn: null,
-      onSortOrderChange: () => null,
-      playerSeat: null,
-      reportEvent: () => null,
-    },
+    // Never read: the entry passes every prop.
+    defaultProps:
+      {} as (typeof import("./PlayBotHand"))["PlayBotHand"]["defaultProps"],
   }),
 }));
 
@@ -31,5 +26,9 @@ describe("stalled play chunk", () => {
       "Loading hand…",
       true,
     ]);
+  });
+
+  it("does not show its notice over a hand open in the trainer", async () => {
+    await expect(noticeAfterForward("Loading hand…")).resolves.toBeNull();
   });
 });
