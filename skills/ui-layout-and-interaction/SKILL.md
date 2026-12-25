@@ -615,12 +615,12 @@ once you are already editing layout or interaction code.
 - **A theme color is defined once, by name, in `src/ui-react/vars.css`.** The
   light value goes in `:root` and the hand-tuned night value in the
   `prefers-color-scheme: dark` block, which is not derived from the light one.
-  Read it as `var(--name)` with no fallback: fallbacks had drifted into several
-  light values for one token. Stylelint rejects a fallback on any token whose
-  name ends in `color` or `shadow`, so name a new one that way. It does not
-  catch a misspelled token, which silently drops the color. Two roles that
-  differ in light get two names, even when they share a night value. Some
-  older stylesheets still hold color literals instead of tokens.
+  Read it as `var(--name)` with no fallback: fallbacks had drifted into
+  several light values for one token. Stylelint rejects a fallback on any
+  token whose name ends in `color`, `shadow` or `ring`, so name a new one that
+  way. It does not catch a misspelled token, which silently drops the color.
+  Two roles that differ in light get two names, even when they share a night
+  value. Some older stylesheets still hold color literals instead of tokens.
 - **A palette shift is not a focus indicator.** Eleven controls on the dark
   grounds _used to_ suppress the native outline and lean on their hover
   treatment to double as focus — they no longer do, so read this as the

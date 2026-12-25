@@ -9,10 +9,10 @@
     ],
     "declaration-property-value-disallowed-list": [
       {
-        "/.*/": ["/var\\(\\s*--[\\w-]*(color|shadow)\\s*,/"]
+        "/.*/": ["/var\\(\\s*--[\\w-]*(color|shadow|ring)\\s*,/"]
       },
       {
-        "message": "Read a color or shadow token without a fallback; define it in src/ui-react/vars.css"
+        "message": "Read a color, shadow or ring token without a fallback; define it in src/ui-react/vars.css"
       }
     ]
   }
