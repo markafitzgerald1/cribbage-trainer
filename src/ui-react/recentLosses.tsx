@@ -40,7 +40,11 @@ const mean = (losses: readonly number[]) =>
     losses.reduce((sum, loss) => sum + loss, 0) / losses.length,
   );
 
+// One hand's losses are shown already, and an average of one says nothing more.
 const averageLosses = (hands: readonly HandLosses[]) => {
+  if (hands.length <= 1) {
+    return null;
+  }
   const rated = hands.flatMap(({ pegging }) =>
     pegging === null ? [] : [pegging],
   );
@@ -51,34 +55,36 @@ const averageLosses = (hands: readonly HandLosses[]) => {
         {rated.length === 0 ? "not rated" : renderLoss(mean(rated))}
       </>
     ),
-    ratedCount: rated.length,
+    // How many hands the pegging average covers, when that is not all of them.
+    fewerRated:
+      rated.length === 0 || rated.length === hands.length ? null : rated.length,
   };
 };
 
-// One hand's losses are shown already, and an average of one says nothing more.
-const hasAverage = (hands: readonly HandLosses[]) => hands.length > 1;
-
-export const renderRecentSummary = (hands: readonly HandLosses[]) =>
-  hasAverage(hands) ? (
+export const renderRecentSummary = (hands: readonly HandLosses[]) => {
+  const recent = averageLosses(hands);
+  return recent === null ? null : (
     <span className={classes.summaryLine}>
       {" "}
-      Last {hands.length} hands: {averageLosses(hands).averages}
+      Per hand, last {hands.length}: {recent.averages}
+      {recent.fewerRated === null ? null : ` (${recent.fewerRated}\u00a0rated)`}
     </span>
-  ) : null;
+  );
+};
 
 export const renderRecentLosses = (hands: readonly HandLosses[]) => {
-  if (!hasAverage(hands)) {
+  const recent = averageLosses(hands);
+  if (recent === null) {
     return null;
   }
-  const { averages, ratedCount } = averageLosses(hands);
   return (
     <section aria-label="Recent hands">
       <h4>Recent hands</h4>
       <p>
-        Over your last {hands.length} hands, lost per hand: {averages}.
-        {ratedCount === hands.length || ratedCount === 0
+        Over your last {hands.length} hands, lost per hand: {recent.averages}.
+        {recent.fewerRated === null
           ? null
-          : ` Pegging counts only hands with every play rated: ${ratedCount}.`}
+          : ` Pegging counts only hands with every play rated: ${recent.fewerRated}.`}
       </p>
       <p>
         Pegging is measured against this bot and the discard by the app&rsquo;s

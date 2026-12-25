@@ -31,7 +31,7 @@ const GO_CALLS = 6;
 const EARLIER_HANDS = Array.from({ length: 19 }, (_, index) => ({
   discard: 15,
   id: `${index}`,
-  pegging: LARGEST_COST / COSTS_PER_POINT,
+  pegging: index === 0 ? null : LARGEST_COST / COSTS_PER_POINT,
 }));
 const PORTRAIT_PHONE_VIEWPORT = { height: 800, width: 412 };
 
@@ -97,7 +97,7 @@ for (const { name, review, rows } of [
     name: "without costs",
     review: {
       closed:
-        /^Review: (?!checking).+, 1 play the bot never makes Last 20 hands: discard 14\.\d\d.+, pegging 20\.60/u,
+        /^Review: (?!checking).+, 1 play the bot never makes Per hand, last 20: discard 14\.\d\d.+, pegging 20\.60.+ \(18\srated\)$/u,
       open: "The bot never makes this play.",
     },
     rows: eightCardGoRows(),
@@ -106,7 +106,7 @@ for (const { name, review, rows } of [
     name: "with costs",
     review: {
       closed:
-        /^Review: (?!checking).+, pegging lost at least 20\.60, some plays not rated Last 20 hands: discard 14\.\d\d.+, pegging 20\.60/u,
+        /^Review: (?!checking).+, pegging lost at least 20\.60, some plays not rated Per hand, last 20: discard 14\.\d\d.+, pegging 20\.60.+ \(18\srated\)$/u,
       open: "Costs 20.60",
     },
     rows: costedEightCardGoRows(),

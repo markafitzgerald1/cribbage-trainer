@@ -168,9 +168,12 @@ const openReviewedHand = async (page: Page) => {
 
   const review = reviewRow(page);
   await expect(review.locator("> summary")).toHaveText(
-    /pegging lost 20\.60 Last 2 hands: discard 1\.40.+, pegging 20\.60/u,
+    /pegging lost 20\.60 Per hand, last 2: discard 1\.40.+, pegging 20\.60.+ \(1\srated\)$/u,
   );
-  await expect(page.getByText(/Last 2 hands: /u)).toHaveCSS("display", "block");
+  await expect(page.getByText(/Per hand, last 2: /u)).toHaveCSS(
+    "display",
+    "block",
+  );
   await review.locator("> summary").press("Enter");
   return page.getByRole("region", { name: "Pegging choices" });
 };
