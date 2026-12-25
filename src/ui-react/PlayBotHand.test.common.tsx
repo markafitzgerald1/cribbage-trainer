@@ -124,9 +124,9 @@ export const openDealerPegging = async () => {
 export const finishDealerPegging = async () => {
   await screen.findByText(/^Your play\. Count 25\./u);
   click("Play 6 of hearts");
-  await screen.findByText("Your play. Count 9. Pegging: you 2, bot 0.");
+  await screen.findByText(/^Your play\. Count 9\. Pegging: you 2, bot 0\./u);
   click("Play K of clubs");
-  await screen.findByText("Your play. Count 0. Pegging: you 2, bot 1.");
+  await screen.findByText(/^Your play\. Count 0\. Pegging: you 2, bot 1\./u);
   click("Play J of hearts");
   return screen.findByRole("region", { name: "Hand complete" });
 };
