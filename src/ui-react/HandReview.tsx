@@ -45,6 +45,7 @@ import {
   renderRecentLosses,
   useRecentLosses,
 } from "./recentLosses";
+import { CostliestPlays } from "./CostliestPlays";
 import type { DealtCard } from "../game/DealtCard";
 import { POLICY_DENOMINATOR } from "../game/pegPolicyShard";
 import type { PlayEvent } from "../ui/trackEvent";
@@ -437,6 +438,8 @@ export function HandReview({
         {renderPegging()}
       </section>
       {renderRecentLosses(recentHands)}
+      {/* Shown once this hand is rated or cannot be, so an open list is not left without it. */}
+      {review === "loading" ? null : <CostliestPlays sortOrder={sortOrder} />}
     </>,
     { extraClass: classes.review, onToggle: handleToggle },
   );

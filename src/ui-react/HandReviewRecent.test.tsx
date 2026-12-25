@@ -205,11 +205,38 @@ describe("average losses over recent hands", () => {
     ]);
   });
 
+  it("closes a list of costly plays opened before this hand was rated", async () => {
+    const list = () =>
+      screen
+        .getByText("Your costliest pegging plays")
+        .closest<HTMLDetailsElement>("details")!;
+    const openList = () => {
+      list().open = true;
+      fireEvent(list(), new Event("toggle"));
+    };
+    localStorage.removeItem(costlyPlaysKey);
+    const retry = await mountUnrated([]);
+    openList();
+
+    expect(list()).toHaveTextContent(/None yet\./u);
+
+    await retry();
+
+    expect(list().open).toBe(false);
+
+    openList();
+
+    expect(list()).toHaveTextContent(/Cost 0\.62.*Cost 0\.18/u);
+  });
+
   it("stores nothing while the policy is still loading", async () => {
     await mountAfter([[1, 0.4]], () => new Promise<null>(jest.fn()));
     await screen.findByText(/^Loading the bot/u);
 
     expect(recentHands()).not.toBeInTheDocument();
+    expect(
+      screen.queryByText("Your costliest pegging plays"),
+    ).not.toBeInTheDocument();
     expect(readHandLosses()).toHaveLength(1);
   });
 
