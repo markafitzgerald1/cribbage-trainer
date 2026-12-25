@@ -45,7 +45,7 @@ const viewAfterNavigation = (previous: View): View => {
   return previous.mode === "play" ? trainerView("linked") : previous;
 };
 
-export function usePlayVisit() {
+export function useDiscardOrPlayTrainerScreen() {
   const [view, setView] = useState<View>(() => ({
     mode: hasPlayFlag(window.location.search) ? "play" : "trainer",
   }));
