@@ -1,4 +1,4 @@
-import { type Page, expect, test } from "@playwright/test";
+import { type Locator, type Page, expect, test } from "@playwright/test";
 import {
   applyViewportSize,
   requireBoundingBox,
@@ -21,7 +21,16 @@ const TOUCH_TARGET = 44;
 const playScreen = (page: Page) =>
   page.getByRole("region", { name: "Play a hand" });
 const trainerLink = (page: Page) =>
-  page.getByRole("link", { name: "Compare every discard in the trainer" });
+  page.getByRole("link", {
+    name: "Compare every discard in the discard trainer",
+  });
+// Two short lines also fit in a touch target, so its height cannot show a wrap.
+const textLineCount = (link: Locator) =>
+  link.evaluate((element) => {
+    const range = document.createRange();
+    range.selectNodeContents(element);
+    return range.getClientRects().length;
+  });
 const trainerHeading = (page: Page) =>
   page.getByRole("heading", { name: "Cribbage Trainer" });
 const scrollTop = (page: Page) =>
@@ -133,4 +142,5 @@ test("the review link stays on one line on a narrow phone", async ({
   const bounds = await requireBoundingBox(trainerLink(page));
   expect(rightEdge(bounds)).toBeLessThanOrEqual(NARROW_PHONE.width);
   expect(bounds.height).toBe(TOUCH_TARGET);
+  expect(await textLineCount(trainerLink(page))).toBe(1);
 });
