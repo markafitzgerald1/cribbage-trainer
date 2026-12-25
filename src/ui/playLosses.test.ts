@@ -67,8 +67,10 @@ describe("losses kept for recent hands", () => {
     "{}",
     "[]",
     '{"items":3,"version":1}',
-    '{"items":[],"version":"2"}',
-    '{"items":[],"version":0}',
+    ...[{ version: "1" }, { version: 0 }, { version: null }, {}].map(
+      (version) =>
+        JSON.stringify({ items: [hand("a"), hand("b")], ...version }),
+    ),
   ])("starts again from the damaged value %s", (value) => {
     store(value);
     recordHandLosses(hand("a"));
