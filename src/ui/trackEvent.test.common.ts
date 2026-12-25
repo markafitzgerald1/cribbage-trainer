@@ -107,6 +107,7 @@ export const FULL_PAYLOADS = [
   ["play_opened", { source: "url", tryId: "t" }],
   ["play_hand_started", { seat: "dealer", tryId: "t" }],
   ["play_discarded", { seat: "dealer", tryId: "t" }],
+  ["play_count_tapped", { seat: "dealer", tryId: "t" }],
   [
     "play_hand_completed",
     {
@@ -116,6 +117,8 @@ export const FULL_PAYLOADS = [
       tryId: "t",
     },
   ],
+  ["play_review_opened", { seat: "dealer", tryId: "t" }],
+  ["play_trainer_opened", { seat: "dealer", tryId: "t" }],
   ["play_error", { stage: "bot_policy", tryId: "t" }],
   [
     "drill_attempt_scored",

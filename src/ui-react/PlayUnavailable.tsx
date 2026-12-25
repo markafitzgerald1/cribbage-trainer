@@ -33,13 +33,19 @@ export function renderPlayNotice({
 }
 
 export function PlayUnavailable({
+  isHidden,
   onReturn,
 }: {
+  readonly isHidden?: boolean;
   readonly onReturn: () => void;
 }) {
-  return renderPlayNotice({
-    message: "Play is unavailable.",
-    onReturn,
-    role: "alert",
-  });
+  return isHidden === true
+    ? null
+    : renderPlayNotice({
+        message: "Play is unavailable.",
+        onReturn,
+        role: "alert",
+      });
 }
+
+PlayUnavailable.defaultProps = { isHidden: false };

@@ -13,6 +13,11 @@
   padding: clamp(6px, 1.2vh, 0.5em) min(0.7em, 2.5vw);
 }
 
+/* The display above would otherwise beat the attribute. */
+.screen[hidden] {
+  display: none;
+}
+
 .row {
   align-items: center;
   display: flex;
@@ -71,9 +76,13 @@
   cursor: not-allowed;
 }
 
-/* Only unplayable pegging cards dim: a kept card must not look discarded. */
+/*
+ * Only unplayable pegging cards dim: a kept card must not look discarded.
+ * Their clicks go to the list instead, which clears a picked card.
+ */
 .card:disabled:not([aria-pressed]) {
   opacity: 0.5;
+  pointer-events: none;
 }
 
 .mini {
@@ -237,7 +246,7 @@
 }
 
 /* The whole card is the touch target; the badge only marks it. */
-.scored-card {
+.card-button {
   color: inherit;
   cursor: pointer;
   font-family: inherit;
@@ -245,18 +254,22 @@
   margin: 0;
 }
 
-.scored-card:focus-visible {
+.card-button:focus-visible {
   outline: var(--focus-ring);
   outline-offset: var(--focus-ring-offset);
 }
 
-.scored-card[aria-pressed="true"] {
+.card-button[aria-pressed="true"] {
   box-shadow: 0 0 0 3px var(--chip-checked-background-color);
 }
 
-/* Forced colors drops the shadow, so the badge carries the pressed state. */
+/* Forced colors drops the shadow, so the border and badge carry the pressed state. */
 @media (forced-colors: active) {
-  .scored-card[aria-pressed="true"] .score-badge {
+  .card-button[aria-pressed="true"] {
+    border: 3px solid Highlight;
+  }
+
+  .card-button[aria-pressed="true"] .score-badge {
     background: Highlight;
     color: HighlightText;
     forced-color-adjust: none;
@@ -348,6 +361,11 @@
   white-space: nowrap;
 }
 
+/* Moves to the next line whole, and wraps inside only when wider than the panel. */
+.together {
+  display: inline-block;
+}
+
 .parts {
   display: flex;
   flex-direction: column;
@@ -374,6 +392,40 @@
 
 .review section + section {
   padding-block-start: 0.8em;
+}
+
+.trainer-link {
+  align-items: center;
+  color: inherit;
+  display: flex;
+  inline-size: fit-content;
+  min-block-size: 44px;
+  text-underline-offset: 0.2em;
+}
+
+.trainer-link:focus-visible {
+  outline: var(--focus-ring);
+  outline-offset: var(--focus-ring-offset);
+}
+
+/* A line through the card, so a card over 31 does not rest on dimming alone. */
+.blocked {
+  display: inline-block;
+  position: relative;
+}
+
+.blocked > span {
+  opacity: 0.6;
+}
+
+.blocked::after {
+  border-block-start: 3px solid var(--card-red-suit-color, #c41e3a);
+  content: "";
+  inline-size: 100%;
+  inset-block-start: 50%;
+  inset-inline-start: 0;
+  position: absolute;
+  rotate: -45deg;
 }
 
 /* Weight as well as tint, so the played rank does not rest on color. */
@@ -463,6 +515,15 @@
   font-size: 1.1em;
   font-weight: 700;
   margin: 0;
+}
+
+/* Keeps its height with nothing to say. */
+.score-line:empty {
+  visibility: hidden;
+}
+
+.score-line:empty::before {
+  content: "\a0";
 }
 
 .marker {

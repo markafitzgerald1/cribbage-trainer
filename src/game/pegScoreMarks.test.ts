@@ -1,12 +1,15 @@
 import { after, ranks } from "./pegging.test.common";
 import { describe, expect, it } from "@jest/globals";
-import { describeScore, scoreEvents } from "./pegScoreMarks";
+import { describeScore, tallyPlays } from "./pegScoreMarks";
 
-const eventsFor = (...[pone, dealer, plays]: Parameters<typeof after>) =>
-  scoreEvents(
+const tallyFor = (...[pone, dealer, plays]: Parameters<typeof after>) =>
+  tallyPlays(
     after(pone, dealer, plays).steps,
     ranks(...plays.filter((play) => play !== null)),
   );
+
+const eventsFor = (...played: Parameters<typeof after>) =>
+  tallyFor(...played).events;
 
 describe("pegging score attribution", () => {
   it("puts a score on the card that made it, at that count", () => {
@@ -15,12 +18,15 @@ describe("pegging score attribution", () => {
     ]);
   });
 
-  it("restarts the count after a reset", () => {
-    expect(
-      eventsFor([9, 9, 4], [9, 4], [9, 9, 9, null, null, 4, 4]).map(
-        ({ count, play }) => [count, play],
-      ),
-    ).toStrictEqual([
+  it("counts after every card, scoring or not, and restarts after a reset", () => {
+    const { counts, events } = tallyFor(
+      [9, 9, 4],
+      [9, 4],
+      [9, 9, 9, null, null, 4, 4],
+    );
+
+    expect(counts).toStrictEqual([10, 20, 30, 5, 10]);
+    expect(events.map(({ count, play }) => [count, play])).toStrictEqual([
       [20, 1],
       [30, 2],
       [30, 2],
