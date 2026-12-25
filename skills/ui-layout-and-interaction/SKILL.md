@@ -218,6 +218,15 @@ once you are already editing layout or interaction code.
   into the gutter: an oversized score font makes 5-glyph negatives bleed a
   few px past 4-glyph positives, breaking decimal alignment (portrait only,
   where columns are tightest).
+- `text-align: right` does nothing for a value wider than its cell's content
+  box: the line starts at the left edge and spills into the right padding. In
+  landscape that left the 5-glyph negatives near the cell edge and every
+  positive short of them (#969), while computed style looked correct. Guard it
+  by geometry, as `scoreAlignment.spec.ts` does, and size the landscape score
+  font and gutter together. The hand column has no width to give back there.
+  Size for the bold highlighted row in Firefox and WebKit, whose values are
+  wider than Chromium's: a fit that passes in Chromium overflowed by 2px
+  there, and only the Docker run has those engines.
 - A phone-width portrait viewport cannot fit enlarged scores alongside six
   mini-cards, the arrow, and four numeric columns. Meaningful score-size
   increases need the horizontal-mini-card redesign, not portrait font bumps.

@@ -377,6 +377,12 @@
   .scored-possible-keep-discards th {
     font-size: clamp(1rem, 4.6cqw, var(--medium-text-font-size-landscape));
   }
+
+  /* Ends each label where the scores below it end. */
+  .scored-possible-keep-discards th:nth-child(n + 2) {
+    padding-left: 0;
+    padding-right: 0.22em;
+  }
 }
 
 .loading {

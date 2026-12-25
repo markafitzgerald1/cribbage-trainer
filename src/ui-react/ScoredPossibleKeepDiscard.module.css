@@ -145,9 +145,14 @@ button.expand-indicator {
     font-size: 1.1em;
   }
 
-  /* The row's 1rem floor would push five score columns past the table at an enlarged device font, and the table must not scroll sideways. */
+  /*
+   * A value wider than its cell ignores right alignment and spills into the gutter, so the font and gutter are sized for "−4.91" to fit a 12.4% column.
+   * The cqw cap also keeps the table from scrolling sideways at an enlarged device font.
+   */
   .scored-possible-keep-discard td:nth-child(n + 2) {
-    font-size: min(1em, 4.6cqw);
+    font-size: min(1em, 4.1cqw);
+    padding-left: 0;
+    padding-right: 0.25em;
   }
 }
 
@@ -160,10 +165,10 @@ button.expand-indicator {
     font-size: 0.92em;
   }
 
-  /* Five score columns share what four used to, so the scores and their gutter shrink until "+2.97" fits beside the arrow. */
+  /* Five score columns share what four used to, so the scores and their gutter shrink until "+2.97" fits beside the arrow, and until a bold "−4.91" fits its cell in every engine. */
   .scored-possible-keep-discard td:nth-child(n + 2) {
-    font-size: 0.66em;
-    padding-left: 0.08em;
+    font-size: 0.64em;
+    padding-left: 0;
     padding-right: 0.3em;
   }
 }
