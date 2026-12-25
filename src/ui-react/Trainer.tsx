@@ -1,6 +1,7 @@
 import * as classes from "./Trainer.module.css";
 import {
   type AnalysisOrder,
+  hasPlayFlag,
   parseUrlAnalysisState,
   serializeUrlAnalysisState,
   sortUrlValue,
@@ -278,6 +279,10 @@ export function Trainer({
 
   useEffect(() => {
     const handlePopState = () => {
+      // Back to a hand in play: it can carry a hand of its own, which is not this board's.
+      if (hasPlayFlag(window.location.search)) {
+        return;
+      }
       historyFlags.current.shouldPush = false;
       const isInternalMerge = historyFlags.current.isMerging;
       historyFlags.current.isMerging = false;

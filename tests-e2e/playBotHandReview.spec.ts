@@ -136,7 +136,7 @@ for (const { name, review, rows } of [
     await expect(
       page.getByRole("button", {
         exact: true,
-        name: "8 of clubs: Bot last card for 1",
+        name: "8 of clubs: Count 27; Bot last card for 1",
       }),
     ).toBeVisible();
     await expect(
