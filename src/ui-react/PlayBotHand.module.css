@@ -85,8 +85,14 @@
   pointer-events: none;
 }
 
+/* These cards do nothing, so they show an arrow rather than a text cursor. */
 .mini {
+  cursor: default;
   font-size: 1.7em;
+}
+
+summary .mini {
+  cursor: inherit;
 }
 
 .final-row,

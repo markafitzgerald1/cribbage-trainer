@@ -7,17 +7,19 @@ import type { BotHandResult, BotShardLookup } from "../game/botHand";
 import { DEALER, PONE } from "../game/pegging";
 import {
   FIRST_CHOICE,
-  SECOND_CHOICE,
   blockedHand,
   costedNeverShard,
   costedShard,
   firstMenu,
   leadingHand,
+  neverShard,
   playedHand,
   policyRow,
   policyShardAt,
   reviewedHand,
-  secondMenu,
+  frequencyShard as shard,
+  sharedBestShard,
+  smallCostsShard,
 } from "../game/botHand.test.common";
 import {
   act,
@@ -39,15 +41,6 @@ import { setCribUncertaintySync } from "../game/cribUncertaintyLoader";
 import { setPlayUncertaintySync } from "../game/playUncertaintyLoader";
 
 type Sidecars = "shipped" | "unreadable";
-
-const shard = policyShardAt([
-  [FIRST_CHOICE, policyRow(firstMenu, [0, 3, 200, 797])],
-  [SECOND_CHOICE, policyRow(secondMenu, [250, 750])],
-]);
-const neverShard = policyShardAt([
-  [FIRST_CHOICE, policyRow(firstMenu, [1000, 0, 0, 0])],
-  [SECOND_CHOICE, policyRow(secondMenu, [500, 500])],
-]);
 
 const mount = (
   lookup: BotShardLookup = () => shard,
@@ -101,6 +94,11 @@ const summaryText = (text: string) =>
   );
 const pegging = () => screen.getByRole("region", { name: "Pegging choices" });
 const neverMark = () => screen.findByText("The bot never makes this play.");
+const explanationText = () =>
+  screen
+    .getByText("How these figures are worked out")
+    .closest("details")!
+    .textContent.replaceAll(/\s+/gu, " ");
 const chipsIn = (name: string) =>
   within(pegging())
     .getAllByRole("list", { name })
@@ -194,14 +192,14 @@ describe("post-hand review", () => {
       ["9: 75%", "8: 25%"],
     ]);
     expect(pegging()).toHaveTextContent(
-      /At Q♣ \(count 10\), you played J♣ from J♣ 9♣ 8♣ A♣J: 80%/u,
+      /^PeggingJ♣ at count 10: the bot plays it 80%At count 10, after Q♣, you played J♣ from J♣ 9♣ 8♣ A♣J: 80%/u,
     );
     expect(pegging()).toHaveTextContent(
-      /At 5♣ \(count 5\), you played 8♣ from 9♣ 8♣9: 75%/u,
+      /At count 5, after 5♣, you played 8♣ from 9♣ 8♣9: 75%/u,
     );
     expect(pegging()).not.toHaveTextContent(/never makes this play|pass 31/u);
-    expect(pegging()).toHaveTextContent(
-      /^PeggingEach card shows how often the bot plays it\. That is not a cost in points: costs are not available for this hand\.At/u,
+    expect(explanationText()).toMatch(
+      /^How these figures are worked outEach card shows how often the bot plays it\. That is not a cost in points: costs are not available for this hand\.Percentages/u,
     );
   });
 
@@ -216,7 +214,7 @@ describe("post-hand review", () => {
   });
 
   it("shows what each card costs, cheapest first, with the bot's share", async () => {
-    mount(() => costedShard([0, 3, 200, 797], [2060, 31, 0, 4]));
+    mount(() => smallCostsShard);
 
     await screen.findByText(/^A cost is the pegging margin/u);
 
@@ -232,14 +230,17 @@ describe("post-hand review", () => {
       ["9: 0.00, 75%", "8: 0.18, 25%"],
     ]);
     expect(pegging()).toHaveTextContent(
-      /Each card shows the points it costs on average against this bot, then how often the bot plays it\.At.*A♣Close call \(0\.04\).*8♣Probably worse \(0\.18\)/u,
+      /A♣Close call \(0\.04\).*8♣Probably worse \(0\.18\)/u,
+    );
+    expect(explanationText()).toMatch(
+      /^How these figures are worked outEach card shows the points it costs on average against this bot, then how often the bot plays it\.A cost is/u,
     );
     expect(pegging()).not.toHaveTextContent(/not available/u);
     expect(summary()).toHaveTextContent(/, pegging lost 0\.22$/u);
   });
 
   it("puts the bot's favorite first among cards level with the best", async () => {
-    mount(() => costedShard([0, 300, 200, 500], [9, 9, 0, 0]));
+    mount(() => sharedBestShard);
 
     await screen.findByText("Level with the best (0.00)");
 
@@ -276,8 +277,8 @@ describe("post-hand review", () => {
       ["9: 0.00", "8: 0.18"],
     ]);
     expect(pegging()).not.toHaveTextContent(/Not rated/u);
-    expect(pegging()).toHaveTextContent(
-      /how often the bot plays it\. Once you make a play the bot never makes, your later plays show only costs\.At/u,
+    expect(explanationText()).toMatch(
+      /how often the bot plays it\. Once you make a play the bot never makes, your later plays show only costs\.A cost is/u,
     );
   });
 
@@ -297,7 +298,7 @@ describe("post-hand review", () => {
     expect(summary()).toHaveTextContent("1 play the bot never makes");
     expect(pegging()).not.toHaveTextContent(/cost more than shown/u);
     expect(pegging()).toHaveTextContent(
-      "At 5♣ (count 5), you played 8♣ from 9♣ 8♣Not rated: it follows a play the bot never makes.",
+      "8♣ at count 5: not ratedAt count 5, after 5♣, you played 8♣ from 9♣ 8♣Not rated: it follows a play the bot never makes.",
     );
   });
 
@@ -313,7 +314,7 @@ describe("post-hand review", () => {
     spoken.querySelectorAll("[aria-hidden]").forEach((node) => node.remove());
 
     expect(spoken).toHaveTextContent(
-      /You led 10♣ from 10♣ 4♣ 3♣ 2♣.*At 10♣ K♣ \(count 20\), you played 4♣ from 4♣ 3♣ 2♣.*At 10♣ K♣ 4♣ \(count 24\), you played 3♣ from 3♣ 2♣/u,
+      /^PeggingLed 10♣: not ratedYou led 10♣ from 10♣ 4♣ 3♣ 2♣.*At count 20, after 10♣ K♣, you played 4♣ from 4♣ 3♣ 2♣.*At count 24, after 10♣ K♣ 4♣, you played 3♣ from 3♣ 2♣/u,
     );
     expect(summary()).toHaveTextContent("some plays not rated");
   });
@@ -426,7 +427,7 @@ describe("post-hand review, card by card", () => {
     await screen.findAllByText(/^Not rated: /u);
 
     expect(pegging()).toHaveTextContent(
-      /\(count 25\), you played 2♣ from 9♣ \(would pass 31\) 2♣ A♣Crossed out: would pass 31\.Not rated/u,
+      /At count 25, after [^,]+, you played 2♣ from 9♣ \(would pass 31\) 2♣ A♣Crossed out: would pass 31\.Not rated/u,
     );
     expect(
       [...pegging().querySelectorAll(`.${classes.blocked}`)].map(

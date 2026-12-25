@@ -45,6 +45,13 @@ const renderPair = (text: string) => (
   <span className={classes.pair}>{text}</span>
 );
 
+// The count leads, as that is what a player looks at before choosing a card.
+export const renderCountBefore = (count: number, laid: readonly Card[]) => (
+  <>
+    {renderPair(`At count ${count},`)} after {renderMiniCards(laid)},
+  </>
+);
+
 const PART_LABELS = new Map<ScorePart["type"], string>([
   ["fifteen", "Fifteen"],
   ["flush", "Flush"],

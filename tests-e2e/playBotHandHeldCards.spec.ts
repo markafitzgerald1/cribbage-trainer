@@ -111,6 +111,18 @@ const findBreakFaults = (panel: HTMLElement, zooms: readonly number[]) => {
   return played.length === 0 ? ["no counted plays"] : faults;
 };
 
+// Asked of the suit, as the mouse is over a card's own marks and not its wrapper.
+const cardCursors = (panel: HTMLElement) => [
+  ...new Set(
+    [...panel.querySelectorAll("[class*='mini'] svg")]
+      .map(
+        (suit) =>
+          `${suit.closest("summary") === null ? "card" : "control"} ${getComputedStyle(suit).cursor}`,
+      )
+      .sort(),
+  ),
+];
+
 const expectReviewFits = async (
   page: Page,
   viewport: { readonly height: number; readonly width: number },
@@ -171,10 +183,7 @@ test("the review shows every card held at each play, with one over 31 struck out
   page,
 }) => {
   const pegging = await openReviewedHand(page);
-
-  await expect(pegging).toContainText(
-    "The bot plays 9 instead; any cost difference is too small to show.",
-  );
+  await pegging.locator("li summary").first().press("Enter");
   await expect(pegging).toContainText(
     "you played 2♣ from 9♣ (would pass 31) 2♣ A♣",
   );
@@ -206,11 +215,39 @@ test("the review shows every card held at each play, with one over 31 struck out
   await expectReviewFits(page, { height: 390, width: 844 });
 });
 
+test("the review opens a costly play and folds the others to a line each", async ({
+  page,
+}) => {
+  const pegging = await openReviewedHand(page);
+  const plays = pegging.locator("li > details");
+  const lines = plays.locator("> summary");
+  await expect(lines).toHaveText([
+    /^K♣ at count 10: level with the best$/u,
+    /^2♣ at count 25: lost 20\.60, best A♣$/u,
+  ]);
+  const botsChoice = pegging.getByText(
+    "The bot plays 9 instead; any cost difference is too small to show.",
+  );
+  await expect(botsChoice).toBeHidden();
+  await expect(plays.last()).toHaveAttribute("open");
+  expect(
+    await page
+      .getByRole("region", { name: "Hand complete" })
+      .evaluate(cardCursors),
+  ).toStrictEqual(["card default", "control pointer"]);
+  const { height } = await requireBoundingBox(lines.first());
+  expect(height).toBeGreaterThanOrEqual(TOUCH_TARGET);
+
+  await lines.first().press("Enter");
+  await expect(botsChoice).toBeVisible();
+  await expect(plays.last()).toHaveAttribute("open");
+});
+
 test("the review keeps its explanation folded until asked", async ({
   page,
 }) => {
   const pegging = await openReviewedHand(page);
-  const explanation = pegging.locator("details");
+  const explanation = pegging.locator("> details");
   const control = explanation.locator("summary");
   await expect(pegging.getByText(/^A cost is the pegging/u)).toBeHidden();
   expect((await requireBoundingBox(control)).height).toBeGreaterThanOrEqual(
@@ -239,7 +276,7 @@ test("a costly play joins the list of costliest plays, which fits a phone", asyn
   await list.locator("summary").press("Enter");
 
   await expect(list.getByRole("listitem")).toHaveText(
-    /^Cost 20\.60.*As dealer, holding 9♣ 2♣ A♣.*At 10♦ K♣ 5♦ \(count 25\), you played 2♣.*Best: A$/u,
+    /^Cost 20\.60.*As dealer, holding 9♣ 2♣ A♣.*At count 25, after 10♦ K♣ 5♦, you played 2♣.*Best: A$/u,
   );
   expect(await list.evaluate(findWideZooms, TEXT_ZOOMS)).toStrictEqual([]);
   const { regionOverflowX } = await measureNoScroll(page);

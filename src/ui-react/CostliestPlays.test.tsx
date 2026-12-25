@@ -43,11 +43,11 @@ describe("the list of costliest pegging plays", () => {
 
     expect(first).toMatch(/^Cost 2\.06.*As pone, holding 4♣ 3♣/u);
     expect(first).toMatch(
-      /Earlier plays: 2♣ K♦ 10♥ 9♥At 4♠ \(count 4\), you played 3♣/u,
+      /Earlier plays: 2♣ K♦ 10♥ 9♥At count 4, after 4♠, you played 3♣/u,
     );
     expect(first).toMatch(/Best: 3 or 4Measured against another version/u);
     expect(second).toMatch(/^Cost 0\.62.*As dealer, holding J♣ 9♣ 8♣ A♣/u);
-    expect(second).toMatch(/A♣At Q♣ \(count 10\), you played J♣Best: A$/u);
+    expect(second).toMatch(/A♣At count 10, after Q♣, you played J♣Best: A$/u);
   });
 
   it("says a lead was a lead", () => {

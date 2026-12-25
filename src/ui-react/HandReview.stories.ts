@@ -62,14 +62,16 @@ const showReview = (
 export const PeggedAsTheBotMight: Story = showReview(
   [0, 3, 200, 797],
   /^Review: discard within noise, pegged as the bot might$/u,
-  ["J: 80%", /^Within noise: /u],
+  ["the bot plays it 80%", /^Within noise: /u],
 );
 
 export const MarksThePlayedRank: Story = {
   args: { lookup: lookupWith([0, 3, 200, 797]) },
   play: async ({ canvas }) => {
     await openReview(canvas, /as the bot might$/u);
+    await userEvent.click(canvas.getByText("the bot plays it 80%"));
 
+    await expect(canvas.getByText("J: 80%")).toBeVisible();
     await expect(canvas.getByText("J: 80%")).toHaveStyle({ fontWeight: "700" });
     await expect(canvas.getByText("9: 20%")).not.toHaveStyle({
       fontWeight: "700",
@@ -80,7 +82,7 @@ export const MarksThePlayedRank: Story = {
 export const PlayTheBotNeverMakes: Story = showReview(
   [1000, 0, 0, 0],
   /1 play the bot never/u,
-  ["The bot never makes this play.", /^Not rated: /u],
+  ["The bot never makes this play.", "not rated"],
 );
 
 export const CostOfEachPlay: Story = {
@@ -106,10 +108,13 @@ export const NamesTheBotsPlayAtNoCost: Story = {
   args: { lookup: () => costedShard([0, 0, 1000, 0], [31, 9, 0, 0]) },
   play: async ({ canvas }) => {
     await openReview(canvas, /^Review: /u);
+    const botsChoice = await canvas.findByText(/^The bot plays 9 instead; /u);
 
-    await expect(
-      await canvas.findByText(/^The bot plays 9 instead; /u),
-    ).toBeVisible();
+    await expect(botsChoice).not.toBeVisible();
+
+    await userEvent.click(canvas.getByText("level with the best"));
+
+    await expect(botsChoice).toBeVisible();
   },
 };
 

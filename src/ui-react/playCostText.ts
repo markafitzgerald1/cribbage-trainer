@@ -18,7 +18,7 @@ export const formatCost = (cost: number): string =>
   (cost / COSTS_PER_POINT).toFixed(FRACTION_DIGITS);
 
 // Two cards at 0 may still differ by less than a file can store.
-const hasSharedBest = (options: RatedPlay["options"]) =>
+export const hasSharedBest = (options: RatedPlay["options"]) =>
   options.filter(({ cost }) => cost === 0).length > 1;
 
 export const describeCost = (

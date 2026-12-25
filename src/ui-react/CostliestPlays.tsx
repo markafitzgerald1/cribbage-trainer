@@ -1,7 +1,11 @@
 import * as classes from "./PlayBotHand.module.css";
 import { type CostlyPlay, readCostlyPlays } from "../ui/costlyPlays";
 import { type SyntheticEvent, useCallback, useState } from "react";
-import { inOrder, renderMiniCards } from "./playBotHandCounting";
+import {
+  inOrder,
+  renderCountBefore,
+  renderMiniCards,
+} from "./playBotHandCounting";
 import type { SortOrder } from "../ui/SortOrder";
 import { policyFilesId } from "../game/pegPolicyShardLoader";
 import { positionOf } from "../ui/costlyPlayPosition";
@@ -35,12 +39,7 @@ const renderCostlyPlay = (play: CostlyPlay, sortOrder: SortOrder) => {
         <div>Earlier plays: {renderMiniCards(earlier)}</div>
       )}
       <div>
-        {laid.length === 0 ? null : (
-          <>
-            At {renderMiniCards(laid)}{" "}
-            <span className={classes.pair}>(count {count}),</span>{" "}
-          </>
-        )}
+        {laid.length === 0 ? null : <>{renderCountBefore(count, laid)} </>}
         <span className={classes.pair}>
           {laid.length === 0 ? "You led" : "you played"}{" "}
           {renderMiniCards([played])}
