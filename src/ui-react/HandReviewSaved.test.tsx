@@ -68,7 +68,7 @@ describe("what a finished hand saves", () => {
     { rows: [], what: "an empty list" },
     { rows: [largeCost], what: "earlier plays" },
   ])(
-    "says above $what when costly plays could not be saved",
+    "says above $what when pegging losses could not be saved",
     async ({ rows }) => {
       storeCostlyPlays(rows);
       using refused = jest.spyOn(Storage.prototype, "setItem");
@@ -83,7 +83,9 @@ describe("what a finished hand saves", () => {
 
       expect(readCostlyPlays()).toStrictEqual(rows);
       expect(within(list).queryAllByText("Cost")).toHaveLength(rows.length);
-      expect(list).toHaveTextContent(/could not be saved/u);
+      expect(list).toHaveTextContent(
+        "Your latest pegging losses could not be saved in this browser.",
+      );
       expect(list).not.toHaveTextContent(/None yet/u);
     },
   );

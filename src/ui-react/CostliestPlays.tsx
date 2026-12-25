@@ -67,7 +67,7 @@ const renderList = ({ isUnsaved, plays }: Recorded, sortOrder: SortOrder) => {
     return <p>Your recorded plays cannot be read in this browser.</p>;
   }
   const notice = isUnsaved ? (
-    <p>Your latest costly plays could not be saved in this browser.</p>
+    <p>Your latest pegging losses could not be saved in this browser.</p>
   ) : null;
   if (plays.length === 0) {
     return (
