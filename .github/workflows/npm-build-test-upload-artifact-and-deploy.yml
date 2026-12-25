@@ -237,7 +237,7 @@ jobs:
         run: npm run test:vendored-tables
 
       # Here rather than in docker-gate, which installs no packages on the
-      # runner and whose image excludes .github/.
+      # runner, and whose test layers do not copy .github/.
       - name: Run Pages publishing tests
         run: npm run test:pages-content-merge
 
