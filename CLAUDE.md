@@ -140,5 +140,6 @@ guidance only one tool can use.
 
 ## Cloud sessions (Claude Code on the web)
 
-When this is a cloud session (a fresh container, not this machine), read
-`skills/cloud-sessions/SKILL.md` before running any gate.
+When `CLAUDE_CODE_REMOTE` is `true`, this is a cloud session: a fresh
+container, not this machine. Read `skills/cloud-sessions/SKILL.md` before any
+other work, including committing, using `gh`, or reading CI logs.

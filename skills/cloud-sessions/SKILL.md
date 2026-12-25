@@ -1,23 +1,34 @@
 ---
 name: cloud-sessions
-description: Use when running in a Claude Code on the web / cloud session (no nvm, Docker daemon not running, egress proxy, no gh, blocked hosts) before running any gate.
+description: Use in a Claude Code cloud session (Claude Code on the web), which is when the environment variable `CLAUDE_CODE_REMOTE` is `true`. Read it before any other work there, including committing, using `gh`, reading CI logs, or running a gate. Not for local sessions.
 ---
 
 # Cloud sessions (Claude Code on the web)
 
 A cloud session is a fresh container, not this machine, and much of what the
-local setup takes for granted is absent there. Bootstrap them before running
-any gate, or a working tree looks broken. For how to run e2e once the image
-exists, read `skills/testing-e2e/SKILL.md` — the pixel comparison needs its
-own handling and that is where it lives.
+local setup takes for granted is absent there. Bootstrap it before running
+any gate, or a working tree looks broken. To tell whether this is one, run
+`echo "$CLAUDE_CODE_REMOTE"`: Anthropic's [cloud environment docs][docs] say
+it is `true` in a cloud session and never `true` locally. For how to run e2e
+once the image exists, read `skills/testing-e2e/SKILL.md` — the pixel
+comparison needs its own handling and that is where it lives.
+
+**The observations below date from 2026-08-25 (#733)** and have not been
+repeated in a container since. Where the docs, read on 2026-12-24, now say
+otherwise, the bullet says so. Check such a point in your own session before
+relying on either side, then correct the bullet.
+
+[docs]: https://code.claude.com/docs/en/cloud-environments.md
 
 - This host's own rendering mismatch is what makes that workaround necessary
   here specifically, not just "being in a cloud session": glyph antialiasing
   on this host needs roughly 47,000px of slack against the configured
   `maxDiffPixels` of 5, while a real 1%-card-width regression (`1.212em`
-  to `1.2em`) peaks at 23,514px and a card-border thickening (`0.022em` to
-  `0.03em`) at 4,171px — both would sit under a threshold raised to absorb
-  this host's noise and stop being caught. Playwright's per-pixel
+  to `1.2em`) peaked at 23,514px and a card-border thickening (`0.022em`,
+  the border width then, to `0.03em`) at 4,171px. The border has been
+  `0.028em` since #793, so the 4,171px figure is for the old width. Both would
+  sit under a threshold raised to absorb this host's noise and stop being
+  caught. Playwright's per-pixel
   `threshold` does not rescue it either: at 0.7 the noise is still 23,116px
   across 13 of 16 shots, because the differing pixels are full
   text-versus-background swings at glyph edges rather than soft gradients.
@@ -57,23 +68,27 @@ own handling and that is where it lives.
   machine. With them applied out of tree the image builds in about three
   minutes with every lint, unit, and Storybook step green.
 
-- Docker Hub is blocked by egress policy (`hello-world` fails on
-  `production.cloudfront.docker.com`), but `mcr.microsoft.com` is allowed, so
-  the repo's own base image pulls normally. Also blocked:
-  `cdn.playwright.dev`, and the deployed site itself, so a cloud session
-  cannot check <https://markafitzgerald1.github.io/cribbage-trainer/>.
-- Node is 22 there with no `nvm`, so `CLAUDE.md`'s `nvm use` line does not apply
-  and `.nvmrc`'s pinned 24 is unreachable on the host. Host-side results are
-  useful for fast iteration but are **not** evidence about the runtime the
-  CI workflow's non-Docker jobs use: a green `npm test` on the host says
-  nothing about Node 24. The Docker gate is not `.nvmrc`-pinned either,
-  despite running closer to it (`v24.17.0` in the base image when this was
-  checked): `Dockerfile`'s `FROM mcr.microsoft.com/playwright:v1.61.1-noble`
-  bundles whatever Node that frozen third-party tag ships, not a version
-  selected from `.nvmrc`, and `AGENTS.md` already records that number
-  drifting a patch behind the pinned one. Only the workflow's own
-  `node-version-file: .nvmrc` jobs are actually pinned; treat the Docker
-  gate as validating the shipped app, not the exact runtime.
+- Docker Hub was blocked by egress policy on 2026-08-25 (`hello-world` failed
+  on `production.cloudfront.docker.com`), but `mcr.microsoft.com` was allowed,
+  so the repo's own base image pulled normally. The [docs][docs] now list both
+  that Docker Hub host and `mcr.microsoft.com` among the default allowed
+  domains, so Docker Hub may work, depending on the environment's network
+  access level. Also blocked then: `cdn.playwright.dev`, and the deployed site
+  itself, so a cloud session could not check
+  <https://markafitzgerald1.github.io/cribbage-trainer/>.
+- Node was 22 there with no `nvm` on 2026-08-25, so `CLAUDE.md`'s `nvm use`
+  line did not apply and `.nvmrc`'s pinned 24 was unreachable on the host. The
+  [docs][docs] now list Node 22 as the default and 24 as also installed, used
+  by putting `/opt/node24/bin` first on `PATH` in the same command as `node`.
+  Try that, and confirm with `node --version`. A green `npm test` on Node 22
+  is useful for fast iteration but says nothing about Node 24.
+- CI does not run everything on one Node. Jobs that set
+  `node-version-file: .nvmrc` run their host steps on the pinned version. The
+  Docker gate and the `e2e` shards instead use the Node inside the Playwright
+  image on `Dockerfile`'s `FROM` line, which is whatever that third-party tag
+  ships, and `AGENTS.md` records it being a patch behind the pinned one. The
+  shards run in that base image, not in the built one. Treat both as
+  validating the app, not the exact runtime.
 - Because `cdn.playwright.dev` is blocked and the preinstalled browsers in
   `/opt/pw-browsers` are the wrong build, `npm run storybook:test:coverage`
   fails on the host until the right ones are lifted out of the built image:
@@ -98,29 +113,31 @@ own handling and that is where it lives.
   works, so read a CI failure that way instead of concluding the run is
   opaque. Its `tail_lines` default of 500 lands inside the post-job cleanup
   on this workflow; ask for more to reach the Playwright summary.
-- `gh` is not installed; its release tarball downloads and runs fine. Note
-  that `gh auth status` reports "The token in GH_TOKEN is invalid" while REST
-  calls succeed — the tool's own status output lies about its capability,
-  the same trap as Copilot's `reviewRequests` stub, so test a real read
-  before believing it. Arbitrary `gh api graphql` is refused ("only the
-  pinned set of PR-review operations is served"), which takes out the
-  review-thread queries and `resolveReviewThread` in `AGENTS.md`; use the
-  GitHub MCP tools instead, whose `get_review_comments` returns the same
+- `gh` was not installed on 2026-08-25; its release tarball downloaded and ran
+  fine. The [docs][docs] now say it is pre-installed, so run `gh --version`
+  before downloading anything. `gh auth status` reported "The token in
+  GH_TOKEN is invalid" while REST calls succeeded — the tool's own status output
+  lied about its capability, the same trap as Copilot's `reviewRequests` stub,
+  so test a real read before believing it. Arbitrary `gh api graphql` was
+  refused ("only the pinned set of PR-review operations is served"), which takes
+  out the review-thread queries and `resolveReviewThread` in `AGENTS.md`; use
+  the GitHub MCP tools instead, whose `get_review_comments` returns the same
   `is_resolved`/`is_outdated` metadata. The project board has no substitute
-  there — `gh project item-list` fails outright.
-- Commit signing works here (`gpg.format=ssh`, with the key supplied through
-  an agent) — `git log` still reports `signed: N` because
-  `gpg.ssh.allowedSignersFile` is unset locally; that is a local
-  verification gap, not an unsigned commit, so confirm with
-  `git cat-file commit HEAD | grep gpgsig` rather than trusting `%G?`. This
-  sits in real tension with `AGENTS.md`'s Husky/hooks rule that autonomous
-  agents **MUST** bypass signing with `--no-gpg-sign` on intermediate
-  commits: this session's stop-hook check has rejected an unsigned commit
-  outright, so the two instructions cannot both be
-  followed in one push here. Neither instruction wins by default: surface
-  the conflict to a human rather than silently picking a side, the way an
-  earlier version of this bullet did by inventing an unstated exception to
-  the `AGENTS.md` rule.
+  there — `gh project item-list` fails outright. The [docs][docs] now say the
+  proxy rejects every GraphQL request, `gh pr` and `gh issue` included, and
+  point to `gh api repos/{owner}/{repo}/...` instead.
+- Commit signing worked in the 2026-08-25 session (`gpg.format=ssh`, with the
+  key supplied through an agent). `git log` still reported `signed: N` because
+  `gpg.ssh.allowedSignersFile` was unset; that is a local verification gap,
+  not an unsigned commit, so confirm with
+  `git cat-file commit HEAD | grep gpgsig` rather than trusting `%G?`. In that
+  session, on the branch for #733, a stop-hook check rejected an unsigned
+  commit outright. `AGENTS.md`'s Husky/hooks rule says autonomous agents
+  **MUST** bypass signing with `--no-gpg-sign` on intermediate commits, so the
+  two could not both be followed in one push there. Follow the `AGENTS.md`
+  rule unless your own session rejects an unsigned commit. If it does, neither
+  instruction wins by default: surface the conflict to a human rather than
+  silently picking a side or inventing an exception to the `AGENTS.md` rule.
 - Foreground commands are capped at 600s, which the ~3 minute Docker build
   fits but not by much; commands started in the background survive across
   turns, so run the gate that way and poll its log.
