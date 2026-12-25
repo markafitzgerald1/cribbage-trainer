@@ -196,8 +196,6 @@ function renderRetry(message: string, label: string, onClick: () => void) {
       <button
         className={`${practiceClasses.primary} ${classes.action}`}
         onClick={onClick}
-        // The failed turn took the focused card with it.
-        ref={focusButton}
         type="button"
       >
         {label}
@@ -303,16 +301,18 @@ export function PlayBotHand({
     }
   }, [reportEvent, screen]);
 
-  // Playing a card removes its button, which drops keyboard focus to the page.
+  /*
+   * Playing a card removes its button, which drops keyboard focus to the page.
+   * A failure's button, or else the first playable card, takes it back.
+   */
   useLayoutEffect(() => {
     if (
-      screen.kind === "pegging" &&
-      !screen.busy &&
-      document.activeElement === document.body
+      document.activeElement === document.body &&
+      !(screen.kind === "pegging" && screen.busy)
     ) {
       screenRef.current
         ?.querySelector<HTMLButtonElement>(
-          `[aria-label="${REMAINING_CARDS}"] button:enabled`,
+          `[role="alert"] + button, [aria-label="${REMAINING_CARDS}"] button:enabled`,
         )
         ?.focus();
     }

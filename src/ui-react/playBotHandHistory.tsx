@@ -83,8 +83,9 @@ export function announceHand(
     );
     return `Hand complete.${describeBotTurns(hand)} ${describeLatestScore(hand)}. Totals: you ${mine}, bot ${theirs}.`;
   }
+  // The retry screen follows a bot turn that may not have been said yet.
   if (screen.kind !== "pegging") {
-    return "";
+    return describeBotTurns(hand).trim();
   }
   const activity = screen.busy ? "Resolving pegging" : "Your play";
   return `${activity}. Count ${hand.pegging.count}. Pegging: you ${peggingPointsFor(hand, false)}, bot ${peggingPointsFor(hand, true)}.${describeBotTurns(hand)}`;

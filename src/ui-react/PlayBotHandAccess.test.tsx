@@ -1,5 +1,11 @@
 /* jscpd:ignore-start */
 import {
+  type BotShardLookup,
+  type PlayingBotHand,
+  advanceBotHand,
+  startBotHand,
+} from "../game/botHand";
+import {
   botHandDeal,
   botShard,
   emptyBotShard,
@@ -16,9 +22,9 @@ import {
 } from "./PlayBotHand.test.common";
 import { describe, expect, it, jest } from "@jest/globals";
 import { fireEvent, screen, waitFor } from "@testing-library/react";
-import type { BotShardLookup } from "../game/botHand";
 import { PONE } from "../game/pegging";
 import type { PolicyShard } from "../game/pegPolicyShard";
+import { announceHand } from "./playBotHandHistory";
 import { parseHand } from "../game/Card";
 /* jscpd:ignore-end */
 
@@ -38,6 +44,24 @@ const cutFromKeyboard = async (lookup: BotShardLookup) => {
   activate("Discard 2 of hearts");
   activate("Discard 3 of hearts");
   activate("Discard and cut");
+};
+
+// A bot whose policy arrives only when the test sends it.
+const slowBot = () => {
+  let send: (shard: PolicyShard | null) => void = () => null;
+  return {
+    answer: (shard: PolicyShard | null) => send(shard),
+    lookup: () =>
+      new Promise<PolicyShard | null>((resolve) => {
+        send = resolve;
+      }),
+  };
+};
+
+const cutWithSlowBot = async () => {
+  const bot = slowBot();
+  await cutFromKeyboard(bot.lookup);
+  return bot;
 };
 
 describe("play a hand by keyboard and screen reader", () => {
@@ -63,16 +87,10 @@ describe("play a hand by keyboard and screen reader", () => {
 
   it("leaves focus where the player put it while the bot moves", async () => {
     using random = cutAtQueen();
-    let answer: (shard: PolicyShard | null) => void = () => null;
-    await cutFromKeyboard(
-      () =>
-        new Promise((resolve) => {
-          answer = resolve;
-        }),
-    );
+    const bot = await cutWithSlowBot();
     const elsewhere = screen.getByRole("radio", { name: "Ascending" });
     elsewhere.focus();
-    answer(botShard);
+    bot.answer(botShard);
     await screen.findByText(/^Your play\. Count 10\./u);
     const kept = document.activeElement === elsewhere;
     fireEvent.click(elsewhere);
@@ -93,6 +111,43 @@ describe("play a hand by keyboard and screen reader", () => {
       draws: random.mock.calls.length,
       focus: document.activeElement?.textContent,
     }).toStrictEqual({ draws: 1, focus: "Try again" });
+  });
+
+  it("still says the bot's card when its next turn fails", async () => {
+    using random = cutAtQueen();
+    const dealt = startBotHand(botHandDeal, parseHand("2H,3H"));
+    const afterLead = (await advanceBotHand(
+      dealt,
+      () => botShard,
+    )) as PlayingBotHand;
+
+    expect({
+      draws: random.mock.calls.length,
+      said: announceHand({ kind: "retry-policy" }, afterLead),
+    }).toStrictEqual({ draws: 1, said: "Bot played Q of clubs." });
+  });
+
+  it("leaves focus on a played card when the bot cannot answer", async () => {
+    using random = cutAtQueen();
+    const bot = await cutWithSlowBot();
+    bot.answer(botShard);
+    await screen.findByText(/^Your play\. Count 10\./u);
+    click("Play K of hearts");
+    const elsewhere = button("Q of clubs: Count 10");
+    elsewhere.focus();
+    bot.answer(null);
+    // Waiting for the alert lets the failed turn finish rendering.
+    const alert = await screen.findByRole("alert");
+
+    expect({
+      draws: random.mock.calls.length,
+      kept: document.activeElement === elsewhere,
+      shown: alert.textContent,
+    }).toStrictEqual({
+      draws: 1,
+      kept: true,
+      shown: "Bot pegging policy is unavailable.",
+    });
   });
 
   it("says the bot's card and each go since the player's last card", async () => {
