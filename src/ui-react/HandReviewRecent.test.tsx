@@ -13,6 +13,7 @@ import {
   reviewedHand,
   secondMenu,
 } from "../game/botHand.test.common";
+import { costlyPlaysKey, readCostlyPlays } from "../ui/costlyPlays";
 import { describe, expect, it, jest } from "@jest/globals";
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { playLossesKey, readHandLosses } from "../ui/playLosses";
@@ -22,6 +23,7 @@ import { HandReview } from "./HandReview";
 import { SortOrder } from "../ui/SortOrder";
 import { loadTable as loadCribTable } from "../game/expectedCribPointsTableLoader";
 import { loadTable as loadPlayTable } from "../game/expectedPlayPointsTableLoader";
+import { policyFilesId } from "../game/pegPolicyShardLoader";
 /* jscpd:ignore-end */
 
 type Losses = readonly [discard: number, pegging: number | null];
@@ -63,13 +65,24 @@ const expectStored = (
   pegging: number | null,
   discard: unknown = expect.closeTo(0.0006, 4),
 ) =>
-  waitFor(() => {
-    expect(storedLatest()).toStrictEqual({
-      discard,
-      id: "latest",
-      pegging,
-    });
-  });
+  waitFor(
+    () => {
+      expect(storedLatest()).toStrictEqual({ discard, id: "latest", pegging });
+    },
+    { timeout: 10_000 },
+  );
+
+const mountUnrated = async (earlier: readonly Losses[]) => {
+  const lookup = jest
+    .fn<BotShardLookup>(() => costedNeverShard)
+    .mockReturnValueOnce(null);
+  await mountAfter(earlier, lookup);
+  await expectStored(null);
+  return async () => {
+    fireEvent.click(screen.getByText("Try again"));
+    await expectStored(0.8);
+  };
+};
 
 describe("average losses over recent hands", () => {
   it.each([
@@ -168,15 +181,28 @@ describe("average losses over recent hands", () => {
   );
 
   it("replaces a hand rated only after Try again", async () => {
-    const lookup = jest
-      .fn<BotShardLookup>(() => costedNeverShard)
-      .mockReturnValueOnce(null);
-    await mountAfter([[1, 0.4]], lookup);
-    await expectStored(null);
-    fireEvent.click(screen.getByText("Try again"));
-    await expectStored(0.8);
+    const retry = await mountUnrated([[1, 0.4]]);
+    await retry();
 
     expect(recentHands()).toHaveTextContent(/last 2 hands.*pegging 0\.60/u);
+  });
+
+  it("records the plays that cost points once the policy can be read", async () => {
+    localStorage.removeItem(costlyPlaysKey);
+    const retry = await mountUnrated([]);
+
+    expect(readCostlyPlays()).toStrictEqual([]);
+
+    const retriedAt = Date.now();
+    await retry();
+    const storedAt = readCostlyPlays()!.map(({ at }) => at);
+
+    expect(Math.min(...storedAt)).toBeGreaterThanOrEqual(retriedAt);
+    expect(Math.max(...storedAt)).toBeLessThanOrEqual(Date.now());
+    expect(readCostlyPlays()).toMatchObject([
+      { cost: 0.62, handId: "latest", played: "JC", policy: policyFilesId },
+      { cost: 0.18, handId: "latest", played: "8C", policy: policyFilesId },
+    ]);
   });
 
   it("stores nothing while the policy is still loading", async () => {

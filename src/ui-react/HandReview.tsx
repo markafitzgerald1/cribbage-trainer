@@ -52,6 +52,7 @@ import { ScoredKeepDiscardSortKey } from "../analysis/compareByExpectedScoreDesc
 import type { SortOrder } from "../ui/SortOrder";
 import { renderDiscardVerdict } from "./discardVerdict";
 import { sortCards } from "../ui/sortCards";
+import { useCostlyPlays } from "./useCostlyPlays";
 
 // Takes the link itself, so that focus can come back to it.
 export type OpenTrainer = (link: HTMLAnchorElement) => void;
@@ -308,6 +309,7 @@ export function HandReview({
     [best, chosenClassification, review, tryId],
   );
   const recentHands = useRecentLosses(losses);
+  useCostlyPlays(hand, review, tryId);
 
   const renderSplit = (
     [keepVerb, keep]: readonly [string, readonly DealtCard[]],
