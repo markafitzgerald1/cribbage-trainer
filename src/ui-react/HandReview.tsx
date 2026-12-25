@@ -4,7 +4,12 @@ import * as trainerClasses from "./Trainer.module.css";
 import * as verdictClasses from "./ScoredPossibleKeepDiscards.module.css";
 import type { BotHandResult, BotShardLookup } from "../game/botHand";
 import { CARD_LABELS, serializeCard } from "../game/Card";
-import { type MouseEvent, type SyntheticEvent, useCallback } from "react";
+import {
+  type MouseEvent,
+  type SyntheticEvent,
+  useCallback,
+  useMemo,
+} from "react";
 import {
   type PeggingReview,
   useDiscardReview,
@@ -21,11 +26,8 @@ import {
   describeNever,
   formatCost,
   summarizeCosts,
+  totalPeggingLoss,
 } from "./playCostText";
-import {
-  formatAccessibleNetLoss,
-  formatNetLoss,
-} from "../analysis/classifyMistake";
 import { formatShare, formatSpokenShare } from "./openingPlaysText";
 import { ignorePlayEvent, seatLabel } from "./playBotHandScreen";
 import {
@@ -38,6 +40,11 @@ import {
   removePlayFlag,
   serializeUrlAnalysisState,
 } from "../ui/urlAnalysisState";
+import {
+  renderLoss,
+  renderRecentLosses,
+  useRecentLosses,
+} from "./recentLosses";
 import type { DealtCard } from "../game/DealtCard";
 import { POLICY_DENOMINATOR } from "../game/pegPolicyShard";
 import type { PlayEvent } from "../ui/trackEvent";
@@ -83,14 +90,7 @@ const renderDiscardSummary = ({
     return "discard within noise";
   }
   const { netLoss } = chosenClassification;
-  return (
-    <>
-      discard lost <span aria-hidden="true">{formatNetLoss(netLoss)}</span>
-      <span className={trainerClasses.visuallyHidden}>
-        {formatAccessibleNetLoss(netLoss)} points
-      </span>
-    </>
-  );
+  return <>discard lost {renderLoss(netLoss)}</>;
 };
 
 const isNeverPlay = (play: ReviewedPlay) =>
@@ -296,6 +296,19 @@ export function HandReview({
     discardReview;
   const { captionAriaLabel, chosenClassification } = diagnostics;
 
+  const losses = useMemo(
+    () =>
+      best === null || review === "loading"
+        ? null
+        : {
+            discard: chosenClassification?.netLoss ?? 0,
+            id: tryId,
+            pegging: review === "unavailable" ? null : totalPeggingLoss(review),
+          },
+    [best, chosenClassification, review, tryId],
+  );
+  const recentHands = useRecentLosses(losses);
+
   const renderSplit = (
     [keepVerb, keep]: readonly [string, readonly DealtCard[]],
     [throwVerb, away]: readonly [string, readonly DealtCard[]],
@@ -421,6 +434,7 @@ export function HandReview({
         <h4>Pegging</h4>
         {renderPegging()}
       </section>
+      {renderRecentLosses(recentHands)}
     </>,
     { extraClass: classes.review, onToggle: handleToggle },
   );

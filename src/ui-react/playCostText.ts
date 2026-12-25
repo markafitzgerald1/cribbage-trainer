@@ -91,3 +91,17 @@ export const summarizeCosts = (
     ? `pegging lost at least ${formatCost(total)}, some plays not rated`
     : `pegging lost ${formatCost(total)}`;
 };
+
+// In points, or null unless every play has a cost: a floor would understate an average.
+export const totalPeggingLoss = (
+  plays: readonly ReviewedPlay[],
+): number | null => {
+  const total = plays.reduce<number | null>(
+    (sum, play) =>
+      sum === null || play.kind !== "rated" || play.cost === null
+        ? null
+        : sum + play.cost,
+    0,
+  );
+  return total === null ? null : total / COSTS_PER_POINT;
+};

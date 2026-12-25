@@ -15,12 +15,15 @@ import { HandReview } from "./HandReview";
 import { SortOrder } from "../ui/SortOrder";
 import { loadTable as loadCribTable } from "../game/expectedCribPointsTableLoader";
 import { loadTable as loadPlayTable } from "../game/expectedPlayPointsTableLoader";
+import { playLossesKey } from "../ui/playLosses";
 
 const lookupWith = (firstCounts: readonly number[]) => () =>
   policyShardAt([
     [FIRST_CHOICE, policyRow(firstMenu, firstCounts)],
     [SECOND_CHOICE, policyRow(secondMenu, [250, 750])],
   ]);
+
+const lookupCosts = () => costedNeverShard;
 
 const meta = {
   args: {
@@ -81,9 +84,7 @@ export const PlayTheBotNeverMakes: Story = showReview(
 );
 
 export const CostOfEachPlay: Story = {
-  args: {
-    lookup: () => costedNeverShard,
-  },
+  args: { lookup: lookupCosts },
   play: async ({ canvas }) => {
     await openReview(canvas, /pegging lost 0\.80$/u);
 
@@ -112,9 +113,35 @@ export const NamesTheBotsPlayAtNoCost: Story = {
   },
 };
 
+export const AverageOverRecentHands: Story = {
+  args: { lookup: lookupCosts },
+  beforeEach: () => {
+    const forget = () => localStorage.removeItem(playLossesKey);
+    localStorage.setItem(
+      playLossesKey,
+      JSON.stringify({
+        items: [
+          { discard: 0.24, id: "first", pegging: 0.4 },
+          { discard: 0, id: "second", pegging: null },
+        ],
+        version: 1,
+      }),
+    );
+    return forget;
+  },
+  play: async ({ canvas }) => {
+    await openReview(canvas, /^Review: .*0\.80$/u);
+    const recent = canvas.getByRole("region", { name: "Recent hands" });
+
+    await expect(recent).toHaveTextContent(
+      /last 3 hands.*discard 0\.08.*pegging 0\.60/u,
+    );
+  },
+};
+
 export const OpensTheTrainer: Story = {
   args: {
-    lookup: () => costedNeverShard,
+    lookup: lookupCosts,
     onOpenTrainer: fn(),
     reportEvent: fn(),
   },
