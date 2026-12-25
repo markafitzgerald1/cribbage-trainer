@@ -13,6 +13,11 @@
   padding: clamp(6px, 1.2vh, 0.5em) min(0.7em, 2.5vw);
 }
 
+/* The display above would otherwise beat the attribute. */
+.screen[hidden] {
+  display: none;
+}
+
 .row {
   align-items: center;
   display: flex;
@@ -387,6 +392,20 @@
 
 .review section + section {
   padding-block-start: 0.8em;
+}
+
+.trainer-link {
+  align-items: center;
+  color: inherit;
+  display: flex;
+  inline-size: fit-content;
+  min-block-size: 44px;
+  text-underline-offset: 0.2em;
+}
+
+.trainer-link:focus-visible {
+  outline: var(--focus-ring);
+  outline-offset: var(--focus-ring-offset);
 }
 
 /* A line through the card, so a card over 31 does not rest on dimming alone. */

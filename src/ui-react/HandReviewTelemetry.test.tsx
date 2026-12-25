@@ -12,6 +12,8 @@ import { reviewedHand } from "../game/botHand.test.common";
 import { setTableSync as setCribTable } from "../game/expectedCribPointsTableLoader";
 import { setTableSync as setPlayTable } from "../game/expectedPlayPointsTableLoader";
 
+const noPolicy = () => null;
+
 const offline = () => {
   throw new Error("Offline");
 };
@@ -34,8 +36,9 @@ describe("post-hand review telemetry", () => {
     const { findByText } = render(
       <HandReview
         hand={reviewedHand}
-        lookup={() => null}
+        lookup={noPolicy}
         sortOrder={SortOrder.Descending}
+        tryId="try"
       />,
     );
     const unbind = bindTrainingChoice(storeAnalyticsChoice(true));

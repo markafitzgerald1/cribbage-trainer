@@ -4,6 +4,7 @@ import * as trainerClasses from "./Trainer.module.css";
 import * as verdictClasses from "./ScoredPossibleKeepDiscards.module.css";
 import type { BotHandResult, BotShardLookup } from "../game/botHand";
 import { CARD_LABELS, serializeCard } from "../game/Card";
+import { type MouseEvent, type SyntheticEvent, useCallback } from "react";
 import {
   type PeggingReview,
   useDiscardReview,
@@ -26,22 +27,35 @@ import {
   formatNetLoss,
 } from "../analysis/classifyMistake";
 import { formatShare, formatSpokenShare } from "./openingPlaysText";
+import { ignorePlayEvent, seatLabel } from "./playBotHandScreen";
 import {
   inOrder,
-  renderBreakdown,
   renderMarkedCard,
   renderMiniCards,
+  renderToggledBreakdown,
 } from "./playBotHandCounting";
+import {
+  removePlayFlag,
+  serializeUrlAnalysisState,
+} from "../ui/urlAnalysisState";
 import type { DealtCard } from "../game/DealtCard";
 import { POLICY_DENOMINATOR } from "../game/pegPolicyShard";
+import type { PlayEvent } from "../ui/trackEvent";
+import { ScoredKeepDiscardSortKey } from "../analysis/compareByExpectedScoreDescending";
 import type { SortOrder } from "../ui/SortOrder";
 import { renderDiscardVerdict } from "./discardVerdict";
 import { sortCards } from "../ui/sortCards";
 
+// Takes the link itself, so that focus can come back to it.
+export type OpenTrainer = (link: HTMLAnchorElement) => void;
+
 interface HandReviewProps {
   readonly hand: BotHandResult;
   readonly lookup: BotShardLookup;
+  readonly onOpenTrainer?: OpenTrainer | null;
+  readonly reportEvent?: (...event: PlayEvent) => void;
   readonly sortOrder: SortOrder;
+  readonly tryId: string;
 }
 
 const UNRATED_REASONS: Record<UnratedReason, string> = {
@@ -262,11 +276,24 @@ const renderPlays = (plays: readonly ReviewedPlay[], sortOrder: SortOrder) => {
   );
 };
 
-export function HandReview({ hand, lookup, sortOrder }: HandReviewProps) {
+const MIDDLE_BUTTON = 1;
+
+const opensElsewhere = (event: MouseEvent) =>
+  event.altKey || event.ctrlKey || event.metaKey || event.shiftKey;
+
+export function HandReview({
+  hand,
+  lookup,
+  onOpenTrainer = null,
+  reportEvent = ignorePlayEvent,
+  sortOrder,
+  tryId,
+}: HandReviewProps) {
   const discardReview = useDiscardReview(hand);
   const { analysisRef, failureId, handleRetry, retryButtonRef, review } =
     usePeggingReview(hand, lookup);
-  const { best, diagnostics, kept, thrown } = discardReview;
+  const { best, cribRole, dealtCards, diagnostics, kept, thrown } =
+    discardReview;
   const { captionAriaLabel, chosenClassification } = diagnostics;
 
   const renderSplit = (
@@ -281,6 +308,55 @@ export function HandReview({ hand, lookup, sortOrder }: HandReviewProps) {
         {throwVerb} {renderMiniCards(sortCards(away, sortOrder))}
       </span>
     </>
+  );
+  const reportUse = useCallback(
+    (name: "play_review_opened" | "play_trainer_opened") =>
+      reportEvent(name, { seat: seatLabel(hand.playerSeat), tryId }),
+    [hand, reportEvent, tryId],
+  );
+  const handleToggle = ({
+    currentTarget,
+    target,
+  }: SyntheticEvent<HTMLDetailsElement>) => {
+    // The explanation inside the review sends its own toggle here too.
+    if (target === currentTarget && currentTarget.open) {
+      reportUse("play_review_opened");
+    }
+  };
+  // Another tab opens its own copy of the page, so only a plain click is taken over.
+  const handleOpenTrainer = useCallback(
+    (event: MouseEvent<HTMLAnchorElement>) => {
+      reportUse("play_trainer_opened");
+      if (onOpenTrainer !== null && !opensElsewhere(event)) {
+        event.preventDefault();
+        onOpenTrainer(event.currentTarget);
+      }
+    },
+    [onOpenTrainer, reportUse],
+  );
+  // A middle click never reaches onClick, and a right click arrives here too.
+  const handleAuxClick = useCallback(
+    (event: MouseEvent) => {
+      if (event.button === MIDDLE_BUTTON) {
+        reportUse("play_trainer_opened");
+      }
+    },
+    [reportUse],
+  );
+  const renderTrainerLink = () => (
+    <a
+      className={classes.trainerLink}
+      href={serializeUrlAnalysisState(removePlayFlag(window.location.search), {
+        cribRole,
+        dealtCards,
+        scoreSortKey: ScoredKeepDiscardSortKey.ExpectedNetPoints,
+        sortOrder,
+      })}
+      onAuxClick={handleAuxClick}
+      onClick={handleOpenTrainer}
+    >
+      Compare every discard in the discard trainer
+    </a>
   );
   const renderDiscard = () => (
     <>
@@ -301,6 +377,7 @@ export function HandReview({ hand, lookup, sortOrder }: HandReviewProps) {
           {renderDiscardVerdict(diagnostics)}
         </div>
       )}
+      {renderTrainerLink()}
     </>
   );
 
@@ -331,7 +408,7 @@ export function HandReview({ hand, lookup, sortOrder }: HandReviewProps) {
     );
   };
 
-  return renderBreakdown(
+  return renderToggledBreakdown(
     <>
       Review: {renderDiscardSummary(discardReview)}, {summarizePegging(review)}
     </>,
@@ -345,6 +422,11 @@ export function HandReview({ hand, lookup, sortOrder }: HandReviewProps) {
         {renderPegging()}
       </section>
     </>,
-    classes.review,
+    { extraClass: classes.review, onToggle: handleToggle },
   );
 }
+
+HandReview.defaultProps = {
+  onOpenTrainer: null,
+  reportEvent: ignorePlayEvent,
+};
