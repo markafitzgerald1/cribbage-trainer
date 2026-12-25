@@ -53,6 +53,8 @@ export function createStoredList<Item>({
     }
   };
 
+  let isRefused = false;
+
   const newest = (items: readonly Item[]) => items.slice(-limit);
 
   // Returning the same list from `change` writes nothing.
@@ -72,10 +74,15 @@ export function createStoredList<Item>({
         key,
         JSON.stringify({ items: newest(next), version: VERSION }),
       );
+      isRefused = false;
     } catch {
       // A refused write leaves the old list, and everything else stored, as it was.
+      isRefused = true;
     }
   };
 
-  return { newest, read, update };
+  // Whether the last write failed, such as when storage is full.
+  const wasRefused = () => isRefused;
+
+  return { newest, read, update, wasRefused };
 }

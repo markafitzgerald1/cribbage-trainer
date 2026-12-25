@@ -44,28 +44,28 @@ interface ShardRequest {
 
 /**
  * Call for each new hand with its original keep keys. Switching hands
- * invalidates the old lookup and drops both parsed shards.
+ * ends the old lookup. What it was still loading gets one more hand to arrive,
+ * as only the review of the old hand waits for it, and is then canceled.
  */
 export const createPolicyShardLoader = (
   baseUrl = import.meta.env.VITE_POLICY_SHARDS_URL ??
     `${import.meta.env.BASE_URL.replace(/\/$/u, "")}/pegging-policy-shards/${indexDigest}/`,
 ): ((poneKey: string, dealerKey: string) => BotShardLookup) => {
-  let stopPrevious: (() => void) | null = null;
+  let current: AbortController | null = null;
+  let previous: AbortController | null = null;
 
   return (poneKey, dealerKey) => {
-    stopPrevious?.();
+    previous?.abort();
+    previous = current;
     const controller = new AbortController();
+    current = controller;
     const { signal } = controller;
     const requests = new Map<Seat, ShardRequest>();
-    stopPrevious = () => {
-      requests.clear();
-      controller.abort();
-    };
 
     return (seat, handKey) => {
       const expectedKey = seat === PONE ? poneKey : dealerKey;
       if (
-        signal.aborted ||
+        controller !== current ||
         handKey !== expectedKey ||
         !HAND_KEY.test(handKey) ||
         new Set(handKey.split("_")).size === 1

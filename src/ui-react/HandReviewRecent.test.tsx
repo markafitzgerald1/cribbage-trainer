@@ -15,14 +15,11 @@ import {
 } from "../game/botHand.test.common";
 import { costlyPlaysKey, readCostlyPlays } from "../ui/costlyPlays";
 import { describe, expect, it, jest } from "@jest/globals";
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { fireEvent, screen, waitFor } from "@testing-library/react";
 import { playLossesKey, readHandLosses } from "../ui/playLosses";
 import type { BotShardLookup } from "../game/botHand";
 import { DEALER } from "../game/pegging";
-import { HandReview } from "./HandReview";
-import { SortOrder } from "../ui/SortOrder";
-import { loadTable as loadCribTable } from "../game/expectedCribPointsTableLoader";
-import { loadTable as loadPlayTable } from "../game/expectedPlayPointsTableLoader";
+import { mountLatestReview } from "./HandReview.test.common";
 import { policyFilesId } from "../game/pegPolicyShardLoader";
 /* jscpd:ignore-end */
 
@@ -46,15 +43,7 @@ const mountAfter = async (
       version,
     }),
   );
-  await Promise.all([loadCribTable(), loadPlayTable()]);
-  render(
-    <HandReview
-      hand={hand}
-      lookup={lookup}
-      sortOrder={SortOrder.Descending}
-      tryId="latest"
-    />,
-  );
+  await mountLatestReview(lookup, hand);
 };
 const storedLatest = () => readHandLosses()?.at(-1);
 const recentHands = () =>
@@ -79,6 +68,7 @@ const mountUnrated = async (earlier: readonly Losses[]) => {
     .fn<BotShardLookup>(() => costedNeverShard)
     .mockReturnValueOnce(null);
   await mountAfter(earlier, lookup);
+  await screen.findByText("Try again");
   await expectStored(null);
   return async () => {
     fireEvent.click(screen.getByText("Try again"));
@@ -192,6 +182,7 @@ describe("average losses over recent hands", () => {
     "keeps pegging unknown, not zero, when $what",
     async ({ rows }) => {
       await mountAfter([[1, null]], () => policyShardAt(rows));
+      await screen.findByText("Recent hands");
       await expectStored(null);
 
       expect(recentHands()).toHaveTextContent(/pegging not rated\.Pegging is/u);
@@ -256,7 +247,7 @@ describe("average losses over recent hands", () => {
     expect(list()).toHaveTextContent(/Cost 0\.62.*Cost 0\.18/u);
   });
 
-  it("stores nothing while the policy is still loading", async () => {
+  it("stores only the discard, and shows no average, while the policy is loading", async () => {
     const earlier = Array<Losses>(2).fill([1, 0.4]);
     await mountAfter(earlier, () => new Promise<null>(jest.fn()));
     await screen.findByText(/^Loading the bot/u);
@@ -266,7 +257,11 @@ describe("average losses over recent hands", () => {
     expect(
       screen.queryByText("Your costliest pegging plays"),
     ).not.toBeInTheDocument();
-    expect(readHandLosses()).toHaveLength(2);
+    expect(readHandLosses()?.map(({ pegging }) => pegging)).toStrictEqual([
+      0.4,
+      0.4,
+      null,
+    ]);
   });
 
   it("shows no average beside figures a newer build stored", async () => {

@@ -143,9 +143,9 @@ const readStored = (page: Page, storageKey: string) =>
     storageKey,
   );
 
-const openReviewedHand = async (page: Page) => {
+const dealReviewedHand = (page: Page) =>
   // An earlier hand with a play not rated gives the averages their longest text.
-  await openPlayHandAfter(page, [EARLIER_HAND], {
+  openPlayHandAfter(page, [EARLIER_HAND], {
     botSpec: "5D,10D,JD,QD,8S,2H",
     playerSeat: DEALER,
     playerSpec: "AC,2C,9C,KC,3D,4D",
@@ -158,6 +158,8 @@ const openReviewedHand = async (page: Page) => {
     starterSpec: "6D",
     viewport: { height: 640, width: 320 },
   });
+
+const playReviewedHand = async (page: Page) => {
   await discardTwo(page, ["3 of diamonds", "4 of diamonds"]);
   await playCards(page, [
     "K of clubs",
@@ -165,6 +167,11 @@ const openReviewedHand = async (page: Page) => {
     "A of clubs",
     "9 of clubs",
   ]);
+};
+
+const openReviewedHand = async (page: Page) => {
+  await dealReviewedHand(page);
+  await playReviewedHand(page);
 
   const review = reviewRow(page);
   await expect(review.locator("> summary")).toHaveText(
@@ -280,4 +287,45 @@ test("a costly play joins the list of costliest plays, which fits a phone", asyn
   expect(await list.evaluate(findWideZooms, TEXT_ZOOMS)).toStrictEqual([]);
   const { regionOverflowX } = await measureNoScroll(page);
   expect(regionOverflowX).toBe(0);
+});
+
+test("a hand is still rated when the next one starts before its policy arrives", async ({
+  page,
+}) => {
+  await dealReviewedHand(page);
+  const release: (() => void)[] = [];
+  const released = new Promise<void>((resolve) => {
+    release.push(resolve);
+  });
+  // The bot has the other seat, so this is the player's own file, asked for by the review.
+  await page.route(
+    "**/pegging-policy-shards/**/dealer/*.bin.gz",
+    async (route) => {
+      await released;
+      await route.fallback();
+    },
+    { times: 1 },
+  );
+  await playReviewedHand(page);
+  await expect(reviewRow(page).locator("> summary")).toHaveText(
+    /checking pegging$/u,
+  );
+  await page.getByRole("button", { exact: true, name: "Deal" }).click();
+  const cards = page.getByRole("button", { name: /^Discard .+ of /u });
+  await cards.nth(0).click();
+  await cards.nth(1).click();
+  await page.getByRole("button", { name: "Discard and cut" }).click();
+  await expect(
+    page.getByRole("list", { name: "Pegging history" }),
+  ).toBeVisible();
+
+  expect(await readStored(page, LOSSES_KEY)).toMatchObject({
+    items: [EARLIER_HAND, { pegging: null }],
+  });
+
+  release.at(0)?.();
+
+  await expect
+    .poll(() => readStored(page, LOSSES_KEY))
+    .toMatchObject({ items: [EARLIER_HAND, { pegging: 20.6 }] });
 });

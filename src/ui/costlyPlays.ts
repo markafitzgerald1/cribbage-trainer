@@ -68,6 +68,7 @@ const store = createStoredList<CostlyPlay>({
 });
 
 export const readCostlyPlays = store.read;
+export const areCostlyPlaysUnsaved = store.wasRefused;
 
 export const findCostlyPlays = (
   hand: BotHandResult,

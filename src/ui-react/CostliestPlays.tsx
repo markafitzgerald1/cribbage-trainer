@@ -1,5 +1,9 @@
 import * as classes from "./PlayBotHand.module.css";
-import { type CostlyPlay, readCostlyPlays } from "../ui/costlyPlays";
+import {
+  type CostlyPlay,
+  areCostlyPlaysUnsaved,
+  readCostlyPlays,
+} from "../ui/costlyPlays";
 import { type SyntheticEvent, useCallback, useState } from "react";
 import {
   inOrder,
@@ -53,23 +57,31 @@ const renderCostlyPlay = (play: CostlyPlay, sortOrder: SortOrder) => {
   );
 };
 
-const renderList = (
-  plays: readonly CostlyPlay[] | null,
-  sortOrder: SortOrder,
-) => {
+interface Recorded {
+  readonly isUnsaved: boolean;
+  readonly plays: readonly CostlyPlay[] | null;
+}
+
+const renderList = ({ isUnsaved, plays }: Recorded, sortOrder: SortOrder) => {
   if (plays === null) {
     return <p>Your recorded plays cannot be read in this browser.</p>;
   }
+  const notice = isUnsaved ? (
+    <p>Your latest costly plays could not be saved in this browser.</p>
+  ) : null;
   if (plays.length === 0) {
     return (
-      <p>
-        None yet. When you finish a hand, each pegging play that cost you points
-        is added here.
-      </p>
+      notice ?? (
+        <p>
+          None yet. When you finish a hand, each pegging play that cost you
+          points is added here.
+        </p>
+      )
     );
   }
   return (
     <>
+      {notice}
       <p>
         {plays.length > MAX_SHOWN
           ? `The ${MAX_SHOWN} costliest of ${plays.length} recorded plays. `
@@ -84,12 +96,18 @@ const renderList = (
 };
 
 export function CostliestPlays({ sortOrder }: CostliestPlaysProps) {
-  const [plays, setPlays] = useState<readonly CostlyPlay[] | null>([]);
+  const [recorded, setRecorded] = useState<Recorded>({
+    isUnsaved: false,
+    plays: [],
+  });
   // Read at each opening, so a hand reviewed since the last one is included.
   const handleToggle = useCallback(
     ({ currentTarget }: SyntheticEvent<HTMLDetailsElement>) => {
       if (currentTarget.open) {
-        setPlays(readCostlyPlays());
+        setRecorded({
+          isUnsaved: areCostlyPlaysUnsaved(),
+          plays: readCostlyPlays(),
+        });
       }
     },
     [],
@@ -101,7 +119,7 @@ export function CostliestPlays({ sortOrder }: CostliestPlaysProps) {
       onToggle={handleToggle}
     >
       <summary>Your costliest pegging plays</summary>
-      <div className={classes.parts}>{renderList(plays, sortOrder)}</div>
+      <div className={classes.parts}>{renderList(recorded, sortOrder)}</div>
     </details>
   );
 }

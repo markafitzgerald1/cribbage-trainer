@@ -17,6 +17,7 @@
     "!src/ui/trackEvent.test.common.ts",
     "!src/ui-react/DecisionQualityChart.test.common.tsx",
     "!src/ui-react/DecisionQualityTrendDialog.test.common.ts",
+    "!src/ui-react/HandReview.test.common.tsx",
     "!src/ui-react/MistakeQueueDialog.test.common.ts",
     "!src/ui-react/PracticeDrillPanel.test.common.ts",
     "!src/ui-react/handToSortedString.test.common.ts",
