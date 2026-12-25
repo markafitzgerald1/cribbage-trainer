@@ -110,10 +110,13 @@ interface TrainerEventParamsByName extends TrainingEventParams {
   readonly play_opened: PlayTryParams & { readonly source: "url" };
   readonly play_hand_started: PlaySeatParams;
   readonly play_discarded: PlaySeatParams;
+  readonly play_count_tapped: PlaySeatParams;
   readonly play_hand_completed: PlaySeatParams & {
     readonly playerPeggingPoints: number;
     readonly botPeggingPoints: number;
   };
+  readonly play_review_opened: PlaySeatParams;
+  readonly play_trainer_opened: PlaySeatParams;
   readonly play_error: PlayTryParams & {
     readonly stage: "deal" | "bot_policy";
   };
@@ -239,10 +242,13 @@ const eventParamKeys = [
   ["play_opened", ["source", "tryId"]],
   ["play_hand_started", ["seat", "tryId"]],
   ["play_discarded", ["seat", "tryId"]],
+  ["play_count_tapped", ["seat", "tryId"]],
   [
     "play_hand_completed",
     ["botPeggingPoints", "playerPeggingPoints", "seat", "tryId"],
   ],
+  ["play_review_opened", ["seat", "tryId"]],
+  ["play_trainer_opened", ["seat", "tryId"]],
   ["play_error", ["stage", "tryId"]],
   ...trainingParamKeys,
 ] as const satisfies readonly EventParamKeyEntry[];
