@@ -61,7 +61,7 @@ const renderDrillPanel = (
 
 interface InteractiveHandProps {
   readonly cribRole: CribRoleType;
-  // Visible time to this hand's first completed discard; null when it was not timed.
+  // Visible time to this hand's first completed discard; null when there is no time to show.
   readonly decisionActiveMs?: number | null;
   readonly dealtCards: readonly DealtCard[];
   readonly handId?: string | null | undefined;
@@ -172,11 +172,11 @@ export function InteractiveHand({
             {uncountedNoteText(uncountedReason)}
           </p>
         ) : null}
-        {decisionActiveMs !== null && !practiceDrill ? (
+        {decisionActiveMs === null ? null : (
           <p className={classes.decisionTimeNote}>
             Decided in {formatDecisionTime(decisionActiveMs)}
           </p>
-        ) : null}
+        )}
       </div>
       {practiceDrill ? renderDrillPanel(practiceDrill, sortOrder) : null}
       {(showFreshHandNotice || showRestoredHandNotice) && !practiceDrill ? (
