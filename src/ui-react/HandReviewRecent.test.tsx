@@ -5,7 +5,9 @@ import {
   SECOND_CHOICE,
   costedNeverShard,
   costedRow,
+  emptyBotShard,
   firstMenu,
+  playedHand,
   policyRow,
   policyShardAt,
   reviewedHand,
@@ -15,6 +17,7 @@ import { describe, expect, it, jest } from "@jest/globals";
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { playLossesKey, readHandLosses } from "../ui/playLosses";
 import type { BotShardLookup } from "../game/botHand";
+import { DEALER } from "../game/pegging";
 import { HandReview } from "./HandReview";
 import { SortOrder } from "../ui/SortOrder";
 import { loadTable as loadCribTable } from "../game/expectedCribPointsTableLoader";
@@ -28,7 +31,7 @@ const GUIDE = "Pegging is measured against this bot and the discard by the app";
 const mountAfter = async (
   earlier: readonly Losses[],
   lookup: BotShardLookup = () => costedNeverShard,
-  version = 1,
+  { hand = reviewedHand, version = 1 } = {},
 ) => {
   localStorage.setItem(
     playLossesKey,
@@ -44,7 +47,7 @@ const mountAfter = async (
   await Promise.all([loadCribTable(), loadPlayTable()]);
   render(
     <HandReview
-      hand={reviewedHand}
+      hand={hand}
       lookup={lookup}
       sortOrder={SortOrder.Descending}
       tryId="latest"
@@ -56,10 +59,13 @@ const recentHands = () =>
   screen.queryByRole("region", { hidden: true, name: "Recent hands" });
 
 // Its discard trails the best by less than 0.01, and its two costs are 0.62 and 0.18.
-const expectStored = (pegging: number | null) =>
+const expectStored = (
+  pegging: number | null,
+  discard: unknown = expect.closeTo(0.0006, 4),
+) =>
   waitFor(() => {
     expect(storedLatest()).toStrictEqual({
-      discard: expect.closeTo(0.0006, 4),
+      discard,
       id: "latest",
       pegging,
     });
@@ -93,6 +99,43 @@ describe("average losses over recent hands", () => {
     await expectStored(0.8);
 
     expect(recentHands()).toHaveTextContent(`Recent hands${shown}${GUIDE}`);
+  });
+
+  it("counts no more than the 20 newest hands", async () => {
+    await mountAfter([[50, 50], ...Array<Losses>(19).fill([0, 0.8])]);
+    await expectStored(0.8);
+
+    expect(recentHands()).toHaveTextContent(
+      /last 20 hands, .*discard < 0\.01.*pegging 0\.80/u,
+    );
+  });
+
+  it.each([
+    {
+      hand: playedHand({
+        discard: "AC,AD",
+        keeps: ["5C,5D,QC,QH", "8C,9C,9S,JC"],
+        playerSeat: DEALER,
+        plays: "QC,JC,QH,5C,8C,5D,9C,9S",
+      }),
+      pegging: null,
+      what: "no discard loss for the best discard",
+    },
+    {
+      hand: playedHand({
+        discard: "AD,2D",
+        keeps: ["9C,9D,9H,9S", "KC,KD,KH,KS"],
+        playerSeat: DEALER,
+        plays: "9C,KC,9D,KD,9H,KH,9S,KS",
+      }),
+      pegging: 0,
+      what: "no pegging loss when every play was forced",
+    },
+  ])("stores $what", async ({ hand, pegging }) => {
+    await mountAfter([], () => emptyBotShard, { hand });
+    await expectStored(pegging, 0);
+
+    expect(readHandLosses()).toHaveLength(1);
   });
 
   it("waits for a second hand, and keeps the first", async () => {
@@ -145,7 +188,7 @@ describe("average losses over recent hands", () => {
   });
 
   it("shows no average beside figures a newer build stored", async () => {
-    await mountAfter([[1, 0.4]], () => costedNeverShard, 2);
+    await mountAfter([[1, 0.4]], () => costedNeverShard, { version: 2 });
     await screen.findByText("Costs 0.62");
 
     expect(recentHands()).not.toBeInTheDocument();
