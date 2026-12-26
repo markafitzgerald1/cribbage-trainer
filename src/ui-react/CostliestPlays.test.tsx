@@ -58,7 +58,7 @@ describe("the list of costliest pegging plays", () => {
 
     expect(first).toMatch(/^2\.062\.06 points lost · pone/u);
     expect(first).toContain(
-      "2♣ K♦ 10♥ 9♥ count ended · go · 4♠ → count 4You played 3♣ from 4♣ 3♣ · best 4♣Measured against another version",
+      "10♥ K♦ 10♣ · go · go count ended · 4♠ → count 4You played 3♣ from 4♣ 3♣ · best 4♣Measured against another version",
     );
     expect(second).toMatch(/^0\.620\.62 points lost · dealer/u);
     expect(second).toMatch(
