@@ -1,16 +1,11 @@
 import * as classes from "./PlayBotHand.module.css";
 import * as trainerClasses from "./Trainer.module.css";
-import {
-  type HandLosses,
-  readHandLosses,
-  recordHandLosses,
-  withHand,
-} from "../ui/playLosses";
+import { type HandLosses, readHandLosses, withHand } from "../ui/playLosses";
 import {
   formatAccessibleNetLoss,
   formatNetLoss,
 } from "../analysis/classifyMistake";
-import { useEffect, useMemo } from "react";
+import { useMemo } from "react";
 import { withoutFloatResidue } from "../analysis/discardQuality";
 
 export const renderLoss = (loss: number) => (
@@ -22,18 +17,17 @@ export const renderLoss = (loss: number) => (
   </>
 );
 
-// The hands to average, ending with this one, once it has a loss to add.
+// The hands to average, always with this one, once it is rated or cannot be.
 export const useRecentLosses = (
   latest: HandLosses | null,
-): readonly HandLosses[] => {
-  const earlier = useMemo(() => readHandLosses(), []);
-  useEffect(() => {
-    if (latest !== null) {
-      recordHandLosses(latest);
+): readonly HandLosses[] =>
+  useMemo(() => {
+    if (latest === null) {
+      return [];
     }
+    const stored = readHandLosses();
+    return stored === null ? [] : withHand(stored, latest);
   }, [latest]);
-  return earlier === null || latest === null ? [] : withHand(earlier, latest);
-};
 
 const mean = (losses: readonly number[]) =>
   withoutFloatResidue(

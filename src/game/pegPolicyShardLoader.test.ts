@@ -43,6 +43,12 @@ const readAttempts = (
 const mockShardFetch = () =>
   jest.spyOn(globalThis, "fetch").mockImplementation(fetchShardResponse);
 
+// The first switch leaves an old hand's request running for its review.
+const switchTwice = (forHand: ReturnType<typeof createPolicyShardLoader>) => {
+  forHand(NEXT_KEEP, DEALER_KEEP);
+  forHand(NEXT_KEEP, DEALER_KEEP);
+};
+
 describe("policy shard loader", () => {
   it("parses a body already decoded by fetch when the server uses Content-Encoding", async () => {
     expect.hasAssertions();
@@ -198,7 +204,7 @@ describe("policy shard loader", () => {
     expect(requests.mock.lastCall?.[1]?.cache).toBe("default");
   });
 
-  it("invalidates the previous hand and ignores its late response", async () => {
+  it("ends the previous hand's lookup but delivers what it was still loading", async () => {
     expect.hasAssertions();
 
     const delivery: { resolve: ((response: Response) => void) | null } = {
@@ -220,12 +226,12 @@ describe("policy shard loader", () => {
     expect([
       previousRequest?.[1]?.signal?.aborted,
       earlier(PONE, PONE_KEEP),
-    ]).toStrictEqual([true, null]);
+    ]).toStrictEqual([false, null]);
 
     delivery.resolve?.(shardResponse());
     const replacement = await current(PONE, PONE_KEEP);
 
-    await expect(unfinished).resolves.toBeNull();
+    await expect(unfinished).resolves.toMatchObject({ rowCount: 1 });
     expect([first?.rowCount, replacement?.rowCount]).toStrictEqual([1, 1]);
     expect(replacement).not.toBe(first);
     expect([
@@ -255,7 +261,7 @@ describe("policy shard loader", () => {
   ];
 
   it.each(stalledReads)(
-    "cancels stalled %s during a hand switch",
+    "cancels stalled %s two hands later",
     async (_stage, stall) => {
       expect.hasAssertions();
 
@@ -276,7 +282,7 @@ describe("policy shard loader", () => {
       const pending = Promise.resolve(lookup(PONE, PONE_KEEP));
 
       await reading;
-      forHand(NEXT_KEEP, DEALER_KEEP);
+      switchTwice(forHand);
 
       expect(requests).toHaveBeenCalledTimes(1);
       await expect(pending).resolves.toBeNull();
@@ -312,7 +318,7 @@ describe("policy shard loader", () => {
       },
     ],
   ] as const)(
-    "drops a fully read %s shard if the hand switches %s",
+    "drops a fully read %s shard if the hand switches twice %s",
     async (
       _encoding,
       _timing,
@@ -339,9 +345,7 @@ describe("policy shard loader", () => {
 
       const finishRead = await started;
       finishRead(Uint8Array.from(OPENING_ROW).buffer);
-      await scheduleSwitch(() => {
-        forHand(NEXT_KEEP, DEALER_KEEP);
-      });
+      await scheduleSwitch(() => switchTwice(forHand));
 
       await expect(Promise.resolve(pending)).resolves.toBeNull();
       expect(parse).toHaveBeenCalledTimes(parseCalls);

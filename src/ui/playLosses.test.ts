@@ -1,5 +1,10 @@
 import { describe, expect, it, jest } from "@jest/globals";
-import { playLossesKey, readHandLosses, recordHandLosses } from "./playLosses";
+import {
+  playLossesKey,
+  readHandLosses,
+  recordDiscardLoss,
+  recordPeggingLoss,
+} from "./playLosses";
 
 const hand = (id: string, discard = 0, pegging: number | null = 0) => ({
   discard,
@@ -22,25 +27,32 @@ describe("losses kept for recent hands", () => {
 
     expect(readHandLosses()).toStrictEqual([]);
 
-    recordHandLosses(hand("a", 0.12, 0.5));
-    recordHandLosses(hand("b", 0, null));
+    recordDiscardLoss("a", 0.12);
+    recordDiscardLoss("b", 0);
+    recordPeggingLoss("a", 0.5);
 
     expect(readStored()).toBe(
       '{"items":[{"discard":0.12,"id":"a","pegging":0.5},{"discard":0,"id":"b","pegging":null}],"version":1}',
     );
   });
 
-  it("replaces a hand whose pegging was rated on a retry", () => {
-    localStorage.clear();
-    recordHandLosses(hand("a", 1, null));
-    recordHandLosses(hand("a", 1, 2));
+  it("keeps a rating when the same hand is stored again", () => {
+    storeHands([hand("a", 1, 2), hand("b")]);
+    recordDiscardLoss("a", 1);
 
-    expect(readHandLosses()).toStrictEqual([hand("a", 1, 2)]);
+    expect(readHandLosses()).toStrictEqual([hand("a", 1, 2), hand("b")]);
+  });
+
+  it("does not bring back a hand that newer ones pushed out", () => {
+    storeHands([hand("b")]);
+    recordPeggingLoss("a", 2);
+
+    expect(readHandLosses()).toStrictEqual([hand("b")]);
   });
 
   it("drops the oldest hand past the limit", () => {
     storeHands(Array.from({ length: LIMIT }, (_, index) => hand(`${index}`)));
-    recordHandLosses(hand("latest"));
+    recordDiscardLoss("latest", 0);
 
     expect(readHandLosses()?.map(({ id }) => id)).toStrictEqual([
       ...Array.from({ length: LIMIT - 1 }, (_, index) => `${index + 1}`),
@@ -73,15 +85,15 @@ describe("losses kept for recent hands", () => {
     ),
   ])("starts again from the damaged value %s", (value) => {
     store(value);
-    recordHandLosses(hand("a"));
+    recordDiscardLoss("a", 0);
 
-    expect(readHandLosses()).toStrictEqual([hand("a")]);
+    expect(readHandLosses()).toStrictEqual([hand("a", 0, null)]);
   });
 
   it("leaves a newer build's figures untouched", () => {
     storeHands([hand("a")], 2);
     const before = readStored();
-    recordHandLosses(hand("b"));
+    recordDiscardLoss("b", 0);
 
     expect(readHandLosses()).toBeNull();
     expect(readStored()).toBe(before);
@@ -96,7 +108,7 @@ describe("losses kept for recent hands", () => {
         throw new DOMException("Refused", "QuotaExceededError");
       });
 
-      expect(() => recordHandLosses(hand("a"))).not.toThrow();
+      expect(() => recordDiscardLoss("a", 0)).not.toThrow();
 
       refused.mockRestore();
 
