@@ -275,8 +275,8 @@ agreed, the pull request says what actually happened.
   meant. The Status field currently has six options, **Backlog** among them,
   which the five-name list above omits; read the live ones with `field-list`.
 - The reorder is GraphQL, so it fails in Claude Code on the web sessions,
-  where GraphQL is blocked (`CLAUDE.md`, cloud sessions); hand the ranking to
-  a local session instead of concluding the card cannot be moved.
+  where GraphQL is blocked (`skills/cloud-sessions/SKILL.md`); hand the
+  ranking to a local session instead of concluding the card cannot be moved.
 - **`Waiting on` is a board field, and a stale one is worse than an empty
   one.** It holds the issue numbers a card is blocked by, terse — `#725`,
   `#627 + #725` — and it is populated only where a blocker is real, which
