@@ -75,7 +75,7 @@ const renderCostlyPlay = (play: CostlyPlay, sortOrder: SortOrder) => {
           from {renderMiniCards(held)}
         </span>{" "}
         <span className={classes.pair}>
-          {renderMark("·")} best{" "}
+          {renderMark("→")} best{" "}
           {renderBest(
             held.filter(({ rankLabel }) => play.best.includes(rankLabel)),
           )}
