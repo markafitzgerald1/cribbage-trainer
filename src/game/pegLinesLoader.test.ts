@@ -40,7 +40,7 @@ describe("shippedPegLines", () => {
     const lines = await shippedPegLines.loadPegLines();
 
     expect(lines?.poneRows("2_3_7_8")?.map(({ lead }) => lead)).toStrictEqual([
-      1, 2,
+      1, 2, 7,
     ]);
     expect(shippedPegLines.getPegLinesSync()).toBe(lines);
     expect(fetchSpy).toHaveBeenCalledTimes(1);

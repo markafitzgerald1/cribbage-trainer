@@ -118,7 +118,7 @@ test("the vendored play table was measured with the solved policy the app descri
   strictEqual(provenance.measured_policy, "trained");
   strictEqual(
     provenance.policy_manifest_sha256,
-    "bc096b75f956c2091c3be73cfe2d9eec0157c87bc30ef6e11e0b283e1007171b",
+    "ec62a66764ddd1ae9c4791df3e73c02e3999c2e92344d360d09a9da3b6936d2e",
   );
 });
 
