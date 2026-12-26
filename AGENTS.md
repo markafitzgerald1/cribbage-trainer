@@ -344,8 +344,18 @@
   `expected-play-points` release.
 - Refresh both tables with `npm run table:update`, or use
   `npm run table:update:play` for only the pegging artifact.
-- The browser may look up and combine the shipped means, but must not perform
-  pegging Monte Carlo, game-tree search, or policy improvement.
+- The browser may look up and combine the shipped means. It must not perform
+  pegging Monte Carlo, game-tree search, or policy improvement, except that
+  Monte Carlo or search may run in one of two tiers (Mark, 2026-11-28):
+  - A very small, battery-friendly amount that causes no lag even on a cheap
+    phone, possibly always on.
+  - An opt-in small-to-medium or larger amount that is still fairly
+    battery-friendly and unlikely to lag the device.
+- Allowing those tiers approves no implementation (#1004). Before either
+  ships, Mark approves a design stating the measured work per hand for each
+  seat, the time on a low-end phone, the use of a worker thread, and the
+  battery cut-off. Figures computed this way still follow the derived-inputs
+  rule under Project overview.
 - The expanded row says the pegging figures assume both players peg
   near-optimally. `vendoredTables.test.mjs` ties that line to how the sidecar
   says the table was measured and to the certified policy's manifest digest, so
