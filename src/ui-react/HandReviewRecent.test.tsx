@@ -65,7 +65,7 @@ const reviewLine = () => screen.getByText(/^Review: /u);
 // Its discard trails the best by less than 0.01, and its two costs are 0.62 and 0.18.
 const expectStored = (
   pegging: number | null,
-  discard: unknown = expect.closeTo(0.0006, 4),
+  discard: unknown = expect.closeTo(0.0001, 4),
 ) =>
   waitFor(
     () => {

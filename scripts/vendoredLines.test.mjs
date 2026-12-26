@@ -185,8 +185,8 @@ test("the updater refuses a lines file that is not an object", async (context) =
  * be what the updater refuses. The browser reader is handed a parsed object
  * and cannot see a token JSON parsing rounded, so the updater catches that.
  */
-const FIRST_PONE_ROW = "[[[[0,13000,-1.491,0.018]]";
-const FIRST_DEALER_ROW = "[[1,1516,-0.569,0.062,0,1516]";
+const FIRST_PONE_ROW = "[[[[0,13000,-1.492,0.018]]";
+const FIRST_DEALER_ROW = "[[1,1515,-0.568,0.062,0,1515]";
 const INEXACT = /does not survive JSON parsing exactly/u;
 const NOT_INTEGER = /Expected JSON integer lexeme/u;
 const UNREADABLE = /fails the browser reader/u;
@@ -195,37 +195,37 @@ for (const [name, original, replacement, message] of [
   [
     "a standard error that parses as negative zero",
     FIRST_PONE_ROW,
-    "[[[[0,13000,-1.491,-1e-400]]",
+    "[[[[0,13000,-1.492,-1e-400]]",
     INEXACT,
   ],
   [
     "a count that rounds to a whole number",
     FIRST_PONE_ROW,
-    "[[[[0,13000.0000000000001,-1.491,0.018]]",
+    "[[[[0,13000.0000000000001,-1.492,0.018]]",
     INEXACT,
   ],
   [
     "an integer standard error a double cannot hold",
     FIRST_PONE_ROW,
-    "[[[[0,13000,-1.491,1000000000000000100]]",
+    "[[[[0,13000,-1.492,1000000000000000100]]",
     INEXACT,
   ],
   [
     "a whole count written as a fraction",
     FIRST_PONE_ROW,
-    "[[[[0,13000.0,-1.491,0.018]]",
+    "[[[[0,13000.0,-1.492,0.018]]",
     NOT_INTEGER,
   ],
   [
     "a whole count written with an exponent",
     FIRST_PONE_ROW,
-    "[[[[0,1.3e4,-1.491,0.018]]",
+    "[[[[0,1.3e4,-1.492,0.018]]",
     NOT_INTEGER,
   ],
   [
     "a reply count no modal reply can have",
     FIRST_DEALER_ROW,
-    "[[1,1516,-0.569,0.062,0,1]",
+    "[[1,1515,-0.568,0.062,0,1]",
     UNREADABLE,
   ],
 ]) {

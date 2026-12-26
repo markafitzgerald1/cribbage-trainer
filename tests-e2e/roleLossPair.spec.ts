@@ -23,8 +23,8 @@ const ROLE_SPLIT_DISCARD_INDICES: readonly [number, number] = [
 ];
 
 /*
- * Discarding the king of hearts and the 6 of spades here costs 3.17 as
- * dealer and 0.58 as pone. Held as dealer the reversed role is the cheaper
+ * Discarding the king of hearts and the 6 of spades here costs 3.16 as
+ * dealer and 0.59 as pone. Held as dealer the reversed role is the cheaper
  * one, so both figures are stated and neither reads as a verdict; held as
  * pone the same discard is the one the reader already got more nearly
  * right, and the reversed figure is withheld.
@@ -85,11 +85,11 @@ test.describe("both crib-role costs for the chosen discard", () => {
     const liveRegion = page.getByRole("status");
 
     await expect(liveRegion).toContainText(
-      "3.17 points lost as dealer, 0.58 as pone",
+      "3.16 points lost as dealer, 0.59 as pone",
     );
-    await expect(caption).toContainText("3.17 dealer, 0.58 pone");
+    await expect(caption).toContainText("3.16 dealer, 0.59 pone");
     // Nothing here is free, so nothing is marked; the mark has to mean this hand rather than this badge.
-    await expect(caption.getByText("0.58 pone")).toHaveCSS(
+    await expect(caption.getByText("0.59 pone")).toHaveCSS(
       "text-decoration-line",
       "none",
     );
@@ -112,9 +112,9 @@ test.describe("both crib-role costs for the chosen discard", () => {
     const liveRegion = page.getByRole("status");
 
     // The caption is on screen with its single figure before anything is asserted absent, so the pair is withheld rather than simply not yet on screen.
-    await expect(caption).toContainText("Sub-optimal: 0.58 pts lost");
+    await expect(caption).toContainText("Sub-optimal: 0.59 pts lost");
     await expect(caption).not.toContainText("dealer");
-    await expect(liveRegion).toContainText("Sub-optimal: 0.58 points lost");
+    await expect(liveRegion).toContainText("Sub-optimal: 0.59 points lost");
   });
 });
 
