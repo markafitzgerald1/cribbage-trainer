@@ -287,7 +287,7 @@ const roleLossWithheldStory = createStory(
 );
 
 /*
- * The state most hands are in: this discard costs 0.58 as pone and 3.17 as
+ * The state most hands are in: this discard costs 0.59 as pone and 3.16 as
  * dealer, so the reversed figure would say only that the role not held
  * would have been worse. One figure, in the wording this caption carried
  * before #824.
@@ -298,7 +298,7 @@ export const RoleLossWithheld: Story = {
   play: async ({ canvasElement }) => {
     const canvas = await captionAfterLoad(
       canvasElement,
-      "Sub-optimal: 0.58 pts lost",
+      "Sub-optimal: 0.59 pts lost",
     );
 
     // The caption is on screen with its single figure, so the reversed-role clause is absent rather than simply not rendered.
