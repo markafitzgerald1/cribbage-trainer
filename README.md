@@ -39,12 +39,12 @@ multiple comparisons.
 
 **Bottom line:** how well a player pegs matters far more than which of these
 tables they follow. The current table and the one before it cannot be told
-apart in these matches. Against the June 2026 table, the current table's advice
-is a small gain for players who peg near-optimally and a small loss for players
-who peg like the simulator's older heuristic, because advice built from pegging
-values fits the pegging it assumes. That is why the app says "Assumes both
-players peg near-optimally". The larger gain is in pegging play itself, which
-the main trainer does not teach yet.
+apart in these matches. Against the June 2026 table head to head, the current
+table's advice is a small gain for players who peg near-optimally and a small
+loss for players who peg like the simulator's older heuristic, because advice
+built from pegging values fits the pegging it assumes. That is why the app says
+"Assumes both players peg near-optimally". The larger gain is in pegging play
+itself, which the main trainer does not teach yet.
 
 1. **Pegging well is worth about 5.7 points of win rate.** Two bots discard by
    the June table, so only their pegging differs. The one that pegs with the
@@ -62,8 +62,9 @@ the main trainer does not teach yet.
    with both pegging by the heuristic. The pegging policy behind this table was
    re-solved so that it also learns replies to plays it never makes itself.
 5. **The solved pegging is close to optimal.** An opponent who knew the policy
-   exactly could gain at most 0.00048 points a hand against it. That is an exact
-   average over the two seats and over the pairs of kept hands it was solved on,
+   exactly could gain at most 0.00048 points a hand against it on average. That
+   is an exact average over the two seats, so one seat can exceed it, and over
+   the pairs of kept hands it was solved on,
    by card rank: half from uniform random four-card hands, half from six-card
    deals kept by the simulator's earlier discard rule. It does not bound a
    single hand, or another mix of hands.
@@ -72,8 +73,9 @@ How people actually peg is not measured, so it is not known whether this table
 makes people win more.
 
 A table does better in the pegging style it was measured in. This one's lead
-over the June table is established for players who peg like the solved policy,
-not for the heuristic and not for people. The table uses card ranks only, aims
+over the June table is established only head to head between players who peg
+like the solved policy, not against a fixed opponent, not for the heuristic and
+not for people. The table uses card ranks only, aims
 for points rather than for winning from the current score, and takes opponents'
 discards from a fixed population that was not solved together with the pegging.
 The
@@ -85,7 +87,7 @@ have the remaining comparisons.
 Each play table keeps its entry when a newer one takes over. The digest is the
 start of the means file's SHA-256, which the app records with each decision.
 
-- **`efc39407`, CFR table, 2026-12-26 (#1147):** current. Measured with the CFR
+- **`efc39407`, CFR table, 2026-12-26:** current. Measured with the CFR
   pegging policy re-solved with a probability floor, in both seats.
 - **`4ef452e2`, CFR table, 2026-11-25 (#908):** replaced by `efc39407`.
   Measured with the solved CFR pegging policy of the time in both seats.
