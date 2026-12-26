@@ -31,7 +31,6 @@ import {
 } from "./playCostText";
 import {
   bestCards,
-  isWorthReading,
   renderFrequency,
   renderPlaySummary,
 } from "./reviewedPlaySummary";
@@ -243,10 +242,7 @@ const renderPlayDetail = (
 // It has no name, so opening one play leaves the others as they were.
 const renderPlay = (play: ReviewedPlay, dealt: Dealt, sortOrder: SortOrder) => (
   <li key={serializeCard(play.card)}>
-    <details
-      className={classes.breakdown}
-      open={isWorthReading(play)}
-    >
+    <details className={classes.breakdown}>
       {renderPlaySummary(play, sortOrder)}
       {renderPlayDetail(play, dealt, sortOrder)}
     </details>

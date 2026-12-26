@@ -45,14 +45,21 @@ type Story = StoryObj<typeof meta>;
 const openReview = async (canvas: StoryContext["canvas"], settled: RegExp) =>
   userEvent.click(await canvas.findByText(settled));
 
+// Every row starts folded, so what a row holds is hidden until it is opened.
+const openRows = (canvasElement: HTMLElement) =>
+  canvasElement.querySelectorAll("li > details").forEach((row) => {
+    row.setAttribute("open", "");
+  });
+
 const showReview = (
   firstCounts: readonly number[],
   settled: RegExp,
   shown: readonly (RegExp | string)[],
 ): Story => ({
   args: { lookup: lookupWith(firstCounts) },
-  play: async ({ canvas }) => {
+  play: async ({ canvas, canvasElement }) => {
     await openReview(canvas, settled);
+    openRows(canvasElement);
     await Promise.all(
       shown.map((text) => expect(canvas.getByText(text)).toBeVisible()),
     );
@@ -87,8 +94,9 @@ export const PlayTheBotNeverMakes: Story = showReview(
 
 export const CostOfEachPlay: Story = {
   args: { lookup: lookupCosts },
-  play: async ({ canvas }) => {
+  play: async ({ canvas, canvasElement }) => {
     await openReview(canvas, /pegging lost 0\.80$/u);
+    openRows(canvasElement);
 
     await expect(
       canvas.getByText("The bot never makes this play."),

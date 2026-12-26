@@ -125,6 +125,10 @@ const expectReviewFits = async (
 ) => {
   await applyViewportSize(page, viewport);
   const panel = page.getByRole("region", { name: "Hand complete" });
+  // A folded row has no size, so nothing inside it could be found at fault.
+  await panel.locator("li > details").evaluateAll((folded) => {
+    folded.forEach((row) => row.setAttribute("open", ""));
+  });
   expect(await panel.evaluate(findReviewFaults, TEXT_ZOOMS)).toStrictEqual([]);
   expect(await panel.evaluate(findBreakFaults, TEXT_ZOOMS)).toStrictEqual([]);
   const { regionOverflowX } = await measureNoScroll(page);
@@ -217,7 +221,7 @@ test("the review shows every card held at each play, with one over 31 struck out
   await expectReviewFits(page, { height: 390, width: 844 });
 });
 
-test("the review opens a costly play and folds the others to a line each", async ({
+test("the review folds every play to a line each, a costly one too", async ({
   page,
 }) => {
   const pegging = await openReviewedHand(page);
@@ -231,7 +235,7 @@ test("the review opens a costly play and folds the others to a line each", async
     "The bot plays 9 instead; any cost difference is too small to show.",
   );
   await expect(botsChoice).toBeHidden();
-  await expect(plays.last()).toHaveAttribute("open");
+  await expect(plays.last()).not.toHaveAttribute("open");
   expect(
     await page
       .getByRole("region", { name: "Hand complete" })
@@ -242,7 +246,7 @@ test("the review opens a costly play and folds the others to a line each", async
 
   await lines.first().press("Enter");
   await expect(botsChoice).toBeVisible();
-  await expect(plays.last()).toHaveAttribute("open");
+  await expect(plays.last()).not.toHaveAttribute("open");
 });
 
 test("the review keeps its explanation folded until asked", async ({

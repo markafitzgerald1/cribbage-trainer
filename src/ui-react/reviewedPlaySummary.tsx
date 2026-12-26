@@ -41,7 +41,7 @@ const renderOutcome = (play: ReviewedPlay, sortOrder: SortOrder) => {
     return "not rated";
   }
   if (play.isNever && play.cost === null) {
-    return "the bot never plays it";
+    return <strong>the bot never plays it</strong>;
   }
   if (play.cost === null) {
     const { frequency } = play.options.find(
@@ -59,7 +59,8 @@ const renderOutcome = (play: ReviewedPlay, sortOrder: SortOrder) => {
   }
   return (
     <>
-      lost {formatCost(play.cost)}, best {renderBestCards(play, sortOrder)}
+      <strong>lost {formatCost(play.cost)}</strong>, best{" "}
+      {renderBestCards(play, sortOrder)}
     </>
   );
 };
@@ -74,7 +75,3 @@ export const renderPlaySummary = (play: ReviewedPlay, sortOrder: SortOrder) => (
     <span className={classes.together}>{renderOutcome(play, sortOrder)}</span>
   </summary>
 );
-
-// Without costs, a play the bot never makes is the only sign of a mistake.
-export const isWorthReading = (play: ReviewedPlay) =>
-  play.kind === "rated" && (play.cost === null ? play.isNever : play.cost > 0);
