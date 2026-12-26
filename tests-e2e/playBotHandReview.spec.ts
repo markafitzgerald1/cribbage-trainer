@@ -107,7 +107,7 @@ for (const { name, review, rows } of [
     review: {
       closed:
         /^Review: (?!checking).+, pegging lost at least 20\.60, some plays not rated Per hand, last 20: discard 14\.\d\d.+, pegging 20\.60.+ \(18\srated\)$/u,
-      open: "Costs 20.60",
+      open: "→ best",
     },
     rows: costedEightCardGoRows(),
   },

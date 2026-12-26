@@ -23,17 +23,18 @@ export const renderFrequency = (share: number) => {
   );
 };
 
-const renderBestCards = ({ held, options }: RatedPlay, sortOrder: SortOrder) =>
-  inOrder(held, sortOrder)
-    .filter((card) =>
-      options.some(({ cost, rank }) => cost === 0 && rank === card.rank),
-    )
-    .map((card, index) => (
-      <span key={serializeCard(card)}>
-        {index === 0 ? null : " or "}
-        {renderMiniCards([card])}
-      </span>
-    ));
+export const bestCards = ({ held, options }: RatedPlay, sortOrder: SortOrder) =>
+  inOrder(held, sortOrder).filter((card) =>
+    options.some(({ cost, rank }) => cost === 0 && rank === card.rank),
+  );
+
+const renderBestCards = (play: RatedPlay, sortOrder: SortOrder) =>
+  bestCards(play, sortOrder).map((card, index) => (
+    <span key={serializeCard(card)}>
+      {index === 0 ? null : " or "}
+      {renderMiniCards([card])}
+    </span>
+  ));
 
 const renderOutcome = (play: ReviewedPlay, sortOrder: SortOrder) => {
   if (play.kind !== "rated") {

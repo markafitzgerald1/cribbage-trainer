@@ -9,6 +9,7 @@ import {
 import {
   DEALER,
   type PeggingState,
+  countValue,
   legalRanks,
   playRank,
   sayGo,
@@ -52,6 +53,18 @@ const seatName = (seat: number) => (seat === DEALER ? "dealer" : "pone");
 
 const reviewOf = async (hand: BotHandResult) =>
   (await reviewPegging(hand, () => policyShardAt([]))) ?? [];
+
+// The cards on the table are the latest ones that add to the count.
+const makingCount = (before: readonly Card[], count: number): Card[] =>
+  count === 0
+    ? []
+    : [
+        ...makingCount(
+          before.slice(0, -1),
+          count - countValue(before.at(-1)!.rank),
+        ),
+        before.at(-1)!,
+      ];
 
 describe("the position a costly play was made in", () => {
   it.each([
@@ -122,10 +135,10 @@ describe("the position a costly play was made in", () => {
         ];
       }),
     ).toStrictEqual(
-      review.map(({ count, held, laid }) => [
+      review.map(({ before, count, held }) => [
         count,
         serializeHand(held),
-        serializeHand(laid),
+        serializeHand(makingCount(before, count)),
       ]),
     );
   });

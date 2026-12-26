@@ -1,6 +1,6 @@
 import { Rank, parseCard } from "../game/Card";
 import { describe, expect, it } from "@jest/globals";
-import { describeCost, describeNever, summarizeCosts } from "./playCostText";
+import { describeDoubt, describeNever, summarizeCosts } from "./playCostText";
 import type { ReviewedPlay } from "../game/policyReview";
 
 const optionsOf = (...costs: number[]) =>
@@ -11,22 +11,22 @@ const optionsOf = (...costs: number[]) =>
   }));
 
 const rated = (cost: number | null, ...others: number[]): ReviewedPlay => ({
+  before: [],
   card: parseCard("AC"),
   cost,
   count: 0,
   held: [],
   isNever: false,
   kind: "rated",
-  laid: [],
   legal: [],
   options: optionsOf(cost ?? 1, ...others),
 });
 const unrated: ReviewedPlay = {
+  before: [parseCard("5C")],
   card: parseCard("2C"),
   count: 5,
   held: [],
   kind: "missing",
-  laid: [parseCard("5C")],
   legal: [],
 };
 
@@ -36,13 +36,13 @@ const neverText = (
   bot: readonly (readonly [Rank, number, number])[],
 ) =>
   describeNever({
+    before: [],
     card: parseCard("AC"),
     cost,
     count,
     held: [],
     isNever: true,
     kind: "rated",
-    laid: [],
     legal: [],
     options: [
       { cost, frequency: 0, rank: Rank.ACE },
@@ -60,19 +60,11 @@ describe("play cost text", () => {
     { cost: 9, text: "Close call (0.09)" },
     { cost: 10, text: "Probably worse (0.10)" },
     { cost: 24, text: "Probably worse (0.24)" },
-    { cost: 25, text: "Costs 0.25" },
-    { cost: 254, text: "Costs 2.54" },
-    { cost: 255, text: "Costs 2.55" },
-    { cost: 2060, text: "Costs 20.60" },
-  ])("describes $cost hundredths as $text", ({ cost, text }) => {
-    expect(describeCost(cost, optionsOf(cost, 0))).toBe(text);
-  });
-
-  it("calls a play best only when no other rounds to nothing", () => {
-    expect(describeCost(0, optionsOf(0, 1))).toBe("Best play (0.00)");
-    expect(describeCost(0, optionsOf(0, 1, 0))).toBe(
-      "Level with the best (0.00)",
-    );
+    { cost: 0, text: null },
+    { cost: 25, text: null },
+    { cost: 2060, text: null },
+  ])("doubts a cost of $cost hundredths as $text", ({ cost, text }) => {
+    expect(describeDoubt(cost)).toBe(text);
   });
 
   it.each([

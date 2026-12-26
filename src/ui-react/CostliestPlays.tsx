@@ -1,12 +1,11 @@
 import * as classes from "./PlayBotHand.module.css";
-import * as trainerClasses from "./Trainer.module.css";
-import { type Card, serializeHand } from "../game/Card";
 import { type CostlyPlay, readCostlyPlays } from "../ui/costlyPlays";
-import { SAID_GO, type TableRun, positionOf } from "../ui/costlyPlayPosition";
 import { type SyntheticEvent, useCallback, useState } from "react";
 import { inOrder, renderMiniCards } from "./playBotHandCounting";
+import { renderChoice, renderTable } from "./playPosition";
 import type { SortOrder } from "../ui/SortOrder";
 import { policyFilesId } from "../game/pegPolicyShardLoader";
+import { positionOf } from "../ui/costlyPlayPosition";
 import { renderLoss } from "./recentLosses";
 
 const MAX_SHOWN = 20;
@@ -22,35 +21,6 @@ const costliest = (plays: readonly CostlyPlay[]) =>
     .sort((first, second) => second.cost - first.cost)
     .slice(0, MAX_SHOWN);
 
-const renderBest = (cards: readonly Card[]) =>
-  cards.flatMap((card, index) => [
-    index > 0 ? " or " : "",
-    renderMiniCards([card]),
-  ]);
-
-// Seen only, as a screen reader would name the mark.
-const renderMark = (mark: string) => <span aria-hidden="true">{mark}</span>;
-
-// Unique in its list, as it spells out everything up to the run.
-const runKey = (runs: readonly TableRun[]) =>
-  runs.map((run) => (run === SAID_GO ? run : serializeHand(run))).join(" ");
-
-// The first runs, from counts that have ended, are dimmed.
-const renderRuns = (runs: readonly TableRun[], ended: number) =>
-  runs.map((run, index) => (
-    <span
-      className={index < ended ? classes.earlier : ""}
-      key={runKey(runs.slice(0, index + 1))}
-    >
-      {index > 0 ? <> {renderMark("·")} </> : null}
-      {run === SAID_GO ? run : renderMiniCards(run)}
-      {index === ended - 1 ? (
-        // Heard in place of the dimming.
-        <span className={trainerClasses.visuallyHidden}> count ended</span>
-      ) : null}
-    </span>
-  ));
-
 const renderCostlyPlay = (play: CostlyPlay, sortOrder: SortOrder) => {
   const { count, earlier, laid, played, ...position } = positionOf(play);
   const held = inOrder(position.held, sortOrder);
@@ -60,27 +30,16 @@ const renderCostlyPlay = (play: CostlyPlay, sortOrder: SortOrder) => {
       key={`${play.handId} ${play.played}`}
     >
       <strong>
-        {renderLoss(play.cost)} lost {renderMark("·")} {play.seat}
+        {renderLoss(play.cost)} lost <span aria-hidden="true">·</span>{" "}
+        {play.seat}
       </strong>
-      <div>
-        {renderRuns([...earlier, ...laid], earlier.length)}{" "}
-        {earlier.length + laid.length === 0 ? "Nothing played " : null}
-        <span className={classes.pair}>
-          {renderMark("→")} count {count}
-        </span>
-      </div>
-      <div>
-        <span className={classes.together}>
-          {count === 0 ? "You led" : "You played"} {renderMiniCards([played])}{" "}
-          from {renderMiniCards(held)}
-        </span>{" "}
-        <span className={classes.pair}>
-          {renderMark("→")} best{" "}
-          {renderBest(
-            held.filter(({ rankLabel }) => play.best.includes(rankLabel)),
-          )}
-        </span>
-      </div>
+      {renderTable({ count, earlier, laid })}
+      {renderChoice({
+        best: held.filter(({ rankLabel }) => play.best.includes(rankLabel)),
+        count,
+        held: <> {renderMiniCards(held)}</>,
+        played,
+      })}
       {play.policy === policyFilesId ? null : (
         <p>Measured against another version of the bot.</p>
       )}

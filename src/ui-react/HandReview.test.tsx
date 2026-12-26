@@ -192,10 +192,10 @@ describe("post-hand review", () => {
       ["9: 75%", "8: 25%"],
     ]);
     expect(pegging()).toHaveTextContent(
-      /^PeggingJ♣ at count 10: the bot plays it 80%At count 10, after Q♣, you played J♣ from J♣ 9♣ 8♣ A♣J: 80%/u,
+      /^PeggingJ♣ at count 10: the bot plays it 80%Q♣ → count 10You played J♣ from J♣ 9♣ 8♣ A♣J: 80%/u,
     );
     expect(pegging()).toHaveTextContent(
-      /At count 5, after 5♣, you played 8♣ from 9♣ 8♣9: 75%/u,
+      /5♣ → count 5You played 8♣ from 9♣ 8♣9: 75%/u,
     );
     expect(pegging()).not.toHaveTextContent(/never makes this play|pass 31/u);
     expect(explanationText()).toMatch(
@@ -230,7 +230,7 @@ describe("post-hand review", () => {
       ["9: 0.00, 75%", "8: 0.18, 25%"],
     ]);
     expect(pegging()).toHaveTextContent(
-      /A♣Close call \(0\.04\).*8♣Probably worse \(0\.18\)/u,
+      /A♣ → best 9♣Close call \(0\.04\).*8♣ → best 9♣Probably worse \(0\.18\)/u,
     );
     expect(explanationText()).toMatch(
       /^How these figures are worked outEach card shows the points it costs on average against this bot, then how often the bot plays it\.A cost is/u,
@@ -242,7 +242,7 @@ describe("post-hand review", () => {
   it("puts the bot's favorite first among cards level with the best", async () => {
     mount(() => sharedBestShard);
 
-    await screen.findByText("Level with the best (0.00)");
+    await screen.findByText(/^A cost is the pegging margin/u);
 
     expect(
       chipsIn("Points each costs, then how often the bot plays it")[0],
@@ -298,7 +298,7 @@ describe("post-hand review", () => {
     expect(summary()).toHaveTextContent("1 play the bot never makes");
     expect(pegging()).not.toHaveTextContent(/cost more than shown/u);
     expect(pegging()).toHaveTextContent(
-      "8♣ at count 5: not ratedAt count 5, after 5♣, you played 8♣ from 9♣ 8♣Not rated: it follows a play the bot never makes.",
+      "5♣ → count 5You played 8♣ from 9♣ 8♣Not rated: it follows a play the bot never makes.",
     );
   });
 
@@ -314,7 +314,7 @@ describe("post-hand review", () => {
     spoken.querySelectorAll("[aria-hidden]").forEach((node) => node.remove());
 
     expect(spoken).toHaveTextContent(
-      /^PeggingLed 10♣: not ratedYou led 10♣ from 10♣ 4♣ 3♣ 2♣.*At count 20, after 10♣ K♣, you played 4♣ from 4♣ 3♣ 2♣.*At count 24, after 10♣ K♣ 4♣, you played 3♣ from 3♣ 2♣/u,
+      /^PeggingLed 10♣: not rated Nothing played count 0You led 10♣ from 10♣ 4♣ 3♣ 2♣.*10♣ K♣ count 20You played 4♣ from 4♣ 3♣ 2♣.*10♣ K♣ 4♣ go count 24You played 3♣ from 3♣ 2♣/u,
     );
     expect(summary()).toHaveTextContent("some plays not rated");
   });
@@ -419,7 +419,7 @@ describe("post-hand review, card by card", () => {
     await screen.findAllByText(/^Not rated: /u);
 
     expect(pegging()).toHaveTextContent(
-      /you played K♣ from A♣ 2♣ 9♣ K♣Not rated/u,
+      /10♦ → count 10You played K♣ from A♣ 2♣ 9♣ K♣Not rated/u,
     );
 
     unmount();
@@ -427,7 +427,7 @@ describe("post-hand review, card by card", () => {
     await screen.findAllByText(/^Not rated: /u);
 
     expect(pegging()).toHaveTextContent(
-      /At count 25, after [^,]+, you played 2♣ from 9♣ \(would pass 31\) 2♣ A♣Crossed out: would pass 31\.Not rated/u,
+      /→ count 25You played 2♣ from 9♣ \(would pass 31\) 2♣ A♣Crossed out: would pass 31\.Not rated/u,
     );
     expect(
       [...pegging().querySelectorAll(`.${classes.blocked}`)].map(
