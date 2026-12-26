@@ -35,10 +35,10 @@
 }
 
 .optimal-badge {
-  background-color: var(--surface-tint-background-color, #164322);
-  border: 1px solid var(--optimal-badge-border-color, #a9dfbf);
+  background-color: var(--surface-tint-background-color);
+  border: 1px solid var(--optimal-badge-border-color);
   border-radius: 4px;
-  color: var(--surface-tint-text-color, #eafaf1);
+  color: var(--surface-tint-text-color);
   font-size: 0.82em;
   font-weight: 700;
   padding: 3px 8px;
@@ -189,7 +189,7 @@
 .scored-possible-keep-discards th {
   position: sticky;
   top: 0;
-  background-color: var(--felt-background-color, #1f6536);
+  background-color: var(--felt-background-color);
   z-index: 1;
   text-align: right;
   padding: 5px;
