@@ -400,6 +400,17 @@ summary .mini {
   gap: 0.35em;
 }
 
+/* One block for each mistake, so where one ends is plain. */
+.review .parts > li.costly {
+  border: 1px solid var(--subtle-border-color, #2d6b38);
+  border-radius: 6px;
+  padding: 0.4em 0.5em;
+}
+
+.earlier {
+  opacity: 0.7;
+}
+
 .review section + section {
   padding-block-start: 0.8em;
 }
