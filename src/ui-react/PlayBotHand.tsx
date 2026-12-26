@@ -62,6 +62,7 @@ interface PlayBotHandProps {
 }
 
 const ignoreSortOrder = () => null;
+const REMAINING_CARDS = "Your remaining cards";
 // Play writes no history entry, so a sort change has nothing to mark.
 const markNoHistory = () => null;
 
@@ -172,7 +173,7 @@ function renderPegging(
         </div>
       </div>
       <div
-        aria-label="Your remaining cards"
+        aria-label={REMAINING_CARDS}
         className={handClasses.hand}
         role="group"
       >
@@ -320,6 +321,23 @@ export function PlayBotHand({
         break;
     }
   }, [reportEvent, screen]);
+
+  /*
+   * Playing a card removes its button, which drops keyboard focus to the page.
+   * A failure's button, or else the first playable card, takes it back.
+   */
+  useLayoutEffect(() => {
+    if (
+      document.activeElement === document.body &&
+      !(screen.kind === "pegging" && screen.busy)
+    ) {
+      screenRef.current
+        ?.querySelector<HTMLButtonElement>(
+          `[role="alert"] + button, [aria-label="${REMAINING_CARDS}"] button:enabled`,
+        )
+        ?.focus();
+    }
+  }, [screen, screenRef]);
 
   const lastSeat = screenSeat(screen);
   const handleDeal = useCallback(() => {

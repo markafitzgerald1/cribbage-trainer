@@ -48,6 +48,28 @@ const peggingPointsFor = (
   other: boolean,
 ) => pegging.points[(playerSeat === PONE) === other ? DEALER : PONE];
 
+// The history also shows these, but nothing reads it out as it grows.
+const describeBotTurns = ({
+  pegging,
+  plays,
+  playerSeat,
+}: PlayingBotHand | BotHandResult): string => {
+  let played = 0;
+  let turns: string[] = [];
+  for (const { kind, seat } of pegging.steps) {
+    if (kind === "play") {
+      const { card } = plays.at(played) as (typeof plays)[number];
+      played += 1;
+      // Everything before the player's own card has been said already.
+      turns =
+        seat === playerSeat ? [] : [...turns, ` Bot played ${cardName(card)}.`];
+    } else if (kind === "go") {
+      turns.push(` ${seatName(seat as Seat, playerSeat)} said go.`);
+    }
+  }
+  return turns.join("");
+};
+
 // One live region lasts from the first lead to the result, so the last score is heard.
 export function announceHand(
   screen: { readonly kind: string; readonly busy?: boolean },
@@ -59,13 +81,14 @@ export function announceHand(
       hand.totals,
       hand.playerSeat === PONE ? DEALER : PONE,
     );
-    return `Hand complete. ${describeLatestScore(hand)}. Totals: you ${mine}, bot ${theirs}.`;
+    return `Hand complete.${describeBotTurns(hand)} ${describeLatestScore(hand)}. Totals: you ${mine}, bot ${theirs}.`;
   }
+  // The retry screen follows a bot turn that may not have been said yet.
   if (screen.kind !== "pegging") {
-    return "";
+    return describeBotTurns(hand).trim();
   }
   const activity = screen.busy ? "Resolving pegging" : "Your play";
-  return `${activity}. Count ${hand.pegging.count}. Pegging: you ${peggingPointsFor(hand, false)}, bot ${peggingPointsFor(hand, true)}.`;
+  return `${activity}. Count ${hand.pegging.count}. Pegging: you ${peggingPointsFor(hand, false)}, bot ${peggingPointsFor(hand, true)}.${describeBotTurns(hand)}`;
 }
 
 const renderStarterRow = ({

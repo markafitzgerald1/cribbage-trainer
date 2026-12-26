@@ -136,7 +136,8 @@ describe("play a hand against the bot", () => {
       scoresHidden: scoredCards(),
       starter: starterRowText(),
     }).toStrictEqual({
-      countAtOpening: "Your play. Count 10. Pegging: you 0, bot 0.",
+      countAtOpening:
+        "Your play. Count 10. Pegging: you 0, bot 0. Bot played Q of clubs.",
       cribHidden: null,
       cutDraws: 1,
       scoresHidden: [],
@@ -488,7 +489,7 @@ describe("play a hand against the bot", () => {
     await screen.findByRole("alert");
     click("Try again");
 
-    await screen.findByText("Your play. Count 25. Pegging: you 0, bot 0.");
+    await screen.findByText(/^Your play\. Count 25\. Pegging: you 0, bot 0\./u);
 
     expect(historyText()).toStrictEqual([
       "Bot played Q♣",
