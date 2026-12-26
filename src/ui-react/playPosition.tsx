@@ -72,7 +72,7 @@ export const renderChoice = ({
     {best.length === 0 ? null : (
       <>
         {" "}
-        <span className={classes.pair}>
+        <span className={classes.together}>
           {renderMark("→")} best {renderBest(best)}
         </span>
       </>

@@ -9,6 +9,7 @@ import {
   FIRST_CHOICE,
   blockedHand,
   costedNeverShard,
+  costedRow,
   costedShard,
   firstMenu,
   leadingHand,
@@ -195,7 +196,7 @@ describe("post-hand review", () => {
       /^PeggingJ♣ at count 10: the bot plays it 80%Q♣ → count 10You played J♣ from J♣ 9♣ 8♣ A♣J: 80%/u,
     );
     expect(pegging()).toHaveTextContent(
-      /5♣ → count 5You played 8♣ from 9♣ 8♣9: 75%/u,
+      /Q♣ J♣ Q♥ A♣ count ended · 5♣ → count 5You played 8♣ from 9♣ 8♣9: 75%/u,
     );
     expect(pegging()).not.toHaveTextContent(/never makes this play|pass 31/u);
     expect(explanationText()).toMatch(
@@ -239,6 +240,24 @@ describe("post-hand review", () => {
     expect(summary()).toHaveTextContent(/, pegging lost 0\.22$/u);
   });
 
+  it("names every best card against a play that cost something", async () => {
+    mount(() =>
+      policyShardAt([
+        [
+          FIRST_CHOICE,
+          costedRow(firstMenu, [100, 100, 100, 700], [0, 0, 0, 9]),
+        ],
+      ]),
+    );
+
+    await screen.findByText(/^A cost is the pegging margin/u);
+
+    expect(pegging()).toHaveTextContent(
+      /from J♣ 9♣ 8♣ A♣ → best 9♣ or 8♣ or A♣Close call \(0\.09\)/u,
+    );
+    expect(pegging()).not.toHaveTextContent(/Costs /u);
+  });
+
   it("puts the bot's favorite first among cards level with the best", async () => {
     mount(() => sharedBestShard);
 
@@ -252,6 +271,10 @@ describe("post-hand review", () => {
       "8: 0.09, 30%",
       "A: 0.09, 0%",
     ]);
+    // A play that cost nothing has no better card to name.
+    expect(pegging()).toHaveTextContent(
+      /You played J♣ from J♣ 9♣ 8♣ A♣J: 0\.00/u,
+    );
   });
 
   it("says what a cost leaves out", async () => {
