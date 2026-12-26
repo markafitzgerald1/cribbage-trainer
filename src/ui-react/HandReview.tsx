@@ -7,6 +7,7 @@ import {
   type MouseEvent,
   type SyntheticEvent,
   useCallback,
+  useEffect,
   useMemo,
 } from "react";
 import {
@@ -59,9 +60,9 @@ import type { PlayEvent } from "../ui/trackEvent";
 import { ScoredKeepDiscardSortKey } from "../analysis/compareByExpectedScoreDescending";
 import type { SortOrder } from "../ui/SortOrder";
 import { positionOf } from "../ui/costlyPlayPosition";
+import { recordDiscardLoss } from "../ui/playLosses";
 import { renderDiscardVerdict } from "./discardVerdict";
 import { sortCards } from "../ui/sortCards";
-import { useCostlyPlays } from "./useCostlyPlays";
 
 // Takes the link itself, so that focus can come back to it.
 export type OpenTrainer = (link: HTMLAnchorElement) => void;
@@ -322,24 +323,30 @@ export function HandReview({
 }: HandReviewProps) {
   const discardReview = useDiscardReview(hand);
   const { analysisRef, failureId, handleRetry, retryButtonRef, review } =
-    usePeggingReview(hand, lookup);
+    usePeggingReview(hand, lookup, tryId);
   const { best, cribRole, dealtCards, diagnostics, kept, thrown } =
     discardReview;
   const { captionAriaLabel, chosenClassification } = diagnostics;
 
+  const discardLoss =
+    best === null ? null : (chosenClassification?.netLoss ?? 0);
+  useEffect(() => {
+    if (discardLoss !== null) {
+      recordDiscardLoss(tryId, discardLoss);
+    }
+  }, [discardLoss, tryId]);
   const losses = useMemo(
     () =>
-      best === null || review === "loading"
+      discardLoss === null || review === "loading"
         ? null
         : {
-            discard: chosenClassification?.netLoss ?? 0,
+            discard: discardLoss,
             id: tryId,
             pegging: review === "unavailable" ? null : totalPeggingLoss(review),
           },
-    [best, chosenClassification, review, tryId],
+    [discardLoss, review, tryId],
   );
   const recentHands = useRecentLosses(losses);
-  useCostlyPlays(hand, review, tryId);
 
   const renderSplit = (
     [keepVerb, keep]: readonly [string, readonly DealtCard[]],

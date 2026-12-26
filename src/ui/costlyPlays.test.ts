@@ -1,5 +1,6 @@
 import {
   type CostlyPlay,
+  areCostlyPlaysUnsaved,
   costlyPlaysKey,
   findCostlyPlays,
   readCostlyPlays,
@@ -214,5 +215,11 @@ describe("the list of costly plays", () => {
     expect(refused).toHaveBeenCalledTimes(1);
     expect(handsStored()).toStrictEqual(["a"]);
     expect(localStorage.getItem("other")).toBe("kept");
+    expect(areCostlyPlaysUnsaved()).toBe(true);
+
+    refused.mockRestore();
+    recordCostlyPlays("b", [playOf("b")]);
+
+    expect(areCostlyPlaysUnsaved()).toBe(false);
   });
 });
