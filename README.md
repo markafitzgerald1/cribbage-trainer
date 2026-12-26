@@ -87,7 +87,7 @@ have the remaining comparisons.
 Each play table keeps its entry when a newer one takes over. The digest is the
 start of the means file's SHA-256, which the app records with each decision.
 
-- **`efc39407`, CFR table, 2026-12-26:** current. Measured with the CFR
+- **`efc39407`, CFR table, 2026-12-26 (#1149):** current. Measured with the CFR
   pegging policy re-solved with a probability floor, in both seats.
 - **`4ef452e2`, CFR table, 2026-11-25 (#908):** replaced by `efc39407`.
   Measured with the solved CFR pegging policy of the time in both seats.
