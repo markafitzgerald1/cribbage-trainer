@@ -1,3 +1,4 @@
+import * as classes from "./PlayBotHand.module.css";
 import * as trainerClasses from "./Trainer.module.css";
 import {
   type HandLosses,
@@ -39,25 +40,51 @@ const mean = (losses: readonly number[]) =>
     losses.reduce((sum, loss) => sum + loss, 0) / losses.length,
   );
 
-export const renderRecentLosses = (hands: readonly HandLosses[]) => {
-  // One hand's losses are already above, and an average of one says nothing more.
+// One hand's losses are shown already, and an average of one says nothing more.
+const averageLosses = (hands: readonly HandLosses[]) => {
   if (hands.length <= 1) {
     return null;
   }
   const rated = hands.flatMap(({ pegging }) =>
     pegging === null ? [] : [pegging],
   );
-  const unrated = hands.length - rated.length;
+  return {
+    averages: (
+      <>
+        discard {renderLoss(mean(hands.map(({ discard }) => discard)))}, pegging{" "}
+        {rated.length === 0 ? "not rated" : renderLoss(mean(rated))}
+      </>
+    ),
+    // How many hands the pegging average covers, when that is not all of them.
+    fewerRated:
+      rated.length === 0 || rated.length === hands.length ? null : rated.length,
+  };
+};
+
+export const renderRecentSummary = (hands: readonly HandLosses[]) => {
+  const recent = averageLosses(hands);
+  return recent === null ? null : (
+    <span className={classes.summaryLine}>
+      {" "}
+      Per hand, last {hands.length}: {recent.averages}
+      {recent.fewerRated === null ? null : ` (${recent.fewerRated}\u00a0rated)`}
+    </span>
+  );
+};
+
+export const renderRecentLosses = (hands: readonly HandLosses[]) => {
+  const recent = averageLosses(hands);
+  if (recent === null) {
+    return null;
+  }
   return (
     <section aria-label="Recent hands">
       <h4>Recent hands</h4>
       <p>
-        Over your last {hands.length} hands, lost per hand: discard{" "}
-        {renderLoss(mean(hands.map(({ discard }) => discard)))}, pegging{" "}
-        {rated.length === 0 ? "not rated" : renderLoss(mean(rated))}.
-        {unrated === 0 || rated.length === 0
+        Over your last {hands.length} hands, lost per hand: {recent.averages}.
+        {recent.fewerRated === null
           ? null
-          : ` Pegging counts only hands with every play rated: ${rated.length}.`}
+          : ` Pegging counts only hands with every play rated: ${recent.fewerRated}.`}
       </p>
       <p>
         Pegging is measured against this bot and the discard by the app&rsquo;s

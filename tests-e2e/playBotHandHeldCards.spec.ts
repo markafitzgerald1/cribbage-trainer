@@ -5,13 +5,13 @@ import {
   RESET,
   historyKey,
 } from "../src/game/pegging";
+import { LOSSES_KEY, openPlayHandAfter } from "./playLossesSetup";
 import { type Page, expect, test } from "@playwright/test";
 import {
   type ShardRowSpec,
   discardTwo,
   encodeShard,
   measureNoScroll,
-  openSeededPlayHand,
   playCards,
   reviewRow,
 } from "./playBotHandSetup";
@@ -111,6 +111,18 @@ const findBreakFaults = (panel: HTMLElement, zooms: readonly number[]) => {
   return played.length === 0 ? ["no counted plays"] : faults;
 };
 
+// Asked of the suit, as the mouse is over a card's own marks and not its wrapper.
+const cardCursors = (panel: HTMLElement) => [
+  ...new Set(
+    [...panel.querySelectorAll("[class*='mini'] svg")]
+      .map(
+        (suit) =>
+          `${suit.closest("summary") === null ? "card" : "control"} ${getComputedStyle(suit).cursor}`,
+      )
+      .sort(),
+  ),
+];
+
 const expectReviewFits = async (
   page: Page,
   viewport: { readonly height: number; readonly width: number },
@@ -123,7 +135,6 @@ const expectReviewFits = async (
   expect(regionOverflowX).toBe(0);
 };
 
-const LOSSES_KEY = "playLosses/cribbage-trainer";
 const EARLIER_HAND = { discard: 1, id: "earlier", pegging: null };
 
 const readStored = (page: Page, storageKey: string) =>
@@ -134,13 +145,7 @@ const readStored = (page: Page, storageKey: string) =>
 
 const openReviewedHand = async (page: Page) => {
   // An earlier hand with a play not rated gives the averages their longest text.
-  await page.addInitScript(
-    ({ hand, key }) => {
-      localStorage.setItem(key, JSON.stringify({ items: [hand], version: 1 }));
-    },
-    { hand: EARLIER_HAND, key: LOSSES_KEY },
-  );
-  await openSeededPlayHand(page, {
+  await openPlayHandAfter(page, [EARLIER_HAND], {
     botSpec: "5D,10D,JD,QD,8S,2H",
     playerSeat: DEALER,
     playerSpec: "AC,2C,9C,KC,3D,4D",
@@ -162,7 +167,13 @@ const openReviewedHand = async (page: Page) => {
   ]);
 
   const review = reviewRow(page);
-  await expect(review.locator("> summary")).toHaveText(/pegging lost 20\.60$/u);
+  await expect(review.locator("> summary")).toHaveText(
+    /pegging lost 20\.60 Per hand, last 2: discard 1\.40.+, pegging 20\.60.+ \(1\srated\)$/u,
+  );
+  await expect(page.getByText(/Per hand, last 2: /u)).toHaveCSS(
+    "display",
+    "block",
+  );
   await review.locator("> summary").press("Enter");
   return page.getByRole("region", { name: "Pegging choices" });
 };
@@ -171,10 +182,7 @@ test("the review shows every card held at each play, with one over 31 struck out
   page,
 }) => {
   const pegging = await openReviewedHand(page);
-
-  await expect(pegging).toContainText(
-    "The bot plays 9 instead; any cost difference is too small to show.",
-  );
+  await pegging.locator("li summary").first().press("Enter");
   await expect(pegging).toContainText(
     "you played 2♣ from 9♣ (would pass 31) 2♣ A♣",
   );
@@ -206,11 +214,39 @@ test("the review shows every card held at each play, with one over 31 struck out
   await expectReviewFits(page, { height: 390, width: 844 });
 });
 
+test("the review opens a costly play and folds the others to a line each", async ({
+  page,
+}) => {
+  const pegging = await openReviewedHand(page);
+  const plays = pegging.locator("li > details");
+  const lines = plays.locator("> summary");
+  await expect(lines).toHaveText([
+    /^K♣ at count 10: level with the best$/u,
+    /^2♣ at count 25: lost 20\.60, best A♣$/u,
+  ]);
+  const botsChoice = pegging.getByText(
+    "The bot plays 9 instead; any cost difference is too small to show.",
+  );
+  await expect(botsChoice).toBeHidden();
+  await expect(plays.last()).toHaveAttribute("open");
+  expect(
+    await page
+      .getByRole("region", { name: "Hand complete" })
+      .evaluate(cardCursors),
+  ).toStrictEqual(["card default", "control pointer"]);
+  const { height } = await requireBoundingBox(lines.first());
+  expect(height).toBeGreaterThanOrEqual(TOUCH_TARGET);
+
+  await lines.first().press("Enter");
+  await expect(botsChoice).toBeVisible();
+  await expect(plays.last()).toHaveAttribute("open");
+});
+
 test("the review keeps its explanation folded until asked", async ({
   page,
 }) => {
   const pegging = await openReviewedHand(page);
-  const explanation = pegging.locator("details");
+  const explanation = pegging.locator("> details");
   const control = explanation.locator("summary");
   await expect(pegging.getByText(/^A cost is the pegging/u)).toBeHidden();
   expect((await requireBoundingBox(control)).height).toBeGreaterThanOrEqual(
@@ -239,7 +275,7 @@ test("a costly play joins the list of costliest plays, which fits a phone", asyn
   await list.locator("summary").press("Enter");
 
   await expect(list.getByRole("listitem")).toHaveText(
-    /^Cost 20\.60.*As dealer, holding 9♣ 2♣ A♣.*At 10♦ K♣ 5♦ \(count 25\), you played 2♣.*Best: A♣$/u,
+    /^Cost 20\.60.*As dealer, holding 9♣ 2♣ A♣.*At count 25, after 10♦ K♣ 5♦, you played 2♣.*Best: A♣$/u,
   );
   expect(await list.evaluate(findWideZooms, TEXT_ZOOMS)).toStrictEqual([]);
   const { regionOverflowX } = await measureNoScroll(page);

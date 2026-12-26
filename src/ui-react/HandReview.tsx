@@ -1,6 +1,5 @@
 import * as classes from "./PlayBotHand.module.css";
 import * as practiceClasses from "./PracticeDrillPanel.module.css";
-import * as trainerClasses from "./Trainer.module.css";
 import * as verdictClasses from "./ScoredPossibleKeepDiscards.module.css";
 import type { BotHandResult, BotShardLookup } from "../game/botHand";
 import { CARD_LABELS, serializeCard } from "../game/Card";
@@ -28,14 +27,19 @@ import {
   summarizeCosts,
   totalPeggingLoss,
 } from "./playCostText";
-import { formatShare, formatSpokenShare } from "./openingPlaysText";
 import { ignorePlayEvent, seatLabel } from "./playBotHandScreen";
 import {
   inOrder,
+  renderCountBefore,
   renderMarkedCard,
   renderMiniCards,
   renderToggledBreakdown,
 } from "./playBotHandCounting";
+import {
+  isWorthReading,
+  renderFrequency,
+  renderPlaySummary,
+} from "./reviewedPlaySummary";
 import {
   removePlayFlag,
   serializeUrlAnalysisState,
@@ -43,6 +47,7 @@ import {
 import {
   renderLoss,
   renderRecentLosses,
+  renderRecentSummary,
   useRecentLosses,
 } from "./recentLosses";
 import { CostliestPlays } from "./CostliestPlays";
@@ -118,21 +123,6 @@ const summarizePegging = (review: PeggingReview): string => {
     : "some plays not rated";
 };
 
-// Screen readers may skip a bare "<" or ">", so those two are spelled out.
-const renderFrequency = (share: number) => {
-  const shown = share === 0 ? "0%" : formatShare(share);
-  return /^\d/u.test(shown) ? (
-    shown
-  ) : (
-    <>
-      <span aria-hidden="true">{shown}</span>
-      <span className={trainerClasses.visuallyHidden}>
-        {formatSpokenShare(share)}
-      </span>
-    </>
-  );
-};
-
 const renderOption = ({ cost, frequency }: PolicyOption) => (
   <>
     {cost === null ? null : formatCost(cost)}
@@ -197,13 +187,12 @@ const renderPlayRating = (play: ReviewedPlay) => {
 
 const OVER_31 = { className: classes.blocked, spoken: "(would pass 31)" };
 
-const renderPlay = (play: ReviewedPlay, sortOrder: SortOrder) => (
-  <li key={serializeCard(play.card)}>
+const renderPlayDetail = (play: ReviewedPlay, sortOrder: SortOrder) => (
+  <div className={classes.parts}>
     <div>
       {play.count === 0 ? null : (
         <>
-          At {renderMiniCards(play.laid)}{" "}
-          <span className={classes.pair}>(count {play.count}),</span> <br />
+          {renderCountBefore(play.count, play.laid)} <br />
         </>
       )}
       <span className={classes.pair}>
@@ -224,6 +213,19 @@ const renderPlay = (play: ReviewedPlay, sortOrder: SortOrder) => (
       <p aria-hidden="true">Crossed out: would pass 31.</p>
     )}
     {renderPlayRating(play)}
+  </div>
+);
+
+// It has no name, so opening one play leaves the others as they were.
+const renderPlay = (play: ReviewedPlay, sortOrder: SortOrder) => (
+  <li key={serializeCard(play.card)}>
+    <details
+      className={classes.breakdown}
+      open={isWorthReading(play)}
+    >
+      {renderPlaySummary(play, sortOrder)}
+      {renderPlayDetail(play, sortOrder)}
+    </details>
   </li>
 );
 
@@ -239,10 +241,11 @@ const renderLegend = (rated: readonly RatedPlay[], hasCosts: boolean) => (
 );
 
 // It has no name, as sharing the rows' own would close the review around it.
-const renderExplanation = (hasCosts: boolean) => (
+const renderExplanation = (rated: readonly RatedPlay[], hasCosts: boolean) => (
   <details className={classes.breakdown}>
     <summary>How these figures are worked out</summary>
     <div className={classes.parts}>
+      {renderLegend(rated, hasCosts)}
       {hasCosts ? (
         <p>
           A cost is the pegging margin (your points minus the bot&rsquo;s) that
@@ -269,11 +272,10 @@ const renderPlays = (plays: readonly ReviewedPlay[], sortOrder: SortOrder) => {
   const hasCosts = summarizeCosts(plays) !== null;
   return (
     <>
-      {rated.length === 0 ? null : renderLegend(rated, hasCosts)}
       <ol className={classes.parts}>
         {plays.map((play) => renderPlay(play, sortOrder))}
       </ol>
-      {rated.length === 0 ? null : renderExplanation(hasCosts)}
+      {rated.length === 0 ? null : renderExplanation(rated, hasCosts)}
     </>
   );
 };
@@ -334,7 +336,7 @@ export function HandReview({
     currentTarget,
     target,
   }: SyntheticEvent<HTMLDetailsElement>) => {
-    // The explanation inside the review sends its own toggle here too.
+    // The plays and the explanation inside send their own toggles here too.
     if (target === currentTarget && currentTarget.open) {
       reportUse("play_review_opened");
     }
@@ -427,6 +429,7 @@ export function HandReview({
   return renderToggledBreakdown(
     <>
       Review: {renderDiscardSummary(discardReview)}, {summarizePegging(review)}
+      {renderRecentSummary(recentHands)}
     </>,
     <>
       <section aria-label="Discard">{renderDiscard()}</section>

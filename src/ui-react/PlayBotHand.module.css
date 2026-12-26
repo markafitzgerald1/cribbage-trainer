@@ -85,8 +85,14 @@
   pointer-events: none;
 }
 
+/* These cards do nothing, so they show an arrow rather than a text cursor. */
 .mini {
+  cursor: default;
   font-size: 1.7em;
+}
+
+summary .mini {
+  cursor: inherit;
 }
 
 .final-row,
@@ -350,6 +356,10 @@
 .breakdown summary:focus-visible {
   outline: var(--focus-ring);
   outline-offset: var(--focus-ring-offset);
+}
+
+.summary-line {
+  display: block;
 }
 
 /* A wrapped summary fills its touch target, so the room is on the content. */

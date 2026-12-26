@@ -167,3 +167,19 @@ export const leadingHand = playedHand({
   playerSeat: PONE,
   plays: "10C,KC,4C,3C,2C,QC,9C,8C",
 });
+
+// Without costs, as version 1 policy files have none.
+export const frequencyShard = policyShardAt([
+  [FIRST_CHOICE, policyRow(firstMenu, [0, 3, 200, 797])],
+  [SECOND_CHOICE, policyRow(secondMenu, [250, 750])],
+]);
+export const neverShard = policyShardAt([
+  [FIRST_CHOICE, policyRow(firstMenu, [1000, 0, 0, 0])],
+  [SECOND_CHOICE, policyRow(secondMenu, [500, 500])],
+]);
+
+export const smallCostsShard = costedShard([0, 3, 200, 797], [2060, 31, 0, 4]);
+// The jack played costs nothing, and neither does the nine.
+export const sharedBestShard = costedShard([0, 300, 200, 500], [9, 9, 0, 0]);
+// The bot always plays the nine, though the jack played is the cheapest.
+export const cheapestNeverShard = costedShard([0, 0, 1000, 0], [31, 9, 4, 0]);

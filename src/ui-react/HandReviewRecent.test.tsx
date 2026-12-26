@@ -60,6 +60,8 @@ const storedLatest = () => readHandLosses()?.at(-1);
 const recentHands = () =>
   screen.queryByRole("region", { hidden: true, name: "Recent hands" });
 
+const reviewLine = () => screen.getByText(/^Review: /u);
+
 // Its discard trails the best by less than 0.01, and its two costs are 0.62 and 0.18.
 const expectStored = (
   pegging: number | null,
@@ -88,6 +90,7 @@ describe("average losses over recent hands", () => {
   it.each([
     {
       earlier: [[1, 0.4]],
+      folded: "2: discard 0.500.50 points, pegging 0.600.60 points",
       shown:
         "Over your last 2 hands, lost per hand: discard 0.500.50 points, pegging 0.600.60 points.",
       what: "both averages over every hand",
@@ -97,21 +100,35 @@ describe("average losses over recent hands", () => {
         [1, 0.4],
         [0.5, null],
       ],
+      folded:
+        "3: discard 0.500.50 points, pegging 0.600.60 points (2\u00a0rated)",
       shown:
         "Over your last 3 hands, lost per hand: discard 0.500.50 points, pegging 0.600.60 points. Pegging counts only hands with every play rated: 2.",
       what: "pegging only over the hands where every play was rated",
     },
     {
+      earlier: [[1, null]],
+      folded:
+        "2: discard 0.500.50 points, pegging 0.800.80 points (1\u00a0rated)",
+      shown:
+        "Over your last 2 hands, lost per hand: discard 0.500.50 points, pegging 0.800.80 points. Pegging counts only hands with every play rated: 1.",
+      what: "that pegging covers this hand alone",
+    },
+    {
       earlier: [[0, 0]],
+      folded: "2: discard < 0.01less than 0.01 points, pegging 0.400.40 points",
       shown:
         "Over your last 2 hands, lost per hand: discard < 0.01less than 0.01 points, pegging 0.400.40 points.",
       what: "a tiny average in words a screen reader can say",
     },
-  ] as const)("shows $what", async ({ earlier, shown }) => {
+  ] as const)("shows $what", async ({ earlier, folded, shown }) => {
     await mountAfter(earlier);
     await expectStored(0.8);
 
     expect(recentHands()).toHaveTextContent(`Recent hands${shown}${GUIDE}`);
+    expect(reviewLine().textContent.split(" Per hand, last ").at(-1)).toBe(
+      folded,
+    );
   });
 
   it("counts no more than the 20 newest hands", async () => {
@@ -156,6 +173,7 @@ describe("average losses over recent hands", () => {
     await expectStored(0.8);
 
     expect(recentHands()).not.toBeInTheDocument();
+    expect(reviewLine()).not.toHaveTextContent(/Per hand/u);
   });
 
   it.each([
@@ -177,14 +195,23 @@ describe("average losses over recent hands", () => {
       await expectStored(null);
 
       expect(recentHands()).toHaveTextContent(/pegging not rated\.Pegging is/u);
+      expect(reviewLine()).toHaveTextContent(
+        /Per hand, last 2: .*, pegging not rated$/u,
+      );
     },
   );
 
   it("replaces a hand rated only after Try again", async () => {
     const retry = await mountUnrated([[1, 0.4]]);
+
+    expect(reviewLine()).toHaveTextContent(
+      /last 2: .*0\.40 points \(1 rated\)$/u,
+    );
+
     await retry();
 
     expect(recentHands()).toHaveTextContent(/last 2 hands.*pegging 0\.60/u);
+    expect(reviewLine()).toHaveTextContent(/last 2: .*0\.60 points$/u);
   });
 
   it("records the plays that cost points once the policy can be read", async () => {
@@ -230,14 +257,16 @@ describe("average losses over recent hands", () => {
   });
 
   it("stores nothing while the policy is still loading", async () => {
-    await mountAfter([[1, 0.4]], () => new Promise<null>(jest.fn()));
+    const earlier = Array<Losses>(2).fill([1, 0.4]);
+    await mountAfter(earlier, () => new Promise<null>(jest.fn()));
     await screen.findByText(/^Loading the bot/u);
 
+    expect(reviewLine()).not.toHaveTextContent(/Per hand/u);
     expect(recentHands()).not.toBeInTheDocument();
     expect(
       screen.queryByText("Your costliest pegging plays"),
     ).not.toBeInTheDocument();
-    expect(readHandLosses()).toHaveLength(1);
+    expect(readHandLosses()).toHaveLength(2);
   });
 
   it("shows no average beside figures a newer build stored", async () => {
