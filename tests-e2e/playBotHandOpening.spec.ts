@@ -10,8 +10,17 @@ test("the opening screen shows recent averages and fits a narrow phone", async (
   await applyViewportSize(page, { height: 640, width: 320 });
   await page.goto("/cribbage-trainer/?play=1");
 
-  await expect(
-    page.getByRole("region", { name: "Recent hands" }),
-  ).toContainText(/Over your last hand, lost per hand: discard 20\.60/u);
+  const recent = page.getByRole("region", { name: "Recent hands" });
+  await expect(recent).toContainText(
+    /Over your last hand, lost per hand: discard 20\.60/u,
+  );
   expect((await measureNoScroll(page)).regionOverflowX).toBe(0);
+  // Spaced by the section's own gap, not by the browser's heading margins too.
+  expect(
+    await recent
+      .locator("> *")
+      .evaluateAll((parts) =>
+        parts.map((part) => getComputedStyle(part).marginBlock),
+      ),
+  ).toStrictEqual(["0px", "0px", "0px"]);
 });

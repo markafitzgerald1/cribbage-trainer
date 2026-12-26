@@ -1,7 +1,7 @@
 import "@testing-library/jest-dom/jest-globals";
+import { click, mountPlayBotHand } from "./PlayBotHand.test.common";
 import { describe, expect, it } from "@jest/globals";
 import { botShard } from "../game/botHand.test.common";
-import { mountPlayBotHand } from "./PlayBotHand.test.common";
 import { playLossesKey } from "../ui/playLosses";
 import { screen } from "@testing-library/react";
 
@@ -43,8 +43,19 @@ describe("the averages before a deal", () => {
   it.each([
     { name: "none is stored", stored: null },
     { name: "the list is empty", stored: hands() },
-    { name: "the record cannot be read", stored: "not JSON" },
+    { name: "the stored text is not a record", stored: "not JSON" },
+    {
+      name: "a newer version wrote the record",
+      stored: JSON.stringify({ items: [], version: 2 }),
+    },
   ])("shows nothing when $name", ({ stored }) => {
     expect(mountWith(stored)).not.toBeInTheDocument();
+  });
+
+  it("takes them away once a hand is dealt", () => {
+    const before = mountWith(hands(0.5));
+    click("Deal");
+
+    expect(before).not.toBeInTheDocument();
   });
 });
