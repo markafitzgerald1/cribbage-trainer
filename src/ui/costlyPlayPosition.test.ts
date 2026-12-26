@@ -31,7 +31,11 @@ const labels = (
     keep = "AC,8C,9C,JC",
     played,
     seat = "dealer",
-  }: { keep?: string; played: string; seat?: "dealer" | "pone" | undefined },
+  }: {
+    keep?: string | undefined;
+    played: string;
+    seat?: "dealer" | "pone" | undefined;
+  },
 ) => {
   const { count, earlier, held, laid } = positionOf({
     before,
@@ -73,9 +77,10 @@ describe("the position a costly play was made in", () => {
     },
     {
       before: "QC,JC,9D",
+      keep: "7C,8C,9C,JC",
       name: "starts a new count when the play itself would pass 31",
       played: "8C",
-      position: [0, "QC,JC,9D / go / go", "AC,8C,9C", ""],
+      position: [0, "QC,JC,9D / go / go", "7C,8C,9C", ""],
     },
     {
       before: "JD",
@@ -83,8 +88,8 @@ describe("the position a costly play was made in", () => {
       played: "9C",
       position: [10, "", "AC,8C,9C,JC", "JD"],
     },
-  ])("$name", ({ before, played, position, seat }) => {
-    expect(labels(before, { played, seat })).toStrictEqual(position);
+  ])("$name", ({ before, keep, played, position, seat }) => {
+    expect(labels(before, { keep, played, seat })).toStrictEqual(position);
   });
 
   it.each([

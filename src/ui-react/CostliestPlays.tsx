@@ -1,4 +1,5 @@
 import * as classes from "./PlayBotHand.module.css";
+import * as trainerClasses from "./Trainer.module.css";
 import { type Card, serializeHand } from "../game/Card";
 import { type CostlyPlay, readCostlyPlays } from "../ui/costlyPlays";
 import { SAID_GO, type TableRun, positionOf } from "../ui/costlyPlayPosition";
@@ -43,6 +44,10 @@ const renderRuns = (runs: readonly TableRun[], ended: number) =>
     >
       {index > 0 ? <> {renderMark("·")} </> : null}
       {run === SAID_GO ? run : renderMiniCards(run)}
+      {index === ended - 1 ? (
+        // Heard in place of the dimming.
+        <span className={trainerClasses.visuallyHidden}> count ended</span>
+      ) : null}
     </span>
   ));
 
