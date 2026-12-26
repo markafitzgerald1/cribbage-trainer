@@ -19,7 +19,7 @@ describe("review without the discard tables", () => {
         tryId="latest"
       />,
     );
-    await screen.findByText("Costs 0.62");
+    await screen.findByText("The bot never makes this play.");
 
     expect(readHandLosses()).toStrictEqual([]);
   });

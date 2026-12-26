@@ -1,7 +1,12 @@
 import * as classes from "./PlayBotHand.module.css";
 import * as trainerClasses from "./Trainer.module.css";
 import type { PolicyOption, ReviewedPlay } from "../game/policyReview";
-import { type RatedPlay, formatCost, hasSharedBest } from "./playCostText";
+import {
+  type RatedPlay,
+  formatCost,
+  hasSharedBest,
+  isClearLoss,
+} from "./playCostText";
 import { formatShare, formatSpokenShare } from "./openingPlaysText";
 import { inOrder, renderMiniCards } from "./playBotHandCounting";
 import { POLICY_DENOMINATOR } from "../game/pegPolicyShard";
@@ -23,24 +28,31 @@ export const renderFrequency = (share: number) => {
   );
 };
 
-const renderBestCards = ({ held, options }: RatedPlay, sortOrder: SortOrder) =>
-  inOrder(held, sortOrder)
-    .filter((card) =>
-      options.some(({ cost, rank }) => cost === 0 && rank === card.rank),
-    )
-    .map((card, index) => (
-      <span key={serializeCard(card)}>
-        {index === 0 ? null : " or "}
-        {renderMiniCards([card])}
-      </span>
-    ));
+export const bestCards = ({ held, options }: RatedPlay, sortOrder: SortOrder) =>
+  inOrder(held, sortOrder).filter((card) =>
+    options.some(({ cost, rank }) => cost === 0 && rank === card.rank),
+  );
+
+const renderBestCards = (play: RatedPlay, sortOrder: SortOrder) =>
+  bestCards(play, sortOrder).map((card, index) => (
+    <span key={serializeCard(card)}>
+      {index === 0 ? null : " or "}
+      {renderMiniCards([card])}
+    </span>
+  ));
+
+// Bold marks a loss worth learning from; smaller ones are open to doubt.
+const renderLost = (cost: number) => {
+  const lost = `lost ${formatCost(cost)}`;
+  return isClearLoss(cost) ? <strong>{lost}</strong> : lost;
+};
 
 const renderOutcome = (play: ReviewedPlay, sortOrder: SortOrder) => {
   if (play.kind !== "rated") {
     return "not rated";
   }
   if (play.isNever && play.cost === null) {
-    return "the bot never plays it";
+    return <strong>the bot never plays it</strong>;
   }
   if (play.cost === null) {
     const { frequency } = play.options.find(
@@ -58,7 +70,7 @@ const renderOutcome = (play: ReviewedPlay, sortOrder: SortOrder) => {
   }
   return (
     <>
-      lost {formatCost(play.cost)}, best {renderBestCards(play, sortOrder)}
+      {renderLost(play.cost)}, best {renderBestCards(play, sortOrder)}
     </>
   );
 };
@@ -73,7 +85,3 @@ export const renderPlaySummary = (play: ReviewedPlay, sortOrder: SortOrder) => (
     <span className={classes.together}>{renderOutcome(play, sortOrder)}</span>
   </summary>
 );
-
-// Without costs, a play the bot never makes is the only sign of a mistake.
-export const isWorthReading = (play: ReviewedPlay) =>
-  play.kind === "rated" && (play.cost === null ? play.isNever : play.cost > 0);

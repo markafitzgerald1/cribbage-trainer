@@ -2,7 +2,7 @@ import * as classes from "./PlayBotHand.module.css";
 import * as practiceClasses from "./PracticeDrillPanel.module.css";
 import * as verdictClasses from "./ScoredPossibleKeepDiscards.module.css";
 import type { BotHandResult, BotShardLookup } from "../game/botHand";
-import { CARD_LABELS, serializeCard } from "../game/Card";
+import { CARD_LABELS, serializeCard, serializeHand } from "../game/Card";
 import {
   type MouseEvent,
   type SyntheticEvent,
@@ -15,36 +15,37 @@ import {
   useDiscardReview,
   usePeggingReview,
 } from "./useHandReview";
-import type {
-  PolicyOption,
-  ReviewedPlay,
-  UnratedReason,
+import {
+  type PolicyOption,
+  type ReviewedPlay,
+  type UnratedReason,
+  playerKeep,
 } from "../game/policyReview";
 import {
   type RatedPlay,
-  describeCost,
+  describeDoubt,
   describeNever,
   formatCost,
   summarizeCosts,
   totalPeggingLoss,
 } from "./playCostText";
+import {
+  bestCards,
+  renderFrequency,
+  renderPlaySummary,
+} from "./reviewedPlaySummary";
 import { ignorePlayEvent, seatLabel } from "./playBotHandScreen";
 import {
   inOrder,
-  renderCountBefore,
   renderMarkedCard,
   renderMiniCards,
   renderToggledBreakdown,
 } from "./playBotHandCounting";
 import {
-  isWorthReading,
-  renderFrequency,
-  renderPlaySummary,
-} from "./reviewedPlaySummary";
-import {
   removePlayFlag,
   serializeUrlAnalysisState,
 } from "../ui/urlAnalysisState";
+import { renderChoice, renderTable } from "./playPosition";
 import {
   renderLoss,
   renderRecentLosses,
@@ -57,6 +58,7 @@ import { POLICY_DENOMINATOR } from "../game/pegPolicyShard";
 import type { PlayEvent } from "../ui/trackEvent";
 import { ScoredKeepDiscardSortKey } from "../analysis/compareByExpectedScoreDescending";
 import type { SortOrder } from "../ui/SortOrder";
+import { positionOf } from "../ui/costlyPlayPosition";
 import { recordDiscardLoss } from "../ui/playLosses";
 import { renderDiscardVerdict } from "./discardVerdict";
 import { sortCards } from "../ui/sortCards";
@@ -148,6 +150,15 @@ const optionsLabel = ({ cost, frequency }: PolicyOption) => {
     : "Points each costs, then how often the bot plays it";
 };
 
+const renderDoubt = (cost: number) => {
+  const doubt = describeDoubt(cost);
+  return doubt === null ? null : (
+    <p>
+      <strong>{doubt}</strong>
+    </p>
+  );
+};
+
 const renderPlayRating = (play: ReviewedPlay) => {
   if (play.kind !== "rated") {
     return <p>Not rated: {UNRATED_REASONS[play.kind]}.</p>;
@@ -163,11 +174,7 @@ const renderPlayRating = (play: ReviewedPlay) => {
   ));
   return (
     <>
-      {play.cost === null ? null : (
-        <p>
-          <strong>{describeCost(play.cost, options)}</strong>
-        </p>
-      )}
+      {play.cost === null ? null : renderDoubt(play.cost)}
       {play.isNever ? (
         <p>
           <strong>{describeNever(play)}</strong>
@@ -188,44 +195,56 @@ const renderPlayRating = (play: ReviewedPlay) => {
 
 const OVER_31 = { className: classes.blocked, spoken: "(would pass 31)" };
 
-const renderPlayDetail = (play: ReviewedPlay, sortOrder: SortOrder) => (
-  <div className={classes.parts}>
-    <div>
-      {play.count === 0 ? null : (
-        <>
-          {renderCountBefore(play.count, play.laid)} <br />
-        </>
+interface Dealt {
+  readonly keep: string;
+  readonly seat: "dealer" | "pone";
+}
+
+const renderPlayDetail = (
+  play: ReviewedPlay,
+  { keep, seat }: Dealt,
+  sortOrder: SortOrder,
+) => {
+  const held = inOrder(play.held, sortOrder);
+  return (
+    <div className={classes.parts}>
+      {renderTable(
+        positionOf({
+          before: serializeHand(play.before),
+          keep,
+          played: serializeCard(play.card),
+          seat,
+        }),
       )}
-      <span className={classes.pair}>
-        {play.count === 0 ? "You led" : "you played"}{" "}
-        {renderMiniCards([play.card])}
-      </span>{" "}
-      <span className={classes.together}>
-        from
-        {inOrder(play.held, sortOrder).map((card) =>
+      {renderChoice({
+        // Empty unless the play cost something, as only then is there a better one.
+        best:
+          play.kind === "rated" && Number(play.cost) > 0
+            ? bestCards(play, sortOrder)
+            : [],
+        count: play.count,
+        held: held.map((card) =>
           renderMarkedCard(
             card,
             play.legal.includes(card.rank) ? null : OVER_31,
           ),
-        )}
-      </span>
+        ),
+        played: play.card,
+      })}
+      {play.held.every(({ rank }) => play.legal.includes(rank)) ? null : (
+        <p aria-hidden="true">Crossed out: would pass 31.</p>
+      )}
+      {renderPlayRating(play)}
     </div>
-    {play.held.every(({ rank }) => play.legal.includes(rank)) ? null : (
-      <p aria-hidden="true">Crossed out: would pass 31.</p>
-    )}
-    {renderPlayRating(play)}
-  </div>
-);
+  );
+};
 
 // It has no name, so opening one play leaves the others as they were.
-const renderPlay = (play: ReviewedPlay, sortOrder: SortOrder) => (
+const renderPlay = (play: ReviewedPlay, dealt: Dealt, sortOrder: SortOrder) => (
   <li key={serializeCard(play.card)}>
-    <details
-      className={classes.breakdown}
-      open={isWorthReading(play)}
-    >
+    <details className={classes.breakdown}>
       {renderPlaySummary(play, sortOrder)}
-      {renderPlayDetail(play, sortOrder)}
+      {renderPlayDetail(play, dealt, sortOrder)}
     </details>
   </li>
 );
@@ -268,13 +287,17 @@ const renderExplanation = (rated: readonly RatedPlay[], hasCosts: boolean) => (
   </details>
 );
 
-const renderPlays = (plays: readonly ReviewedPlay[], sortOrder: SortOrder) => {
+const renderPlays = (
+  plays: readonly ReviewedPlay[],
+  dealt: Dealt,
+  sortOrder: SortOrder,
+) => {
   const rated = plays.filter((play) => play.kind === "rated");
   const hasCosts = summarizeCosts(plays) !== null;
   return (
     <>
       <ol className={classes.parts}>
-        {plays.map((play) => renderPlay(play, sortOrder))}
+        {plays.map((play) => renderPlay(play, dealt, sortOrder))}
       </ol>
       {rated.length === 0 ? null : renderExplanation(rated, hasCosts)}
     </>
@@ -429,7 +452,14 @@ export function HandReview({
     return review.length === 0 ? (
       <p>Each of your plays was forced.</p>
     ) : (
-      renderPlays(review, sortOrder)
+      renderPlays(
+        review,
+        {
+          keep: serializeHand(playerKeep(hand)),
+          seat: seatLabel(hand.playerSeat),
+        },
+        sortOrder,
+      )
     );
   };
 

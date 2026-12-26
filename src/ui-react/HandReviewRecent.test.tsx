@@ -266,7 +266,7 @@ describe("average losses over recent hands", () => {
 
   it("shows no average beside figures a newer build stored", async () => {
     await mountAfter([[1, 0.4]], () => costedNeverShard, { version: 2 });
-    await screen.findByText("Costs 0.62");
+    await screen.findByText("The bot never makes this play.");
 
     expect(recentHands()).not.toBeInTheDocument();
   });

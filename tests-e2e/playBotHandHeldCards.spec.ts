@@ -70,6 +70,8 @@ const findReviewFaults = (panel: HTMLElement, zooms: readonly number[]) => {
     const offCard = struck.filter((span) => {
       const card = span.querySelector("div")?.parentElement as HTMLElement;
       const strike = getComputedStyle(span, "::after");
+      // In a row opened by script, Chromium's first reading here can be 0.
+      span.getBoundingClientRect();
       const top = span.getBoundingClientRect().top + parseFloat(strike.top);
       const { bottom, top: cardTop, width } = card.getBoundingClientRect();
       // Asked as what must hold, so a size that is not a number is a fault too.
@@ -87,28 +89,26 @@ const findReviewFaults = (panel: HTMLElement, zooms: readonly number[]) => {
   return faults;
 };
 
-// The play starts its own line after the count, and "from" stays beside the card played wherever both fit.
+// The table has its own line, and the play and the cards held sit below it.
 const findBreakFaults = (panel: HTMLElement, zooms: readonly number[]) => {
-  const played = [...panel.querySelectorAll("section li span")].filter((span) =>
-    /^you played/u.test(span.textContent),
+  const choices = [...panel.querySelectorAll("section li span")].filter(
+    (span) => /^You (?:led|played)/u.test(span.textContent),
   );
   const faults = zooms.flatMap((zoom) => {
     panel.style.fontSize = `${zoom}em`;
-    return played.flatMap((span) => {
+    return choices.flatMap((span) => {
       const line = span.parentElement as HTMLElement;
-      const { left, width } = line.getBoundingClientRect();
-      const held = (line.lastElementChild as Element).getBoundingClientRect();
-      const play = span.getBoundingClientRect();
-      const space = parseFloat(getComputedStyle(span).fontSize);
-      const fits = play.width + space + held.width < width;
-      return [
-        ...(Math.abs(play.left - left) < 1 ? [] : ["play not on a new line"]),
-        ...(fits && held.top >= play.bottom ? ["held cards parted"] : []),
-      ].map((fault) => `${fault} at text zoom ${zoom}`);
+      const table = line.previousElementSibling as Element;
+      // As above, a first reading can be 0, and a row with no boxes must fail.
+      table.getBoundingClientRect();
+      const { bottom, height } = table.getBoundingClientRect();
+      return height > 0 && line.getBoundingClientRect().top >= bottom
+        ? []
+        : [`play beside the table at text zoom ${zoom}`];
     });
   });
   panel.style.fontSize = "";
-  return played.length === 0 ? ["no counted plays"] : faults;
+  return choices.length === 0 ? ["no plays"] : faults;
 };
 
 // Asked of the suit, as the mouse is over a card's own marks and not its wrapper.
@@ -129,6 +129,10 @@ const expectReviewFits = async (
 ) => {
   await applyViewportSize(page, viewport);
   const panel = page.getByRole("region", { name: "Hand complete" });
+  // A folded row has no size, so nothing inside it could be found at fault.
+  await panel.locator("li > details").evaluateAll((folded) => {
+    folded.forEach((row) => row.setAttribute("open", ""));
+  });
   expect(await panel.evaluate(findReviewFaults, TEXT_ZOOMS)).toStrictEqual([]);
   expect(await panel.evaluate(findBreakFaults, TEXT_ZOOMS)).toStrictEqual([]);
   const { regionOverflowX } = await measureNoScroll(page);
@@ -191,7 +195,7 @@ test("the review shows every card held at each play, with one over 31 struck out
   const pegging = await openReviewedHand(page);
   await pegging.locator("li summary").first().press("Enter");
   await expect(pegging).toContainText(
-    "you played 2♣ from 9♣ (would pass 31) 2♣ A♣",
+    "You played 2♣ from 9♣ (would pass 31) 2♣ A♣ → best A♣",
   );
   await expect(pegging.getByText("Crossed out: would pass 31.")).toHaveCount(1);
 
@@ -221,7 +225,7 @@ test("the review shows every card held at each play, with one over 31 struck out
   await expectReviewFits(page, { height: 390, width: 844 });
 });
 
-test("the review opens a costly play and folds the others to a line each", async ({
+test("the review folds every play to a line each, a costly one too", async ({
   page,
 }) => {
   const pegging = await openReviewedHand(page);
@@ -235,7 +239,7 @@ test("the review opens a costly play and folds the others to a line each", async
     "The bot plays 9 instead; any cost difference is too small to show.",
   );
   await expect(botsChoice).toBeHidden();
-  await expect(plays.last()).toHaveAttribute("open");
+  await expect(plays.last()).not.toHaveAttribute("open");
   expect(
     await page
       .getByRole("region", { name: "Hand complete" })
@@ -246,6 +250,8 @@ test("the review opens a costly play and folds the others to a line each", async
 
   await lines.first().press("Enter");
   await expect(botsChoice).toBeVisible();
+  await expect(plays.last()).not.toHaveAttribute("open");
+  await lines.last().press("Enter");
   await expect(plays.last()).toHaveAttribute("open");
 });
 
