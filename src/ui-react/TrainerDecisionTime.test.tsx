@@ -4,31 +4,27 @@ import {
   DISCARD_SORT_ORDER_MEASUREMENT,
   acceptedMeasurementsKey,
   answeredPolicyVersionKey,
-  clearAnalyticsChoice,
-  storeAnalyticsChoice,
 } from "../ui/analyticsConsent";
 import {
   SIX_HEARTS_HAND,
   clickTrainerButton,
-  createRoleRandomValues,
-  createSequenceGenerator,
   lastDiscardScorePayload,
   renderCurrentTrainerWithTelemetry,
   renderTrainerWithInitialProps,
   selectFirstTwoCards,
-  setAnalysisTables,
   withHeldCribTable,
   writeInSameOriginFrame,
 } from "./Trainer.test.common";
-import {
-  clearDiscardTally,
-  readTallyForDisplay,
-  recordDiscardDecision,
-} from "../ui/discardTally";
 import { describe, expect, it, jest } from "@jest/globals";
-import { fireEvent, screen, waitFor } from "@testing-library/react";
-import { RECORDED_OPTIMAL } from "./discardTallyNoise.test.common";
-import { SortOrder } from "../ui/SortOrder";
+import { fireEvent, screen } from "@testing-library/react";
+import {
+  openTimedDrill,
+  recordTimedBestChoice,
+  start,
+  toggleCard,
+  waitForBack,
+} from "./TrainerDecisionTime.test.common";
+import { readTallyForDisplay } from "../ui/discardTally";
 import { trackEvent } from "../ui/trackEvent";
 /* jscpd:ignore-end */
 
@@ -39,51 +35,13 @@ jest.mock<typeof import("../ui/privacyPolicyVersion")>(
   }),
 );
 
-const start = (
-  consent: boolean,
-  seedTally?: () => void,
-  {
-    initialVisibility = "visible",
-    isSeededSession = false,
-  }: {
-    initialVisibility?: DocumentVisibilityState;
-    isSeededSession?: boolean;
-  } = {},
-) => {
-  jest.restoreAllMocks();
-  window.history.replaceState(null, "", "/");
-  clearAnalyticsChoice();
-  clearDiscardTally();
-  seedTally?.();
-  storeAnalyticsChoice(consent);
-  window.dataLayer = [];
-  setAnalysisTables();
-  let now = 0;
-  jest.spyOn(performance, "now").mockImplementation(() => now);
-  const visibility = jest.spyOn(document, "visibilityState", "get");
-  visibility.mockReturnValue(initialVisibility);
-  const view = renderTrainerWithInitialProps({
-    generateRandomNumber: createSequenceGenerator(
-      createRoleRandomValues([0.49, 0.5]),
-    ),
-    initialSortOrder: SortOrder.Ascending,
-    isSeededSession,
-    trackEvent,
-  });
-  return {
-    setTime: (time: number) => {
-      now = time;
-    },
-    show: (state: DocumentVisibilityState) => {
-      visibility.mockReturnValue(state);
-      fireEvent(document, new Event("visibilitychange"));
-    },
-    view,
-  };
-};
-
 const startHidden = () =>
   start(true, () => null, { initialVisibility: "hidden" });
+
+const reviseDiscard = () => {
+  toggleCard(1);
+  toggleCard(2);
+};
 
 const selectBeforeScoring = () => {
   selectFirstTwoCards();
@@ -116,11 +74,6 @@ const scoringFinished = () => screen.findByRole("table", {}, { timeout: 8000 });
 const finishScoringAfter = (interact: () => Promise<void> | void) =>
   withHeldCribTable(interact, scoringFinished);
 
-const waitForBack = (landed: () => void) => {
-  window.history.back();
-  return waitFor(landed, { timeout: 8000 });
-};
-
 const firstScoreFrom = (
   handStartSource: "drill" | "initial" | "manual",
   generatedFromSeed: boolean,
@@ -134,10 +87,6 @@ const firstScoreFrom = (
   });
 
   return score;
-};
-
-const recordTimedBestChoice = () => {
-  recordDiscardDecision({ ...RECORDED_OPTIMAL, decisionActiveMs: 12600 });
 };
 
 const expectDeepLinkScoreWithoutDuration = () => {
@@ -173,8 +122,7 @@ describe("discard fluency", () => {
   it("keeps timing off the first score of a practice drill", () => {
     const board = start(true, recordTimedBestChoice);
     board.setTime(500);
-    clickTrainerButton(/^Practice queue$/u);
-    clickTrainerButton(/^Practice this$/u);
+    openTimedDrill();
     board.setTime(1750);
     selectFirstTwoCards();
     clickTrainerButton(/^Check discard$/u);
@@ -197,8 +145,7 @@ describe("discard fluency", () => {
     const board = start(true);
     board.setTime(4);
     selectFirstTwoCards();
-    fireEvent.click(screen.getAllByRole("checkbox")[1]!);
-    fireEvent.click(screen.getAllByRole("checkbox")[2]!);
+    reviseDiscard();
 
     expect(lastDiscardScorePayload()).toHaveProperty("analysis_index", 2);
     expect(lastDiscardScorePayload()).not.toHaveProperty("decision_active_ms");

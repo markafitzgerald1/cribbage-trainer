@@ -88,12 +88,24 @@ const drillBoardProps = (
       }
     : null;
 
+const isAskingConsent = (
+  choice: ReturnType<typeof useAnalyticsConsent>["choice"],
+) => choice.consented === null || choice.needsPolicyUpdateChoice;
+
+const boardDecisionTime = (
+  choice: ReturnType<typeof useAnalyticsConsent>["choice"],
+  isDrill: boolean | null,
+  decisionActiveMs: number | null,
+) =>
+  // The open consent prompt needs this room on a landscape phone.
+  // A drill hand stays a drill after Exit then Back or a reload, when its panel is gone.
+  isAskingConsent(choice) || isDrill !== false ? null : decisionActiveMs;
+
 const consentLayoutClass = (
   choice: ReturnType<typeof useAnalyticsConsent>["choice"],
   isAnalysisVisible: boolean,
 ) =>
-  !isAnalysisVisible &&
-  (choice.consented === null || choice.needsPolicyUpdateChoice)
+  !isAnalysisVisible && isAskingConsent(choice)
     ? classes.withConsentPrompt
     : "";
 
@@ -362,6 +374,11 @@ export function Trainer({
         <InteractiveHand
           cribRole={cribRole}
           dealtCards={dealtCards}
+          decisionActiveMs={boardDecisionTime(
+            choice,
+            currentHandScope().isDrill ?? null,
+            decisionActiveMs,
+          )}
           handId={currentHandScope().handId}
           onCardChange={toggleKept}
           onDeal={dealNewHand}
