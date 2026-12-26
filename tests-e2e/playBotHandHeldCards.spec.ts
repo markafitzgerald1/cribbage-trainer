@@ -99,8 +99,10 @@ const findBreakFaults = (panel: HTMLElement, zooms: readonly number[]) => {
     return choices.flatMap((span) => {
       const line = span.parentElement as HTMLElement;
       const table = line.previousElementSibling as Element;
-      return line.getBoundingClientRect().top >=
-        table.getBoundingClientRect().bottom
+      // As above, a first reading can be 0, and a row with no boxes must fail.
+      table.getBoundingClientRect();
+      const { bottom, height } = table.getBoundingClientRect();
+      return height > 0 && line.getBoundingClientRect().top >= bottom
         ? []
         : [`play beside the table at text zoom ${zoom}`];
     });
@@ -249,6 +251,8 @@ test("the review folds every play to a line each, a costly one too", async ({
   await lines.first().press("Enter");
   await expect(botsChoice).toBeVisible();
   await expect(plays.last()).not.toHaveAttribute("open");
+  await lines.last().press("Enter");
+  await expect(plays.last()).toHaveAttribute("open");
 });
 
 test("the review keeps its explanation folded until asked", async ({
