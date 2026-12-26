@@ -244,7 +244,7 @@ describe("average losses over recent hands", () => {
 
     openList();
 
-    expect(list()).toHaveTextContent(/Cost 0\.62.*Cost 0\.18/u);
+    expect(list()).toHaveTextContent(/0\.62 points lost.*0\.18 points lost/u);
   });
 
   it("stores only the discard, and shows no average, while the policy is loading", async () => {

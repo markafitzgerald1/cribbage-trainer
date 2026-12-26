@@ -82,7 +82,9 @@ describe("what a finished hand saves", () => {
       fireEvent(list, new Event("toggle"));
 
       expect(readCostlyPlays()).toStrictEqual(rows);
-      expect(within(list).queryAllByText("Cost")).toHaveLength(rows.length);
+      expect(
+        within(list).queryAllByRole("listitem", { hidden: true }),
+      ).toHaveLength(rows.length);
       expect(list).toHaveTextContent(
         "Your latest pegging losses could not be saved in this browser.",
       );
