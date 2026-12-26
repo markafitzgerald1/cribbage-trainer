@@ -58,6 +58,8 @@ const countAndShare = (part: number, whole: number): ReactNode => (
 const blankWhen = (hasToday: boolean) => (hasToday ? "" : null);
 
 interface DiscardTallyViewProps {
+  // Inside the tally, so the trainer grid still places the tally itself.
+  readonly footer?: ReactNode;
   readonly onStartAutoDrill?: StartAutoDrillHandler;
   readonly onStartDrill?: StartDrillHandler;
   readonly sortOrder?: SortOrder;
@@ -129,6 +131,7 @@ const useTallyShown = (summary: DiscardTallySummary) => {
  * room, which on a phone turned two rows into four ragged ones.
  */
 export function DiscardTallyView({
+  footer = null,
   onStartAutoDrill = null,
   onStartDrill = null,
   sortOrder = SortOrder.Descending,
@@ -313,11 +316,13 @@ export function DiscardTallyView({
           tally={injectedTally}
         />
       ) : null}
+      {footer}
     </div>
   );
 }
 
 DiscardTallyView.defaultProps = {
+  footer: null,
   onStartAutoDrill: null,
   onStartDrill: null,
   sortOrder: SortOrder.Descending,
