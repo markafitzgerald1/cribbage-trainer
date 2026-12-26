@@ -21,9 +21,11 @@ export const formatCost = (cost: number): string =>
 export const hasSharedBest = (options: RatedPlay["options"]) =>
   options.filter(({ cost }) => cost === 0).length > 1;
 
+export const isClearLoss = (cost: number) => cost >= PROBABLY_WORSE_BELOW;
+
 // A cost says more than the row's heading only when it is one to doubt.
 export const describeDoubt = (cost: number): string | null => {
-  if (cost === 0 || cost >= PROBABLY_WORSE_BELOW) {
+  if (cost === 0 || isClearLoss(cost)) {
     return null;
   }
   return `${cost < CLOSE_CALL_BELOW ? "Close call" : "Probably worse"} (${formatCost(cost)})`;

@@ -1,7 +1,12 @@
 import * as classes from "./PlayBotHand.module.css";
 import * as trainerClasses from "./Trainer.module.css";
 import type { PolicyOption, ReviewedPlay } from "../game/policyReview";
-import { type RatedPlay, formatCost, hasSharedBest } from "./playCostText";
+import {
+  type RatedPlay,
+  formatCost,
+  hasSharedBest,
+  isClearLoss,
+} from "./playCostText";
 import { formatShare, formatSpokenShare } from "./openingPlaysText";
 import { inOrder, renderMiniCards } from "./playBotHandCounting";
 import { POLICY_DENOMINATOR } from "../game/pegPolicyShard";
@@ -36,6 +41,12 @@ const renderBestCards = (play: RatedPlay, sortOrder: SortOrder) =>
     </span>
   ));
 
+// Bold marks a loss worth learning from; smaller ones are open to doubt.
+const renderLost = (cost: number) => {
+  const lost = `lost ${formatCost(cost)}`;
+  return isClearLoss(cost) ? <strong>{lost}</strong> : lost;
+};
+
 const renderOutcome = (play: ReviewedPlay, sortOrder: SortOrder) => {
   if (play.kind !== "rated") {
     return "not rated";
@@ -59,8 +70,7 @@ const renderOutcome = (play: ReviewedPlay, sortOrder: SortOrder) => {
   }
   return (
     <>
-      <strong>lost {formatCost(play.cost)}</strong>, best{" "}
-      {renderBestCards(play, sortOrder)}
+      {renderLost(play.cost)}, best {renderBestCards(play, sortOrder)}
     </>
   );
 };

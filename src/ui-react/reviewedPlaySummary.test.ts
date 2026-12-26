@@ -34,6 +34,9 @@ const playLines = () =>
       `${play.open ? "open" : "closed"}: ${play.querySelector("summary")!.textContent}`,
   );
 
+const losingAtMost = (cost: number) => () =>
+  costedShard([0, 200, 200, 600], [24, 0, 0, cost]);
+
 describe("post-hand review, one line for each play", () => {
   it.each([
     {
@@ -92,7 +95,8 @@ describe("post-hand review, one line for each play", () => {
   });
 
   it.each([
-    { bold: ["lost 0.04", "lost 0.18"], lookup: () => smallCostsShard },
+    { bold: [], lookup: losingAtMost(24) },
+    { bold: ["lost 0.25"], lookup: losingAtMost(25) },
     { bold: ["the bot never plays it"], lookup: () => neverShard },
   ])("sets $bold in bold", async ({ bold, lookup }) => {
     mountReview(lookup);
