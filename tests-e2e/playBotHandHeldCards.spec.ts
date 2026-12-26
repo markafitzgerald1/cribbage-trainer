@@ -70,6 +70,8 @@ const findReviewFaults = (panel: HTMLElement, zooms: readonly number[]) => {
     const offCard = struck.filter((span) => {
       const card = span.querySelector("div")?.parentElement as HTMLElement;
       const strike = getComputedStyle(span, "::after");
+      // In a row opened by script, Chromium's first reading here can be 0.
+      span.getBoundingClientRect();
       const top = span.getBoundingClientRect().top + parseFloat(strike.top);
       const { bottom, top: cardTop, width } = card.getBoundingClientRect();
       // Asked as what must hold, so a size that is not a number is a fault too.
