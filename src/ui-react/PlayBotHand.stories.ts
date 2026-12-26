@@ -7,6 +7,7 @@ import {
 import { expect, fn, spyOn, userEvent, within } from "storybook/test";
 import { PlayBotHand } from "./PlayBotHand";
 import { createElement } from "react";
+import { playLossesKey } from "../ui/playLosses";
 
 const meta = {
   args: {
@@ -201,5 +202,23 @@ export const RetryPolicy: Story = {
     await expect(
       await canvas.findByText(/^Your play\. Count 10\./u),
     ).toBeVisible();
+  },
+};
+
+export const AveragesBeforeADeal: Story = {
+  beforeEach: () => {
+    localStorage.setItem(
+      playLossesKey,
+      JSON.stringify({
+        items: [{ discard: 1, id: "earlier", pegging: 0.5 }],
+        version: 1,
+      }),
+    );
+    return () => localStorage.removeItem(playLossesKey);
+  },
+  play: async ({ canvas }) => {
+    await expect(
+      canvas.getByRole("region", { name: "Recent hands" }),
+    ).toHaveTextContent("Over your last hand, lost per hand");
   },
 };
