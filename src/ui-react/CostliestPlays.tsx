@@ -1,19 +1,14 @@
 import * as classes from "./PlayBotHand.module.css";
-import { type Card, parseHand, serializeCard } from "../game/Card";
+import { type Card, serializeHand } from "../game/Card";
 import { type CostlyPlay, readCostlyPlays } from "../ui/costlyPlays";
+import { SAID_GO, type TableRun, positionOf } from "../ui/costlyPlayPosition";
 import { type SyntheticEvent, useCallback, useState } from "react";
-import {
-  inOrder,
-  renderCountBefore,
-  renderMiniCards,
-} from "./playBotHandCounting";
+import { inOrder, renderMiniCards } from "./playBotHandCounting";
 import type { SortOrder } from "../ui/SortOrder";
 import { policyFilesId } from "../game/pegPolicyShardLoader";
-import { positionOf } from "../ui/costlyPlayPosition";
 import { renderLoss } from "./recentLosses";
 
 const MAX_SHOWN = 20;
-const alternatives = new Intl.ListFormat("en", { type: "disjunction" });
 
 interface CostliestPlaysProps {
   readonly sortOrder: SortOrder;
@@ -26,40 +21,60 @@ const costliest = (plays: readonly CostlyPlay[]) =>
     .sort((first, second) => second.cost - first.cost)
     .slice(0, MAX_SHOWN);
 
-// Joins the cards as a sentence would, such as "6♠ or 6♣".
-const renderAlternatives = (cards: readonly Card[]) =>
-  alternatives
-    .formatToParts(cards.map(serializeCard))
-    .map(({ type, value }) =>
-      type === "element" ? renderMiniCards(parseHand(value)) : value,
-    );
+const renderBest = (cards: readonly Card[]) =>
+  cards.flatMap((card, index) => [
+    index > 0 ? " or " : "",
+    renderMiniCards([card]),
+  ]);
+
+// Seen only, as a screen reader would name the mark.
+const renderMark = (mark: string) => <span aria-hidden="true">{mark}</span>;
+
+// Unique in its list, as it spells out everything up to the run.
+const runKey = (runs: readonly TableRun[]) =>
+  runs.map((run) => (run === SAID_GO ? run : serializeHand(run))).join(" ");
+
+// The first runs, from counts that have ended, are dimmed.
+const renderRuns = (runs: readonly TableRun[], ended: number) =>
+  runs.map((run, index) => (
+    <span
+      className={index < ended ? classes.earlier : ""}
+      key={runKey(runs.slice(0, index + 1))}
+    >
+      {index > 0 ? <> {renderMark("·")} </> : null}
+      {run === SAID_GO ? run : renderMiniCards(run)}
+    </span>
+  ));
 
 const renderCostlyPlay = (play: CostlyPlay, sortOrder: SortOrder) => {
   const { count, earlier, laid, played, ...position } = positionOf(play);
   const held = inOrder(position.held, sortOrder);
   return (
-    <li key={`${play.handId} ${play.played}`}>
-      <strong>Cost {renderLoss(play.cost)}</strong>
+    <li
+      className={classes.costly}
+      key={`${play.handId} ${play.played}`}
+    >
+      <strong>
+        {renderLoss(play.cost)} lost {renderMark("·")} {play.seat}
+      </strong>
+      <div>
+        {renderRuns([...earlier, ...laid], earlier.length)}{" "}
+        {earlier.length + laid.length === 0 ? "Nothing played " : null}
+        <span className={classes.pair}>
+          {renderMark("→")} count {count}
+        </span>
+      </div>
       <div>
         <span className={classes.together}>
-          As {play.seat}, holding {renderMiniCards(held)}
-        </span>
-      </div>
-      {earlier.length === 0 ? null : (
-        <div>Earlier plays: {renderMiniCards(earlier)}</div>
-      )}
-      <div>
-        {laid.length === 0 ? null : <>{renderCountBefore(count, laid)} </>}
+          {count === 0 ? "You led" : "You played"} {renderMiniCards([played])}{" "}
+          from {renderMiniCards(held)}
+        </span>{" "}
         <span className={classes.pair}>
-          {laid.length === 0 ? "You led" : "you played"}{" "}
-          {renderMiniCards([played])}
+          {renderMark("·")} best{" "}
+          {renderBest(
+            held.filter(({ rankLabel }) => play.best.includes(rankLabel)),
+          )}
         </span>
-      </div>
-      <div>
-        Best:{" "}
-        {renderAlternatives(
-          held.filter(({ rankLabel }) => play.best.includes(rankLabel)),
-        )}
       </div>
       {play.policy === policyFilesId ? null : (
         <p>Measured against another version of the bot.</p>

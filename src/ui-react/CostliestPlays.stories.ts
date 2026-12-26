@@ -30,7 +30,7 @@ export const LargestCostFirst: Story = {
     const plays = await canvas.findAllByRole("listitem");
 
     await expect(plays).toHaveLength(2);
-    await expect(plays.at(0)).toHaveTextContent("Cost 2.06");
+    await expect(plays.at(0)).toHaveTextContent("2.06 points lost");
   },
 };
 

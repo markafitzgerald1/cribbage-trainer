@@ -1,44 +1,91 @@
 import { type Card, isSamePhysicalCard, parseHand } from "../game/Card";
-import { THIRTY_ONE, countValue } from "../game/pegging";
+import {
+  DEALER,
+  PONE,
+  type Seat,
+  THIRTY_ONE,
+  countValue,
+  otherSeat,
+} from "../game/pegging";
 import type { CostlyPlay } from "./costlyPlays";
+
+export const SAID_GO = "go";
+// Cards laid one after another, or one go.
+export type TableRun = readonly Card[] | typeof SAID_GO;
 
 interface CostlyPlayPosition {
   // The count the play was made at.
   readonly count: number;
-  // Cards from counts that had already ended.
-  readonly earlier: readonly Card[];
+  // What happened in counts that had already ended.
+  readonly earlier: readonly TableRun[];
   readonly held: readonly Card[];
-  readonly laid: readonly Card[];
+  readonly laid: readonly TableRun[];
   readonly played: Card;
 }
 
+const addCard = (runs: TableRun[], card: Card): void => {
+  const last = [...runs].pop();
+  if (Array.isArray(last)) {
+    runs[runs.length - 1] = [...(last as readonly Card[]), card];
+  } else {
+    runs.push([card]);
+  }
+};
+
 /*
- * The cards alone settle where each count ended. It ends at 31, or once neither
- * seat can play, and then the next card played is one that would have passed 31.
+ * The cards and who held them settle every go. A seat says go whenever its turn
+ * comes and the next card is not its own. A count ends at 31, or with a go from
+ * each seat before a card that would have passed 31.
  */
 export const positionOf = ({
   before,
   keep,
   played,
-}: Pick<CostlyPlay, "before" | "keep" | "played">): CostlyPlayPosition => {
+  seat,
+}: Pick<
+  CostlyPlay,
+  "before" | "keep" | "played" | "seat"
+>): CostlyPlayPosition => {
   const [card] = parseHand(played) as [Card];
   const past = before === "" ? [] : parseHand(before);
+  const kept = parseHand(keep);
+  const player = seat === "dealer" ? DEALER : PONE;
+  const earlier: TableRun[] = [];
+  let laid: TableRun[] = [];
   let count = 0;
-  let start = 0;
-  [...past, card].forEach(({ rank }, index) => {
-    if (count + countValue(rank) > THIRTY_ONE) {
-      count = 0;
-      start = index;
+  let turn: Seat = PONE;
+  const endCount = () => {
+    earlier.push(...laid);
+    laid = [];
+    count = 0;
+  };
+  [...past, card].forEach((next, index) => {
+    const owner = kept.some((mine) => isSamePhysicalCard(mine, next))
+      ? player
+      : otherSeat(player);
+    if (count + countValue(next.rank) > THIRTY_ONE) {
+      laid.push(SAID_GO, SAID_GO);
+      endCount();
     }
-    count += countValue(rank);
+    if (turn !== owner) {
+      laid.push(SAID_GO);
+    }
+    turn = otherSeat(owner);
+    if (index < past.length) {
+      addCard(laid, next);
+      count += countValue(next.rank);
+      if (count === THIRTY_ONE) {
+        endCount();
+      }
+    }
   });
   return {
-    count: count - countValue(card.rank),
-    earlier: past.slice(0, start),
-    held: parseHand(keep).filter(
-      (kept) => !past.some((other) => isSamePhysicalCard(other, kept)),
+    count,
+    earlier,
+    held: kept.filter(
+      (mine) => !past.some((other) => isSamePhysicalCard(other, mine)),
     ),
-    laid: past.slice(start),
+    laid,
     played: card,
   };
 };
