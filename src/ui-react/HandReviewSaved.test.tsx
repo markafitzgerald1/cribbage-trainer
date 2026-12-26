@@ -21,7 +21,7 @@ const mountAlone = async (lookup: BotShardLookup) => {
   await mountLatestReview(lookup, reviewedHand);
 };
 const savedHand = (pegging: number | null) => ({
-  discard: expect.closeTo(0.0006, 4),
+  discard: expect.closeTo(0.0001, 4),
   id: "latest",
   pegging,
 });

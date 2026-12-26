@@ -179,7 +179,7 @@ once you are already editing layout or interaction code.
   controls-row fix instead. Every automated gate passed on that branch, so a
   change here is worth exactly as much as its phone test.
 
-**Discard-table layout (portrait):**
+**Discard-table layout:**
 
 - The per-row expand arrow (▸) lives inside the hand/discard cell, which is
   `overflow: hidden`. Narrowing the portrait hand column too far clips the
@@ -216,8 +216,19 @@ once you are already editing layout or interaction code.
   would also push 2-digit positives wider than the negatives. Instead size
   the column so the widest signed-negative value fits without overflowing
   into the gutter: an oversized score font makes 5-glyph negatives bleed a
-  few px past 4-glyph positives, breaking decimal alignment (portrait only,
-  where columns are tightest).
+  few px past 4-glyph positives, breaking decimal alignment (in either mode;
+  see the next bullet).
+- `text-align: right` does nothing for a value wider than its cell's content
+  box: the line starts at the left edge and spills into the right padding. In
+  landscape that left the 5-glyph negatives near the cell edge and every
+  positive short of them (#969), while computed style looked correct. The
+  score cells end-justify a flex box, so an over-wide value spills left and
+  keeps its right edge, and a 6-glyph loss condenses what precedes its point.
+  Guard it by geometry, as `scoreAlignment.spec.ts` does, and size the
+  landscape score font and gutter together. The hand column has no width to
+  give back there. Size for the bold highlighted row in Firefox and WebKit,
+  whose values are wider than Chromium's: a fit that passed in Chromium
+  overflowed by 2px there, and only the Docker run has those engines.
 - A phone-width portrait viewport cannot fit enlarged scores alongside six
   mini-cards, the arrow, and four numeric columns. Meaningful score-size
   increases need the horizontal-mini-card redesign, not portrait font bumps.

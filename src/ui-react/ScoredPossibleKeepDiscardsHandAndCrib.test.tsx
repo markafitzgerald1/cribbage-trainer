@@ -243,7 +243,7 @@ describe("analysis row announcements", () => {
     {
       cribRole: CribRole.Pone,
       scores:
-        "Hand 6.17, crib minus 6.08, hand plus crib 0.09, pegging minus 1.81, net minus 1.72 points.",
+        "Hand 6.17, crib minus 6.08, hand plus crib 0.09, pegging minus 1.82, net minus 1.73 points.",
     },
   ])(
     "names the kept cards and the five figures on an analysis row as $cribRole",

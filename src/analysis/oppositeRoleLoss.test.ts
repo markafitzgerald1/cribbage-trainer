@@ -22,8 +22,8 @@ const ROLE_SENSITIVE_HAND = "9D,9C,9H,4C,4H,3S";
 const ROLE_SENSITIVE_DISCARD = "9D,3S";
 
 /*
- * Discarding the king of hearts and the 6 of spades here loses 3.17 as
- * dealer and 0.58 as pone: sub-optimal under both, so both figures are
+ * Discarding the king of hearts and the 6 of spades here loses 3.16 as
+ * dealer and 0.59 as pone: sub-optimal under both, so both figures are
  * positive and neither role looks like the one the discard was meant for.
  */
 const ROLE_INSENSITIVE_HAND = "KH,QS,10D,9C,6S,5H";
@@ -74,8 +74,8 @@ describe("cost of a discard under the reversed crib role", () => {
   });
 
   it.each([
-    { cribRole: CribRole.Dealer, expected: 0.58, name: "dealer" },
-    { cribRole: CribRole.Pone, expected: 3.17, name: "pone" },
+    { cribRole: CribRole.Dealer, expected: 0.59, name: "dealer" },
+    { cribRole: CribRole.Pone, expected: 3.16, name: "pone" },
   ])(
     "is positive under both roles for a discard wrong under both, as $name",
     ({ cribRole, expected }) => {

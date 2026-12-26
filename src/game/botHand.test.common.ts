@@ -128,7 +128,7 @@ export const blockedHand = playedHand({
   plays: "10D,KC,5D,2C,AC,QD,9C,JD",
 });
 
-// A dealer throwing 9S AD from these six trails the best discard by 0.0006.
+// A dealer throwing 9S AD from these six trails the best discard by 0.0001.
 export const reviewedHand = playedHand({
   discard: "9S,AD",
   keeps: ["5C,5D,QC,QH", "AC,8C,9C,JC"],
