@@ -51,7 +51,7 @@ async function finishPegging(
 
 function scoreSummaryFontSizes(result: HTMLElement) {
   const totalFigure = within(result)
-    .getByText(/^You \(dealer\)/u)
+    .getByText(/^You \(dealer\)/u, { selector: "span" })
     .parentElement?.querySelector("strong");
   const breakdownBox = within(result).getByText(/^Your points:/u).parentElement;
   if (!totalFigure || !breakdownBox) {
