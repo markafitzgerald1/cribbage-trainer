@@ -128,7 +128,7 @@ describe("recorded history presentation", () => {
   it("explains the scoring inputs and the table-change boundary", () => {
     const view = renderSmallTally();
 
-    fireEvent.click(view.getByText("As recorded"));
+    fireEvent.click(view.getByText("Discards"));
 
     expect(
       view.getByText(/The hand, discard and crib role are observed/u),

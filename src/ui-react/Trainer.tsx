@@ -45,6 +45,7 @@ export interface TrainerProps {
   readonly loadGoogleAnalytics: (consented: boolean | null) => void;
   readonly trackEvent: TrackEvent;
   readonly headingRef?: ((heading: HTMLHeadingElement | null) => void) | null;
+  readonly onPlayHand?: (() => void) | null;
   readonly initialAnalysisOrder?: AnalysisOrder | null;
   readonly initialCards?: Card[] | null;
   readonly initialCribRole?: CribRole | null;
@@ -88,6 +89,22 @@ const drillBoardProps = (
       }
     : null;
 
+// Disabled in a drill rather than removed, as removing it would move the board.
+const renderPlayEntry = (
+  onPlayHand: (() => void) | null,
+  isDrilling: boolean,
+) =>
+  onPlayHand === null ? null : (
+    <button
+      className={classes.playEntry}
+      disabled={isDrilling}
+      onClick={onPlayHand}
+      type="button"
+    >
+      Play a hand
+    </button>
+  );
+
 const consentLayoutClass = (
   choice: ReturnType<typeof useAnalyticsConsent>["choice"],
   isAnalysisVisible: boolean,
@@ -102,6 +119,7 @@ export function Trainer({
   loadGoogleAnalytics,
   trackEvent,
   headingRef = null,
+  onPlayHand = null,
   initialAnalysisOrder = null,
   initialCards = null,
   initialCribRole = null,
@@ -351,6 +369,7 @@ export function Trainer({
         <p className={classes.tagline}>
           Sharpen your cribbage discards with expected-score analysis.
         </p>
+        {renderPlayEntry(onPlayHand, drill.isActive)}
       </header>
       <LiveRegions
         alertText={live.liveRegionAlert}
@@ -433,4 +452,5 @@ Trainer.defaultProps = {
   initialScoreSortKey: null,
   initialSortOrder: null,
   isSeededSession: false,
+  onPlayHand: null,
 };

@@ -434,7 +434,7 @@ export function PlayBotHand({
             onClick={onReturn}
             type="button"
           >
-            Back to trainer
+            Back to discard trainer
           </button>
         )}
       </header>

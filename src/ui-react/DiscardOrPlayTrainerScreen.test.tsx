@@ -1,6 +1,7 @@
 /* jscpd:ignore-start */
 import {
   SIX_HEARTS_HAND,
+  clickBackToTrainer,
   setAnalysisTables,
   withPlayFlag,
 } from "./Trainer.test.common";
@@ -43,8 +44,7 @@ const playIsShown = () =>
   screen.queryByRole("region", { name: "Play a hand" }) !== null;
 const trainerLink = () =>
   screen.getByRole<HTMLAnchorElement>("link", { name: TRAINER_LINK });
-const returnToTrainer = () =>
-  fireEvent.click(screen.getByRole("button", { name: "Back to trainer" }));
+const returnToTrainer = clickBackToTrainer;
 const findAnalysis = () => screen.findByRole("table");
 
 const finishHandAndOpenReview = async (
@@ -136,11 +136,11 @@ describe("trainer link from a finished hand", () => {
       };
       await stepHistory("back");
       const second = await leaveAndReturn();
-      screen.getByRole("button", { name: "Back to trainer" }).focus();
+      screen.getByRole("button", { name: "Back to discard trainer" }).focus();
       return [second, await leaveAndReturn()];
     });
 
-    expect(focused).toStrictEqual([TRAINER_LINK, "Back to trainer"]);
+    expect(focused).toStrictEqual([TRAINER_LINK, "Back to discard trainer"]);
   });
 
   it("sorts the trainer's cards, not those of the hidden hand", async () => {
@@ -216,7 +216,7 @@ describe("trainer link from a finished hand", () => {
       async () => {
         const visit = draws();
         await stepHistory("back");
-        screen.getByRole("button", { name: "Back to trainer" }).click();
+        screen.getByRole("button", { name: "Back to discard trainer" }).click();
         await screen.findByRole("heading", { name: "Cribbage Trainer" });
         return { opened: draws(), visit };
       },

@@ -38,7 +38,7 @@ const focusTrainerHeading = (heading: HTMLHeadingElement | null) => {
 };
 
 export function TrainerEntry(props: Omit<TrainerProps, "headingRef">) {
-  const { handleOpenTrainer, handleReturn, view } =
+  const { handleOpenTrainer, handlePlay, handleReturn, view } =
     useDiscardOrPlayTrainerScreen();
   const { initialSortOrder } = props;
   // The address is left alone in play, so a choice made there is handed back here.
@@ -64,7 +64,8 @@ export function TrainerEntry(props: Omit<TrainerProps, "headingRef">) {
   const isPlayShown = view.mode === "play";
   return (
     <>
-      {isPlayShown || view.mode === "linked" ? (
+      {/* Kept once opened, so a hand in play is still there on the way back. */}
+      {view.mode === "trainer" ? null : (
         <Suspense
           fallback={
             isPlayShown
@@ -85,13 +86,14 @@ export function TrainerEntry(props: Omit<TrainerProps, "headingRef">) {
             reportEvent={reportPlayEvent}
           />
         </Suspense>
-      ) : null}
+      )}
       {isPlayShown
         ? null
         : createElement(Trainer, {
             ...props,
             ...("hand" in view ? view.hand : null),
             headingRef: view.mode === "trainer" ? null : focusTrainerHeading,
+            onPlayHand: handlePlay,
             // A linked hand carries its own order in its address.
             ...(view.mode === "returned" && playSortOrder !== null
               ? { initialSortOrder: playSortOrder }
