@@ -2,11 +2,11 @@ import * as classes from "./PlayBotHand.module.css";
 import * as trainerClasses from "./Trainer.module.css";
 import { type Card, serializeCard } from "../game/Card";
 import { DEALER, PONE } from "../game/pegging";
+import type { ReactNode, ToggleEventHandler } from "react";
 import { type ScorePart, scoreParts } from "../game/handPoints";
 import { seatName, seatValue } from "./playBotHandHistory";
 import type { BotHandResult } from "../game/botHand";
 import { PossibleHandCard } from "./PossibleHandCard";
-import type { ReactNode } from "react";
 import type { SortOrder } from "../ui/SortOrder";
 import { sortCards } from "../ui/sortCards";
 
@@ -57,16 +57,27 @@ const PART_LABELS = new Map<ScorePart["type"], string>([
 const partName = ({ cards, points, type }: ScorePart) =>
   `${PART_LABELS.get(type)}${type === "run" ? ` of ${cards.length}` : ""} for ${points}`;
 
-// The outline alone would say nothing to a screen reader.
-const renderPartCard = (card: Card, starter: Card) =>
-  serializeCard(card) === serializeCard(starter) ? (
+// The mark is seen as a style on the card and heard as words after it.
+export const renderMarkedCard = (
+  card: Card,
+  mark: { readonly className: string; readonly spoken: string } | null,
+) =>
+  mark === null ? (
+    <span key={serializeCard(card)}> {renderMiniCards([card])}</span>
+  ) : (
     <span key={serializeCard(card)}>
       {" "}
-      <span className={classes.starter}>{renderMiniCards([card])}</span>
-      <span className={trainerClasses.visuallyHidden}> starter</span>
+      <span className={mark.className}>{renderMiniCards([card])}</span>
+      <span className={trainerClasses.visuallyHidden}> {mark.spoken}</span>
     </span>
-  ) : (
-    <span key={serializeCard(card)}> {renderMiniCards([card])}</span>
+  );
+
+const renderPartCard = (card: Card, starter: Card) =>
+  renderMarkedCard(
+    card,
+    serializeCard(card) === serializeCard(starter)
+      ? { className: classes.starter, spoken: "starter" }
+      : null,
   );
 
 // Counted as five cards, so the starter takes its sorted place among them.
@@ -135,19 +146,32 @@ const renderParts = (
 };
 
 // Sharing one name closes the open breakdown when another one opens.
-export const renderBreakdown = (
+export const renderToggledBreakdown = (
   summary: ReactNode,
   parts: ReactNode,
-  extraClass: string | null,
+  {
+    extraClass,
+    onToggle,
+  }: {
+    readonly extraClass: string | null;
+    readonly onToggle?: ToggleEventHandler<HTMLDetailsElement>;
+  },
 ) => (
   <details
     className={[classes.breakdown, extraClass].filter(Boolean).join(" ")}
     name="hand-score"
+    onToggle={onToggle}
   >
     <summary>{summary}</summary>
     {parts}
   </details>
 );
+
+export const renderBreakdown = (
+  summary: ReactNode,
+  parts: ReactNode,
+  extraClass: string | null,
+) => renderToggledBreakdown(summary, parts, { extraClass });
 
 // Listed in the order the points are scored: heels, the play, then the hands.
 export function renderCounting(

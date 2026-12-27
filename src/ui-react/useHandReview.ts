@@ -11,6 +11,7 @@ import type { DealtCard } from "../game/DealtCard";
 import type { UncertaintySource } from "../game/uncertaintyLoader";
 import { loadUnreported } from "../ui/trainingTelemetry";
 import { readSynchronousExpectedTables } from "./expectedTables";
+import { recordReviewedPlays } from "./recordReviewedPlays";
 import { shippedCribUncertainty } from "../game/cribUncertaintyLoader";
 import { shippedPlayUncertainty } from "../game/playUncertaintyLoader";
 import { useChosenDiagnosticInfo } from "./useChosenDiagnosticInfo";
@@ -43,8 +44,11 @@ export const useDiscardReview = (hand: BotHandResult) => {
     tables,
   });
   return {
-    best: diagnostics.scoredOptions.at(0)?.discard ?? null,
+    best: diagnostics.scoredOptions.at(0) ?? null,
+    cribRole,
+    dealtCards,
     diagnostics,
+    kept: dealtCards.filter(({ kept }) => kept),
     thrown: dealtCards.filter(({ kept }) => !kept),
   };
 };
@@ -54,6 +58,7 @@ export type PeggingReview = readonly ReviewedPlay[] | "loading" | "unavailable";
 export const usePeggingReview = (
   hand: BotHandResult,
   lookup: BotShardLookup,
+  handId: string,
 ) => {
   const [review, setReview] = useState<PeggingReview>("loading");
   const [attempt, setAttempt] = useState(0);
@@ -66,13 +71,19 @@ export const usePeggingReview = (
       }
     };
     reviewPegging(hand, lookup).then(
-      (plays) => settle(plays ?? "unavailable"),
+      (plays) => {
+        settle(plays ?? "unavailable");
+        // Also after the next deal has closed the review, or a slow download would lose the hand's figures.
+        if (plays !== null) {
+          recordReviewedPlays(hand, plays, handId);
+        }
+      },
       () => settle("unavailable"),
     );
     return () => {
       isCurrent = false;
     };
-  }, [attempt, hand, lookup]);
+  }, [attempt, hand, handId, lookup]);
 
   const retry = useCallback(() => {
     setReview("loading");

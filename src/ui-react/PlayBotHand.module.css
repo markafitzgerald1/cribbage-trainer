@@ -13,6 +13,11 @@
   padding: clamp(6px, 1.2vh, 0.5em) min(0.7em, 2.5vw);
 }
 
+/* The display above would otherwise beat the attribute. */
+.screen[hidden] {
+  display: none;
+}
+
 .row {
   align-items: center;
   display: flex;
@@ -80,8 +85,14 @@
   pointer-events: none;
 }
 
+/* These cards do nothing, so they show an arrow rather than a text cursor. */
 .mini {
+  cursor: default;
   font-size: 1.7em;
+}
+
+summary .mini {
+  cursor: inherit;
 }
 
 .final-row,
@@ -347,6 +358,10 @@
   outline-offset: var(--focus-ring-offset);
 }
 
+.summary-line {
+  display: block;
+}
+
 /* A wrapped summary fills its touch target, so the room is on the content. */
 .breakdown summary + * {
   padding-block-start: 6px;
@@ -354,6 +369,11 @@
 
 .pair {
   white-space: nowrap;
+}
+
+/* Moves to the next line whole, and wraps inside only when wider than the panel. */
+.together {
+  display: inline-block;
 }
 
 .parts {
@@ -380,8 +400,63 @@
   gap: 0.35em;
 }
 
+/* One block for each mistake, so where one ends is plain. */
+.review .parts > li.costly {
+  border: 1px solid var(--subtle-border-color, #2d6b38);
+  border-radius: 6px;
+  padding: 0.4em 0.5em;
+}
+
+.earlier {
+  opacity: 0.7;
+}
+
+.review section h2,
+.review section h4,
+.review section p {
+  margin: 0;
+}
+
+.review section h2 {
+  font-size: 1em;
+}
+
 .review section + section {
   padding-block-start: 0.8em;
+}
+
+.trainer-link {
+  align-items: center;
+  color: inherit;
+  display: flex;
+  inline-size: fit-content;
+  min-block-size: 44px;
+  text-underline-offset: 0.2em;
+}
+
+.trainer-link:focus-visible {
+  outline: var(--focus-ring);
+  outline-offset: var(--focus-ring-offset);
+}
+
+/* A line through the card, so a card over 31 does not rest on dimming alone. */
+.blocked {
+  display: inline-block;
+  position: relative;
+}
+
+.blocked > span {
+  opacity: 0.6;
+}
+
+.blocked::after {
+  border-block-start: 3px solid var(--card-red-suit-color, #c41e3a);
+  content: "";
+  inline-size: 100%;
+  inset-block-start: 50%;
+  inset-inline-start: 0;
+  position: absolute;
+  rotate: -45deg;
 }
 
 /* Weight as well as tint, so the played rank does not rest on color. */
