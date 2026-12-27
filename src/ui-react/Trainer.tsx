@@ -166,6 +166,7 @@ export function Trainer({
     currentCompletionConsent,
     currentHandScope,
     decisionActiveMs,
+    heldChoiceScorers,
     reportAnalysisRendered,
     reportAnalysisSorted,
     reportCardToggled,
@@ -418,6 +419,7 @@ export function Trainer({
           wasInitiallyConsented={wasAnsweredOnFirstRender}
           withdrawalUnsaved={withdrawalUnsaved}
         />
+        {heldChoiceScorers}
       </div>
     </div>
   );
