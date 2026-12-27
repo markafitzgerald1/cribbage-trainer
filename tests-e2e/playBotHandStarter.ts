@@ -121,6 +121,8 @@ const measureStarterBounds = async (
   await expect(deckSvg).toBeVisible();
   await expect(deckSvg).toHaveAttribute("aria-hidden", "true");
   await expect(deckSvg).toHaveAttribute("viewBox", "0 0 50 70");
+  // Fills the starter's narrower box rather than keeping the pattern's 5:7.
+  await expect(deckSvg).toHaveAttribute("preserveAspectRatio", "none");
   const { reach, rule } = await card.evaluate((outlined) => {
     const { outlineOffset, outlineWidth } = getComputedStyle(outlined);
     const { borderBottomWidth } = getComputedStyle(
