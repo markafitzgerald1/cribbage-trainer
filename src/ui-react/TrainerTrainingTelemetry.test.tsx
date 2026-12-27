@@ -476,6 +476,7 @@ describe("training telemetry", () => {
     expect(eventPayloads("drill_attempt_scored")).toMatchObject([
       { consecutive_successes: 1, hand_attempt_index: 1 },
     ]);
+    expect(drill.drill().verdict).toMatchObject({ consecutiveSuccesses: 1 });
   });
 
   it.each([
