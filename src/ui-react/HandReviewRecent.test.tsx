@@ -133,8 +133,8 @@ describe("average losses over recent hands", () => {
     expect(recentHands()).toHaveTextContent(
       /last 20 hands, lost per hand: discard 2\.50.*pegging 3\.26/u,
     );
-    expect(recentHands()).not.toHaveTextContent(/last (?!20\b)\d/iu);
-    expect(reviewLine()).not.toHaveTextContent(/last (?!20\b)\d/iu);
+    expect(recentHands()).not.toHaveTextContent(/last [\d,]+.*last [\d,]+/iu);
+    expect(reviewLine()).not.toHaveTextContent(/last [\d,]+.*last [\d,]+/iu);
   });
 
   it.each([

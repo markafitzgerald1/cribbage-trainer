@@ -80,7 +80,9 @@ describe("the averages before a deal", () => {
     expect(region).toHaveTextContent(
       /Over your last 20 hands, lost per hand: discard 10\.50.*pegging 0\.50/u,
     );
-    expect(region).not.toHaveTextContent(/last (?!20 )[\d,]+ hands/iu);
+    expect(region).not.toHaveTextContent(
+      /last [\d,]+ hands.*last [\d,]+ hands/iu,
+    );
   });
 
   it.each([

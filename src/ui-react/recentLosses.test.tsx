@@ -77,7 +77,7 @@ describe("average loss wording", () => {
     );
     expect(
       screen.getByRole("region", { name: "Recent hands against the bot" }),
-    ).not.toHaveTextContent(/last (?!20\b)\d/iu);
+    ).not.toHaveTextContent(/last [\d,]+.*last [\d,]+/iu);
   });
 
   it.each([
