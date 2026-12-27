@@ -113,6 +113,15 @@ describe("trainer link from a finished hand", () => {
     });
   });
 
+  it("keeps no board behind play once a review has been opened", async () => {
+    const headings = await visitTrainer(async () => {
+      await stepHistory("back");
+      return document.querySelectorAll("h1").length;
+    });
+
+    expect(headings).toBe(1);
+  });
+
   it("counts the visit once, as practice, however often it is reopened", async () => {
     const [first, reopened] = await visitTrainer(async () => {
       const visit = readTally();

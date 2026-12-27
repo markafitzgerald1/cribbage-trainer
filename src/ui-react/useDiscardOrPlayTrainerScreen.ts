@@ -64,6 +64,8 @@ export function useDiscardOrPlayTrainerScreen() {
   }));
   // A linked hand is a different board, so it starts a trainer of its own.
   const [trainerKey, setTrainerKey] = useState(0);
+  // A review link leaves two trainer hands in history, and one kept board cannot serve both.
+  const [hasOpenedReview, setHasOpenedReview] = useState(false);
   const place = useRef<ReturnType<typeof capturePlace>>(null);
   const isReturning = useRef(false);
 
@@ -94,6 +96,7 @@ export function useDiscardOrPlayTrainerScreen() {
     // Null state is what marks a fresh link rather than a restored decision.
     window.history.pushState(null, "", link.href);
     setTrainerKey((key) => key + 1);
+    setHasOpenedReview(true);
     setView(trainerView("linked"));
   }, []);
 
@@ -126,5 +129,12 @@ export function useDiscardOrPlayTrainerScreen() {
     setView(trainerView("returned"));
   }, []);
 
-  return { handleOpenTrainer, handlePlay, handleReturn, trainerKey, view };
+  return {
+    handleOpenTrainer,
+    handlePlay,
+    handleReturn,
+    hasOpenedReview,
+    trainerKey,
+    view,
+  };
 }

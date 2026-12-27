@@ -42,8 +42,14 @@ const focusTrainerHeading = (heading: HTMLHeadingElement | null) => {
 };
 
 export function TrainerEntry(props: Omit<TrainerProps, "headingRef">) {
-  const { handleOpenTrainer, handlePlay, handleReturn, trainerKey, view } =
-    useDiscardOrPlayTrainerScreen();
+  const {
+    handleOpenTrainer,
+    handlePlay,
+    handleReturn,
+    hasOpenedReview,
+    trainerKey,
+    view,
+  } = useDiscardOrPlayTrainerScreen();
   const { initialSortOrder } = props;
   // The address is left alone in play, so a choice made there is handed back here.
   const [playSortOrder, setPlaySortOrder] = useState<SortOrder | null>(null);
@@ -78,6 +84,10 @@ export function TrainerEntry(props: Omit<TrainerProps, "headingRef">) {
   );
   if (!isPlayShown && kept?.key !== trainerKey) {
     setKept({ key: trainerKey, view });
+  }
+  // Such a board is read from the address again on each return.
+  if (isPlayShown && hasOpenedReview && kept !== null) {
+    setKept(null);
   }
   return (
     <>
