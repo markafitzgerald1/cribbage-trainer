@@ -53,6 +53,8 @@ const recentHands = () =>
   });
 
 const reviewLine = () => screen.getByText(/^Review: /u);
+const summaryTail = () =>
+  reviewLine().textContent.split(" Per hand, last ").at(-1);
 
 // Its discard trails the best by less than 0.01, and its two costs are 0.62 and 0.18.
 const expectStored = (
@@ -121,19 +123,69 @@ describe("average losses over recent hands", () => {
     expect(recentHands()).toHaveTextContent(
       `Recent hands against the bot${shown}${GUIDE}`,
     );
-    expect(reviewLine().textContent.split(" Per hand, last ").at(-1)).toBe(
-      folded,
-    );
+    expect(summaryTail()).toBe(folded);
   });
 
-  it("counts no more than the 20 newest hands", async () => {
-    await mountAfter([[50, 50], ...Array<Losses>(19).fill([0, 0.8])]);
+  it("shows only the one figure when 20 hands exist", async () => {
+    await mountAfter([[50, 50], ...Array<Losses>(18).fill([0, 0.8])]);
     await expectStored(0.8);
 
     expect(recentHands()).toHaveTextContent(
-      /last 20 hands, .*discard < 0\.01.*pegging 0\.80/u,
+      /last 20 hands, lost per hand: discard 2\.50.*pegging 3\.26/u,
     );
+    expect(recentHands()).not.toHaveTextContent(/still stored/iu);
+    expect(reviewLine()).not.toHaveTextContent(/still stored/iu);
   });
+
+  it.each([
+    {
+      earlier: [[50, 50], ...Array<Losses>(19).fill([0, 0.8])],
+      folded:
+        "20: discard < 0.01less than 0.01 points, pegging 0.800.80 points All 21 still stored: discard 2.382.38 points, pegging 3.143.14 points",
+      lookup: costedNeverShard,
+      pegging: 0.8,
+      shown:
+        /last 20 hands, lost per hand: discard < 0\.01.*pegging 0\.80.*Over all 21 hands still stored, lost per hand: discard 2\.38.*pegging 3\.14/u,
+      what: "the newest 20 beside all recorded hands once more than 20 exist",
+    },
+    {
+      earlier: [
+        ...Array<Losses>(4).fill([3.25, 0.2]),
+        [8.25, null],
+        ...Array<Losses>(15).fill([0, 0.8]),
+        ...Array<Losses>(4).fill([1, null]),
+      ],
+      folded:
+        "20: discard 0.200.20 points, pegging 0.800.80 points (16\u00a0rated) All 25 still stored: discard 1.011.01 points, pegging 0.680.68 points (20\u00a0rated)",
+      lookup: costedNeverShard,
+      pegging: 0.8,
+      shown:
+        /last 20 hands, lost per hand: discard 0\.20.*pegging 0\.80.*every play rated: 16\.Over all 25 hands still stored, lost per hand: discard 1\.01.*pegging 0\.68.*every play rated: 20\./u,
+      what: "unrated pegging counted separately in last 20 and all stored hands",
+    },
+    {
+      earlier: [
+        ...Array<Losses>(4).fill([1, 0.5]),
+        ...Array<Losses>(19).fill([0, null]),
+      ],
+      folded:
+        "20: discard < 0.01less than 0.01 points, pegging not rated All 24 still stored: discard 0.170.17 points, pegging 0.500.50 points (4\u00a0rated)",
+      lookup: policyShardAt([]),
+      pegging: null,
+      shown:
+        /last 20 hands, lost per hand: discard < 0\.01.*pegging not rated\.Over all 24 hands still stored, lost per hand: discard 0\.17.*pegging 0\.50.*every play rated: 4\./u,
+      what: "rated older hands in all stored even when the last 20 have no rated pegging",
+    },
+  ] as const)(
+    "shows $what",
+    async ({ earlier, folded, lookup, pegging, shown }) => {
+      await mountAfter(earlier, () => lookup);
+      await expectStored(pegging);
+
+      expect(recentHands()).toHaveTextContent(shown);
+      expect(summaryTail()).toBe(folded);
+    },
+  );
 
   it.each([
     {

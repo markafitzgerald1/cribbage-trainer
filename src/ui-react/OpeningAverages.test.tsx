@@ -21,7 +21,18 @@ const hands = (...losses: readonly (number | null)[]) =>
       id: `${index}`,
       pegging,
     })),
-    version: 1,
+    version: 2,
+  });
+
+const explicitHands = (
+  items: readonly {
+    readonly discard: number;
+    readonly pegging: number | null;
+  }[],
+) =>
+  JSON.stringify({
+    items: items.map((entry, index) => ({ ...entry, id: `${index}` })),
+    version: 2,
   });
 
 describe("the averages before a deal", () => {
@@ -32,9 +43,27 @@ describe("the averages before a deal", () => {
       text: /Over your last hand, lost per hand: discard 1\.00.*pegging 0\.50/u,
     },
     {
-      name: "only the newest twenty of more",
+      name: "the newest twenty beside all 25 stored",
       stored: hands(...Array<number>(25).fill(0.5)),
-      text: /Over your last 20 hands, lost per hand: discard 15\.50.*pegging 0\.50/u,
+      text: /Over your last 20 hands, lost per hand: discard 15\.50.*pegging 0\.50.*Over all 25 hands still stored, lost per hand: discard 13\.00.*pegging 0\.50/u,
+    },
+    {
+      name: "different pegging averages and rated counts across last 20 and stored",
+      stored: explicitHands([
+        ...Array.from({ length: 4 }, () => ({ discard: 0, pegging: 0.4 })),
+        { discard: 5, pegging: null },
+        ...Array.from({ length: 16 }, () => ({ discard: 1, pegging: 0.9 })),
+        ...Array.from({ length: 4 }, () => ({ discard: 6, pegging: null })),
+      ]),
+      text: /Over your last 20 hands, lost per hand: discard 2\.00.*pegging 0\.90.*every play rated: 16\.Over all 25 hands still stored, lost per hand: discard 1\.80.*pegging 0\.80.*every play rated: 20\./u,
+    },
+    {
+      name: "1,000 stored hands",
+      stored: explicitHands([
+        ...Array.from({ length: 980 }, () => ({ discard: 0, pegging: 0 })),
+        ...Array.from({ length: 20 }, () => ({ discard: 1, pegging: 1 })),
+      ]),
+      text: /Over your last 20 hands, lost per hand: discard 1\.00.*pegging 1\.00.*Over all 1,000 hands still stored, lost per hand: discard 0\.02.*pegging 0\.02/u,
     },
     {
       name: "several, some not rated",
@@ -43,6 +72,15 @@ describe("the averages before a deal", () => {
     },
   ])("averages $name", ({ stored, text }) => {
     expect(mountWith(stored)).toHaveTextContent(text);
+  });
+
+  it("shows only the one figure with exactly 20 hands", () => {
+    const region = mountWith(hands(...Array<number>(20).fill(0.5)));
+
+    expect(region).toHaveTextContent(
+      /Over your last 20 hands, lost per hand: discard 10\.50.*pegging 0\.50/u,
+    );
+    expect(region).not.toHaveTextContent(/still stored/iu);
   });
 
   it.each([
