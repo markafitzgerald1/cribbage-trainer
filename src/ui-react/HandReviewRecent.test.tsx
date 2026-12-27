@@ -133,19 +133,19 @@ describe("average losses over recent hands", () => {
     expect(recentHands()).toHaveTextContent(
       /last 20 hands, lost per hand: discard 2\.50.*pegging 3\.26/u,
     );
-    expect(recentHands()).not.toHaveTextContent(/still stored/iu);
-    expect(reviewLine()).not.toHaveTextContent(/still stored/iu);
+    expect(recentHands()).not.toHaveTextContent(/last (?!20\b)\d/iu);
+    expect(reviewLine()).not.toHaveTextContent(/last (?!20\b)\d/iu);
   });
 
   it.each([
     {
       earlier: [[50, 50], ...Array<Losses>(19).fill([0, 0.8])],
       folded:
-        "20: discard < 0.01less than 0.01 points, pegging 0.800.80 points All 21 still stored: discard 2.382.38 points, pegging 3.143.14 points",
+        "20: discard < 0.01less than 0.01 points, pegging 0.800.80 points last 21: discard 2.382.38 points, pegging 3.143.14 points",
       lookup: costedNeverShard,
       pegging: 0.8,
       shown:
-        /last 20 hands, lost per hand: discard < 0\.01.*pegging 0\.80.*Over all 21 hands still stored, lost per hand: discard 2\.38.*pegging 3\.14/u,
+        /last 20 hands, lost per hand: discard < 0\.01.*pegging 0\.80.*Over your last 21 hands, lost per hand: discard 2\.38.*pegging 3\.14/u,
       what: "the newest 20 beside all recorded hands once more than 20 exist",
     },
     {
@@ -156,11 +156,11 @@ describe("average losses over recent hands", () => {
         ...Array<Losses>(4).fill([1, null]),
       ],
       folded:
-        "20: discard 0.200.20 points, pegging 0.800.80 points (16\u00a0rated) All 25 still stored: discard 1.011.01 points, pegging 0.680.68 points (20\u00a0rated)",
+        "20: discard 0.200.20 points, pegging 0.800.80 points (16\u00a0rated) last 25: discard 1.011.01 points, pegging 0.680.68 points (20\u00a0rated)",
       lookup: costedNeverShard,
       pegging: 0.8,
       shown:
-        /last 20 hands, lost per hand: discard 0\.20.*pegging 0\.80.*every play rated: 16\.Over all 25 hands still stored, lost per hand: discard 1\.01.*pegging 0\.68.*every play rated: 20\./u,
+        /last 20 hands, lost per hand: discard 0\.20.*pegging 0\.80.*every play rated: 16\.Over your last 25 hands, lost per hand: discard 1\.01.*pegging 0\.68.*every play rated: 20\./u,
       what: "unrated pegging counted separately in last 20 and all stored hands",
     },
     {
@@ -169,11 +169,11 @@ describe("average losses over recent hands", () => {
         ...Array<Losses>(19).fill([0, null]),
       ],
       folded:
-        "20: discard < 0.01less than 0.01 points, pegging not rated All 24 still stored: discard 0.170.17 points, pegging 0.500.50 points (4\u00a0rated)",
+        "20: discard < 0.01less than 0.01 points, pegging not rated last 24: discard 0.170.17 points, pegging 0.500.50 points (4\u00a0rated)",
       lookup: policyShardAt([]),
       pegging: null,
       shown:
-        /last 20 hands, lost per hand: discard < 0\.01.*pegging not rated\.Over all 24 hands still stored, lost per hand: discard 0\.17.*pegging 0\.50.*every play rated: 4\./u,
+        /last 20 hands, lost per hand: discard < 0\.01.*pegging not rated\.Over your last 24 hands, lost per hand: discard 0\.17.*pegging 0\.50.*every play rated: 4\./u,
       what: "rated older hands in all stored even when the last 20 have no rated pegging",
     },
   ] as const)(

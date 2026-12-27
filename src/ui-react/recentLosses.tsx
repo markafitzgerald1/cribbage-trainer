@@ -90,7 +90,7 @@ export const renderRecentSummary = ({ all, recent }: RecordedLosses) => {
     <>
       {renderSummaryLine(`Per hand, last ${recent.length}`, recent)}
       {all.length > recent.length
-        ? renderSummaryLine(`All ${formatCount(all.length)} still stored`, all)
+        ? renderSummaryLine(`last ${formatCount(all.length)}`, all)
         : null}
     </>
   );
@@ -121,7 +121,7 @@ const renderAverages = (
     )}
     {all.length > recent.length
       ? renderAverageSentence(
-          `Over all ${formatCount(all.length)} hands still stored`,
+          `Over your last ${formatCount(all.length)} hands`,
           all,
         )
       : null}

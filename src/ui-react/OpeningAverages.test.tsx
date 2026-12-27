@@ -45,7 +45,7 @@ describe("the averages before a deal", () => {
     {
       name: "the newest twenty beside all 25 stored",
       stored: hands(...Array<number>(25).fill(0.5)),
-      text: /Over your last 20 hands, lost per hand: discard 15\.50.*pegging 0\.50.*Over all 25 hands still stored, lost per hand: discard 13\.00.*pegging 0\.50/u,
+      text: /Over your last 20 hands, lost per hand: discard 15\.50.*pegging 0\.50.*Over your last 25 hands, lost per hand: discard 13\.00.*pegging 0\.50/u,
     },
     {
       name: "different pegging averages and rated counts across last 20 and stored",
@@ -55,7 +55,7 @@ describe("the averages before a deal", () => {
         ...Array.from({ length: 16 }, () => ({ discard: 1, pegging: 0.9 })),
         ...Array.from({ length: 4 }, () => ({ discard: 6, pegging: null })),
       ]),
-      text: /Over your last 20 hands, lost per hand: discard 2\.00.*pegging 0\.90.*every play rated: 16\.Over all 25 hands still stored, lost per hand: discard 1\.80.*pegging 0\.80.*every play rated: 20\./u,
+      text: /Over your last 20 hands, lost per hand: discard 2\.00.*pegging 0\.90.*every play rated: 16\.Over your last 25 hands, lost per hand: discard 1\.80.*pegging 0\.80.*every play rated: 20\./u,
     },
     {
       name: "1,000 stored hands",
@@ -63,7 +63,7 @@ describe("the averages before a deal", () => {
         ...Array.from({ length: 980 }, () => ({ discard: 0, pegging: 0 })),
         ...Array.from({ length: 20 }, () => ({ discard: 1, pegging: 1 })),
       ]),
-      text: /Over your last 20 hands, lost per hand: discard 1\.00.*pegging 1\.00.*Over all 1,000 hands still stored, lost per hand: discard 0\.02.*pegging 0\.02/u,
+      text: /Over your last 20 hands, lost per hand: discard 1\.00.*pegging 1\.00.*Over your last 1,000 hands, lost per hand: discard 0\.02.*pegging 0\.02/u,
     },
     {
       name: "several, some not rated",
@@ -80,7 +80,7 @@ describe("the averages before a deal", () => {
     expect(region).toHaveTextContent(
       /Over your last 20 hands, lost per hand: discard 10\.50.*pegging 0\.50/u,
     );
-    expect(region).not.toHaveTextContent(/still stored/iu);
+    expect(region).not.toHaveTextContent(/last (?!20 )[\d,]+ hands/iu);
   });
 
   it.each([

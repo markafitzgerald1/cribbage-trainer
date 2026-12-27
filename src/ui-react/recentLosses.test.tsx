@@ -77,7 +77,7 @@ describe("average loss wording", () => {
     );
     expect(
       screen.getByRole("region", { name: "Recent hands against the bot" }),
-    ).not.toHaveTextContent(/still stored/iu);
+    ).not.toHaveTextContent(/last (?!20\b)\d/iu);
   });
 
   it.each([
@@ -90,28 +90,28 @@ describe("average loss wording", () => {
       ),
       name: "both spans differ and pegging counts only rated hands",
       section:
-        /Over your last 20 hands, lost per hand: discard 2\.002\.00 points, pegging 0\.900\.90 points\. Pegging counts only hands with every play rated: 16\.Over all 25 hands still stored, lost per hand: discard 1\.801\.80 points, pegging 0\.800\.80 points\. Pegging counts only hands with every play rated: 20\./u,
+        /Over your last 20 hands, lost per hand: discard 2\.002\.00 points, pegging 0\.900\.90 points\. Pegging counts only hands with every play rated: 16\.Over your last 25 hands, lost per hand: discard 1\.801\.80 points, pegging 0\.800\.80 points\. Pegging counts only hands with every play rated: 20\./u,
       summary:
-        /^Per hand, last 20: discard 2\.002\.00 points, pegging 0\.900\.90 points \(16 rated\) All 25 still stored: discard 1\.801\.80 points, pegging 0\.800\.80 points \(20 rated\)$/u,
+        /^Per hand, last 20: discard 2\.002\.00 points, pegging 0\.900\.90 points \(16 rated\) last 25: discard 1\.801\.80 points, pegging 0\.800\.80 points \(20 rated\)$/u,
     },
     {
       hands: makeSequence([1, 0.06, 0.5], [24, 0, null]),
       name: "the stored discard average falls below 0.01 and recent pegging is unrated",
       section:
-        /Over your last 20 hands, lost per hand: discard 0\.000\.00 points, pegging not rated\.Over all 25 hands still stored, lost per hand: discard < 0\.01less than 0\.01 points, pegging 0\.500\.50 points\. Pegging counts only hands with every play rated: 1\./u,
+        /Over your last 20 hands, lost per hand: discard 0\.000\.00 points, pegging not rated\.Over your last 25 hands, lost per hand: discard < 0\.01less than 0\.01 points, pegging 0\.500\.50 points\. Pegging counts only hands with every play rated: 1\./u,
       summary:
-        /^Per hand, last 20: discard 0\.000\.00 points, pegging not rated All 25 still stored: discard < 0\.01less than 0\.01 points, pegging 0\.500\.50 points \(1 rated\)$/u,
+        /^Per hand, last 20: discard 0\.000\.00 points, pegging not rated last 25: discard < 0\.01less than 0\.01 points, pegging 0\.500\.50 points \(1 rated\)$/u,
     },
     {
       hands: makeSequence([980, 0, 0], [20, 1, 0.5]),
       name: "the stored cap of 1,000 hands is reached",
       section:
-        /Over your last 20 hands, lost per hand: discard 1\.001\.00 points, pegging 0\.500\.50 points\.Over all 1,000 hands still stored, lost per hand: discard 0\.020\.02 points, pegging 0\.010\.01 points\./u,
+        /Over your last 20 hands, lost per hand: discard 1\.001\.00 points, pegging 0\.500\.50 points\.Over your last 1,000 hands, lost per hand: discard 0\.020\.02 points, pegging 0\.010\.01 points\./u,
       summary:
-        /^Per hand, last 20: discard 1\.001\.00 points, pegging 0\.500\.50 points All 1,000 still stored: discard 0\.020\.02 points, pegging 0\.010\.01 points$/u,
+        /^Per hand, last 20: discard 1\.001\.00 points, pegging 0\.500\.50 points last 1,000: discard 0\.020\.02 points, pegging 0\.010\.01 points$/u,
     },
   ])(
-    "shows last 20 beside all stored when $name",
+    "shows last 20 beside all recorded when $name",
     ({ hands, section, summary }) => {
       renderSummaryAndSection(hands);
 
