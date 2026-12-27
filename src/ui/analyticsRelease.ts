@@ -11,7 +11,7 @@ const discardQualityRequirement =
   "Points lost, top-discard choices and card sorting need discard-quality permission. Practice success or failure does not.";
 
 export const consentCopy = {
-  additions: `Add sorting, other-role loss, practice retries, feature use, Play a hand points, installed mode and load failures? ${discardQualityRequirement}`,
+  additions: `Add sorting, other-role loss, practice retries, feature use, Play a hand, installed mode and load failures? ${discardQualityRequirement}`,
   disabled: "Analytics is disabled on this page.",
   enable:
     "Turning it on allows cookies and measurements in this policy, except those you declined separately.",
