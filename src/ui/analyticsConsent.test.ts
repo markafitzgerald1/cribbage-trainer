@@ -364,8 +364,9 @@ describe("play events grant", () => {
   };
 
   it("withholds play until the update naming it is answered", () => {
+    answeredDecember();
     localStorage.setItem(acceptedMeasurementsKey, PLAY_EVENTS_MEASUREMENT);
-    const asked = answeredDecember();
+    const asked = readAnalyticsChoice();
 
     expect([asked.playEventsConsented, readPlayEventsConsent()]).toStrictEqual([
       false,

@@ -2,7 +2,6 @@ import { DEALER, RESET, historyKey } from "../src/game/pegging";
 import {
   DECISION_QUALITY_MEASUREMENT,
   PLAY_EVENTS_MEASUREMENT,
-  PRIVACY_POLICY_VERSION,
   acceptedMeasurementsKey,
   analyticsConsentKey,
   answeredPolicyVersionKey,
@@ -32,6 +31,7 @@ import {
   expectStarterInCountedRows,
   expectStarterSetApart,
 } from "./playBotHandStarter";
+import { ANALYTICS_RELEASE_DATE } from "../src/ui/analyticsRelease";
 import { Rank } from "../src/game/Card";
 
 const trainerPath = "/cribbage-trainer/";
@@ -186,7 +186,7 @@ const reloadPlayScreen = async (page: Page) => {
   await expect(page).toHaveURL(/[?&]play=1(?:&|$)/u);
 };
 
-const seedDormantPlayConsent = async (page: Page) => {
+const seedUnaskedPlayConsent = async (page: Page) => {
   const googleRequests = await blockGoogleAnalytics(page);
   await page.addInitScript(
     (choice) => {
@@ -200,13 +200,14 @@ const seedDormantPlayConsent = async (page: Page) => {
         PLAY_EVENTS_MEASUREMENT,
       ].join(","),
       [analyticsConsentKey]: "true",
-      [answeredPolicyVersionKey]: PRIVACY_POLICY_VERSION,
+      // A browser that last answered before the policy naming Play a hand.
+      [answeredPolicyVersionKey]: ANALYTICS_RELEASE_DATE,
     },
   );
   return googleRequests;
 };
 
-const expectDormantPlayAnalytics = async (
+const expectNoPlayAnalytics = async (
   page: Page,
   googleRequests: readonly string[],
 ) => {
@@ -238,10 +239,10 @@ const failFirstShardRequests = async (page: Page) => {
   });
 };
 
-test("a failed shard can be retried after reloading play while its analytics remain dormant", async ({
+test("a failed shard can be retried after reloading play without sending analytics it was never granted", async ({
   page,
 }) => {
-  const googleRequests = await seedDormantPlayConsent(page);
+  const googleRequests = await seedUnaskedPlayConsent(page);
   const requests = watchPlayRequests(page);
   await failFirstShardRequests(page);
   await page.goto(playPath);
@@ -268,7 +269,7 @@ test("a failed shard can be retried after reloading play while its analytics rem
     Array.from({ length: SHARD_REQUESTS_WITH_RETRY }, () => firstShard),
   );
 
-  await expectDormantPlayAnalytics(page, googleRequests);
+  await expectNoPlayAnalytics(page, googleRequests);
 });
 
 const trainerDeal = (page: Page) => {
