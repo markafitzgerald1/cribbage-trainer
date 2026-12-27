@@ -250,8 +250,9 @@ const findLayoutFaults = (
       }),
     );
   };
+  const splitRows = ":scope > ul > li, :scope > div > div";
   const splitAt = (zoom: number) =>
-    [...panel.querySelectorAll(":scope > ul > li")].flatMap((row) => {
+    [...panel.querySelectorAll(splitRows)].flatMap((row) => {
       const glyphs = glyphsOf(row);
       const text = glyphs.map(({ letter }) => letter).join("");
       return [...text.matchAll(/(?:for|Pegging|Hand|Crib|Heels) \d+/gu)]

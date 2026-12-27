@@ -165,7 +165,7 @@ describe("play a hand against the bot", () => {
       text: announcer.textContent,
     }).toStrictEqual({
       sameRegion: true,
-      text: "Hand complete. You last card for 1. Totals: you 24, bot 13.",
+      text: "Hand complete. Totals: you 24, bot 13. You last card for 1.",
     });
     expect({
       history: historyText(),
