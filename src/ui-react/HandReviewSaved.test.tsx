@@ -60,7 +60,10 @@ describe("what a finished hand saves", () => {
 
     expect(readHandLosses()).toStrictEqual([savedHand(0.8), newer]);
     expect(
-      screen.getByRole("region", { hidden: true, name: "Recent hands" }),
+      screen.getByRole("region", {
+        hidden: true,
+        name: "Recent hands against the bot",
+      }),
     ).toHaveTextContent(/last 2 hands.*discard 0\.50.*pegging 0\.60/u);
   });
 

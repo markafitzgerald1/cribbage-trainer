@@ -70,8 +70,8 @@ export const renderRecentSummary = (hands: readonly HandLosses[]) => {
 const renderAverages = (hands: readonly HandLosses[], Heading: "h2" | "h4") => {
   const recent = averageLosses(hands);
   return (
-    <section aria-label="Recent hands">
-      <Heading>Recent hands</Heading>
+    <section aria-label="Recent hands against the bot">
+      <Heading>Recent hands against the bot</Heading>
       <p>
         Over your last {hands.length === 1 ? "hand" : `${hands.length} hands`},
         lost per hand: {recent.averages}.

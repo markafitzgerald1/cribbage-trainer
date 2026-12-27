@@ -149,25 +149,22 @@ const expectTallyLabelsUnwrapped = async (page: Page) => {
   await page.addStyleTag({ content: "html { font-size: 28px; }" });
 
   const labelMetrics = await Promise.all(
-    [
-      "As recorded",
-      "Avg recorded loss",
-      "Avg decision time",
-      "Best choice",
-    ].map(async (label) => {
-      const locator = page.getByText(label, { exact: true });
-      const box = await locator.boundingBox();
-      const fontSize = await locator.evaluate((element) =>
-        Number.parseFloat(getComputedStyle(element).fontSize),
-      );
-      return { fontSize, height: box?.height ?? Number.NaN };
-    }),
+    ["Discards", "Avg recorded loss", "Avg decision time", "Best choice"].map(
+      async (label) => {
+        const locator = page.getByText(label, { exact: true });
+        const box = await locator.boundingBox();
+        const fontSize = await locator.evaluate((element) =>
+          Number.parseFloat(getComputedStyle(element).fontSize),
+        );
+        return { fontSize, height: box?.height ?? Number.NaN };
+      },
+    ),
   );
 
   for (const { fontSize, height } of labelMetrics) {
     expect(height).toBeLessThan(fontSize * SINGLE_LINE_HEIGHT_RATIO);
   }
-  const help = page.getByText("As recorded", { exact: true });
+  const help = page.getByText("Discards", { exact: true });
   await expect(help).toHaveCSS("white-space", "nowrap");
   await expect(help).toHaveCSS("cursor", "pointer");
 };

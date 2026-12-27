@@ -47,7 +47,10 @@ const mountAfter = async (
 };
 const storedLatest = () => readHandLosses()?.at(-1);
 const recentHands = () =>
-  screen.queryByRole("region", { hidden: true, name: "Recent hands" });
+  screen.queryByRole("region", {
+    hidden: true,
+    name: "Recent hands against the bot",
+  });
 
 const reviewLine = () => screen.getByText(/^Review: /u);
 
@@ -115,7 +118,9 @@ describe("average losses over recent hands", () => {
     await mountAfter(earlier);
     await expectStored(0.8);
 
-    expect(recentHands()).toHaveTextContent(`Recent hands${shown}${GUIDE}`);
+    expect(recentHands()).toHaveTextContent(
+      `Recent hands against the bot${shown}${GUIDE}`,
+    );
     expect(reviewLine().textContent.split(" Per hand, last ").at(-1)).toBe(
       folded,
     );
@@ -182,7 +187,7 @@ describe("average losses over recent hands", () => {
     "keeps pegging unknown, not zero, when $what",
     async ({ rows }) => {
       await mountAfter([[1, null]], () => policyShardAt(rows));
-      await screen.findByText("Recent hands");
+      await screen.findByText("Recent hands against the bot");
       await expectStored(null);
 
       expect(recentHands()).toHaveTextContent(/pegging not rated\.Pegging is/u);

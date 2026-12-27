@@ -200,7 +200,7 @@ test("the review shows every card held at each play, with one over 31 struck out
   await expect(pegging.getByText("Crossed out: would pass 31.")).toHaveCount(1);
 
   await expect(
-    page.getByRole("region", { name: "Recent hands" }),
+    page.getByRole("region", { name: "Recent hands against the bot" }),
   ).toContainText(
     /Over your last 2 hands, .*pegging 20\.60.*every play rated: 1\./u,
   );

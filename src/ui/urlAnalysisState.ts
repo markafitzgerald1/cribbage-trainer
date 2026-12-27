@@ -172,6 +172,12 @@ const decodeCardListCommas = (query: string): string =>
     )
     .join("&");
 
+export const addPlayFlag = (search: string): string => {
+  const params = new URLSearchParams(search);
+  params.set(PLAY_PARAM, "1");
+  return `?${decodeCardListCommas(params.toString())}`;
+};
+
 export const removePlayFlag = (search: string): string => {
   const params = new URLSearchParams(search);
   params.delete(PLAY_PARAM);

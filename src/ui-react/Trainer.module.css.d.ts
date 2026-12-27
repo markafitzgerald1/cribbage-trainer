@@ -3,6 +3,7 @@ declare const classes: {
   readonly appHeader: string;
   readonly appTitle: string;
   readonly dynamicUi: string;
+  readonly playEntry: string;
   readonly tagline: string;
   readonly visuallyHidden: string;
   readonly withConsentPrompt: string;

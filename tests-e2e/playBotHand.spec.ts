@@ -46,7 +46,7 @@ const trainerHeading = (page: Page) =>
 const playedCard = (page: Page, name: string) =>
   page.getByRole("button", { exact: true, name });
 const backToTrainer = (page: Page) =>
-  page.getByRole("button", { name: "Back to trainer" });
+  page.getByRole("button", { name: "Back to discard trainer" });
 const selectDiscards = async (page: Page) => {
   const cards = page
     .getByRole("group", { name: "Your deal" })
@@ -83,7 +83,7 @@ const watchPlayRequests = (page: Page) => {
   return requests;
 };
 
-test("the default trainer has no play entry, chunk or shard requests", async ({
+test("the default trainer offers play but loads none of it until asked", async ({
   page,
 }) => {
   const requests = watchPlayRequests(page);
@@ -94,7 +94,7 @@ test("the default trainer has no play entry, chunk or shard requests", async ({
   await expect(trainerHeading(page)).toBeVisible();
   await expect(page).toHaveURL(/[?&]analysis-sort=play(?:&|$)/u);
   await expect(playScreen(page)).toHaveCount(0);
-  await expect(page.getByText("Play a hand", { exact: true })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Play a hand" })).toBeEnabled();
   expect(requests).toStrictEqual([]);
 });
 

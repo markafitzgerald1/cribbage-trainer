@@ -146,7 +146,9 @@ export const AverageOverRecentHands: Story = {
   },
   play: async ({ canvas }) => {
     await openReview(canvas, /^Review: .*0\.80$/u);
-    const recent = canvas.getByRole("region", { name: "Recent hands" });
+    const recent = canvas.getByRole("region", {
+      name: "Recent hands against the bot",
+    });
 
     await expect(recent).toHaveTextContent(
       /last 3 hands.*discard 0\.08.*pegging 0\.60/u,

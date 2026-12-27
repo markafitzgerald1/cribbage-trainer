@@ -11,7 +11,7 @@ const mountWith = (stored: string | null) => {
     localStorage.setItem(playLossesKey, stored);
   }
   mountPlayBotHand(() => botShard);
-  return screen.queryByRole("region", { name: "Recent hands" });
+  return screen.queryByRole("region", { name: "Recent hands against the bot" });
 };
 
 const hands = (...losses: readonly (number | null)[]) =>
