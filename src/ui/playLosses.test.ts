@@ -19,7 +19,7 @@ const storeHands = (items: unknown, version = 1) => {
 };
 const readStored = () => localStorage.getItem(playLossesKey);
 
-const LIMIT = 20;
+const LIMIT = 1000;
 
 describe("losses kept for recent hands", () => {
   it("keeps the two losses and an id for each hand, oldest first", () => {

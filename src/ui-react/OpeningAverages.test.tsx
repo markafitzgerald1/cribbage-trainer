@@ -32,6 +32,11 @@ describe("the averages before a deal", () => {
       text: /Over your last hand, lost per hand: discard 1\.00.*pegging 0\.50/u,
     },
     {
+      name: "only the newest twenty of more",
+      stored: hands(...Array<number>(25).fill(0.5)),
+      text: /Over your last 20 hands, lost per hand: discard 15\.50.*pegging 0\.50/u,
+    },
+    {
       name: "several, some not rated",
       stored: hands(0.5, null, 1.5),
       text: /Over your last 3 hands, lost per hand: discard 2\.00.*pegging 1\.00.*every play rated: 2\./u,
