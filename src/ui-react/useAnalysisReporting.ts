@@ -28,6 +28,7 @@ import { useDecisionTime } from "./useDecisionTime";
 // Extends rather than restates, so a change to the telemetry props cannot leave this describing a shape that no longer exists.
 export interface AnalysisReportingProps extends DiscardTelemetryProps {
   readonly cribRole: CribRole;
+  readonly isAway?: boolean;
   readonly isResumedOwnHand?: boolean;
   readonly resetResumedOwnHand?: (resumed: boolean) => void;
 }
@@ -97,6 +98,7 @@ export const useAnalysisReporting = (
   const {
     cribRole,
     dealtCards,
+    isAway = false,
     isResumedOwnHand = false,
     isSeededSession,
     resetResumedOwnHand,
@@ -112,7 +114,7 @@ export const useAnalysisReporting = (
   const [decisionActiveMs, setDecisionActiveMs] = useState(
     restoredCompletion?.decisionActiveMs ?? null,
   );
-  const stopDecisionTime = useDecisionTime(timedHandId);
+  const stopDecisionTime = useDecisionTime(timedHandId, isAway);
   const tally = useDiscardTally({
     cribRole,
     dealtCards,

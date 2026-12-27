@@ -184,7 +184,8 @@ describe("trainer link from a finished hand", () => {
     const [linked, returned] = await visitTrainer(
       async () => {
         await stepHistory("back");
-        fireEvent.click(screen.getByTitle("Ascending Sort"));
+        // Play comes first, ahead of the trainer hidden behind it.
+        fireEvent.click(screen.getAllByTitle("Ascending Sort")[0]!);
         await stepHistory("forward");
         await findAnalysis();
         const order = orderInAddress();

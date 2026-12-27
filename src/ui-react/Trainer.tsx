@@ -46,6 +46,11 @@ export interface TrainerProps {
   readonly trackEvent: TrackEvent;
   readonly headingRef?: ((heading: HTMLHeadingElement | null) => void) | null;
   readonly onPlayHand?: (() => void) | null;
+  // Set while play covers this board, with the order last chosen there.
+  readonly playVisit?: {
+    readonly isAway: boolean;
+    readonly sortOrder: SortOrder | null;
+  };
   readonly initialAnalysisOrder?: AnalysisOrder | null;
   readonly initialCards?: Card[] | null;
   readonly initialCribRole?: CribRole | null;
@@ -90,6 +95,8 @@ const drillBoardProps = (
     : null;
 
 // Disabled in a drill rather than removed, as removing it would move the board.
+const NO_PLAY_VISIT = { isAway: false, sortOrder: null };
+
 const renderPlayEntry = (
   onPlayHand: (() => void) | null,
   isDrilling: boolean,
@@ -120,6 +127,7 @@ export function Trainer({
   trackEvent,
   headingRef = null,
   onPlayHand = null,
+  playVisit = NO_PLAY_VISIT,
   initialAnalysisOrder = null,
   initialCards = null,
   initialCribRole = null,
@@ -164,6 +172,7 @@ export function Trainer({
   const { changeSortOrder, setSortOrder, sortOrder } = useSortOrder(
     initialSortOrder,
     markHistoryUpdate,
+    playVisit,
   );
   const initialHistoryTelemetry = useMemo(() => {
     const entry = getRestoredHistoryEntry();
@@ -196,6 +205,7 @@ export function Trainer({
     choice,
     cribRole,
     dealtCards,
+    isAway: playVisit.isAway,
     isResumedOwnHand,
     isSeededSession,
     resetResumedOwnHand: setIsResumedOwnHand,
@@ -358,7 +368,10 @@ export function Trainer({
   );
 
   return (
-    <div className={classes.app}>
+    <div
+      className={classes.app}
+      hidden={playVisit.isAway}
+    >
       <header className={classes.appHeader}>
         <h1
           className={classes.appTitle}
@@ -455,4 +468,5 @@ Trainer.defaultProps = {
   initialSortOrder: null,
   isSeededSession: false,
   onPlayHand: null,
+  playVisit: NO_PLAY_VISIT,
 };

@@ -15,10 +15,12 @@ import {
 import type { OpenTrainer } from "./HandReview";
 import type { PlayEvent } from "../ui/trackEvent";
 import type { SortOrder } from "../ui/SortOrder";
+import { parseUrlAnalysisState } from "../ui/urlAnalysisState";
 import { useDiscardOrPlayTrainerScreen } from "./useDiscardOrPlayTrainerScreen";
 
 const PlayBotHand = lazy<
   ComponentType<{
+    readonly headingRef: ((heading: HTMLHeadingElement | null) => void) | null;
     readonly initialSortOrder: SortOrder | null;
     readonly isHidden: boolean;
     readonly onOpenTrainer: OpenTrainer;
@@ -33,12 +35,14 @@ const PlayBotHand = lazy<
   ),
 );
 
+type ShownView = ReturnType<typeof useDiscardOrPlayTrainerScreen>["view"];
+
 const focusTrainerHeading = (heading: HTMLHeadingElement | null) => {
   heading?.focus();
 };
 
 export function TrainerEntry(props: Omit<TrainerProps, "headingRef">) {
-  const { handleOpenTrainer, handlePlay, handleReturn, view } =
+  const { handleOpenTrainer, handlePlay, handleReturn, trainerKey, view } =
     useDiscardOrPlayTrainerScreen();
   const { initialSortOrder } = props;
   // The address is left alone in play, so a choice made there is handed back here.
@@ -61,7 +65,20 @@ export function TrainerEntry(props: Omit<TrainerProps, "headingRef">) {
     [loadGoogleAnalytics, trackEvent],
   );
 
+  const handlePlayHand = useCallback(() => {
+    // The trainer writes its order to the address.
+    setPlaySortOrder(parseUrlAnalysisState(window.location.search).sortOrder);
+    handlePlay();
+  }, [handlePlay]);
+
   const isPlayShown = view.mode === "play";
+  // The trainer keeps the props it started with, and stays mounted behind play so that nothing on its board is lost.
+  const [kept, setKept] = useState<{ key: number; view: ShownView } | null>(
+    null,
+  );
+  if (!isPlayShown && kept?.key !== trainerKey) {
+    setKept({ key: trainerKey, view });
+  }
   return (
     <>
       {/* Kept once opened, so a hand in play is still there on the way back. */}
@@ -78,6 +95,11 @@ export function TrainerEntry(props: Omit<TrainerProps, "headingRef">) {
           }
         >
           <PlayBotHand
+            headingRef={
+              view.mode === "play" && view.isFromButton
+                ? focusTrainerHeading
+                : null
+            }
             initialSortOrder={sortOrder}
             isHidden={!isPlayShown}
             onOpenTrainer={handleOpenTrainer}
@@ -87,15 +109,24 @@ export function TrainerEntry(props: Omit<TrainerProps, "headingRef">) {
           />
         </Suspense>
       )}
-      {isPlayShown
+      {kept === null
         ? null
         : createElement(Trainer, {
             ...props,
-            ...("hand" in view ? view.hand : null),
-            headingRef: view.mode === "trainer" ? null : focusTrainerHeading,
-            onPlayHand: handlePlay,
+            ...("hand" in kept.view ? kept.view.hand : null),
+            headingRef:
+              isPlayShown || view.mode === "trainer"
+                ? null
+                : focusTrainerHeading,
+            key: kept.key,
+            onPlayHand: handlePlayHand,
+            playVisit: {
+              isAway: isPlayShown,
+              // A linked hand carries its own order in its address.
+              sortOrder: view.mode === "returned" ? playSortOrder : null,
+            },
             // A linked hand carries its own order in its address.
-            ...(view.mode === "returned" && playSortOrder !== null
+            ...(kept.view.mode === "returned" && playSortOrder !== null
               ? { initialSortOrder: playSortOrder }
               : null),
           })}

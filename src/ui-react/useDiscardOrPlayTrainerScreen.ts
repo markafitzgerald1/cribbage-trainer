@@ -20,7 +20,9 @@ type View =
       // Linked is a hand opened from its review: play waits, hidden, for the way back.
       readonly mode: "linked" | "returned";
     }
-  | { readonly mode: "play" | "trainer" };
+  // From the button, which the screen it opens has just hidden.
+  | { readonly isFromButton: true; readonly mode: "play" }
+  | { readonly isFromButton?: false; readonly mode: "play" | "trainer" };
 
 const PLAY_FROM_TRAINER = { isPlayFromTrainer: true };
 
@@ -60,6 +62,8 @@ export function useDiscardOrPlayTrainerScreen() {
   const [view, setView] = useState<View>(() => ({
     mode: hasPlayFlag(window.location.search) ? "play" : "trainer",
   }));
+  // A linked hand is a different board, so it starts a trainer of its own.
+  const [trainerKey, setTrainerKey] = useState(0);
   const place = useRef<ReturnType<typeof capturePlace>>(null);
   const isReturning = useRef(false);
 
@@ -89,6 +93,7 @@ export function useDiscardOrPlayTrainerScreen() {
     place.current = capturePlace(link);
     // Null state is what marks a fresh link rather than a restored decision.
     window.history.pushState(null, "", link.href);
+    setTrainerKey((key) => key + 1);
     setView(trainerView("linked"));
   }, []);
 
@@ -99,7 +104,7 @@ export function useDiscardOrPlayTrainerScreen() {
       "",
       `${pathname}${addPlayFlag(search)}${hash}`,
     );
-    setView({ mode: "play" });
+    setView({ isFromButton: true, mode: "play" });
   }, []);
 
   const handleReturn = useCallback(() => {
@@ -116,8 +121,10 @@ export function useDiscardOrPlayTrainerScreen() {
       "",
       `${pathname}${removePlayFlag(search)}${hash}`,
     );
+    // Any trainer behind this play screen shows a hand the address no longer names.
+    setTrainerKey((key) => key + 1);
     setView(trainerView("returned"));
   }, []);
 
-  return { handleOpenTrainer, handlePlay, handleReturn, view };
+  return { handleOpenTrainer, handlePlay, handleReturn, trainerKey, view };
 }
