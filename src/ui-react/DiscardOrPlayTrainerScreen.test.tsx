@@ -239,10 +239,12 @@ describe("trainer link from a finished hand", () => {
   it("reports the visit as a linked hand and the way back as nothing", async () => {
     const trackEvent = jest.fn<TrackEvent>();
     const sources = () =>
-      trackEvent.mock.calls.map(
-        ([, name, payload]) =>
-          `${name} ${String(Reflect.get(payload as object, "source"))}`,
-      );
+      trackEvent.mock.calls
+        .filter(([, name]) => !name.startsWith("play_"))
+        .map(
+          ([, name, payload]) =>
+            `${name} ${String(Reflect.get(payload as object, "source"))}`,
+        );
     const [visit, afterBack] = await visitTrainer(
       async () => {
         const reported = sources();

@@ -81,6 +81,7 @@ const setupTelemetry = ({
           ...CARDS_DECLINED,
           discardSortOrderConsented: false,
           needsPolicyUpdateChoice: false,
+          playEventsConsented: false,
           trainingConsented: false,
         },
         dealtCards,

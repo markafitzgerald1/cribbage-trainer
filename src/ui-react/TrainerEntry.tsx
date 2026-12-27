@@ -55,8 +55,14 @@ export function TrainerEntry(props: Omit<TrainerProps, "headingRef">) {
   const [playSortOrder, setPlaySortOrder] = useState<SortOrder | null>(null);
   const sortOrder = playSortOrder ?? initialSortOrder ?? null;
   const { loadGoogleAnalytics, trackEvent } = props;
+  // Play reports its own opening and cannot tell how the player got there.
+  const [isOpenedByButton, setIsOpenedByButton] = useState(false);
   const reportPlayEvent = useCallback(
-    (...event: PlayEvent) => {
+    (...reported: PlayEvent) => {
+      const event: PlayEvent =
+        reported[0] === "play_opened" && isOpenedByButton
+          ? [reported[0], { ...reported[1], source: "button" }]
+          : reported;
       if (readPlayEventsConsent()) {
         try {
           // Play can open directly before Trainer has mounted and loaded the tag.
@@ -68,12 +74,13 @@ export function TrainerEntry(props: Omit<TrainerProps, "headingRef">) {
         }
       }
     },
-    [loadGoogleAnalytics, trackEvent],
+    [isOpenedByButton, loadGoogleAnalytics, trackEvent],
   );
 
   const handlePlayHand = useCallback(() => {
     // The trainer writes its order to the address.
     setPlaySortOrder(parseUrlAnalysisState(window.location.search).sortOrder);
+    setIsOpenedByButton(true);
     handlePlay();
   }, [handlePlay]);
 

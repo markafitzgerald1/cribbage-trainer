@@ -60,6 +60,11 @@ export const PrivacyPolicy = forwardRef<HTMLDivElement>((_, ref) => (
         discard quality. Practice success or failure, streaks and mastery are
         sent either way.
       </li>
+      <li>
+        In Play a hand, Google also receives your steps through each hand,
+        whether you&rsquo;re dealer or pone, the pegging points you and the bot
+        score, and load errors.
+      </li>
       <li>Your cards, hands and discards are never sent.</li>
       <li>
         Google’s cookies last about 13 months. Google keeps event data for 14
@@ -203,6 +208,11 @@ export const PrivacyPolicy = forwardRef<HTMLDivElement>((_, ref) => (
     <p>{analyticsCopy.updateChoice}</p>
     <details>
       <summary>Earlier updates</summary>
+      <p>
+        The December 22, 2026 update added card and analysis sorting, the
+        expected loss you would have had as dealer or pone, practice activity,
+        practice retries, installed mode and load failures.
+      </p>
       <p>
         The August 22, 2026 update added discard quality measurements to help
         report aggregate skill statistics. You can still allow these separately

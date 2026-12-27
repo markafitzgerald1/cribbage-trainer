@@ -1,24 +1,30 @@
 import "@testing-library/jest-dom/jest-globals";
-import { describe, expect, it } from "@jest/globals";
+import { describe, expect, it, jest } from "@jest/globals";
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import type { TrackEvent } from "../ui/trackEvent";
 import { TrainerEntry } from "./TrainerEntry";
 import { hasPlayFlag } from "../ui/urlAnalysisState";
+import { storeAnalyticsChoice } from "../ui/analyticsConsent";
 
 const click = (name: string) =>
   fireEvent.click(screen.getByRole("button", { name }));
 
 const playScreen = () => screen.queryByRole("region", { name: "Play a hand" });
 
-const mountTrainer = () => {
-  localStorage.clear();
-  window.history.replaceState(null, "", "/");
+const mountEntry = (trackEvent: TrackEvent) => {
   render(
     <TrainerEntry
       generateRandomNumber={Math.random}
       loadGoogleAnalytics={() => null}
-      trackEvent={() => null}
+      trackEvent={trackEvent}
     />,
   );
+};
+
+const mountTrainer = () => {
+  localStorage.clear();
+  window.history.replaceState(null, "", "/");
+  mountEntry(() => null);
 };
 
 const playAndReturn = async () => {
@@ -31,6 +37,20 @@ const playAndReturn = async () => {
 };
 
 const firstCard = () => screen.getAllByRole<HTMLInputElement>("checkbox")[0]!;
+
+const openedSources = async (address: string, open: () => void) => {
+  const trackEvent = jest.fn();
+  localStorage.clear();
+  storeAnalyticsChoice(true);
+  window.history.replaceState(null, "", address);
+  mountEntry(trackEvent);
+  open();
+  await screen.findByRole("button", { name: "Deal" });
+  localStorage.clear();
+  return trackEvent.mock.calls
+    .filter(([, name]) => name === "play_opened")
+    .map(([, , params]) => (params as { source: string }).source);
+};
 
 describe("the way into playing a hand", () => {
   it("opens play from the discard trainer and steps back to it", async () => {
@@ -97,5 +117,19 @@ describe("the way into playing a hand", () => {
     expect(checked.map(({ id }) => id.split("-").at(-1))).toStrictEqual([
       "Ascending",
     ]);
+  });
+
+  it("reports play opened by the button", async () => {
+    const opened = await openedSources("/", () => {
+      click("Play a hand");
+    });
+
+    expect(opened).toStrictEqual(["button"]);
+  });
+
+  it("reports play opened by the url", async () => {
+    const opened = await openedSources("/?play=1", () => null);
+
+    expect(opened).toStrictEqual(["url"]);
   });
 });

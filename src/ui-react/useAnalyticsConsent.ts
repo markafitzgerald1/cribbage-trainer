@@ -95,6 +95,7 @@ export const useAnalyticsConsent = (
     allowAdditions: [
       choice.analysisSortConsented,
       choice.discardSortOrderConsented,
+      choice.playEventsConsented,
       choice.trainingConsented,
     ].every(Boolean)
       ? null

@@ -107,7 +107,9 @@ interface TrainerEventParamsByName extends TrainingEventParams {
     readonly isInstalled?: boolean;
     readonly source: HandStartSource;
   };
-  readonly play_opened: PlayTryParams & { readonly source: "url" };
+  readonly play_opened: PlayTryParams & {
+    readonly source: "button" | "url";
+  };
   readonly play_hand_started: PlaySeatParams;
   readonly play_discarded: PlaySeatParams;
   readonly play_count_tapped: PlaySeatParams;

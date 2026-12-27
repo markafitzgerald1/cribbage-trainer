@@ -49,6 +49,7 @@ const consentingChoice = {
   discardCardsConsented: false,
   discardSortOrderConsented: true,
   needsPolicyUpdateChoice: false,
+  playEventsConsented: false,
   trainingConsented: true,
 };
 

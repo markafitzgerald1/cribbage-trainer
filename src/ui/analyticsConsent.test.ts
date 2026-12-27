@@ -1,3 +1,4 @@
+/* jscpd:ignore-start */
 import {
   ANALYSIS_SORT_MEASUREMENT,
   DECISION_QUALITY_MEASUREMENT,
@@ -14,6 +15,7 @@ import {
   declinedMeasurementsKey,
   gatedMeasurements,
   isQualityGranted,
+  policyUpdateCopy,
   readAnalyticsChoice,
   readPlayEventsConsent,
   storeAdditionsAccepted,
@@ -21,15 +23,17 @@ import {
   storeMeasurementAccepted,
   storePolicyUpdateChoice,
 } from "./analyticsConsent";
+import { ANALYTICS_RELEASE_DATE, consentCopy } from "./analyticsRelease";
 import { DISCARD_SCORED_SCHEMA_VERSION, trackEvent } from "./trackEvent";
 import { describe, expect, it, jest } from "@jest/globals";
-import { ANALYTICS_RELEASE_DATE } from "./analyticsRelease";
 import { whileReadsFail } from "./blockedStorage.test.common";
+/* jscpd:ignore-end */
 
 const additions = [
   DISCARD_SORT_ORDER_MEASUREMENT,
   ANALYSIS_SORT_MEASUREMENT,
   TRAINING_MEASUREMENT,
+  PLAY_EVENTS_MEASUREMENT,
 ];
 const allGrants = [DECISION_QUALITY_MEASUREMENT, ...additions].join(",");
 
@@ -41,6 +45,7 @@ const UNANSWERED = {
   discardCardsConsented: false,
   discardSortOrderConsented: false,
   needsPolicyUpdateChoice: false,
+  playEventsConsented: false,
   trainingConsented: false,
 };
 
@@ -57,6 +62,7 @@ const choiceOf = (
   discardCardsConsented: false,
   discardSortOrderConsented: updated,
   needsPolicyUpdateChoice,
+  playEventsConsented: updated,
   trainingConsented: updated,
 });
 
@@ -277,6 +283,7 @@ describe("analytics choice storage", () => {
         DISCARD_SORT_ORDER_MEASUREMENT,
         ANALYSIS_SORT_MEASUREMENT,
         TRAINING_MEASUREMENT,
+        PLAY_EVENTS_MEASUREMENT,
         DISCARD_CARDS_MEASUREMENT,
       ].join(","),
     );
@@ -345,30 +352,50 @@ describe("analytics choice storage", () => {
 });
 
 describe("play events grant", () => {
-  it("does not grant the future measurement through any current consent action", () => {
-    startWithEarlierChoice(true);
-    storePolicyUpdateChoice(true);
+  const answeredDecember = () => {
+    clearAnalyticsChoice();
     storeAnalyticsChoice(true);
-    storeMeasurementAccepted(PLAY_EVENTS_MEASUREMENT);
+    localStorage.setItem(answeredPolicyVersionKey, ANALYTICS_RELEASE_DATE);
+    localStorage.setItem(
+      acceptedMeasurementsKey,
+      [DECISION_QUALITY_MEASUREMENT, ...additions.slice(0, -1)].join(","),
+    );
+    return readAnalyticsChoice();
+  };
 
-    expect({
-      accepted: localStorage.getItem(acceptedMeasurementsKey)?.split(","),
-      declined: localStorage.getItem(declinedMeasurementsKey),
-    }).toStrictEqual({
-      accepted: [DECISION_QUALITY_MEASUREMENT, ...additions],
-      declined: "",
-    });
+  it("withholds play until the update naming it is answered", () => {
+    localStorage.setItem(acceptedMeasurementsKey, PLAY_EVENTS_MEASUREMENT);
+    const asked = answeredDecember();
+
+    expect([asked.playEventsConsented, readPlayEventsConsent()]).toStrictEqual([
+      false,
+      false,
+    ]);
+    expect(policyUpdateCopy(asked)).toBe(consentCopy.playUpdate);
   });
 
-  it("withholds play even with a future grant already in storage", () => {
-    clearAnalyticsChoice();
+  it.each([
+    { accepted: true, name: "Accept grants play" },
+    { accepted: false, name: "Decline keeps only the earlier grants" },
+  ])("$name", ({ accepted }) => {
+    const chosen = storePolicyUpdateChoice(accepted, answeredDecember());
 
-    expect(readPlayEventsConsent()).toBe(false);
+    expect([
+      chosen.playEventsConsented,
+      chosen.trainingConsented,
+    ]).toStrictEqual([accepted, true]);
+  });
 
-    storeAnalyticsChoice(true);
-    localStorage.setItem(acceptedMeasurementsKey, PLAY_EVENTS_MEASUREMENT);
+  it("can be allowed from settings after a Decline", () => {
+    storePolicyUpdateChoice(false, answeredDecember());
 
-    expect(readPlayEventsConsent()).toBe(false);
+    expect(storeAdditionsAccepted().playEventsConsented).toBe(true);
+  });
+
+  it("names both releases to a browser that missed the December one", () => {
+    startWithEarlierChoice(true);
+
+    expect(policyUpdateCopy(readAnalyticsChoice())).toBe(consentCopy.update);
   });
 
   it("counts as absent when storage cannot be read", () => {
@@ -435,21 +462,18 @@ describe("the training policy release", () => {
     expect(ANALYTICS_RELEASE_DATE < "9999-12-31").toBe(true);
   });
 
-  it("dates only the three additions to the new policy and leaves cards dormant", () => {
+  it("dates each release's additions and leaves the rest dormant", () => {
+    const [sorting, analysisSort, training, play] = additions;
+
     expect(gatedMeasurements).toStrictEqual([
       { introducedIn: "2026-08-22", name: DECISION_QUALITY_MEASUREMENT },
-      ...additions.map((name) => ({
-        introducedIn: PRIVACY_POLICY_VERSION,
+      ...[sorting, analysisSort, training].map((name) => ({
+        introducedIn: ANALYTICS_RELEASE_DATE,
         name,
       })),
-      ...[
-        DECISION_TIME_MEASUREMENT,
-        PLAY_EVENTS_MEASUREMENT,
-        DISCARD_CARDS_MEASUREMENT,
-      ].map((name) => ({
-        introducedIn: "9999-12-31",
-        name,
-      })),
+      { introducedIn: "9999-12-31", name: DECISION_TIME_MEASUREMENT },
+      { introducedIn: PRIVACY_POLICY_VERSION, name: play },
+      { introducedIn: "9999-12-31", name: DISCARD_CARDS_MEASUREMENT },
     ]);
   });
 
