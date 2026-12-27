@@ -304,7 +304,8 @@ export function renderCounting(
       aria-label="Hand complete"
       className={classes.panel}
     >
-      <h3 className={classes.countingTitle}>Hand complete</h3>
+      {/* The totals show the hand is over, and a phone has no room for both. */}
+      <h3 className={trainerClasses.visuallyHidden}>Hand complete</h3>
       {renderScoreGrid(hand)}
       <ul className={`${classes.list} ${classes.counting}`}>
         {([PONE, DEALER] as const).map((seat) => (

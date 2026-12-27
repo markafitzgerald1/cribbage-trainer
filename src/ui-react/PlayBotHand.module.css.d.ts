@@ -4,7 +4,6 @@ export const card: string;
 export const cardItem: string;
 export const countNumber: string;
 export const counting: string;
-export const countingTitle: string;
 export const goBadge: string;
 export const goItem: string;
 export const header: string;

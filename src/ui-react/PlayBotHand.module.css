@@ -95,11 +95,6 @@ summary .mini {
   cursor: inherit;
 }
 
-.counting-title {
-  font-size: 0.9em;
-  line-height: 1.1;
-}
-
 .score-grid {
   display: grid;
   gap: 0 0.5em;
@@ -118,7 +113,7 @@ summary .mini {
   flex-direction: column;
   gap: 0.05em;
   min-width: 0;
-  padding: 0.2em 0.4em 0.15em;
+  padding: 0.08em 0.4em 0.04em;
   text-align: center;
 }
 
@@ -146,7 +141,7 @@ summary .mini {
   gap: 0.1em 0.45em;
   line-height: 1.25;
   min-width: 0;
-  padding: 0.18em 0.35em 0.24em;
+  padding: 0.08em 0.35em 0.12em;
   place-content: start center;
 }
 
