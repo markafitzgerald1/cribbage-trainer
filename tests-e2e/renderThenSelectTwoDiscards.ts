@@ -6,7 +6,6 @@ import {
   answeredPolicyVersionKey,
 } from "../src/ui/analyticsConsent";
 import type { Page } from "@playwright/test";
-import { SortOrder } from "../src/ui/SortOrder";
 import { blockGoogleAnalytics } from "./blockGoogleAnalytics";
 
 export const waitForAnalysis = async (page: Page) => {
@@ -64,10 +63,7 @@ export const renderThenSelectTwoDiscards = async (
     await checkboxes.nth(index).click();
   }
 
-  const dealOrderKey = Object.entries(SortOrder).find(
-    ([, value]) => value === SortOrder.DealOrder,
-  )?.[0];
-  await page.locator(`label[for="${dealOrderKey}"]`).first().click();
+  await page.getByTitle("DealOrder Sort").click();
 
   await waitForAnalysis(page);
 };
