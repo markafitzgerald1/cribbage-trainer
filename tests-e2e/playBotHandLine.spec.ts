@@ -45,7 +45,7 @@ for (const [mode, viewport] of Object.entries({
   landscape: phoneLandscapeViewport,
   portrait: phonePortraitViewport,
 })) {
-  test(`the latest play's line is empty before the first play and then moves nothing in ${mode}`, async ({
+  test(`the latest play's line shows Count 0 before the first play and then moves nothing in ${mode}`, async ({
     page,
   }) => {
     await openSeededPlayHand(page, {
@@ -59,8 +59,8 @@ for (const [mode, viewport] of Object.entries({
     await applyViewportSize(page, viewport);
     await discardTwo(page, ["2 of diamonds", "3 of diamonds"]);
     const line = latestLine(page);
-    await expect(line).toHaveText("");
-    await expect(line).toBeHidden();
+    await expect(line).toHaveText("Count 0");
+    await expect(line).toBeVisible();
     const before = await measure(page);
 
     await playCards(page, ["5 of hearts"]);

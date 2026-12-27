@@ -103,26 +103,23 @@ export const expectStarterInCountedRows = async (page: Page, face: string) => {
 };
 
 const ALIGNED = 1;
+const DECK_STACK_REACH = 4;
 
-// The starter has its own labeled row, ended by a line, above every played card.
-export const expectStarterSetApart = async (page: Page, face: string) => {
-  const history = page.getByRole("list", { name: "Pegging history" });
+const measureStarterBounds = async (
+  page: Page,
+  face: string,
+  history: ReturnType<Page["getByRole"]>,
+) => {
   const row = history.locator("..").locator("> div").first();
-  await expect(row).toHaveText(`Starter${face}`);
+  await expect(row).toHaveText(`Starter (cut)${face}`);
   const card = row.locator("span", { hasText: face }).first();
   await expect(card).toHaveCSS("outline-style", "dashed");
   await expect(row).toHaveCSS("border-bottom-style", "solid");
-  const line = await requireBoundingBox(row);
-  const starter = await requireBoundingBox(card);
-  const label = await requireBoundingBox(
-    page.getByText("Starter", { exact: true }),
-  );
-  const seat = await requireBoundingBox(
-    page.getByText("Bot", { exact: true }).first(),
-  );
-  const firstPlayed = await requireBoundingBox(
-    history.locator("li > :last-child").first(),
-  );
+  const spot = card.locator("..");
+  const deck = spot.locator("> span").nth(1);
+  const deckSvg = deck.locator("svg");
+  await expect(deckSvg).toHaveAttribute("aria-hidden", "true");
+  await expect(deckSvg).toHaveAttribute("viewBox", "0 0 50 70");
   const { reach, rule } = await card.evaluate((outlined) => {
     const { outlineOffset, outlineWidth } = getComputedStyle(outlined);
     const { borderBottomWidth } = getComputedStyle(
@@ -133,11 +130,41 @@ export const expectStarterSetApart = async (page: Page, face: string) => {
       rule: parseFloat(borderBottomWidth),
     };
   });
+  return {
+    deckBox: await requireBoundingBox(deck),
+    firstPlayed: await requireBoundingBox(
+      history.locator("li > :last-child").first(),
+    ),
+    labelBox: await requireBoundingBox(
+      page.getByText("Starter (cut)", { exact: true }),
+    ),
+    line: await requireBoundingBox(row),
+    reach,
+    rule,
+    starter: await requireBoundingBox(card),
+  };
+};
+
+// The starter sits at the top right beside a face-down deck, separated by a line from played cards.
+export const expectStarterSetApart = async (page: Page, face: string) => {
+  const history = page.getByRole("list", { name: "Pegging history" });
+  const { deckBox, firstPlayed, labelBox, line, reach, rule, starter } =
+    await measureStarterBounds(page, face, history);
   const lineBottom = line.y + line.height;
-  expect(Math.abs(starter.x - firstPlayed.x)).toBeLessThanOrEqual(ALIGNED);
-  expect(Math.abs(label.x - seat.x)).toBeLessThanOrEqual(ALIGNED);
+  const rightEdge = line.x + line.width;
+  expect(
+    Math.abs(rightEdge - (starter.x + starter.width + reach)),
+  ).toBeLessThanOrEqual(ALIGNED);
+  expect(starter.x).toBeGreaterThan(firstPlayed.x + firstPlayed.width);
+  expect(starter.y - reach).toBeGreaterThanOrEqual(line.y);
   expect(starter.y + starter.height + reach).toBeLessThan(lineBottom - rule);
-  expect(label.x + label.width).toBeLessThan(starter.x - reach);
+  expect(deckBox.y + deckBox.height + DECK_STACK_REACH).toBeLessThan(
+    lineBottom - rule,
+  );
+  expect(labelBox.x + labelBox.width).toBeLessThan(deckBox.x);
+  expect(deckBox.x + deckBox.width + DECK_STACK_REACH).toBeLessThan(
+    starter.x - reach,
+  );
   expect(firstPlayed.y).toBeGreaterThan(lineBottom);
   const { regionOverflowX } = await measureNoScroll(page);
   expect(regionOverflowX).toBe(0);
