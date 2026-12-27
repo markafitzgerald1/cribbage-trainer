@@ -196,13 +196,16 @@ summary .mini {
   white-space: nowrap;
 }
 
+/* The deck's top card takes the starter's box: same font size, width and
+   margin, stretched to the height the starter gives the row. */
 .deck {
-  display: inline-flex;
-  font-size: 1.65em;
+  align-self: stretch;
+  font-size: 1.7em;
   isolation: isolate;
-  margin-block-end: 4px;
-  margin-inline-end: 4px;
+  margin-block: 0.05em;
+  margin-inline: 0.05em 4px;
   position: relative;
+  width: 0.9em;
 }
 
 .deck::before,
@@ -226,7 +229,11 @@ summary .mini {
 }
 
 .deck > svg {
-  position: relative;
+  aspect-ratio: auto;
+  block-size: 100%;
+  inline-size: 100%;
+  inset: 0;
+  position: absolute;
   z-index: 2;
 }
 
@@ -526,6 +533,10 @@ summary .mini {
   outline-offset: 2px;
   display: inline-block;
   margin-inline: 4px;
+}
+
+.starter-spot > .starter {
+  display: flex;
 }
 
 /*

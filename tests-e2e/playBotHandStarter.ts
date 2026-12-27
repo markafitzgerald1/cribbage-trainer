@@ -133,6 +133,7 @@ const measureStarterBounds = async (
   });
   return {
     deckBox: await requireBoundingBox(deck),
+    deckFace: await requireBoundingBox(deckSvg),
     firstPlayed: await requireBoundingBox(
       history.locator("li > :last-child").first(),
     ),
@@ -143,14 +144,25 @@ const measureStarterBounds = async (
     reach,
     rule,
     starter: await requireBoundingBox(card),
+    // Inside the outlined wrapper, whose box includes the card's margin.
+    starterFace: await requireBoundingBox(card.locator("> span")),
   };
 };
 
 // The starter sits at the top right beside a face-down deck, separated by a line from played cards.
 export const expectStarterSetApart = async (page: Page, face: string) => {
   const history = page.getByRole("list", { name: "Pegging history" });
-  const { deckBox, firstPlayed, labelBox, line, reach, rule, starter } =
-    await measureStarterBounds(page, face, history);
+  const {
+    deckBox,
+    deckFace,
+    firstPlayed,
+    labelBox,
+    line,
+    reach,
+    rule,
+    starter,
+    starterFace,
+  } = await measureStarterBounds(page, face, history);
   const lineBottom = line.y + line.height;
   const rightEdge = line.x + line.width;
   expect(
@@ -161,6 +173,12 @@ export const expectStarterSetApart = async (page: Page, face: string) => {
   expect(starter.y + starter.height + reach).toBeLessThan(lineBottom - rule);
   expect(deckBox.y + deckBox.height + DECK_STACK_REACH).toBeLessThan(
     lineBottom - rule,
+  );
+  expect(Math.abs(deckFace.width - starterFace.width)).toBeLessThanOrEqual(
+    ALIGNED,
+  );
+  expect(Math.abs(deckFace.height - starterFace.height)).toBeLessThanOrEqual(
+    ALIGNED,
   );
   expect(labelBox.x + labelBox.width).toBeLessThan(deckBox.x);
   expect(deckBox.x + deckBox.width + DECK_STACK_REACH).toBeLessThan(

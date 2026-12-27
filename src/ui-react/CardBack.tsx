@@ -42,6 +42,7 @@ export function CardBack({ label }: CardBackProps) {
       <svg
         aria-hidden="true"
         className={classes.cardBack}
+        preserveAspectRatio="none"
         viewBox="0 0 50 70"
       >
         {renderPattern()}
@@ -52,6 +53,7 @@ export function CardBack({ label }: CardBackProps) {
     <svg
       aria-label={accessibleLabel}
       className={classes.cardBack}
+      preserveAspectRatio="none"
       role="img"
       viewBox="0 0 50 70"
     >
