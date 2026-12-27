@@ -411,6 +411,16 @@ summary .mini {
   opacity: 0.7;
 }
 
+.review section h2,
+.review section h4,
+.review section p {
+  margin: 0;
+}
+
+.review section h2 {
+  font-size: 1em;
+}
+
 .review section + section {
   padding-block-start: 0.8em;
 }

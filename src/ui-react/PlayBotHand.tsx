@@ -46,6 +46,7 @@ import { SortOrderInput } from "./SortOrderInput";
 import { createPolicyShardLoader } from "../game/pegPolicyShardLoader";
 import { focusButton } from "./PlayUnavailable";
 import { normalizePlayHandKey } from "../game/expectedPlayPoints";
+import { renderStoredLosses } from "./recentLosses";
 import { usePickedCard } from "./usePickedCard";
 import { useSortOrder } from "./useSortOrder";
 
@@ -261,7 +262,12 @@ const renderDeal = (
       >
         Deal
       </button>
-      {kind === "ready" ? <CostliestPlays sortOrder={sortOrder} /> : null}
+      {kind === "ready" ? (
+        <>
+          {renderStoredLosses()}
+          <CostliestPlays sortOrder={sortOrder} />
+        </>
+      ) : null}
     </>
   ) : null;
 

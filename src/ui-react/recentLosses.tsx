@@ -34,11 +34,7 @@ const mean = (losses: readonly number[]) =>
     losses.reduce((sum, loss) => sum + loss, 0) / losses.length,
   );
 
-// One hand's losses are shown already, and an average of one says nothing more.
 const averageLosses = (hands: readonly HandLosses[]) => {
-  if (hands.length <= 1) {
-    return null;
-  }
   const rated = hands.flatMap(({ pegging }) =>
     pegging === null ? [] : [pegging],
   );
@@ -56,8 +52,12 @@ const averageLosses = (hands: readonly HandLosses[]) => {
 };
 
 export const renderRecentSummary = (hands: readonly HandLosses[]) => {
+  // One hand's losses are shown already, and an average of one says nothing more.
+  if (hands.length <= 1) {
+    return null;
+  }
   const recent = averageLosses(hands);
-  return recent === null ? null : (
+  return (
     <span className={classes.summaryLine}>
       {" "}
       Per hand, last {hands.length}: {recent.averages}
@@ -66,16 +66,15 @@ export const renderRecentSummary = (hands: readonly HandLosses[]) => {
   );
 };
 
-export const renderRecentLosses = (hands: readonly HandLosses[]) => {
+// The review nests it under its own headings; before a deal only the title is above.
+const renderAverages = (hands: readonly HandLosses[], Heading: "h2" | "h4") => {
   const recent = averageLosses(hands);
-  if (recent === null) {
-    return null;
-  }
   return (
     <section aria-label="Recent hands">
-      <h4>Recent hands</h4>
+      <Heading>Recent hands</Heading>
       <p>
-        Over your last {hands.length} hands, lost per hand: {recent.averages}.
+        Over your last {hands.length === 1 ? "hand" : `${hands.length} hands`},
+        lost per hand: {recent.averages}.
         {recent.fewerRated === null
           ? null
           : ` Pegging counts only hands with every play rated: ${recent.fewerRated}.`}
@@ -85,5 +84,16 @@ export const renderRecentLosses = (hands: readonly HandLosses[]) => {
         tables, so take the comparison as a guide.
       </p>
     </section>
+  );
+};
+
+export const renderRecentLosses = (hands: readonly HandLosses[]) =>
+  hands.length <= 1 ? null : renderAverages(hands, "h4");
+
+// Before a deal no hand's own losses are on screen, so even one is worth showing.
+export const renderStoredLosses = () => {
+  const hands = readHandLosses();
+  return hands === null || hands.length === 0 ? null : (
+    <div className={classes.review}>{renderAverages(hands, "h2")}</div>
   );
 };
