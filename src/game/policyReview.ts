@@ -19,8 +19,8 @@ interface PeggingDecision {
   // What the player still held, including the card played and any over 31.
   readonly held: readonly Card[];
   readonly history: number;
-  // Every card played since the last reset, oldest first; they make the count.
-  readonly laid: readonly Card[];
+  // Every card played before it in the hand, by either player, oldest first.
+  readonly before: readonly Card[];
   readonly legal: readonly Card["rank"][];
 }
 
@@ -63,6 +63,7 @@ const peggingDecisions = (hand: BotHandResult): readonly PeggingDecision[] => {
     return seat === hand.playerSeat && isPolicyDecision(before)
       ? [
           {
+            before: hand.plays.slice(0, index).map((earlier) => earlier.card),
             card,
             count: before.count,
             held: playerKeep(hand).filter(
@@ -72,9 +73,6 @@ const peggingDecisions = (hand: BotHandResult): readonly PeggingDecision[] => {
                   .some((earlier) => isSamePhysicalCard(earlier.card, kept)),
             ),
             history: historyKey(before.history),
-            laid: hand.plays
-              .slice(index - before.sinceReset.length, index)
-              .map((play) => play.card),
             legal: legalRanks(before),
           },
         ]

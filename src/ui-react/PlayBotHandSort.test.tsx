@@ -179,7 +179,7 @@ describe("play a hand sort order", () => {
 
     sortRadio("Ascending").click();
     const addressInPlay = window.location.search;
-    click("Back to trainer");
+    click("Back to discard trainer");
 
     expect({
       addressInPlay,

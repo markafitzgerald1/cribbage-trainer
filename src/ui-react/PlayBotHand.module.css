@@ -85,8 +85,14 @@
   pointer-events: none;
 }
 
+/* These cards do nothing, so they show an arrow rather than a text cursor. */
 .mini {
+  cursor: default;
   font-size: 1.7em;
+}
+
+summary .mini {
+  cursor: inherit;
 }
 
 .final-row,
@@ -352,6 +358,10 @@
   outline-offset: var(--focus-ring-offset);
 }
 
+.summary-line {
+  display: block;
+}
+
 /* A wrapped summary fills its touch target, so the room is on the content. */
 .breakdown summary + * {
   padding-block-start: 6px;
@@ -388,6 +398,27 @@
   display: flex;
   flex-direction: column;
   gap: 0.35em;
+}
+
+/* One block for each mistake, so where one ends is plain. */
+.review .parts > li.costly {
+  border: 1px solid var(--subtle-border-color, #2d6b38);
+  border-radius: 6px;
+  padding: 0.4em 0.5em;
+}
+
+.earlier {
+  opacity: 0.7;
+}
+
+.review section h2,
+.review section h4,
+.review section p {
+  margin: 0;
+}
+
+.review section h2 {
+  font-size: 1em;
 }
 
 .review section + section {

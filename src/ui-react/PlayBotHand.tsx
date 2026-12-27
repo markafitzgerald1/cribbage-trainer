@@ -39,17 +39,20 @@ import { inOrder, renderCounting } from "./playBotHandCounting";
 import { useCallback, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { CARDS_PER_DISCARD } from "../game/facts";
 import { CardLabel } from "./CardLabel";
+import { CostliestPlays } from "./CostliestPlays";
 import type { PlayEvent } from "../ui/trackEvent";
 import { SortOrder } from "../ui/SortOrder";
 import { SortOrderInput } from "./SortOrderInput";
 import { createPolicyShardLoader } from "../game/pegPolicyShardLoader";
 import { focusButton } from "./PlayUnavailable";
 import { normalizePlayHandKey } from "../game/expectedPlayPoints";
+import { renderStoredLosses } from "./recentLosses";
 import { usePickedCard } from "./usePickedCard";
 import { useSortOrder } from "./useSortOrder";
 
 interface PlayBotHandProps {
   readonly deal?: typeof dealBotHand;
+  readonly headingRef?: ((heading: HTMLHeadingElement | null) => void) | null;
   readonly initialSortOrder?: SortOrder | null;
   readonly isHidden?: boolean;
   readonly lookupShard?: BotShardLookup | null;
@@ -244,8 +247,34 @@ function renderDiscards(
   );
 }
 
+// After a hand the review holds the list, as one more row here would make a phone scroll.
+const renderDeal = (
+  kind: Screen["kind"],
+  handleDeal: () => void,
+  sortOrder: SortOrder,
+) =>
+  kind === "ready" || kind === "complete" ? (
+    <>
+      <button
+        className={`${practiceClasses.primary} ${classes.action}`}
+        onClick={handleDeal}
+        ref={focusButton}
+        type="button"
+      >
+        Deal
+      </button>
+      {kind === "ready" ? (
+        <>
+          {renderStoredLosses()}
+          <CostliestPlays sortOrder={sortOrder} />
+        </>
+      ) : null}
+    </>
+  ) : null;
+
 export function PlayBotHand({
   deal = dealBotHand,
+  headingRef = null,
   initialSortOrder = null,
   isHidden,
   lookupShard = null,
@@ -262,6 +291,7 @@ export function PlayBotHand({
   const { changeSortOrder, sortOrder } = useSortOrder(
     initialSortOrder,
     markNoHistory,
+    { isAway: Boolean(isHidden), sortOrder: initialSortOrder },
   );
   // Reordering must not pull focus from the sort control to the new first card.
   const [resorted, setResorted] = useState(false);
@@ -400,14 +430,20 @@ export function PlayBotHand({
       ref={screenRef}
     >
       <header className={`${classes.row} ${classes.header}`}>
-        <h1 className={trainerClasses.appTitle}>Play a hand</h1>
+        <h1
+          className={trainerClasses.appTitle}
+          ref={headingRef}
+          tabIndex={-1}
+        >
+          Play a hand
+        </h1>
         {onReturn !== null && (
           <button
             className={`${practiceClasses.secondary} ${classes.action}`}
             onClick={onReturn}
             type="button"
           >
-            Back to trainer
+            Back to discard trainer
           </button>
         )}
       </header>
@@ -459,22 +495,14 @@ export function PlayBotHand({
             tryId={screen.tryId}
           />,
         )}
-      {(screen.kind === "ready" || screen.kind === "complete") && (
-        <button
-          className={`${practiceClasses.primary} ${classes.action}`}
-          onClick={handleDeal}
-          ref={focusButton}
-          type="button"
-        >
-          Deal
-        </button>
-      )}
+      {renderDeal(screen.kind, handleDeal, sortOrder)}
     </section>
   );
 }
 
 PlayBotHand.defaultProps = {
   deal: dealBotHand,
+  headingRef: null,
   initialSortOrder: null,
   isHidden: false,
   lookupShard: null,

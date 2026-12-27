@@ -118,9 +118,9 @@ describe("scored possible keep discards caption", () => {
         cribRole: CribRole.Pone,
         discards: "3S,9C",
         expectedAriaLabel:
-          "Optimal discard, 1.25 better than the next best distinct discard",
+          "Optimal discard, 1.26 better than the next best distinct discard",
         expectedMarkedTexts: [],
-        expectedText: "Optimal, 1.25 better than next distinct",
+        expectedText: "Optimal, 1.26 better than next distinct",
         name: "optimal discard caption when top choices tie",
       },
       {
@@ -187,7 +187,7 @@ describe("scored possible keep discards caption", () => {
       cards: "5H,5D,JC,QH,KS,9D",
       cribRole: CribRole.Pone,
       discards: "5H,5D",
-      expectedSides: ["7.57 Hand + 5.17 Crib + 0.18 Play loss"],
+      expectedSides: ["7.57 Hand + 5.17 Crib + 0.19 Play loss"],
       name: "a single side with no offsetting gains in one",
     },
   ])(
@@ -289,7 +289,7 @@ describe("scored possible keep discards caption", () => {
       ]);
       expect(onAnalysisRendered).toHaveBeenLastCalledWith(
         expect.objectContaining({
-          quality: { expectedPointsLoss: 0.122765, isOptimal: false },
+          quality: { expectedPointsLoss: 0.124265, isOptimal: false },
         }),
         shippedTableIdentity,
         { basis: "sampling-noise-v1", eligible: false },

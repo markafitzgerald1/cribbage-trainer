@@ -11,6 +11,7 @@ import {
 } from "../ui/analyticsConsent";
 import {
   SIX_HEARTS_HAND,
+  clickBackToTrainer,
   eventCalls,
   renderTrainerWithInitialProps,
   setAnalysisTables,
@@ -141,9 +142,7 @@ describe("trainer play entry", () => {
 
         expect(pendingCount()).toBe(pendingTally.records.length);
 
-        fireEvent.click(
-          screen.getByRole("button", { name: "Back to trainer" }),
-        );
+        clickBackToTrainer();
         return pendingCount();
       } finally {
         localStorage.removeItem(discardTallyKey);
@@ -210,9 +209,7 @@ describe("trainer play entry", () => {
           );
           expect(loadGoogleAnalytics).not.toHaveBeenCalled();
 
-          fireEvent.click(
-            screen.getByRole("button", { name: "Back to trainer" }),
-          );
+          clickBackToTrainer();
 
           expect(loadGoogleAnalytics).toHaveBeenCalledWith(true);
           expect(eventCalls(trackEvent, "hand_started")).toHaveLength(1);
@@ -313,7 +310,9 @@ describe("trainer play entry", () => {
       expect(forHand).toHaveBeenCalledWith("5_5_9_Q", "6_J_K_K");
       expect(getShard).toHaveBeenCalledWith(PONE, "5_5_9_Q");
 
-      fireEvent.click(play.getByRole("button", { name: "Back to trainer" }));
+      fireEvent.click(
+        play.getByRole("button", { name: "Back to discard trainer" }),
+      );
 
       expect(
         screen.getByRole("heading", { name: "Cribbage Trainer" }),

@@ -54,14 +54,13 @@ const discardThenRetry = async (retried: typeof cribLoader.loadTable) => {
 
 const discardThenSlowRetry = async () => {
   const held: { reject?: () => void } = {};
-  const rendered = await discardThenRetry(
-    () =>
-      new Promise((_resolve, reject) => {
-        held.reject = () => {
-          reject(new Error("offline"));
-        };
-      }),
-  );
+  // One promise for every caller, as the real loader shares a load in flight.
+  const slow = new Promise<ExpectedCribPointsTable>((_resolve, reject) => {
+    held.reject = () => {
+      reject(new Error("offline"));
+    };
+  });
+  const rendered = await discardThenRetry(() => slow);
   return { ...rendered, held };
 };
 
