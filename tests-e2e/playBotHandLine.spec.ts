@@ -43,6 +43,7 @@ const measure = async (page: Page) => {
 
 for (const [mode, viewport] of Object.entries({
   landscape: phoneLandscapeViewport,
+  nearSquare: { height: 900, width: 1000 },
   portrait: phonePortraitViewport,
 })) {
   test(`the latest play's line shows Count 0 before the first play and then moves nothing in ${mode}`, async ({

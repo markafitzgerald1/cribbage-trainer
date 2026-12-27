@@ -118,6 +118,7 @@ const measureStarterBounds = async (
   const spot = card.locator("..");
   const deck = spot.locator("> span").nth(1);
   const deckSvg = deck.locator("svg");
+  await expect(deckSvg).toBeVisible();
   await expect(deckSvg).toHaveAttribute("aria-hidden", "true");
   await expect(deckSvg).toHaveAttribute("viewBox", "0 0 50 70");
   const { reach, rule } = await card.evaluate((outlined) => {
