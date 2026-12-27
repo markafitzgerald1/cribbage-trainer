@@ -23,6 +23,8 @@ const store = createStoredList<HandLosses>({
     (pegging === null || isFiniteNonNegative(pegging)),
   key: playLossesKey,
   limit: STORED_HANDS,
+  // An older build would cut the list back to the 20 it kept.
+  version: 2,
 });
 
 export const readHandLosses = store.read;

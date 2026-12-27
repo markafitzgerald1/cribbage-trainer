@@ -14,7 +14,7 @@ const hand = (id: string, discard = 0, pegging: number | null = 0) => ({
 const store = (value: string) => {
   localStorage.setItem(playLossesKey, value);
 };
-const storeHands = (items: unknown, version = 1) => {
+const storeHands = (items: unknown, version = 2) => {
   store(JSON.stringify({ items, version }));
 };
 const readStored = () => localStorage.getItem(playLossesKey);
@@ -32,7 +32,7 @@ describe("losses kept for recent hands", () => {
     recordPeggingLoss("a", 0.5);
 
     expect(readStored()).toBe(
-      '{"items":[{"discard":0.12,"id":"a","pegging":0.5},{"discard":0,"id":"b","pegging":null}],"version":1}',
+      '{"items":[{"discard":0.12,"id":"a","pegging":0.5},{"discard":0,"id":"b","pegging":null}],"version":2}',
     );
   });
 
@@ -58,6 +58,13 @@ describe("losses kept for recent hands", () => {
       ...Array.from({ length: LIMIT - 1 }, (_, index) => `${index + 1}`),
       "latest",
     ]);
+  });
+
+  it("reads the hands an older build stored", () => {
+    storeHands([hand("a", 1, 2)], 1);
+    recordDiscardLoss("b", 0);
+
+    expect(readHandLosses()?.map(({ id }) => id)).toStrictEqual(["a", "b"]);
   });
 
   it("skips entries it cannot read and keeps the rest", () => {
@@ -91,7 +98,7 @@ describe("losses kept for recent hands", () => {
   });
 
   it("leaves a newer build's figures untouched", () => {
-    storeHands([hand("a")], 2);
+    storeHands([hand("a")], 3);
     const before = readStored();
     recordDiscardLoss("b", 0);
 
