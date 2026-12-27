@@ -201,12 +201,10 @@ describe("play a hand score breakdown", () => {
         rows: [...rows, "Dealer crib"],
         totalValues: values,
       });
-      expect(panel.textContent).toMatch(
-        new RegExp(
-          `^Hand complete${totals.join("").replace(/[().]/gu, "\\$&")}.*Dealer crib.*The review$`,
-          "u",
-        ),
+      expect(panel.textContent.indexOf(totals.join(""))).toBe(
+        "Hand complete".length,
       );
+      expect(panel.textContent).toMatch(/Dealer crib.*The review$/u);
     },
   );
 
