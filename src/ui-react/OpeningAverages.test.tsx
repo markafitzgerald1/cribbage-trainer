@@ -51,7 +51,10 @@ describe("the averages before a deal", () => {
     { name: "the stored text is not a record", stored: "not JSON" },
     {
       name: "a newer version wrote the record",
-      stored: JSON.stringify({ items: [], version: 3 }),
+      stored: JSON.stringify({
+        items: [{ discard: 1, id: "0", pegging: 0 }],
+        version: 3,
+      }),
     },
   ])("shows nothing when $name", ({ stored }) => {
     expect(mountWith(stored)).not.toBeInTheDocument();
