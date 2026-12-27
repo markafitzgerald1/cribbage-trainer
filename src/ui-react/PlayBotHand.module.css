@@ -95,32 +95,71 @@ summary .mini {
   cursor: inherit;
 }
 
-.final-row,
-.final-score,
+.counting-title {
+  font-size: 0.9em;
+  line-height: 1.1;
+}
+
+.score-grid {
+  display: grid;
+  gap: 0 0.5em;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  width: 100%;
+}
+
+.score-total {
+  align-items: center;
+  background: var(--surface-elevated-background-color, #14361b);
+  border: 1px solid var(--subtle-border-color, #2d6b38);
+  border-block-end: 0;
+  border-radius: 8px 8px 0 0;
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  gap: 0.05em;
+  min-width: 0;
+  padding: 0.2em 0.4em 0.15em;
+  text-align: center;
+}
+
+.score-player {
+  font-size: 0.9em;
+  font-weight: 700;
+  line-height: 1.2;
+}
+
+.score-value {
+  font-size: 2.1em;
+  font-weight: 700;
+  line-height: 1;
+}
+
+.score-parts {
+  align-items: baseline;
+  background: var(--surface-elevated-background-color, #14361b);
+  border: 1px solid var(--subtle-border-color, #2d6b38);
+  border-radius: 0 0 8px 8px;
+  box-sizing: border-box;
+  display: flex;
+  flex-wrap: wrap;
+  font-size: 0.8em;
+  gap: 0.1em 0.45em;
+  line-height: 1.25;
+  min-width: 0;
+  padding: 0.18em 0.35em 0.24em;
+  place-content: start center;
+}
+
+.score-part {
+  max-width: 100%;
+  white-space: nowrap;
+}
+
 .scoreboard {
   align-items: baseline;
   display: flex;
   flex-wrap: wrap;
   gap: 0.3em 0.8em;
-}
-
-.final-row {
-  justify-content: space-between;
-  width: 100%;
-}
-
-.final-score {
-  font-size: 1.3em;
-}
-
-.final-score strong {
-  white-space: nowrap;
-  border: 1px solid var(--panel-border-color, #43a047);
-  border-radius: 6px;
-  padding: 0 0.4em;
-}
-
-.scoreboard {
   justify-content: space-between;
   width: 100%;
 }
@@ -539,6 +578,21 @@ summary .mini {
   background: var(--surface-tint-background-color, #164322);
   border-color: var(--panel-border-color, #43a047);
   color: var(--surface-tint-text-color, #eafaf1);
+}
+
+.score-total.mine,
+.score-parts.mine {
+  border-color: var(--action-border-color, #72d572);
+  border-inline-width: 2px;
+}
+
+.score-total.mine {
+  border-block-start-width: 2px;
+}
+
+.score-parts.mine {
+  border-block-end-width: 2px;
+  border-block-start-color: var(--panel-border-color, #43a047);
 }
 
 .score-line {

@@ -49,6 +49,20 @@ async function finishPegging(
   await pegAt(0, "J of hearts");
 }
 
+function scoreSummaryFontSizes(result: HTMLElement) {
+  const totalFigure = within(result)
+    .getByText(/^You \(dealer\)/u)
+    .parentElement?.querySelector("strong");
+  const breakdownBox = within(result).getByText(/^Your points:/u).parentElement;
+  if (!totalFigure || !breakdownBox) {
+    throw new Error("Expected score summary figures");
+  }
+  return [
+    parseFloat(getComputedStyle(totalFigure).fontSize),
+    parseFloat(getComputedStyle(breakdownBox).fontSize),
+  ] as const;
+}
+
 async function expectFinishedPegging(
   canvas: Awaited<ReturnType<typeof chooseDiscards>>,
 ) {
@@ -71,11 +85,14 @@ async function expectFinishedPegging(
 
   await expect(scored).toHaveAttribute("aria-pressed", "true");
   await expect(canvas.getByText("You 31 for 2")).toBeVisible();
-  await expect(result).toHaveTextContent(/Hand score: You \d+ Bot \d+/u);
   await expect(result).toHaveTextContent(
-    /Pegging: You 3, Bot 1\.Bot \(pone\)/u,
+    /^Hand completeYou \(dealer\): \d+\.Bot \(pone\): \d+\.Your points: Pegging 3, Hand \d+, Crib \d+(?:, Heels 2)?\.Bot points: Pegging 1, Hand \d+\./u,
   );
   await expect(result).toHaveTextContent(/Dealer crib: 2♥ 3♥ 4♥ 8♥/u);
+
+  const [totalSize, breakdownSize] = scoreSummaryFontSizes(result);
+
+  await expect(totalSize).toBeGreaterThan(breakdownSize);
 
   await userEvent.click(canvas.getByText(/^Dealer crib/u));
 

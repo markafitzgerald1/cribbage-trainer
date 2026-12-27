@@ -88,64 +88,125 @@ const shownPoints = (row: HTMLElement) =>
 
 describe("play a hand score breakdown", () => {
   it.each([
-    { name: /^You \(dealer\)/u, total: 29 },
-    { name: /^Bot \(pone\)/u, total: handPoints([...keeps[0], starter]).total },
-    { name: /^Dealer crib/u, total: cribPoints([...crib, starter]).total },
-  ])("shows parts that add up to $total", ({ name, total }) => {
+    { name: /^You \(dealer\)/u, part: /^(?:, )?Hand 29$/u, total: 29 },
+    {
+      name: /^Bot \(pone\)/u,
+      part: new RegExp(
+        `^(?:, )?Hand ${handPoints([...keeps[0], starter]).total}$`,
+        "u",
+      ),
+      total: handPoints([...keeps[0], starter]).total,
+    },
+    {
+      name: /^Dealer crib/u,
+      part: new RegExp(
+        `^(?:, )?Crib ${cribPoints([...crib, starter]).total}$`,
+        "u",
+      ),
+      total: cribPoints([...crib, starter]).total,
+    },
+  ])("shows parts that add up to $total", ({ name, part, total }) => {
     render(renderCounting(hand, SortOrder.DealOrder));
 
     const row = openRow(name);
 
     expect({
       open: row.open,
-      shown: row
-        .querySelector("summary")!
-        .textContent.includes(` for ${total}.`),
+      shown: screen
+        .getAllByText((_, node) => part.test(String(node?.textContent)))
+        .some((node) => node.closest("summary") === null),
       sum: shownPoints(row).reduce((sum, points) => sum + points, 0),
     }).toStrictEqual({ open: true, shown: true, sum: total });
   });
 
   it.each([
     {
-      heels: "You heels for 2.",
-      pegging: "Pegging: You 2, Bot 1.",
+      botParts: "Bot points: Pegging 1, Hand 9.",
+      heels: 2,
       playerSeat: DEALER,
       rows: ["Bot (pone)", "You (dealer)"],
-      totals: "Hand score: You 40 Bot 7",
+      totals: ["You (dealer): 40.", "Bot (pone): 7."],
+      values: ["40", "7"],
+      youParts: "Your points: Pegging 2, Hand 29, Crib 7, Heels 2.",
     },
     {
-      heels: "Bot heels for 2.",
-      pegging: "Pegging: You 1, Bot 2.",
+      botParts: "Bot points: Pegging 2, Hand 29, Crib 7, Heels 2.",
+      heels: 2,
       playerSeat: PONE,
       rows: ["You (pone)", "Bot (dealer)"],
-      totals: "Hand score: You 7 Bot 40",
+      totals: ["You (pone): 7.", "Bot (dealer): 40."],
+      values: ["7", "40"],
+      youParts: "Your points: Pegging 1, Hand 9.",
+    },
+    {
+      botParts: "Bot points: Pegging 1, Hand 9.",
+      heels: 0,
+      playerSeat: DEALER,
+      rows: ["Bot (pone)", "You (dealer)"],
+      totals: ["You (dealer): 38.", "Bot (pone): 7."],
+      values: ["38", "7"],
+      youParts: "Your points: Pegging 2, Hand 29, Crib 7.",
     },
   ])(
-    "reads in the order scored: $heels",
-    ({ heels, pegging, playerSeat, rows, totals }) => {
+    "announces both totals first and nests breakdowns by seat (heels $heels, seat $playerSeat)",
+    ({ botParts, heels, playerSeat, rows, totals, values, youParts }) => {
       render(
         renderCounting(
           {
             ...hand,
-            heels: 2,
+            cribScore: { ...hand.cribScore, total: 7 },
+            handScores: [
+              { ...hand.handScores[0], total: 9 },
+              { ...hand.handScores[1], total: 29 },
+            ],
+            heels,
             playerSeat: playerSeat as Seat,
-            totals: [7, 40],
+            totals: [7, 38 + heels],
           },
           SortOrder.Ascending,
           <p>The review</p>,
         ),
       );
       const panel = screen.getByRole("region", { name: "Hand complete" });
+      const grid = panel.querySelector(`.${classes.scoreGrid}`)!;
+      const summaryCards = [...grid.children];
 
-      expect(readableRows(panel)).toStrictEqual([
-        heels,
-        "Pegging",
-        ...rows,
-        "Dealer crib",
-      ]);
-      expect(panel).toHaveTextContent(totals);
-      expect(panel).toHaveTextContent(pegging);
-      expect(panel).toHaveTextContent(/Dealer crib.*The review$/u);
+      expect({
+        cardClasses: summaryCards.map((card) => [
+          card.classList.contains(classes.scoreTotal),
+          card.classList.contains(classes.scoreParts),
+          card.classList.contains(classes.mine),
+        ]),
+        cardText: summaryCards.map((card) => card.textContent),
+        oldText: [
+          within(panel).queryByText(/^Hand score:/u),
+          within(panel).queryByText(/^Pegging:/u),
+          within(panel).queryByText(/heels for/u),
+        ],
+        rows: readableRows(panel),
+        totalValues: summaryCards
+          .slice(0, 2)
+          .map(
+            (card) => card.querySelector(`.${classes.scoreValue}`)?.textContent,
+          ),
+      }).toStrictEqual({
+        cardClasses: [
+          [true, false, true],
+          [true, false, false],
+          [false, true, true],
+          [false, true, false],
+        ],
+        cardText: [...totals, youParts, botParts],
+        oldText: [null, null, null],
+        rows: [...rows, "Dealer crib"],
+        totalValues: values,
+      });
+      expect(panel.textContent).toMatch(
+        new RegExp(
+          `^Hand complete${totals.join("").replace(/[().]/gu, "\\$&")}.*Dealer crib.*The review$`,
+          "u",
+        ),
+      );
     },
   );
 
@@ -166,9 +227,9 @@ describe("play a hand score breakdown", () => {
       render(renderCounting(hand, SortOrder.Ascending));
 
       expect(closedRowsWithout(unread)).toStrictEqual([
-        `Bot (pone): 2♦ 4♦ ${marked} 6♦ 8♦ for ${hand.handScores[0].total}.`,
-        `You (dealer): 5♦ 5♥ 5♠ ${marked} J♣ for 29.`,
-        `Dealer crib: A♠ 2♠ 3♠ ${marked} 9♥ for ${hand.cribScore.total}.`,
+        `Bot (pone): 2♦ 4♦ ${marked} 6♦ 8♦`,
+        `You (dealer): 5♦ 5♥ 5♠ ${marked} J♣`,
+        `Dealer crib: A♠ 2♠ 3♠ ${marked} 9♥`,
       ]);
       expect(outlinedInClosedRows()).toStrictEqual(["5♣", "5♣", "5♣"]);
     },
@@ -179,7 +240,7 @@ describe("play a hand score breakdown", () => {
 
     expect(
       closedRowsWithout('[aria-hidden="true"]').map(
-        (row) => /(?<=: ).+?(?= for )/u.exec(row)![0],
+        (row) => /(?<=: ).+$/u.exec(row)![0],
       ),
     ).toStrictEqual([
       "2♦ 4♦ 6♦ 8♦ 5♣ starter",
@@ -269,9 +330,7 @@ describe("play a hand score breakdown", () => {
 
     expect([
       run,
-      /(?<=: ).+?(?= for )/u.exec(
-        row.querySelector("summary")!.textContent,
-      )![0],
+      /(?<=: ).+$/u.exec(row.querySelector("summary")!.textContent)![0],
     ]).toStrictEqual(expected);
   });
 
