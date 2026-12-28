@@ -64,7 +64,7 @@ describe("what a finished hand saves", () => {
         hidden: true,
         name: "Recent hands against the bot",
       }),
-    ).toHaveTextContent(/last 2 hands.*discard 0\.50.*pegging 0\.60/u);
+    ).toHaveTextContent(/All 2.*0\.50.*0\.60/u);
   });
 
   it.each([

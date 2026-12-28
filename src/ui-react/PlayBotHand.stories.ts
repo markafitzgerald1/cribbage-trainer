@@ -227,7 +227,7 @@ export const AveragesBeforeADeal: Story = {
   play: async ({ canvas }) => {
     await expect(
       canvas.getByRole("region", { name: "Recent hands against the bot" }),
-    ).toHaveTextContent("Over your last hand, lost per hand");
+    ).toHaveTextContent("All 1");
   },
 };
 

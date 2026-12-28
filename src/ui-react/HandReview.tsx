@@ -49,7 +49,6 @@ import { renderChoice, renderTable } from "./playPosition";
 import {
   renderLoss,
   renderRecentLosses,
-  renderRecentSummary,
   useRecentLosses,
 } from "./recentLosses";
 import { CostliestPlays } from "./CostliestPlays";
@@ -466,9 +465,9 @@ export function HandReview({
   return renderToggledBreakdown(
     <>
       Review: {renderDiscardSummary(discardReview)}, {summarizePegging(review)}
-      {renderRecentSummary(recentHands)}
     </>,
     <>
+      {renderRecentLosses(recentHands)}
       <section aria-label="Discard">{renderDiscard()}</section>
       <section
         aria-label="Pegging choices"
@@ -477,7 +476,6 @@ export function HandReview({
         <h4>Pegging</h4>
         {renderPegging()}
       </section>
-      {renderRecentLosses(recentHands)}
       {/* Shown once this hand is rated or cannot be, so an open list is not left without it. */}
       {review === "loading" ? null : <CostliestPlays sortOrder={sortOrder} />}
     </>,

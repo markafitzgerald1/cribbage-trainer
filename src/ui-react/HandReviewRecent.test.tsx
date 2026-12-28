@@ -25,8 +25,6 @@ import { policyFilesId } from "../game/pegPolicyShardLoader";
 
 type Losses = readonly [discard: number, pegging: number | null];
 
-const GUIDE = "Pegging is measured against this bot and the discard by the app";
-
 const mountAfter = async (
   earlier: readonly Losses[],
   lookup: BotShardLookup = () => costedNeverShard,
@@ -53,8 +51,6 @@ const recentHands = () =>
   });
 
 const reviewLine = () => screen.getByText(/^Review: /u);
-const summaryTail = () =>
-  reviewLine().textContent.split(" Per hand, last ").at(-1);
 
 // Its discard trails the best by less than 0.01, and its two costs are 0.62 and 0.18.
 const expectStored = (
@@ -82,12 +78,20 @@ const mountUnrated = async (earlier: readonly Losses[]) => {
 };
 
 describe("average losses over recent hands", () => {
+  it("shows only the one figure when 20 hands exist", async () => {
+    await mountAfter([[50, 50], ...Array<Losses>(18).fill([0, 0.8])]);
+    await expectStored(0.8);
+
+    expect(recentHands()).toHaveTextContent(/All 20.*2\.50.*3\.26/u);
+    expect(screen.getAllByRole("row", { hidden: true })).toHaveLength(2);
+  });
+
   it.each([
     {
       earlier: [[1, 0.4]],
-      folded: "2: discard 0.500.50 points, pegging 0.600.60 points",
-      shown:
-        "Over your last 2 hands, lost per hand: discard 0.500.50 points, pegging 0.600.60 points.",
+      lookup: costedNeverShard,
+      pegging: 0.8,
+      shown: /All 2.*0\.50.*0\.60/u,
       what: "both averages over every hand",
     },
     {
@@ -95,57 +99,30 @@ describe("average losses over recent hands", () => {
         [1, 0.4],
         [0.5, null],
       ],
-      folded:
-        "3: discard 0.500.50 points, pegging 0.600.60 points (2\u00a0rated)",
-      shown:
-        "Over your last 3 hands, lost per hand: discard 0.500.50 points, pegging 0.600.60 points. Pegging counts only hands with every play rated: 2.",
+      lookup: costedNeverShard,
+      pegging: 0.8,
+      shown: /All 3.*0\.50.*0\.60.*\(2 rated\)/u,
       what: "pegging only over the hands where every play was rated",
     },
     {
       earlier: [[1, null]],
-      folded:
-        "2: discard 0.500.50 points, pegging 0.800.80 points (1\u00a0rated)",
-      shown:
-        "Over your last 2 hands, lost per hand: discard 0.500.50 points, pegging 0.800.80 points. Pegging counts only hands with every play rated: 1.",
+      lookup: costedNeverShard,
+      pegging: 0.8,
+      shown: /All 2.*0\.50.*0\.80.*\(1 rated\)/u,
       what: "that pegging covers this hand alone",
     },
     {
       earlier: [[0, 0]],
-      folded: "2: discard < 0.01less than 0.01 points, pegging 0.400.40 points",
-      shown:
-        "Over your last 2 hands, lost per hand: discard < 0.01less than 0.01 points, pegging 0.400.40 points.",
-      what: "a tiny average in words a screen reader can say",
-    },
-  ] as const)("shows $what", async ({ earlier, folded, shown }) => {
-    await mountAfter(earlier);
-    await expectStored(0.8);
-
-    expect(recentHands()).toHaveTextContent(
-      `Recent hands against the bot${shown}${GUIDE}`,
-    );
-    expect(summaryTail()).toBe(folded);
-  });
-
-  it("shows only the one figure when 20 hands exist", async () => {
-    await mountAfter([[50, 50], ...Array<Losses>(18).fill([0, 0.8])]);
-    await expectStored(0.8);
-
-    expect(recentHands()).toHaveTextContent(
-      /last 20 hands, lost per hand: discard 2\.50.*pegging 3\.26/u,
-    );
-    expect(recentHands()).not.toHaveTextContent(/last [\d,]+.*last [\d,]+/iu);
-    expect(reviewLine()).not.toHaveTextContent(/last [\d,]+.*last [\d,]+/iu);
-  });
-
-  it.each([
-    {
-      earlier: [[50, 50], ...Array<Losses>(19).fill([0, 0.8])],
-      folded:
-        "20: discard < 0.01less than 0.01 points, pegging 0.800.80 points last 21: discard 2.382.38 points, pegging 3.143.14 points",
       lookup: costedNeverShard,
       pegging: 0.8,
-      shown:
-        /last 20 hands, lost per hand: discard < 0\.01.*pegging 0\.80.*Over your last 21 hands, lost per hand: discard 2\.38.*pegging 3\.14/u,
+      shown: /All 2.*< 0\.01less than 0\.01 points.*0\.40/u,
+      what: "a tiny average in words a screen reader can say",
+    },
+    {
+      earlier: [[50, 50], ...Array<Losses>(19).fill([0, 0.8])],
+      lookup: costedNeverShard,
+      pegging: 0.8,
+      shown: /Last 20.*< 0\.01.*0\.80.*All 21.*2\.38.*3\.14/u,
       what: "the newest 20 beside all recorded hands once more than 20 exist",
     },
     {
@@ -155,12 +132,10 @@ describe("average losses over recent hands", () => {
         ...Array<Losses>(15).fill([0, 0.8]),
         ...Array<Losses>(4).fill([1, null]),
       ],
-      folded:
-        "20: discard 0.200.20 points, pegging 0.800.80 points (16\u00a0rated) last 25: discard 1.011.01 points, pegging 0.680.68 points (20\u00a0rated)",
       lookup: costedNeverShard,
       pegging: 0.8,
       shown:
-        /last 20 hands, lost per hand: discard 0\.20.*pegging 0\.80.*every play rated: 16\.Over your last 25 hands, lost per hand: discard 1\.01.*pegging 0\.68.*every play rated: 20\./u,
+        /Last 20.*0\.20.*0\.80.*\(16 rated\)All 25.*1\.01.*0\.68.*\(20 rated\)/u,
       what: "unrated pegging counted separately in last 20 and all stored hands",
     },
     {
@@ -168,24 +143,18 @@ describe("average losses over recent hands", () => {
         ...Array<Losses>(4).fill([1, 0.5]),
         ...Array<Losses>(19).fill([0, null]),
       ],
-      folded:
-        "20: discard < 0.01less than 0.01 points, pegging not rated last 24: discard 0.170.17 points, pegging 0.500.50 points (4\u00a0rated)",
       lookup: policyShardAt([]),
       pegging: null,
-      shown:
-        /last 20 hands, lost per hand: discard < 0\.01.*pegging not rated\.Over your last 24 hands, lost per hand: discard 0\.17.*pegging 0\.50.*every play rated: 4\./u,
+      shown: /Last 20.*< 0\.01.*not ratedAll 24.*0\.17.*0\.50.*\(4 rated\)/u,
       what: "rated older hands in all stored even when the last 20 have no rated pegging",
     },
-  ] as const)(
-    "shows $what",
-    async ({ earlier, folded, lookup, pegging, shown }) => {
-      await mountAfter(earlier, () => lookup);
-      await expectStored(pegging);
+  ] as const)("shows $what", async ({ earlier, lookup, pegging, shown }) => {
+    await mountAfter(earlier, () => lookup);
+    await expectStored(pegging);
 
-      expect(recentHands()).toHaveTextContent(shown);
-      expect(summaryTail()).toBe(folded);
-    },
-  );
+    expect(recentHands()).toHaveTextContent(shown);
+    expect(reviewLine()).not.toHaveTextContent(/Per hand/u);
+  });
 
   it.each([
     {
@@ -215,12 +184,12 @@ describe("average losses over recent hands", () => {
     expect(readHandLosses()).toHaveLength(1);
   });
 
-  it("waits for a second hand, and keeps the first", async () => {
+  it("includes the first hand in the review", async () => {
     await mountAfter([]);
     await expectStored(0.8);
 
-    expect(recentHands()).not.toBeInTheDocument();
-    expect(reviewLine()).not.toHaveTextContent(/Per hand/u);
+    expect(recentHands()).toHaveTextContent(/All 1.*< 0\.01.*0\.80/u);
+    expect(screen.getAllByRole("table", { hidden: true })).toHaveLength(1);
   });
 
   it.each([
@@ -239,27 +208,22 @@ describe("average losses over recent hands", () => {
     "keeps pegging unknown, not zero, when $what",
     async ({ rows }) => {
       await mountAfter([[1, null]], () => policyShardAt(rows));
-      await screen.findByText("Recent hands against the bot");
+      await screen.findByText("Points lost per hand");
       await expectStored(null);
 
-      expect(recentHands()).toHaveTextContent(/pegging not rated\.Pegging is/u);
-      expect(reviewLine()).toHaveTextContent(
-        /Per hand, last 2: .*, pegging not rated$/u,
-      );
+      expect(recentHands()).toHaveTextContent(/All 2.*not rated/u);
     },
   );
 
   it("replaces a hand rated only after Try again", async () => {
     const retry = await mountUnrated([[1, 0.4]]);
 
-    expect(reviewLine()).toHaveTextContent(
-      /last 2: .*0\.40 points \(1 rated\)$/u,
-    );
+    expect(recentHands()).toHaveTextContent(/All 2.*0\.40 points \(1 rated\)/u);
 
     await retry();
 
-    expect(recentHands()).toHaveTextContent(/last 2 hands.*pegging 0\.60/u);
-    expect(reviewLine()).toHaveTextContent(/last 2: .*0\.60 points$/u);
+    expect(recentHands()).toHaveTextContent(/All 2.*0\.60/u);
+    expect(recentHands()).not.toHaveTextContent(/rated/u);
   });
 
   it("records the plays that cost points once the policy can be read", async () => {

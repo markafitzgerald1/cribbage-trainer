@@ -150,9 +150,7 @@ export const AverageOverRecentHands: Story = {
       name: "Recent hands against the bot",
     });
 
-    await expect(recent).toHaveTextContent(
-      /last 3 hands.*discard 0\.08.*pegging 0\.60/u,
-    );
+    await expect(recent).toHaveTextContent(/All 3.*0\.08.*0\.60/u);
   },
 };
 

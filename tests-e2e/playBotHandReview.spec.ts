@@ -5,6 +5,7 @@ import {
   RESET,
   historyKey,
 } from "../src/game/pegging";
+import { type Page, expect, test } from "@playwright/test";
 import {
   type ShardRowSpec,
   discardTwo,
@@ -18,7 +19,6 @@ import {
   openSeededPlayHand,
   playCards,
 } from "./playBotHandSetup";
-import { expect, test } from "@playwright/test";
 import { COSTS_PER_POINT } from "../src/game/pegPolicyShard";
 import { Rank } from "../src/game/Card";
 import { openPlayHandAfter } from "./playLossesSetup";
@@ -92,12 +92,20 @@ const costedEightCardGoRows = () =>
       costs: row.ranks.map((rank) => (rank === row.pick ? 0 : LARGEST_COST)),
     }));
 
+const expectDealInView = async (page: Page) => {
+  const dealBox = await requireBoundingBox(
+    page.getByRole("button", { exact: true, name: "Deal" }),
+  );
+  expect(dealBox.y + dealBox.height).toBeLessThanOrEqual(
+    PORTRAIT_PHONE_VIEWPORT.height,
+  );
+};
+
 for (const { name, review, rows } of [
   {
     name: "without costs",
     review: {
-      closed:
-        /^Review: (?!checking).+, 1 play the bot never makes Per hand, last 20: discard 14\.\d\d.+, pegging 20\.60.+ \(18\srated\)$/u,
+      closed: /^Review: (?!checking).+, 1 play the bot never makes$/u,
       open: "the bot never plays it",
     },
     rows: eightCardGoRows(),
@@ -106,7 +114,7 @@ for (const { name, review, rows } of [
     name: "with costs",
     review: {
       closed:
-        /^Review: (?!checking).+, pegging lost at least 20\.60, some plays not rated Per hand, last 20: discard 14\.\d\d.+, pegging 20\.60.+ \(18\srated\)$/u,
+        /^Review: (?!checking).+, pegging lost at least 20\.60, some plays not rated$/u,
       open: "lost 20.60",
     },
     rows: costedEightCardGoRows(),
@@ -155,14 +163,12 @@ for (const { name, review, rows } of [
     await expectPlayTableOrder(page);
     await expectBadgesClearOfIndexes(page);
 
-    const dealBox = await requireBoundingBox(
-      page.getByRole("button", { exact: true, name: "Deal" }),
-    );
-    expect(dealBox.y + dealBox.height).toBeLessThanOrEqual(
-      PORTRAIT_PHONE_VIEWPORT.height,
-    );
+    await expectDealInView(page);
     await expectNoScrollAtPortrait(page);
     await expectReviewOpens(page, review);
+    await expect(
+      page.getByRole("table", { name: "Points lost per hand" }),
+    ).toContainText(/All 20.*14\.\d\d.*20\.60.*\(18\srated\)/u);
   });
 }
 

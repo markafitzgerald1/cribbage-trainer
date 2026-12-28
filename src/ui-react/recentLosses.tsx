@@ -51,96 +51,51 @@ const mean = (losses: readonly number[]) =>
     losses.reduce((sum, loss) => sum + loss, 0) / losses.length,
   );
 
-const averageLosses = (hands: readonly HandLosses[]) => {
+const renderAverageRow = (label: string, hands: readonly HandLosses[]) => {
   const rated = hands.flatMap(({ pegging }) =>
     pegging === null ? [] : [pegging],
   );
-  return {
-    averages: (
-      <>
-        discard {renderLoss(mean(hands.map(({ discard }) => discard)))}, pegging{" "}
+  return (
+    <tr>
+      <th scope="row">
+        {label} {formatCount(hands.length)}
+      </th>
+      <td>{renderLoss(mean(hands.map(({ discard }) => discard)))}</td>
+      <td>
         {rated.length === 0 ? "not rated" : renderLoss(mean(rated))}
-      </>
-    ),
-    // How many hands the pegging average covers, when that is not all of them.
-    fewerRated:
-      rated.length === 0 || rated.length === hands.length ? null : rated.length,
-  };
-};
-
-const renderSummaryLine = (label: string, hands: readonly HandLosses[]) => {
-  const summary = averageLosses(hands);
-  return (
-    <span className={classes.summaryLine}>
-      {" "}
-      {label}: {summary.averages}
-      {summary.fewerRated === null
-        ? null
-        : ` (${formatCount(summary.fewerRated)}\u00a0rated)`}
-    </span>
+        {rated.length > 0 && rated.length < hands.length
+          ? ` (${formatCount(rated.length)}\u00a0rated)`
+          : null}
+      </td>
+    </tr>
   );
 };
 
-export const renderRecentSummary = ({ all, recent }: RecordedLosses) => {
-  // One hand's losses are shown already, and an average of one says nothing more.
-  if (all.length <= 1) {
-    return null;
-  }
-  return (
-    <>
-      {renderSummaryLine(`Per hand, last ${recent.length}`, recent)}
-      {all.length > recent.length
-        ? renderSummaryLine(`last ${formatCount(all.length)}`, all)
-        : null}
-    </>
+export const renderRecentLosses = ({ all, recent }: RecordedLosses) =>
+  all.length === 0 ? null : (
+    <section
+      aria-label="Recent hands against the bot"
+      className={classes.averages}
+    >
+      <table>
+        <caption>Points lost per hand</caption>
+        <thead>
+          <tr>
+            <th scope="col">Hands</th>
+            <th scope="col">Discard</th>
+            <th scope="col">Pegging</th>
+          </tr>
+        </thead>
+        <tbody>
+          {all.length > recent.length ? renderAverageRow("Last", recent) : null}
+          {renderAverageRow("All", all)}
+        </tbody>
+      </table>
+      <p>A guide based on the app’s tables and this bot.</p>
+    </section>
   );
-};
 
-const renderAverageSentence = (span: string, hands: readonly HandLosses[]) => {
-  const { averages, fewerRated } = averageLosses(hands);
-  return (
-    <p>
-      {span}, lost per hand: {averages}.
-      {fewerRated === null
-        ? null
-        : ` Pegging counts only hands with every play rated: ${formatCount(fewerRated)}.`}
-    </p>
-  );
-};
-
-// The review nests it under its own headings; before a deal only the title is above.
-const renderAverages = (
-  { all, recent }: RecordedLosses,
-  Heading: "h2" | "h4",
-) => (
-  <section aria-label="Recent hands against the bot">
-    <Heading>Recent hands against the bot</Heading>
-    {renderAverageSentence(
-      `Over your last ${recent.length === 1 ? "hand" : `${recent.length} hands`}`,
-      recent,
-    )}
-    {all.length > recent.length
-      ? renderAverageSentence(
-          `Over your last ${formatCount(all.length)} hands`,
-          all,
-        )
-      : null}
-    <p>
-      Pegging is measured against this bot and the discard by the app&rsquo;s
-      tables, so take the comparison as a guide.
-    </p>
-  </section>
-);
-
-export const renderRecentLosses = (losses: RecordedLosses) =>
-  losses.all.length <= 1 ? null : renderAverages(losses, "h4");
-
-// Before a deal no hand's own losses are on screen, so even one is worth showing.
-export const renderStoredLosses = () => {
-  const hands = readHandLosses();
-  return hands === null || hands.length === 0 ? null : (
-    <div className={classes.review}>
-      {renderAverages({ all: hands, recent: recentOf(hands) }, "h2")}
-    </div>
-  );
+export const storedLosses = (): RecordedLosses => {
+  const all = readHandLosses() ?? [];
+  return { all, recent: recentOf(all) };
 };

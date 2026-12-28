@@ -1,5 +1,5 @@
 import "@testing-library/jest-dom/jest-globals";
-import { click, mountPlayBotHand } from "./PlayBotHand.test.common";
+import { cut, mountPlayBotHand, openDeal } from "./PlayBotHand.test.common";
 import { describe, expect, it } from "@jest/globals";
 import { botShard } from "../game/botHand.test.common";
 import { playLossesKey } from "../ui/playLosses";
@@ -11,7 +11,7 @@ const mountWith = (stored: string | null) => {
     localStorage.setItem(playLossesKey, stored);
   }
   mountPlayBotHand(() => botShard);
-  return screen.queryByRole("region", { name: "Recent hands against the bot" });
+  return screen.queryByRole("table", { name: "Points lost per hand" });
 };
 
 const hands = (...losses: readonly (number | null)[]) =>
@@ -40,12 +40,12 @@ describe("the averages before a deal", () => {
     {
       name: "one hand",
       stored: hands(0.5),
-      text: /Over your last hand, lost per hand: discard 1\.00.*pegging 0\.50/u,
+      text: /All 1.*1\.00.*0\.50/u,
     },
     {
       name: "the newest twenty beside all 25 stored",
       stored: hands(...Array<number>(25).fill(0.5)),
-      text: /Over your last 20 hands, lost per hand: discard 15\.50.*pegging 0\.50.*Over your last 25 hands, lost per hand: discard 13\.00.*pegging 0\.50/u,
+      text: /Last 20.*15\.50.*0\.50.*All 25.*13\.00.*0\.50/u,
     },
     {
       name: "different pegging averages and rated counts across last 20 and stored",
@@ -55,7 +55,7 @@ describe("the averages before a deal", () => {
         ...Array.from({ length: 16 }, () => ({ discard: 1, pegging: 0.9 })),
         ...Array.from({ length: 4 }, () => ({ discard: 6, pegging: null })),
       ]),
-      text: /Over your last 20 hands, lost per hand: discard 2\.00.*pegging 0\.90.*every play rated: 16\.Over your last 25 hands, lost per hand: discard 1\.80.*pegging 0\.80.*every play rated: 20\./u,
+      text: /Last 20.*2\.00.*0\.90.*\(16 rated\)All 25.*1\.80.*0\.80.*\(20 rated\)/u,
     },
     {
       name: "1,000 stored hands",
@@ -63,12 +63,12 @@ describe("the averages before a deal", () => {
         ...Array.from({ length: 980 }, () => ({ discard: 0, pegging: 0 })),
         ...Array.from({ length: 20 }, () => ({ discard: 1, pegging: 1 })),
       ]),
-      text: /Over your last 20 hands, lost per hand: discard 1\.00.*pegging 1\.00.*Over your last 1,000 hands, lost per hand: discard 0\.02.*pegging 0\.02/u,
+      text: /Last 20.*1\.00.*1\.00.*All 1,000.*0\.02.*0\.02/u,
     },
     {
       name: "several, some not rated",
       stored: hands(0.5, null, 1.5),
-      text: /Over your last 3 hands, lost per hand: discard 2\.00.*pegging 1\.00.*every play rated: 2\./u,
+      text: /All 3.*2\.00.*1\.00.*\(2 rated\)/u,
     },
   ])("averages $name", ({ stored, text }) => {
     expect(mountWith(stored)).toHaveTextContent(text);
@@ -77,12 +77,8 @@ describe("the averages before a deal", () => {
   it("shows only the one figure with exactly 20 hands", () => {
     const region = mountWith(hands(...Array<number>(20).fill(0.5)));
 
-    expect(region).toHaveTextContent(
-      /Over your last 20 hands, lost per hand: discard 10\.50.*pegging 0\.50/u,
-    );
-    expect(region).not.toHaveTextContent(
-      /last [\d,]+ hands.*last [\d,]+ hands/iu,
-    );
+    expect(region).toHaveTextContent(/All 20.*10\.50.*0\.50/u);
+    expect(screen.getAllByRole("row")).toHaveLength(2);
   });
 
   it.each([
@@ -100,10 +96,20 @@ describe("the averages before a deal", () => {
     expect(mountWith(stored)).not.toBeInTheDocument();
   });
 
-  it("takes them away once a hand is dealt", () => {
-    const before = mountWith(hands(0.5));
-    click("Deal");
+  it("holds the pre-deal averages through discard and pegging", async () => {
+    expect(mountWith(null)).not.toBeInTheDocument();
 
-    expect(before).not.toBeInTheDocument();
+    localStorage.setItem(playLossesKey, hands(0.5, null));
+    await openDeal();
+    const table = () =>
+      screen.getByRole("table", { name: "Points lost per hand" });
+
+    expect(table()).toHaveTextContent(/All 2.*1\.50.*0\.50.*\(1 rated\)/u);
+
+    localStorage.setItem(playLossesKey, hands(3));
+    cut();
+    await screen.findByText(/^Your play\. Count 10/u);
+
+    expect(table()).toHaveTextContent(/All 2.*1\.50.*0\.50.*\(1 rated\)/u);
   });
 });
