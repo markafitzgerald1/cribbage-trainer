@@ -128,18 +128,25 @@ describe("buildContinuousDecisionPoints within-noise marking (#774)", () => {
           recordedAdmission: { ...noiseAdmission, eligible: true },
         }),
         decisionOf({ handKey: "legacy" }),
-        decisionOf({ recordedAdmission: "pending" }),
+        decisionOf({ handKey: validHandKey, recordedAdmission: "pending" }),
         decisionOf({ expectedPointsLoss: 0, isOptimal: false }),
       ],
       20,
     );
 
-    expect(points.map((point) => point.isWithinNoise)).toStrictEqual([
-      false,
-      false,
-      false,
-      false,
-    ]);
+    expect(
+      points.map(({ isMastered, isPracticeEligible, isWithinNoise }) => ({
+        isMastered,
+        isPracticeEligible,
+        isWithinNoise,
+      })),
+    ).toStrictEqual(
+      Array.from({ length: 4 }, () => ({
+        isMastered: false,
+        isPracticeEligible: false,
+        isWithinNoise: false,
+      })),
+    );
   });
 });
 
