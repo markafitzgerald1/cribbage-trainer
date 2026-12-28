@@ -631,14 +631,10 @@ an agent breaks them without knowing it has entered this domain.
   Only a sub-cent value diverges, so every other fixture passes and the
   leak reaches review unnoticed; pin a formatter pair with a sub-cent case
   rather than trusting a green suite.
-- CSS modules scope only class selectors: a bare element selector in any
-  `*.module.css` (e.g. `button + button`) compiles to a global rule that
-  leaks into every other component. One such rule indented all but the
-  first card-grid button, making the Ace of Spades look wider than its
-  peers. When one element of a repeated set renders offset or sized unlike
-  its siblings, diff `getComputedStyle` margins between siblings first,
-  then hunt for element-only rules in unrelated module files and qualify
-  them with a component class.
+- CSS modules scope only class selectors, so a bare element selector in a
+  `*.module.css` leaks into every component. Stylelint rejects a selector
+  with no class. When one element of a repeated set renders offset, diff
+  sibling `getComputedStyle` margins, then look for global rules.
 
 ## Responsive layout invariants
 
