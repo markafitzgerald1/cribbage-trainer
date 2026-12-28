@@ -35,6 +35,7 @@ import {
   trainerEventNames,
 } from "./trackEvent";
 import { describe, expect, it, jest } from "@jest/globals";
+import { whileReadsFail } from "./blockedStorage.test.common";
 
 jest.mock<typeof import("./privacyPolicyVersion")>(
   "./privacyPolicyVersion",
@@ -406,6 +407,50 @@ describe("trackEvent", () => {
       trackEvent(readAnalyticsChoice(), ...analysisSortEvent);
 
       expect(dataLayer).toHaveLength(sentCount);
+    },
+  );
+});
+
+describe("send-time grant isolation", () => {
+  it.each([
+    { documentGrant: true, sharedGrant: DECISION_QUALITY_MEASUREMENT },
+    { documentGrant: false, sharedGrant: ANALYSIS_SORT_MEASUREMENT },
+  ])(
+    "withholds analysis sort unless document and storage both grant it ($documentGrant)",
+    ({ documentGrant, sharedGrant }) => {
+      const dataLayer = setupDataLayer();
+      const choice = {
+        ...storeAnalyticsChoice(true),
+        analysisSortConsented: documentGrant,
+      };
+      localStorage.setItem(acceptedMeasurementsKey, sharedGrant);
+      trackEvent(choice, ...analysisSortEvent);
+
+      expect(dataLayer).toHaveLength(0);
+    },
+  );
+
+  it.each(Array.from({ length: 12 }, (_, index) => index + 1))(
+    "keeps scored discard quality fields when storage read %i fails",
+    (nth) => {
+      const choice = storeAnalyticsChoice(true);
+      const layer = setupDataLayer();
+      let remaining = nth;
+      whileReadsFail(
+        () => {
+          remaining -= 1;
+          return remaining === 0;
+        },
+        () => trackEvent(choice, "discard_scored", discardScore),
+      );
+
+      expect(
+        layer.map((command) =>
+          ["expected_points_loss", "is_optimal"].every((key) =>
+            Object.hasOwn(Array.from(command as IArguments)[2] as object, key),
+          ),
+        ),
+      ).not.toContain(false);
     },
   );
 });
