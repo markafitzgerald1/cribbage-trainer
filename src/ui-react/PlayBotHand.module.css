@@ -447,6 +447,36 @@ summary .mini {
   padding-block: 0.22em;
 }
 
+/* Says what tapping does, with room kept so it never covers a card. */
+.counting summary {
+  padding-inline-end: 4.2em;
+  position: relative;
+}
+
+.counting summary::after {
+  content: "count \25B8" / "";
+  font-size: 0.85em;
+  inset-block-start: 50%;
+  inset-inline-end: 0;
+  opacity: 0.8;
+  position: absolute;
+  transform: translateY(-50%);
+}
+
+.counting details[open] summary::after {
+  content: "count \25BE" / "";
+}
+
+/* Filled like a button, so it reads as the thing to press among the rows. */
+.review > summary {
+  background: var(--action-background-color, #197536);
+  border-radius: 5px;
+  color: #fff;
+  font-weight: bold;
+  margin-inline: -0.45em;
+  padding-inline: 0.45em;
+}
+
 .breakdown summary:focus-visible {
   outline: var(--focus-ring);
   outline-offset: var(--focus-ring-offset);
@@ -481,6 +511,7 @@ summary .mini {
 
 .review {
   align-self: stretch;
+  border-color: var(--action-border-color, #72d572);
 }
 
 .review[open] {

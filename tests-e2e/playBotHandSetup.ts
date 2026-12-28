@@ -330,7 +330,7 @@ const findKeyFaults = (
 };
 
 export const reviewRow = (page: Page) =>
-  page.locator("details", { hasText: "Review: " });
+  page.locator("details", { hasText: "Analysis: " });
 
 export interface ReviewText {
   readonly closed: RegExp;

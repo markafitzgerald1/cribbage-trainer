@@ -97,7 +97,7 @@ for (const { name, review, rows } of [
     name: "without costs",
     review: {
       closed:
-        /^Review: (?!checking).+, 1 play the bot never makes Per hand, last 20: discard 14\.\d\d.+, pegging 20\.60.+ \(18\srated\)$/u,
+        /^Analysis: (?!checking).+, 1 play the bot never makes Per hand, last 20: discard 14\.\d\d.+, pegging 20\.60.+ \(18\srated\)$/u,
       open: "the bot never plays it",
     },
     rows: eightCardGoRows(),
@@ -106,7 +106,7 @@ for (const { name, review, rows } of [
     name: "with costs",
     review: {
       closed:
-        /^Review: (?!checking).+, pegging lost at least 20\.60, some plays not rated Per hand, last 20: discard 14\.\d\d.+, pegging 20\.60.+ \(18\srated\)$/u,
+        /^Analysis: (?!checking).+, pegging lost at least 20\.60, some plays not rated Per hand, last 20: discard 14\.\d\d.+, pegging 20\.60.+ \(18\srated\)$/u,
       open: "lost 20.60",
     },
     rows: costedEightCardGoRows(),

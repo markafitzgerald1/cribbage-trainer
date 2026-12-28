@@ -216,7 +216,7 @@ describe("the list of costliest pegging plays", () => {
     // Sharing the score rows' name would close the review around it.
     expect(list).not.toHaveAttribute("name");
     expect(list.parentElement?.closest("details")).toHaveTextContent(
-      /^Review: /u,
+      /^Analysis: /u,
     );
   });
 });

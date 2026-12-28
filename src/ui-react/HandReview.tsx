@@ -465,7 +465,8 @@ export function HandReview({
 
   return renderToggledBreakdown(
     <>
-      Review: {renderDiscardSummary(discardReview)}, {summarizePegging(review)}
+      Analysis: {renderDiscardSummary(discardReview)},{" "}
+      {summarizePegging(review)}
       {renderRecentSummary(recentHands)}
     </>,
     <>

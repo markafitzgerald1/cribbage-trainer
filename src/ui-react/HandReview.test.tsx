@@ -115,7 +115,7 @@ describe("post-hand review", () => {
 
     await expect(
       summaryText(
-        "Review: discard lost < 0.01less than 0.01 points, pegged as the bot might",
+        "Analysis: discard lost < 0.01less than 0.01 points, pegged as the bot might",
       ),
     ).resolves.toBeInTheDocument();
     expect(screen.getByRole("region", { name: "Discard" })).toHaveTextContent(
@@ -131,7 +131,7 @@ describe("post-hand review", () => {
 
     expect(summary()).toHaveTextContent("checking discard, checking pegging");
     await expect(
-      summaryText("Review: discard within noise, pegged as the bot might"),
+      summaryText("Analysis: discard within noise, pegged as the bot might"),
     ).resolves.toBeInTheDocument();
   });
 
@@ -159,7 +159,7 @@ describe("post-hand review", () => {
 
     await expect(
       summaryText(
-        "Review: discard lost 1.631.63 points, pegging not available",
+        "Analysis: discard lost 1.631.63 points, pegging not available",
       ),
     ).resolves.toBeInTheDocument();
   });
@@ -168,7 +168,7 @@ describe("post-hand review", () => {
     mount(() => shard, { hand: bestThrown });
 
     await expect(screen.findByText(/^Optimal, /u)).resolves.toBeInTheDocument();
-    expect(summary()).toHaveTextContent("Review: best discard, ");
+    expect(summary()).toHaveTextContent("Analysis: best discard, ");
     expect(screen.queryByText(/Best by the app/u)).toBeNull();
     expect(screen.getByRole("region", { name: "Discard" })).toHaveTextContent(
       /You kept J♣ 9♠ 9♣ 8♣, threw A♦ A♣Optimal/u,
@@ -179,7 +179,7 @@ describe("post-hand review", () => {
     mount(() => shard, { hasTables: false });
 
     await expect(
-      summaryText("Review: discard not available, pegged as the bot might"),
+      summaryText("Analysis: discard not available, pegged as the bot might"),
     ).resolves.toBeInTheDocument();
   });
 
