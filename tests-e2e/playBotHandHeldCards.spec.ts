@@ -178,13 +178,7 @@ const openReviewedHand = async (page: Page) => {
   await playReviewedHand(page);
 
   const review = reviewRow(page);
-  await expect(review.locator("> summary")).toHaveText(
-    /pegging lost 20\.60 Per hand, last 2: discard 1\.40.+, pegging 20\.60.+ \(1\srated\)$/u,
-  );
-  await expect(page.getByText(/Per hand, last 2: /u)).toHaveCSS(
-    "display",
-    "block",
-  );
+  await expect(review.locator("> summary")).toHaveText(/pegging lost 20\.60$/u);
   await review.locator("> summary").press("Enter");
   return page.getByRole("region", { name: "Pegging choices" });
 };
@@ -201,9 +195,7 @@ test("the review shows every card held at each play, with one over 31 struck out
 
   await expect(
     page.getByRole("region", { name: "Recent hands against the bot" }),
-  ).toContainText(
-    /Over your last 2 hands, .*pegging 20\.60.*every play rated: 1\./u,
-  );
+  ).toContainText(/All 2.*1\.40.*20\.60.*\(1\srated\)/u);
   expect(await readStored(page, "costlyPlays/cribbage-trainer")).toMatchObject({
     items: [
       {

@@ -36,6 +36,7 @@ import {
   seatLabel,
 } from "./playBotHandScreen";
 import { inOrder, renderCounting } from "./playBotHandCounting";
+import { renderRecentLosses, storedLosses } from "./recentLosses";
 import { useCallback, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { CARDS_PER_DISCARD } from "../game/facts";
 import { CardLabel } from "./CardLabel";
@@ -46,7 +47,6 @@ import { SortOrderInput } from "./SortOrderInput";
 import { createPolicyShardLoader } from "../game/pegPolicyShardLoader";
 import { focusButton } from "./PlayUnavailable";
 import { normalizePlayHandKey } from "../game/expectedPlayPoints";
-import { renderStoredLosses } from "./recentLosses";
 import { usePickedCard } from "./usePickedCard";
 import { useSortOrder } from "./useSortOrder";
 
@@ -247,14 +247,19 @@ function renderDiscards(
   );
 }
 
-// After a hand the review holds the list, as one more row here would make a phone scroll.
-const renderDeal = (
+const renderFooter = (
   kind: Screen["kind"],
   handleDeal: () => void,
-  sortOrder: SortOrder,
-) =>
-  kind === "ready" || kind === "complete" ? (
-    <>
+  {
+    averages,
+    sortOrder,
+  }: {
+    readonly averages: ReturnType<typeof storedLosses>;
+    readonly sortOrder: SortOrder;
+  },
+) => (
+  <>
+    {(kind === "ready" || kind === "complete") && (
       <button
         className={`${practiceClasses.primary} ${classes.action}`}
         onClick={handleDeal}
@@ -263,14 +268,12 @@ const renderDeal = (
       >
         Deal
       </button>
-      {kind === "ready" ? (
-        <>
-          {renderStoredLosses()}
-          <CostliestPlays sortOrder={sortOrder} />
-        </>
-      ) : null}
-    </>
-  ) : null;
+    )}
+    {["ready", "discard", "pegging", "complete"].includes(kind) &&
+      renderRecentLosses(averages)}
+    {kind === "ready" && <CostliestPlays sortOrder={sortOrder} />}
+  </>
+);
 
 export function PlayBotHand({
   deal = dealBotHand,
@@ -285,6 +288,7 @@ export function PlayBotHand({
   reportEvent = ignorePlayEvent,
 }: PlayBotHandProps) {
   const [screen, setScreen] = useState<Screen>({ kind: "ready" });
+  const [averages, setAverages] = useState(storedLosses);
   const [discards, setDiscards] = useState<readonly Card[]>([]);
   const { picked, screenRef, setPicked } = usePickedCard();
   const loadShardsForHand = useMemo(() => createPolicyShardLoader(), []);
@@ -340,6 +344,7 @@ export function PlayBotHand({
       seat: seatLabel(nextSeat),
       tryId,
     });
+    setAverages(storedLosses());
     setDiscards([]);
     setResorted(false);
     setScreen({ kind: "dealing", playerSeat: nextSeat, tryId });
@@ -489,13 +494,14 @@ export function PlayBotHand({
           <HandReview
             hand={screen.hand}
             lookup={screen.lookup}
+            onLosses={setAverages}
             onOpenTrainer={onOpenTrainer}
             reportEvent={reportEvent}
             sortOrder={sortOrder}
             tryId={screen.tryId}
           />,
         )}
-      {renderDeal(screen.kind, handleDeal, sortOrder)}
+      {renderFooter(screen.kind, handleDeal, { averages, sortOrder })}
     </section>
   );
 }

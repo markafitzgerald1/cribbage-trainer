@@ -418,8 +418,33 @@ summary .mini {
   outline-offset: var(--focus-ring-offset);
 }
 
-.summary-line {
-  display: block;
+.averages {
+  align-self: center;
+  font-size: 0.94em;
+  line-height: 1.15;
+  max-inline-size: 100%;
+  text-align: center;
+}
+
+.averages table {
+  border-collapse: collapse;
+  margin-inline: auto;
+  overflow-wrap: anywhere;
+  width: 100%;
+}
+
+.averages th,
+.averages td {
+  padding: 0 0.4em;
+  text-align: end;
+}
+
+.averages th:first-child {
+  text-align: start;
+}
+
+.averages thead {
+  border-bottom: 1px solid var(--secondary-border-color, #a7c7ad);
 }
 
 /* A wrapped summary fills its touch target, so the room is on the content. */
@@ -628,6 +653,15 @@ summary .mini {
   .screen {
     align-items: flex-start;
     font-size: min(0.92rem, 2.2vw);
+  }
+
+  .screen > .averages {
+    font-size: 0.86em;
+    justify-self: center;
+  }
+
+  .screen:has(> .averages) {
+    row-gap: min(0.3em, 1vh);
   }
 
   .split {

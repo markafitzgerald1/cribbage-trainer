@@ -30,6 +30,11 @@ import {
   totalPeggingLoss,
 } from "./playCostText";
 import {
+  type RecordedLosses,
+  renderLoss,
+  useRecentLosses,
+} from "./recentLosses";
+import {
   bestCards,
   renderFrequency,
   renderPlaySummary,
@@ -46,12 +51,6 @@ import {
   serializeUrlAnalysisState,
 } from "../ui/urlAnalysisState";
 import { renderChoice, renderTable } from "./playPosition";
-import {
-  renderLoss,
-  renderRecentLosses,
-  renderRecentSummary,
-  useRecentLosses,
-} from "./recentLosses";
 import { CostliestPlays } from "./CostliestPlays";
 import type { DealtCard } from "../game/DealtCard";
 import { POLICY_DENOMINATOR } from "../game/pegPolicyShard";
@@ -69,6 +68,7 @@ export type OpenTrainer = (link: HTMLAnchorElement) => void;
 interface HandReviewProps {
   readonly hand: BotHandResult;
   readonly lookup: BotShardLookup;
+  readonly onLosses?: ((losses: RecordedLosses) => void) | null;
   readonly onOpenTrainer?: OpenTrainer | null;
   readonly reportEvent?: (...event: PlayEvent) => void;
   readonly sortOrder: SortOrder;
@@ -312,6 +312,7 @@ const opensElsewhere = (event: MouseEvent) =>
 export function HandReview({
   hand,
   lookup,
+  onLosses = null,
   onOpenTrainer = null,
   reportEvent = ignorePlayEvent,
   sortOrder,
@@ -343,6 +344,11 @@ export function HandReview({
     [discardLoss, review, tryId],
   );
   const recentHands = useRecentLosses(losses);
+  useEffect(() => {
+    if (losses !== null) {
+      onLosses?.(recentHands);
+    }
+  }, [losses, onLosses, recentHands]);
 
   const renderSplit = (
     [keepVerb, keep]: readonly [string, readonly DealtCard[]],
@@ -466,7 +472,6 @@ export function HandReview({
   return renderToggledBreakdown(
     <>
       Review: {renderDiscardSummary(discardReview)}, {summarizePegging(review)}
-      {renderRecentSummary(recentHands)}
     </>,
     <>
       <section aria-label="Discard">{renderDiscard()}</section>
@@ -477,7 +482,6 @@ export function HandReview({
         <h4>Pegging</h4>
         {renderPegging()}
       </section>
-      {renderRecentLosses(recentHands)}
       {/* Shown once this hand is rated or cannot be, so an open list is not left without it. */}
       {review === "loading" ? null : <CostliestPlays sortOrder={sortOrder} />}
     </>,
@@ -486,6 +490,7 @@ export function HandReview({
 }
 
 HandReview.defaultProps = {
+  onLosses: null,
   onOpenTrainer: null,
   reportEvent: ignorePlayEvent,
 };
