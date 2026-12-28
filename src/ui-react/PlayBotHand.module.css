@@ -447,20 +447,20 @@ summary .mini {
   padding-block: 0.22em;
 }
 
-/* Says what tapping does, with room kept so it never covers a card. */
+/* Says what tapping does, in the corner so it takes no width from the cards. */
 .counting summary {
-  padding-inline-end: 4.2em;
   position: relative;
 }
 
 .counting summary::after {
   content: "count \25B8" / "";
-  font-size: 0.85em;
-  inset-block-start: 50%;
+  font-size: 0.7em;
+  inset-block-start: 0;
   inset-inline-end: 0;
+  line-height: 1;
   opacity: 0.8;
+  pointer-events: none;
   position: absolute;
-  transform: translateY(-50%);
 }
 
 .counting details[open] summary::after {
