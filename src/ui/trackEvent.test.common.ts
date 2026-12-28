@@ -171,6 +171,10 @@ export const qualitySentWhenReadFails = (
     },
     () => trackEvent(choice, "discard_scored", discardScore),
   );
+  // Fewer reads would let a later case pass without any fault.
+  if (remaining > 0) {
+    throw new Error(`Read ${nth} never happened`);
+  }
   return layer.map((command) =>
     ["expected_points_loss", "is_optimal"].map((key) =>
       Object.hasOwn(Array.from(command as IArguments)[2] as object, key),
