@@ -1,9 +1,38 @@
 import "@testing-library/jest-dom/jest-globals";
-import { cut, mountPlayBotHand, openDeal } from "./PlayBotHand.test.common";
+import { DEALER, RESET } from "../game/pegging";
+import { act, fireEvent, screen } from "@testing-library/react";
+import {
+  botShard,
+  costedRow,
+  policyShardAt,
+} from "../game/botHand.test.common";
+
+import {
+  button,
+  click,
+  cut,
+  finishDealerPegging,
+  mountPlayBotHand,
+  openDeal,
+  openDealerPegging,
+} from "./PlayBotHand.test.common";
 import { describe, expect, it } from "@jest/globals";
-import { botShard } from "../game/botHand.test.common";
+import { Rank } from "../game/Card";
+import { loadTable as loadCribTable } from "../game/expectedCribPointsTableLoader";
+import { loadTable as loadPlayTable } from "../game/expectedPlayPointsTableLoader";
+
 import { playLossesKey } from "../ui/playLosses";
-import { screen } from "@testing-library/react";
+
+const dealerRatings = policyShardAt([
+  [
+    [Rank.QUEEN],
+    costedRow([Rank.SIX, Rank.JACK, Rank.KING], [500, 250, 250], [0, 20, 60]),
+  ],
+  [
+    [Rank.QUEEN, Rank.KING, Rank.FIVE, Rank.SIX, RESET, Rank.NINE],
+    costedRow([Rank.JACK, Rank.KING], [750, 250], [0, 20]),
+  ],
+]);
 
 const mountWith = (stored: string | null) => {
   localStorage.clear();
@@ -111,5 +140,59 @@ describe("the averages before a deal", () => {
     await screen.findByText(/^Your play\. Count 10/u);
 
     expect(table()).toHaveTextContent(/All 2.*1\.50.*0\.50.*\(1 rated\)/u);
+  });
+});
+
+const averages = () =>
+  screen.getByRole("table", { name: "Points lost per hand" });
+
+const finishWithPendingRating = async () => {
+  await Promise.all([loadCribTable(), loadPlayTable()]);
+  localStorage.setItem(playLossesKey, hands(0.5));
+  const deliver: (() => void)[] = [];
+  mountPlayBotHand((seat) =>
+    seat === DEALER
+      ? new Promise((resolve) => {
+          deliver.push(() => resolve(dealerRatings));
+        })
+      : botShard,
+  );
+  await openDealerPegging();
+  click("Play K of hearts");
+  await finishDealerPegging();
+  return () =>
+    act(() => {
+      deliver.at(0)!();
+      return Promise.resolve();
+    });
+};
+
+describe("the averages after a hand", () => {
+  it("keeps earlier hands until the late rating arrives, then includes the finished hand below Deal", async () => {
+    const rate = await finishWithPendingRating();
+
+    expect(averages()).toHaveTextContent(/All 1.*1\.00.*0\.50/u);
+
+    await rate();
+
+    expect(averages()).toHaveTextContent(/All 2.*0\.65/u);
+    expect(button("Deal").nextElementSibling).toContainElement(averages());
+  });
+
+  it("shows only one table with Review open and reads fresh history on Deal", async () => {
+    const rate = await finishWithPendingRating();
+    await rate();
+    fireEvent.click(screen.getByText(/^Review: /u));
+
+    expect(screen.getByText(/^Review: /u).closest("details")).toHaveAttribute(
+      "open",
+    );
+    expect(screen.getAllByRole("table")).toHaveLength(1);
+    expect(averages()).toHaveTextContent("All 2");
+
+    localStorage.removeItem(playLossesKey);
+    await openDeal();
+
+    expect(screen.queryByRole("table")).not.toBeInTheDocument();
   });
 });

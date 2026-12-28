@@ -9,6 +9,9 @@ import { type BotHandDeal } from "../game/botHandDeal";
 import { PONE } from "../game/pegging";
 import { PlayBotHand } from "./PlayBotHand";
 import { createElement } from "react";
+import { loadTable as loadCribTable } from "../game/expectedCribPointsTableLoader";
+import { loadExpectedTables } from "./expectedTables";
+import { loadTable as loadPlayTable } from "../game/expectedPlayPointsTableLoader";
 import { playLossesKey } from "../ui/playLosses";
 
 const meta = {
@@ -213,8 +216,10 @@ export const RetryPolicy: Story = {
   },
 };
 
-export const AveragesBeforeADeal: Story = {
-  beforeEach: () => {
+export const AveragesBeforeAndAfterADeal: Story = {
+  args: { lookupShard: fn(() => botShard) },
+  beforeEach: async () => {
+    await loadExpectedTables(loadCribTable, loadPlayTable);
     localStorage.setItem(
       playLossesKey,
       JSON.stringify({
@@ -224,10 +229,20 @@ export const AveragesBeforeADeal: Story = {
     );
     return () => localStorage.removeItem(playLossesKey);
   },
-  play: async ({ canvas }) => {
-    await expect(
-      canvas.getByRole("region", { name: "Recent hands against the bot" }),
-    ).toHaveTextContent("All 1");
+  play: async ({ canvas, canvasElement }) => {
+    const averages = () =>
+      canvas.getByRole("table", { name: "Points lost per hand" });
+
+    await expect(averages()).toHaveTextContent("All 1");
+
+    await finishPegging(await cutAfterDiscards(canvasElement));
+    await canvas.findByText("All 2");
+
+    await expect(averages()).toHaveTextContent(/0\.50 points \(1 rated\)/u);
+
+    await userEvent.click(canvas.getByText(/^Review: /u));
+
+    await expect(canvas.getAllByRole("table")).toHaveLength(1);
   },
 };
 

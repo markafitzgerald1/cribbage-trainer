@@ -15,7 +15,6 @@ import { HandReview } from "./HandReview";
 import { SortOrder } from "../ui/SortOrder";
 import { loadTable as loadCribTable } from "../game/expectedCribPointsTableLoader";
 import { loadTable as loadPlayTable } from "../game/expectedPlayPointsTableLoader";
-import { playLossesKey } from "../ui/playLosses";
 
 const lookupWith = (firstCounts: readonly number[]) => () =>
   policyShardAt([
@@ -60,18 +59,9 @@ const showReview = (
   play: async ({ canvas, canvasElement }) => {
     await openReview(canvas, settled);
     openRows(canvasElement);
-    // The averages table above the review can say the same words.
-    const averages = canvas.queryByRole("region", {
-      name: "Recent hands against the bot",
-    });
     await Promise.all(
       shown.map(async (text) => {
-        const matches = canvas
-          .getAllByText(text)
-          .filter((element) => !averages?.contains(element));
-
-        await expect(matches).toHaveLength(1);
-        await expect(matches[0]).toBeVisible();
+        await expect(canvas.getByText(text)).toBeVisible();
       }),
     );
   },
@@ -136,32 +126,6 @@ export const NamesTheBotsPlayAtNoCost: Story = {
     await userEvent.click(canvas.getByText("level with the best"));
 
     await expect(botsChoice).toBeVisible();
-  },
-};
-
-export const AverageOverRecentHands: Story = {
-  args: { lookup: lookupCosts },
-  beforeEach: () => {
-    const forget = () => localStorage.removeItem(playLossesKey);
-    localStorage.setItem(
-      playLossesKey,
-      JSON.stringify({
-        items: [
-          { discard: 0.24, id: "first", pegging: 0.4 },
-          { discard: 0, id: "second", pegging: null },
-        ],
-        version: 1,
-      }),
-    );
-    return forget;
-  },
-  play: async ({ canvas }) => {
-    await openReview(canvas, /^Review: .*0\.80$/u);
-    const recent = canvas.getByRole("region", {
-      name: "Recent hands against the bot",
-    });
-
-    await expect(recent).toHaveTextContent(/All 3.*0\.08.*0\.60/u);
   },
 };
 

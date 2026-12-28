@@ -13,9 +13,9 @@ import {
   reviewedHand,
   secondMenu,
 } from "../game/botHand.test.common";
+import { act, fireEvent, screen, waitFor } from "@testing-library/react";
 import { costlyPlaysKey, readCostlyPlays } from "../ui/costlyPlays";
 import { describe, expect, it, jest } from "@jest/globals";
-import { fireEvent, screen, waitFor } from "@testing-library/react";
 import { playLossesKey, readHandLosses } from "../ui/playLosses";
 import type { BotShardLookup } from "../game/botHand";
 import { DEALER } from "../game/pegging";
@@ -72,7 +72,9 @@ const mountUnrated = async (earlier: readonly Losses[]) => {
   await screen.findByText("Try again");
   await expectStored(null);
   return async () => {
-    fireEvent.click(screen.getByText("Try again"));
+    await act(() =>
+      Promise.resolve(fireEvent.click(screen.getByText("Try again"))),
+    );
     await expectStored(0.8);
   };
 };
@@ -184,7 +186,7 @@ describe("average losses over recent hands", () => {
     expect(readHandLosses()).toHaveLength(1);
   });
 
-  it("includes the first hand in the review", async () => {
+  it("includes the first hand in the averages", async () => {
     await mountAfter([]);
     await expectStored(0.8);
 
@@ -268,13 +270,13 @@ describe("average losses over recent hands", () => {
     expect(list()).toHaveTextContent(/0\.62 points lost.*0\.18 points lost/u);
   });
 
-  it("stores only the discard, and shows no average, while the policy is loading", async () => {
+  it("stores only the discard, and keeps the earlier averages, while the policy is loading", async () => {
     const earlier = Array<Losses>(2).fill([1, 0.4]);
     await mountAfter(earlier, () => new Promise<null>(jest.fn()));
     await screen.findByText(/^Loading the bot/u);
 
     expect(reviewLine()).not.toHaveTextContent(/Per hand/u);
-    expect(recentHands()).not.toBeInTheDocument();
+    expect(recentHands()).toHaveTextContent(/All 2.*1\.00.*0\.40/u);
     expect(
       screen.queryByText("Your costliest pegging plays"),
     ).not.toBeInTheDocument();

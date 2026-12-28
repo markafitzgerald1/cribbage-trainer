@@ -55,7 +55,7 @@ describe("what a finished hand saves", () => {
     const newer = { discard: 1, id: "from another tab", pegging: 0.4 };
     const items = [...readHandLosses()!, newer];
     localStorage.setItem(playLossesKey, JSON.stringify({ items, version: 1 }));
-    fireEvent.click(retry);
+    await act(() => Promise.resolve(fireEvent.click(retry)));
     await screen.findByText(/pegging lost 0\.80/u);
 
     expect(readHandLosses()).toStrictEqual([savedHand(0.8), newer]);
