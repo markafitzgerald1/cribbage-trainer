@@ -1,0 +1,45 @@
+@import url("./vars.css");
+
+.card-back {
+  aspect-ratio: 5 / 7;
+  background-color: var(--card-background-color, white);
+  border: var(--card-border);
+  border-radius: var(--clickable-border-radius);
+  border-width: max(1px, 0.028em);
+  box-shadow: 0 0.04em 0.12em rgb(0 0 0 / 35%);
+  box-sizing: border-box;
+  display: block;
+  inline-size: 1em;
+}
+
+.fill {
+  fill: var(--card-back-background-color, #1e4f8a);
+}
+
+.line {
+  fill: none;
+  stroke: var(--card-back-pattern-color, #eaf2fb);
+  stroke-width: 2;
+}
+
+.center {
+  fill: var(--card-back-pattern-color, #eaf2fb);
+}
+
+@media (forced-colors: active) {
+  .card-back {
+    border-color: CanvasText;
+  }
+
+  .fill {
+    fill: Canvas;
+  }
+
+  .line {
+    stroke: CanvasText;
+  }
+
+  .center {
+    fill: CanvasText;
+  }
+}
