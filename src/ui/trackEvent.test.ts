@@ -21,7 +21,9 @@ import {
   acceptWithoutCards,
   analysisSortEvent,
   cards,
+  discardQualityReadFailures,
   discardScore,
+  qualitySentWhenReadFails,
   queuedName,
   sendAndCapture,
   sentParams,
@@ -35,7 +37,6 @@ import {
   trainerEventNames,
 } from "./trackEvent";
 import { describe, expect, it, jest } from "@jest/globals";
-import { whileReadsFail } from "./blockedStorage.test.common";
 
 jest.mock<typeof import("./privacyPolicyVersion")>(
   "./privacyPolicyVersion",
@@ -430,27 +431,10 @@ describe("send-time grant isolation", () => {
     },
   );
 
-  it.each(Array.from({ length: 12 }, (_, index) => index + 1))(
-    "keeps scored discard quality fields when storage read %i fails",
-    (nth) => {
-      const choice = storeAnalyticsChoice(true);
-      const layer = setupDataLayer();
-      let remaining = nth;
-      whileReadsFail(
-        () => {
-          remaining -= 1;
-          return remaining === 0;
-        },
-        () => trackEvent(choice, "discard_scored", discardScore),
-      );
-
-      expect(
-        layer.map((command) =>
-          ["expected_points_loss", "is_optimal"].every((key) =>
-            Object.hasOwn(Array.from(command as IArguments)[2] as object, key),
-          ),
-        ),
-      ).not.toContain(false);
+  it.each(discardQualityReadFailures)(
+    "sends both quality fields or nothing when read $nth fails",
+    ({ nth, sent }) => {
+      expect(qualitySentWhenReadFails(nth, setupDataLayer)).toStrictEqual(sent);
     },
   );
 });

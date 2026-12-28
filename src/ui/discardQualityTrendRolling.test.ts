@@ -132,6 +132,7 @@ describe("buildContinuousDecisionPoints within-noise marking (#774)", () => {
         decisionOf({ expectedPointsLoss: 0, isOptimal: false }),
       ],
       20,
+      { masteredHandKeys: masteredKeys(validHandKey) },
     );
 
     expect(

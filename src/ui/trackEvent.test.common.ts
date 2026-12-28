@@ -7,6 +7,7 @@ import {
   storeMeasurementAccepted,
 } from "./analyticsConsent";
 import { type TrainerEvent, trackEvent } from "./trackEvent";
+import { whileReadsFail } from "./blockedStorage.test.common";
 
 export const discardScore = {
   analysisIndex: 1,
@@ -149,3 +150,30 @@ export const FULL_PAYLOADS = [
   ["tally_shown", { decisions: 2, skippedHands: 1 }],
   ["trend_opened", { cribRoleFilter: "all", decisions: 2 }],
 ] as const satisfies readonly TrainerEvent[];
+
+// Only the first read, of the consent answer, may cost the whole event.
+export const discardQualityReadFailures = Array.from(
+  { length: 10 },
+  (_, index) => ({ nth: index + 1, sent: index ? [[true, true]] : [] }),
+);
+
+export const qualitySentWhenReadFails = (
+  nth: number,
+  setUpLayer: () => unknown[],
+) => {
+  const choice = storeAnalyticsChoice(true);
+  const layer = setUpLayer();
+  let remaining = nth;
+  whileReadsFail(
+    () => {
+      remaining -= 1;
+      return remaining === 0;
+    },
+    () => trackEvent(choice, "discard_scored", discardScore),
+  );
+  return layer.map((command) =>
+    ["expected_points_loss", "is_optimal"].map((key) =>
+      Object.hasOwn(Array.from(command as IArguments)[2] as object, key),
+    ),
+  );
+};
