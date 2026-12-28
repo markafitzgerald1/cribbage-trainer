@@ -61,10 +61,10 @@ describe("average loss wording", () => {
   });
 
   it("shows each figure once and speaks it once", () => {
-    renderPegging([0.5, 0.5]);
+    renderPegging([0.008, 0]);
 
-    expect(screen.getByText("0.50")).toHaveAttribute("aria-hidden", "true");
-    expect(screen.getByText("0.50 points")).toHaveClass(
+    expect(screen.getByText("< 0.01")).toHaveAttribute("aria-hidden", "true");
+    expect(screen.getByText("less than 0.01 points")).toHaveClass(
       trainerClasses.visuallyHidden,
     );
   });
@@ -139,8 +139,10 @@ describe("the hands a review averages", () => {
       const latest = { discard: 1, id, pegging: null };
       const { result } = renderHook(() => useRecentLosses(latest));
 
-      expect(result.current.recent).toHaveLength(20);
-      expect(result.current.recent.map((hand) => hand.id)).toContain(id);
+      expect(result.current.recent.map((hand) => hand.id)).toStrictEqual([
+        ...Array.from({ length: 19 }, (_, index) => `${index + 6}`),
+        id,
+      ]);
       expect(result.current.all).toHaveLength(allLength);
       expect(result.current.all.map((hand) => hand.id)).toContain(id);
     },
