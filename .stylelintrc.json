@@ -6,6 +6,14 @@
       {
         "ignorePseudoClasses": ["global"]
       }
+    ],
+    "declaration-property-value-disallowed-list": [
+      {
+        "/.*/": ["/var\\(\\s*--[\\w-]*(color|shadow|ring)\\s*,/"]
+      },
+      {
+        "message": "Read a color, shadow or ring token without a fallback; define it in src/ui-react/vars.css"
+      }
     ]
   }
 }

@@ -1,11 +1,12 @@
 @import url("https://fonts.googleapis.com/css2?family=Anonymous+Pro&display=swap");
+@import url("./ui-react/vars.css");
 
 html,
 body {
   height: 100%;
   width: 100%;
   margin: 0;
-  background-color: var(--felt-background-color, #1f6536);
+  background-color: var(--felt-background-color);
   overflow-x: hidden;
 }
 

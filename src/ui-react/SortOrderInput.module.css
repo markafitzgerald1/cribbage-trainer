@@ -43,8 +43,7 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  border: solid var(--clickable-border-width)
-    var(--action-border-color, #72d572);
+  border: solid var(--clickable-border-width) var(--action-border-color);
   color: var(--text-color);
   border-radius: 8px;
   transition:
@@ -58,8 +57,8 @@
 }
 
 .label:hover {
-  background-color: var(--chip-hover-background-color, #245830);
-  border-color: var(--action-hover-border-color, #8cee8c);
+  background-color: var(--chip-hover-background-color);
+  border-color: var(--action-hover-border-color);
   box-shadow: 0 3px 5px rgb(0 0 0 / 10%);
   transform: scale(1.05);
 }
@@ -71,9 +70,9 @@
 }
 
 .input[type="radio"]:checked + .label {
-  background: var(--chip-checked-background-color, #34c754);
-  border-color: var(--chip-checked-text-color, #08200d);
-  color: var(--chip-checked-text-color, #08200d);
+  background: var(--chip-checked-background-color);
+  border-color: var(--chip-checked-text-color);
+  color: var(--chip-checked-text-color);
   box-shadow: 0 3px 5px rgb(0 0 0 / 20%);
 }
 

@@ -36,8 +36,7 @@
  * recurrence by shrinking the markers.
  */
 .role {
-  border: 2px solid
-    var(--secondary-border-color, color-mix(in srgb, green 40%, white));
+  border: 2px solid var(--role-border-color);
   border-radius: 0.45rem;
   display: flex;
   flex-wrap: wrap;
@@ -46,7 +45,7 @@
 }
 
 .role legend {
-  color: var(--muted-green-text-color, #a8d5af);
+  color: var(--muted-green-text-color);
   font-size: 1.05rem;
   font-weight: 700;
   padding: 0 0.35rem;
@@ -66,8 +65,8 @@
 }
 
 .role-option {
-  background-color: var(--chip-background-color, #1a4524);
-  border: 2px solid var(--panel-border-color, #43a047);
+  background-color: var(--chip-background-color);
+  border: 2px solid var(--panel-border-color);
   border-radius: 10px;
   color: #eef8ef;
   display: block;
@@ -81,7 +80,7 @@
 }
 
 .role-option::before {
-  border: 1.5px solid var(--muted-green-text-color, #a8d5af);
+  border: 1.5px solid var(--muted-green-text-color);
   border-radius: 50%;
   box-sizing: border-box;
   content: "";
@@ -93,19 +92,19 @@
 }
 
 .role-option:hover {
-  background-color: var(--chip-hover-background-color, #245830);
-  border-color: var(--chip-checked-background-color, #34c754);
+  background-color: var(--chip-hover-background-color);
+  border-color: var(--chip-checked-background-color);
 }
 
 .role input:checked + .role-option {
-  background-color: var(--chip-checked-background-color, #34c754);
-  border-color: var(--chip-checked-text-color, #08200d);
-  color: var(--chip-checked-text-color, #08200d);
+  background-color: var(--chip-checked-background-color);
+  border-color: var(--chip-checked-text-color);
+  color: var(--chip-checked-text-color);
 }
 
 .role input:checked + .role-option::before {
-  background-color: var(--chip-checked-text-color, #08200d);
-  border: 1.5px solid var(--chip-checked-text-color, #08200d);
+  background-color: var(--chip-checked-text-color);
+  border: 1.5px solid var(--chip-checked-text-color);
 }
 
 /*
@@ -120,8 +119,8 @@
 }
 
 .role input:checked + .role-option:hover {
-  background-color: var(--chip-checked-hover-background-color, #2eb34b);
-  border-color: var(--chip-checked-text-color, #08200d);
+  background-color: var(--chip-checked-hover-background-color);
+  border-color: var(--chip-checked-text-color);
 }
 
 .selected {
@@ -150,7 +149,7 @@
  */
 .actions {
   align-items: center;
-  background: var(--surface-background-color, #10381b);
+  background: var(--surface-background-color);
   box-sizing: border-box;
   display: flex;
   flex-wrap: wrap;
@@ -181,21 +180,21 @@
 }
 
 .use-hand {
-  background-color: var(--action-background-color, #197536);
-  border: 2px solid var(--action-border-color, #72d572);
+  background-color: var(--action-background-color);
+  border: 2px solid var(--action-border-color);
   color: white;
 }
 
 .clear {
   background-color: transparent;
-  border: 2px solid var(--secondary-border-color, #6c8f74);
+  border: 2px solid var(--dialog-secondary-border-color);
   color: #eef8ef;
 }
 
 .use-hand:hover,
 .use-hand:focus-visible {
-  background-color: var(--action-hover-background-color, #218838);
-  border-color: var(--action-hover-border-color, #8cee8c);
+  background-color: var(--action-hover-background-color);
+  border-color: var(--action-hover-border-color);
 }
 
 .use-hand:focus-visible {
@@ -206,7 +205,7 @@
 .clear:hover,
 .clear:focus-visible {
   background-color: color-mix(in srgb, #28a745 20%, transparent);
-  border-color: var(--chip-checked-background-color, #34c754);
+  border-color: var(--chip-checked-background-color);
 }
 
 .clear:focus-visible {
@@ -220,8 +219,8 @@
 }
 
 .use-hand:active {
-  background-color: var(--action-hover-background-color, #218838);
-  border-color: var(--action-hover-border-color, #8cee8c);
+  background-color: var(--action-hover-background-color);
+  border-color: var(--action-hover-border-color);
 }
 
 .use-hand:disabled,

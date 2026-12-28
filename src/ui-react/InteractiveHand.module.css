@@ -16,8 +16,8 @@
 }
 
 .enter-cards {
-  background-color: var(--action-background-color, #197536);
-  border: 2px solid var(--action-border-color, #72d572);
+  background-color: var(--action-background-color);
+  border: 2px solid var(--action-border-color);
   border-radius: 10px;
   color: white;
   cursor: pointer;
@@ -32,8 +32,8 @@
 
 .enter-cards:hover,
 .enter-cards:focus-visible {
-  background-color: var(--action-hover-background-color, #218838);
-  border-color: var(--action-hover-border-color, #8cee8c);
+  background-color: var(--action-hover-background-color);
+  border-color: var(--action-hover-border-color);
 }
 
 .enter-cards:focus-visible {
@@ -43,8 +43,8 @@
 }
 
 .enter-cards:active {
-  background-color: var(--action-active-background-color, #0f5527);
-  border-color: var(--action-hover-border-color, #8cee8c);
+  background-color: var(--action-active-background-color);
+  border-color: var(--action-hover-border-color);
 }
 
 .deal-actions {
@@ -97,7 +97,7 @@
 }
 
 .fresh-hand-notice {
-  border: 1.5px solid var(--panel-border-color, #43a047);
+  border: 1.5px solid var(--panel-border-color);
   border-radius: 10px;
   color: var(--text-color);
   font-family: var(--text-font-family);
