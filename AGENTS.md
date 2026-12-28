@@ -633,8 +633,10 @@ an agent breaks them without knowing it has entered this domain.
   rather than trusting a green suite.
 - CSS modules scope only class selectors, so a bare element selector in a
   `*.module.css` leaks into every component. Stylelint rejects a selector
-  with no class. When one element of a repeated set renders offset, diff
-  sibling `getComputedStyle` margins, then look for global rules.
+  with no dot in it, which catches that case but not a leak that mentions a
+  class, such as `button:not(.on)`. When one element of a repeated set
+  renders offset, diff sibling `getComputedStyle` margins, then look for
+  global rules.
 
 ## Responsive layout invariants
 
