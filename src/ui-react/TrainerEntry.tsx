@@ -4,6 +4,7 @@ import {
   createElement,
   lazy,
   useCallback,
+  useRef,
   useState,
 } from "react";
 import { PlayUnavailable, renderPlayNotice } from "./PlayUnavailable";
@@ -25,6 +26,7 @@ const PlayBotHand = lazy<
     readonly isHidden: boolean;
     readonly onOpenTrainer: OpenTrainer;
     readonly onReturn: () => void;
+    readonly opening: number;
     readonly onSortOrderChange: (sortOrder: SortOrder) => void;
     readonly reportEvent: (...event: PlayEvent) => void;
   }>
@@ -55,15 +57,22 @@ export function TrainerEntry(props: Omit<TrainerProps, "headingRef">) {
   const [playSortOrder, setPlaySortOrder] = useState<SortOrder | null>(null);
   const sortOrder = playSortOrder ?? initialSortOrder ?? null;
   const { loadGoogleAnalytics, trackEvent } = props;
-  // Play reports its own opening and cannot tell how the player got there.
-  const [isOpenedByButton, setIsOpenedByButton] = useState(false);
+  const [opening, setOpening] = useState(0);
+  // A deal asked for before the grant must not report its failure after it.
+  const handsDealtBeforeGrant = useRef(new Set<string>());
   const reportPlayEvent = useCallback(
-    (...reported: PlayEvent) => {
-      const event: PlayEvent =
-        reported[0] === "play_opened" && isOpenedByButton
-          ? [reported[0], { ...reported[1], source: "button" }]
-          : reported;
-      if (readPlayEventsConsent()) {
+    (...event: PlayEvent) => {
+      const isConsented = readPlayEventsConsent();
+      if (event[0] === "play_hand_started" && !isConsented) {
+        handsDealtBeforeGrant.current.add(event[1].tryId);
+      }
+      if (
+        isConsented &&
+        !(
+          event[0] === "play_error" &&
+          handsDealtBeforeGrant.current.has(event[1].tryId)
+        )
+      ) {
         try {
           // Play can open directly before Trainer has mounted and loaded the tag.
           const choice = readAnalyticsChoice();
@@ -74,13 +83,13 @@ export function TrainerEntry(props: Omit<TrainerProps, "headingRef">) {
         }
       }
     },
-    [isOpenedByButton, loadGoogleAnalytics, trackEvent],
+    [loadGoogleAnalytics, trackEvent],
   );
 
   const handlePlayHand = useCallback(() => {
     // The trainer writes its order to the address.
     setPlaySortOrder(parseUrlAnalysisState(window.location.search).sortOrder);
-    setIsOpenedByButton(true);
+    setOpening((count) => count + 1);
     handlePlay();
   }, [handlePlay]);
 
@@ -122,6 +131,7 @@ export function TrainerEntry(props: Omit<TrainerProps, "headingRef">) {
             onOpenTrainer={handleOpenTrainer}
             onReturn={handleReturn}
             onSortOrderChange={setPlaySortOrder}
+            opening={opening}
             reportEvent={reportPlayEvent}
           />
         </Suspense>

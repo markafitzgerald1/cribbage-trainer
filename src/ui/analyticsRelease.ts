@@ -11,13 +11,13 @@ const discardQualityRequirement =
   "Points lost, top-discard choices and card sorting need discard-quality permission. Practice success or failure does not.";
 
 export const consentCopy = {
-  additions: `Add sorting, other-role loss, practice retries, feature use, Play a hand, installed mode and load failures? ${discardQualityRequirement}`,
+  additions: `Allow whatever you have not already: sorting, other-role loss, practice retries, feature use, Play a hand, installed mode and load failures? ${discardQualityRequirement}`,
   disabled: "Analytics is disabled on this page.",
   enable:
     "Turning it on allows cookies and measurements in this policy, except those you declined separately.",
   firstVisit: `Google Analytics stays off unless you accept. If you do, Google sets 13-month cookies and receives: the points each discard costs you (also in the other role), sorting, practice results joined by a random ID, feature use, Play a hand use and pegging points, installed-app use and load errors. ${firstVisitWhy} Your cards are never sent.`,
   playUpdate:
-    "May Google Analytics also measure how you use Play a hand, and the pegging points you and the bot score? Your cards are never sent. Declining keeps your earlier choices.",
+    "May Google Analytics also measure how you use Play a hand, including when it fails to load, and the pegging points you and the bot score? Your cards are never sent. Declining keeps your earlier choices.",
   update: `May Google Analytics also measure the points each discard costs you, card and analysis sorting, loss in the other role, practice retries joined by a random ID, feature use, Play a hand use and pegging points, installed-app use and load errors? ${discardQualityRequirement} ${whyDisclosure} Your cards are never sent. Declining keeps your earlier choices.`,
 };
 

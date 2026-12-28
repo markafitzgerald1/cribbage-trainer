@@ -1,13 +1,33 @@
 import "@testing-library/jest-dom/jest-globals";
+import { type BotHandDeal, dealBotHand } from "../game/botHandDeal";
+import {
+  PLAY_EVENTS_MEASUREMENT,
+  clearAnalyticsChoice,
+  storeAnalyticsChoice,
+  storeMeasurementAccepted,
+} from "../ui/analyticsConsent";
 import { describe, expect, it, jest } from "@jest/globals";
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { PlayBotHand } from "./PlayBotHand";
 import type { TrackEvent } from "../ui/trackEvent";
 import { TrainerEntry } from "./TrainerEntry";
+import { botHandDeal } from "../game/botHand.test.common";
 import { hasPlayFlag } from "../ui/urlAnalysisState";
-import { storeAnalyticsChoice } from "../ui/analyticsConsent";
+import { watchArtifactLoad } from "../ui/trainingTelemetry";
 
 const click = (name: string) =>
   fireEvent.click(screen.getByRole("button", { name }));
+
+/* jscpd:ignore-start */
+// Later than any release, so a grant covers every measurement.
+jest.mock<typeof import("../ui/privacyPolicyVersion")>(
+  "../ui/privacyPolicyVersion",
+  () => ({
+    PRIVACY_POLICY_VERSION: "9999-12-31",
+  }),
+);
+jest.mock("../game/botHandDeal");
+/* jscpd:ignore-end */
 
 const playScreen = () => screen.queryByRole("region", { name: "Play a hand" });
 
@@ -20,6 +40,22 @@ const mountEntry = (trackEvent: TrackEvent) => {
     />,
   );
 };
+
+const grantPlay = () => {
+  storeAnalyticsChoice(true);
+  storeMeasurementAccepted(PLAY_EVENTS_MEASUREMENT);
+};
+
+const mountFresh = (address: string) => {
+  const trackEvent = jest.fn();
+  clearAnalyticsChoice();
+  window.history.replaceState(null, "", address);
+  mountEntry(trackEvent);
+  return trackEvent;
+};
+
+const reportedNames = (trackEvent: jest.Mock) =>
+  trackEvent.mock.calls.map(([, name]) => name);
 
 const mountTrainer = () => {
   localStorage.clear();
@@ -110,6 +146,7 @@ describe("the way into playing a hand", () => {
     mountTrainer();
     await playAndReturn();
     fireEvent.click(screen.getByTitle("Ascending Sort"));
+    jest.mocked(dealBotHand).mockResolvedValue(botHandDeal);
     click("Play a hand");
     click("Deal");
     const checked = await screen.findAllByRole("radio", { checked: true });
@@ -131,5 +168,67 @@ describe("the way into playing a hand", () => {
     const opened = await openedSources("/?play=1", () => null);
 
     expect(opened).toStrictEqual(["url"]);
+  });
+
+  it("counts every opening from the button", async () => {
+    const trackEvent = mountFresh("/");
+    grantPlay();
+    await playAndReturn();
+    click("Play a hand");
+    await screen.findByRole("button", { name: "Deal" });
+    clearAnalyticsChoice();
+
+    expect(reportedNames(trackEvent)).toStrictEqual([
+      "play_opened",
+      "play_opened",
+    ]);
+  });
+
+  it("drops the failure of a deal asked for before the grant", async () => {
+    let failDeal: (error: Error) => void = jest.fn();
+    jest.mocked(dealBotHand).mockReturnValue(
+      new Promise<BotHandDeal>((_, reject) => {
+        failDeal = reject;
+      }),
+    );
+    const trackEvent = mountFresh("/?play=1");
+    await screen.findByRole("button", { name: "Deal" });
+    click("Deal");
+    grantPlay();
+    failDeal(new Error("offline"));
+    await screen.findByRole("alert");
+    clearAnalyticsChoice();
+
+    expect(reportedNames(trackEvent)).toStrictEqual([]);
+  });
+
+  it("reports no opening for a screen that loads out of sight", () => {
+    const reportEvent = jest.fn();
+    render(
+      <PlayBotHand
+        isHidden
+        onOpenTrainer={() => null}
+        reportEvent={(...event) => reportEvent(event)}
+      />,
+    );
+
+    expect(reportEvent).not.toHaveBeenCalled();
+  });
+
+  it("leaves a deal's table failure to the play events", async () => {
+    let settled: unknown = "not loaded";
+    render(
+      <PlayBotHand
+        deal={() => {
+          settled = watchArtifactLoad("tables")(true);
+          return Promise.reject(new Error("offline"));
+        }}
+        onOpenTrainer={() => null}
+      />,
+    );
+    click("Deal");
+    await screen.findByRole("alert");
+
+    expect(settled).toBeNull();
   });
 });
