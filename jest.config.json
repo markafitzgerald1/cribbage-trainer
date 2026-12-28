@@ -50,6 +50,7 @@
     "\\?url$": "<rootDir>/__mocks__/urlMock.ts"
   },
   "testEnvironment": "jsdom",
+  "modulePathIgnorePatterns": ["<rootDir>/\\.stryker-tmp/"],
   "testPathIgnorePatterns": [
     "<rootDir>/.stryker-tmp/",
     "<rootDir>/\\.claude/",
