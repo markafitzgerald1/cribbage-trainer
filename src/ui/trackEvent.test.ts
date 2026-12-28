@@ -446,6 +446,20 @@ describe("independent training parameters", () => {
     return readAnalyticsChoice();
   };
 
+  // The drill's quality grant gates the same keys, and must not reach this event.
+  it("keeps a scored discard's quality without the decision quality grant", () => {
+    const choice = choiceForOnlyMeasurement(TRAINING_MEASUREMENT);
+
+    expect(
+      sendAndCapture(["discard_scored", discardScore], choice),
+    ).toStrictEqual(
+      expect.objectContaining({
+        expected_points_loss: 1.25,
+        is_optimal: false,
+      }),
+    );
+  });
+
   const independentTrainingGrants = [
     {
       accepted: TRAINING_MEASUREMENT,
