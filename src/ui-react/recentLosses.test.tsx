@@ -69,7 +69,7 @@ describe("average loss wording", () => {
     ).toBeVisible();
     expect(
       screen.getAllByRole("columnheader").map((cell) => cell.textContent),
-    ).toStrictEqual(["Hands", "Discard", "Pegging"]);
+    ).toStrictEqual(["Lost per hand", "Discard", "Pegging"]);
     expect(
       screen
         .getAllByRole("row")

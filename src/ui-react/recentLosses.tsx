@@ -78,10 +78,13 @@ export const renderRecentLosses = ({ all, recent }: RecordedLosses) =>
       className={classes.averages}
     >
       <table>
-        <caption>Points lost per hand (a guide)</caption>
+        {/* Named for screen readers only, as a title row would scroll a phone. */}
+        <caption className={trainerClasses.visuallyHidden}>
+          Points lost per hand (a guide)
+        </caption>
         <thead>
           <tr>
-            <th scope="col">Hands</th>
+            <th scope="col">Lost per hand</th>
             <th scope="col">Discard</th>
             <th scope="col">Pegging</th>
           </tr>

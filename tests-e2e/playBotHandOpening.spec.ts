@@ -14,10 +14,6 @@ test("the opening screen shows recent averages and fits a narrow phone", async (
   const recent = page.getByRole("table", { name: "Points lost per hand" });
   await expect(recent).toContainText(/All 1.*20\.60.*20\.60/u);
   expect((await measureNoScroll(page)).regionOverflowX).toBe(0);
-  await expect(recent.locator("caption")).toHaveCSS(
-    "margin-block-start",
-    "0px",
-  );
 });
 
 const UNRATED_INDEX = 5;

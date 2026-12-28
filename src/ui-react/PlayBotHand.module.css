@@ -433,13 +433,9 @@ summary .mini {
   width: 100%;
 }
 
-.averages caption {
-  font-weight: bold;
-}
-
 .averages th,
 .averages td {
-  padding: 0.08em 0.4em;
+  padding: 0 0.4em;
   text-align: end;
 }
 
