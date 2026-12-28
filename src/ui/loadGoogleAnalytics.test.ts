@@ -108,11 +108,15 @@ describe("loadGoogleAnalytics", () => {
       ["js", expect.any(Date)],
       ["config", measurementId, queryFreePageSettings],
     ]);
-    expect(
-      document.head.querySelector<HTMLScriptElement>(
-        googleAnalyticsScriptSelector,
-      )!.src,
-    ).toBe(`https://www.googletagmanager.com/gtag/js?id=${measurementId}`);
+
+    const script = document.head.querySelector<HTMLScriptElement>(
+      googleAnalyticsScriptSelector,
+    )!;
+
+    expect(script.src).toBe(
+      `https://www.googletagmanager.com/gtag/js?id=${measurementId}`,
+    );
+    expect(script.async).toBe(true);
   });
 
   it("does not initialize Google Analytics more than once", () => {
