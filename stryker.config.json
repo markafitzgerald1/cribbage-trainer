@@ -1,0 +1,53 @@
+{
+  "$schema": "./node_modules/@stryker-mutator/core/schema/stryker-schema.json",
+  "testRunner": "jest",
+  "coverageAnalysis": "perTest",
+  "cleanTempDir": "always",
+  "concurrency": 4,
+  "timeoutMS": 30000,
+  "timeoutFactor": 4,
+  "ignorePatterns": [
+    "dist",
+    "coverage",
+    "storybook-static",
+    "playwright-report",
+    "test-results",
+    "blob-report",
+    "tests-e2e",
+    "skills",
+    ".github",
+    ".husky",
+    ".claude",
+    ".agents",
+    ".codex",
+    "src/public/pegging-policy-shards"
+  ],
+  "jest": {
+    "config": {
+      "testMatch": [
+        "<rootDir>/src/ui/**/*.test.ts",
+        "<rootDir>/src/analysis/discardQuality.test.ts",
+        "<rootDir>/src/analysis/oppositeRoleLoss.test.ts",
+        "<rootDir>/src/ui-react/discardCardsExposure.test.ts",
+        "<rootDir>/src/ui-react/useAdmissionRecording.test.tsx",
+        "<rootDir>/src/ui-react/useDiscardTelemetry*.test.ts",
+        "<rootDir>/src/ui-react/useDiscardTelemetry*.test.tsx",
+        "<rootDir>/src/ui-react/usePracticeDrill*.test.ts"
+      ]
+    }
+  },
+  "mutate": [
+    "src/ui/analyticsConsent.ts",
+    "src/ui/loadGoogleAnalytics.ts",
+    "src/ui/trackEvent.ts",
+    "src/analysis/discardQuality.ts",
+    "src/ui/recordedAdmission.ts",
+    "src/ui/tallyUpdates.ts"
+  ],
+  "reporters": ["clear-text", "progress", "json", "html"],
+  "thresholds": {
+    "high": 95,
+    "low": 90,
+    "break": 89
+  }
+}

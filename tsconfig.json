@@ -36,6 +36,8 @@
   ],
   "exclude": [
     "dist",
+    "reports",
+    ".stryker-tmp",
     "src/public/pegging-policy-shards",
     "src/public/.pegging-policy-shards-*/**",
     "src/.pegging-policy-shards-*/**"

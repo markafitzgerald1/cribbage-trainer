@@ -1,6 +1,7 @@
 export const spellcheckSkipWords = [
   "focusin",
   "rng",
+  "stryker",
   "subtree",
   "precut",
   "amd64",

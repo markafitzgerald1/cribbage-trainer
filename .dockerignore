@@ -16,3 +16,5 @@ codex.feedback.*.txt
 src/public/pegging-policy-shards/
 src/public/.pegging-policy-shards-*/
 src/.pegging-policy-shards-*/
+reports/
+.stryker-tmp/
