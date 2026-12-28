@@ -40,7 +40,9 @@ const mountWith = (stored: string | null) => {
     localStorage.setItem(playLossesKey, stored);
   }
   mountPlayBotHand(() => botShard);
-  return screen.queryByRole("table", { name: "Points lost per hand" });
+  return screen.queryByRole("table", {
+    name: "Points lost per hand (a guide)",
+  });
 };
 
 const hands = (...losses: readonly (number | null)[]) =>
@@ -131,7 +133,7 @@ describe("the averages before a deal", () => {
     localStorage.setItem(playLossesKey, hands(0.5, null));
     await openDeal();
     const table = () =>
-      screen.getByRole("table", { name: "Points lost per hand" });
+      screen.getByRole("table", { name: "Points lost per hand (a guide)" });
 
     expect(table()).toHaveTextContent(/All 2.*1\.50.*0\.50.*\(1 rated\)/u);
 
@@ -144,7 +146,7 @@ describe("the averages before a deal", () => {
 });
 
 const averages = () =>
-  screen.getByRole("table", { name: "Points lost per hand" });
+  screen.getByRole("table", { name: "Points lost per hand (a guide)" });
 
 const finishWithPendingRating = async () => {
   await Promise.all([loadCribTable(), loadPlayTable()]);

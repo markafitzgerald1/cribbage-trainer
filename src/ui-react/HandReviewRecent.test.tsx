@@ -210,7 +210,7 @@ describe("average losses over recent hands", () => {
     "keeps pegging unknown, not zero, when $what",
     async ({ rows }) => {
       await mountAfter([[1, null]], () => policyShardAt(rows));
-      await screen.findByText("Points lost per hand");
+      await screen.findByText("Points lost per hand (a guide)");
       await expectStored(null);
 
       expect(recentHands()).toHaveTextContent(/All 2.*not rated/u);

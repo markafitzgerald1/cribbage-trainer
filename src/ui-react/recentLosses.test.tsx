@@ -65,7 +65,7 @@ describe("average loss wording", () => {
     );
 
     expect(
-      screen.getByRole("table", { name: "Points lost per hand" }),
+      screen.getByRole("table", { name: "Points lost per hand (a guide)" }),
     ).toBeVisible();
     expect(
       screen.getAllByRole("columnheader").map((cell) => cell.textContent),
@@ -84,7 +84,6 @@ describe("average loss wording", () => {
       "1.801.80 points",
       "0.800.80 points (20\u00a0rated)",
     ]);
-    expect(screen.getByText(/guide.*tables.*this bot/u)).toBeVisible();
   });
 
   it("distinguishes unrated pegging from zero and speaks a tiny discard average", () => {

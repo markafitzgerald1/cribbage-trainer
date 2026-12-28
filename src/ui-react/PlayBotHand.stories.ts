@@ -231,7 +231,7 @@ export const AveragesBeforeAndAfterADeal: Story = {
   },
   play: async ({ canvas, canvasElement }) => {
     const averages = () =>
-      canvas.getByRole("table", { name: "Points lost per hand" });
+      canvas.getByRole("table", { name: "Points lost per hand (a guide)" });
 
     await expect(averages()).toHaveTextContent("All 1");
 

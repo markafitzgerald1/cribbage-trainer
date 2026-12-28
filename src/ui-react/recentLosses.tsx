@@ -78,7 +78,7 @@ export const renderRecentLosses = ({ all, recent }: RecordedLosses) =>
       className={classes.averages}
     >
       <table>
-        <caption>Points lost per hand</caption>
+        <caption>Points lost per hand (a guide)</caption>
         <thead>
           <tr>
             <th scope="col">Hands</th>
@@ -91,7 +91,6 @@ export const renderRecentLosses = ({ all, recent }: RecordedLosses) =>
           {renderAverageRow("All", all)}
         </tbody>
       </table>
-      <p>A guide based on the app’s tables and this bot.</p>
     </section>
   );
 

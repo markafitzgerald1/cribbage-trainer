@@ -18,10 +18,6 @@ test("the opening screen shows recent averages and fits a narrow phone", async (
     "margin-block-start",
     "0px",
   );
-  await expect(page.getByText(/A guide based/u)).toHaveCSS(
-    "margin-block-start",
-    "0px",
-  );
 });
 
 const UNRATED_INDEX = 5;

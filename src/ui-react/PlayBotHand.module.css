@@ -451,11 +451,6 @@ summary .mini {
   border-bottom: 1px solid var(--secondary-border-color, #a7c7ad);
 }
 
-.averages p {
-  font-size: 0.92em;
-  margin: 0;
-}
-
 /* A wrapped summary fills its touch target, so the room is on the content. */
 .breakdown summary + * {
   padding-block-start: 6px;
