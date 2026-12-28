@@ -1,6 +1,11 @@
 import * as classes from "./PlayBotHand.module.css";
 import * as trainerClasses from "./Trainer.module.css";
-import { type HandLosses, readHandLosses, withHand } from "../ui/playLosses";
+import {
+  type HandLosses,
+  readHandLosses,
+  recentOf,
+  withHand,
+} from "../ui/playLosses";
 import {
   formatAccessibleNetLoss,
   formatNetLoss,
@@ -26,7 +31,7 @@ export const useRecentLosses = (
       return [];
     }
     const stored = readHandLosses();
-    return stored === null ? [] : withHand(stored, latest);
+    return stored === null ? [] : recentOf(withHand(recentOf(stored), latest));
   }, [latest]);
 
 const mean = (losses: readonly number[]) =>
@@ -94,6 +99,8 @@ export const renderRecentLosses = (hands: readonly HandLosses[]) =>
 export const renderStoredLosses = () => {
   const hands = readHandLosses();
   return hands === null || hands.length === 0 ? null : (
-    <div className={classes.review}>{renderAverages(hands, "h2")}</div>
+    <div className={classes.review}>
+      {renderAverages(recentOf(hands), "h2")}
+    </div>
   );
 };
