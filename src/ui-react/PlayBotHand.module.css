@@ -223,7 +223,7 @@ summary .mini {
   background: var(--surface-elevated-background-color, #14361b);
   border: 1px solid var(--secondary-border-color, #a7c7ad);
   border-radius: 4px;
-  font-size: 0.8em;
+  font-size: 1.15em;
   font-weight: 700;
   line-height: 1.1;
   padding: 0.14em 0.3em;
@@ -460,7 +460,7 @@ summary .mini {
 
 .counting summary::after {
   content: "count \25B8" / "";
-  font-size: 0.7em;
+  font-size: 1em;
   inset-block-start: 0;
   inset-inline-end: 0;
   line-height: 1;
