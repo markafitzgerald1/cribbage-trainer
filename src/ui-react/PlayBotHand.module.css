@@ -449,7 +449,13 @@ summary .mini {
 
 /* Says what tapping does, in the corner so it takes no width from the cards. */
 .counting summary {
+  list-style: none;
   position: relative;
+}
+
+/* One arrow a row, the one beside the word. */
+.counting summary::-webkit-details-marker {
+  display: none;
 }
 
 .counting summary::after {

@@ -181,7 +181,7 @@ describe("the averages after a hand", () => {
     expect(button("Deal").nextElementSibling).toContainElement(averages());
   });
 
-  it("shows only one table with Review open and reads fresh history on Deal", async () => {
+  it("shows only one table with Analysis open and reads fresh history on Deal", async () => {
     const rate = await finishWithPendingRating();
     await rate();
     fireEvent.click(screen.getByText(/^Analysis: /u));
