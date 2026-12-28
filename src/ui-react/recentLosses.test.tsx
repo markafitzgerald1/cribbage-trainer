@@ -132,3 +132,24 @@ describe("the hands a review averages", () => {
     },
   );
 });
+
+describe("the longest span a review names", () => {
+  it.each([
+    { count: 999, name: "All 999" },
+    { count: 1000, name: "Last 1,000" },
+  ])("calls $count stored hands $name", ({ count, name }) => {
+    render(
+      renderRecentLosses(
+        recordedOf(
+          Array.from({ length: count }, (_, index) => ({
+            discard: 0,
+            id: `${index}`,
+            pegging: null,
+          })),
+        ),
+      ),
+    );
+
+    expect(screen.getByText(name)).toBeVisible();
+  });
+});

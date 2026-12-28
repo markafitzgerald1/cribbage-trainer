@@ -94,7 +94,7 @@ describe("the averages before a deal", () => {
         ...Array.from({ length: 980 }, () => ({ discard: 0, pegging: 0 })),
         ...Array.from({ length: 20 }, () => ({ discard: 1, pegging: 1 })),
       ]),
-      text: /Last 20.*1\.00.*1\.00.*All 1,000.*0\.02.*0\.02/u,
+      text: /Last 20.*1\.00.*1\.00.*Last 1,000.*0\.02.*0\.02/u,
     },
     {
       name: "several, some not rated",

@@ -2,6 +2,7 @@ import * as classes from "./PlayBotHand.module.css";
 import * as trainerClasses from "./Trainer.module.css";
 import {
   type HandLosses,
+  STORED_HANDS,
   readHandLosses,
   recentOf,
   withHand,
@@ -91,7 +92,8 @@ export const renderRecentLosses = ({ all, recent }: RecordedLosses) =>
         </thead>
         <tbody>
           {all.length > recent.length ? renderAverageRow("Last", recent) : null}
-          {renderAverageRow("All", all)}
+          {/* At the storage limit older hands may be gone, so it may not be all. */}
+          {renderAverageRow(all.length < STORED_HANDS ? "All" : "Last", all)}
         </tbody>
       </table>
     </section>

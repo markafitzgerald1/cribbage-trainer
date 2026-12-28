@@ -27,12 +27,28 @@ import { requireBoundingBox } from "./layoutMeasurements";
 // The measured policy's largest cost, 20.60 points.
 const LARGEST_COST = 2060;
 const GO_CALLS = 6;
-// Enough large losses to give the averages in the closed review their longest text.
-const EARLIER_HANDS = Array.from({ length: 19 }, (_, index) => ({
-  discard: 15,
-  id: `${index}`,
-  pegging: index === 0 ? null : LARGEST_COST / COSTS_PER_POINT,
-}));
+// Enough large losses to give the averages their longest text.
+const earlierHands = (count: number) =>
+  Array.from({ length: count }, (_, index) => ({
+    discard: 15,
+    id: `${index}`,
+    pegging: index === 1 ? null : LARGEST_COST / COSTS_PER_POINT,
+  }));
+// The heels row from a jack cut plus a second row of averages scrolls a little.
+// The maintainer accepted that rare case on PR 1165, so it is not covered here.
+const AVERAGES_SHAPES = [
+  {
+    averages: /All 20.*14\.\d\d.*20\.60.*\(18\srated\)/u,
+    earlier: 19,
+    starterSpec: "JD",
+  },
+  {
+    averages:
+      /Last 20.*\(18\srated\).*All 21.*14\.\d\d.*20\.60.*\(19\srated\)/u,
+    earlier: 20,
+    starterSpec: "6D",
+  },
+];
 const PORTRAIT_PHONE_VIEWPORT = { height: 800, width: 412 };
 
 const eightCardGoRows = (): ShardRowSpec[] => {
@@ -120,56 +136,57 @@ for (const { name, review, rows } of [
     rows: costedEightCardGoRows(),
   },
 ]) {
-  test(`an eight-card play with go calls fits 412x800 portrait without scrolling, ${name}`, async ({
-    page,
-  }) => {
-    await openPlayHandAfter(page, EARLIER_HANDS, {
-      botSpec: "8C,9C,QC,KC,AH,2H",
-      playerSeat: PONE,
-      playerSpec: "2C,3C,4C,10C,AD,2D",
-      shard: encodeShard(rows),
-      // A jack adds the heels row, so the panel is at its tallest.
-      starterSpec: "JD",
-      viewport: PORTRAIT_PHONE_VIEWPORT,
+  for (const { averages, earlier, starterSpec } of AVERAGES_SHAPES) {
+    test(`an eight-card play with go calls fits 412x800 portrait without scrolling, ${name}, after ${earlier} hands`, async ({
+      page,
+    }) => {
+      await openPlayHandAfter(page, earlierHands(earlier), {
+        botSpec: "8C,9C,QC,KC,AH,2H",
+        playerSeat: PONE,
+        playerSpec: "2C,3C,4C,10C,AD,2D",
+        shard: encodeShard(rows),
+        starterSpec,
+        viewport: PORTRAIT_PHONE_VIEWPORT,
+      });
+      await discardTwo(page, ["A of diamonds", "2 of diamonds"]);
+
+      await expect(page.locator("progress + span")).toHaveText("0");
+      await playCards(page, ["10 of clubs", "4 of clubs", "3 of clubs"]);
+      await expect(page.locator("progress + span")).toHaveText("27");
+      await expectSortBesideSeat(page);
+      await expectPlayTableOrder(page);
+      await expectNoScrollAtPortrait(page);
+      await playCards(page, ["2 of clubs"]);
+      await expect(
+        page.getByRole("region", { name: "Hand complete" }),
+      ).toBeVisible();
+      await expect(
+        page.getByRole("button", {
+          exact: true,
+          name: "2 of clubs: You 29 for 3 (run of 3); You go for 1",
+        }),
+      ).toBeVisible();
+      await expect(
+        page.getByRole("button", {
+          exact: true,
+          name: "8 of clubs: Count 27; Bot last card for 1",
+        }),
+      ).toBeVisible();
+      await expect(
+        page.getByText("Bot last card for 1", { exact: true }),
+      ).toBeVisible();
+      await expectHandCompleteLayout(page, review);
+      await expectPlayTableOrder(page);
+      await expectBadgesClearOfIndexes(page);
+
+      await expect(
+        page.getByRole("table", { name: "Points lost per hand" }),
+      ).toContainText(averages);
+      await expectDealInView(page);
+      await expectNoScrollAtPortrait(page);
+      await expectReviewOpens(page, review);
     });
-    await discardTwo(page, ["A of diamonds", "2 of diamonds"]);
-
-    await expect(page.locator("progress + span")).toHaveText("0");
-    await playCards(page, ["10 of clubs", "4 of clubs", "3 of clubs"]);
-    await expect(page.locator("progress + span")).toHaveText("27");
-    await expectSortBesideSeat(page);
-    await expectPlayTableOrder(page);
-    await expectNoScrollAtPortrait(page);
-    await playCards(page, ["2 of clubs"]);
-    await expect(
-      page.getByRole("region", { name: "Hand complete" }),
-    ).toBeVisible();
-    await expect(
-      page.getByRole("button", {
-        exact: true,
-        name: "2 of clubs: You 29 for 3 (run of 3); You go for 1",
-      }),
-    ).toBeVisible();
-    await expect(
-      page.getByRole("button", {
-        exact: true,
-        name: "8 of clubs: Count 27; Bot last card for 1",
-      }),
-    ).toBeVisible();
-    await expect(
-      page.getByText("Bot last card for 1", { exact: true }),
-    ).toBeVisible();
-    await expectHandCompleteLayout(page, review);
-    await expectPlayTableOrder(page);
-    await expectBadgesClearOfIndexes(page);
-
-    await expectDealInView(page);
-    await expectNoScrollAtPortrait(page);
-    await expectReviewOpens(page, review);
-    await expect(
-      page.getByRole("table", { name: "Points lost per hand" }),
-    ).toContainText(/All 20.*14\.\d\d.*20\.60.*\(18\srated\)/u);
-  });
+  }
 }
 
 test("eight cards, six go calls and two resets fit 412x800 portrait without scrolling", async ({
