@@ -5,13 +5,15 @@ import {
   botShardBytes,
 } from "../game/botHand.test.common";
 import { expect, fn, spyOn, userEvent, within } from "storybook/test";
+import { type BotHandDeal } from "../game/botHandDeal";
+import { PONE } from "../game/pegging";
 import { PlayBotHand } from "./PlayBotHand";
 import { createElement } from "react";
 import { playLossesKey } from "../ui/playLosses";
 
 const meta = {
   args: {
-    deal: fn(() => Promise.resolve(botHandDeal)),
+    deal: fn((): Promise<BotHandDeal> => Promise.resolve(botHandDeal)),
     playerSeat: botHandDeal.playerSeat,
   },
   component: PlayBotHand,
@@ -35,6 +37,12 @@ async function chooseDiscards(canvasElement: HTMLElement) {
 
 const discardAndCut = (canvas: Awaited<ReturnType<typeof chooseDiscards>>) =>
   userEvent.click(canvas.getByRole("button", { name: "Discard and cut" }));
+
+const cutAfterDiscards = async (canvasElement: HTMLElement) => {
+  const canvas = await chooseDiscards(canvasElement);
+  await discardAndCut(canvas);
+  return canvas;
+};
 
 async function finishPegging(
   canvas: Awaited<ReturnType<typeof chooseDiscards>>,
@@ -84,6 +92,7 @@ async function expectFinishedPegging(
   await userEvent.click(scored);
 
   await expect(scored).toHaveAttribute("aria-pressed", "true");
+  await expect(canvas.getByText("Starter (cut)")).toBeVisible();
   await expect(canvas.getByText("You 31 for 2")).toBeVisible();
   await expect(result).toHaveTextContent(
     /^Hand completeYou \(dealer\): \d+\.Bot \(pone\): \d+\.Your points: Pegging 3, Hand \d+, Crib \d+(?:, Heels 2)?\.Bot points: Pegging 1, Hand \d+\./u,
@@ -206,8 +215,7 @@ export const RetryPolicy: Story = {
     };
   },
   play: async ({ canvasElement }) => {
-    const canvas = await chooseDiscards(canvasElement);
-    await discardAndCut(canvas);
+    const canvas = await cutAfterDiscards(canvasElement);
 
     await expect(await canvas.findByRole("alert")).toHaveTextContent(
       /pegging policy is unavailable/u,
@@ -237,5 +245,26 @@ export const AveragesBeforeADeal: Story = {
     await expect(
       canvas.getByRole("region", { name: "Recent hands against the bot" }),
     ).toHaveTextContent("Over your last hand, lost per hand");
+  },
+};
+
+export const PoneOpeningLead: Story = {
+  args: {
+    deal: fn(() => Promise.resolve({ ...botHandDeal, playerSeat: PONE })),
+    lookupShard: fn(() => botShard),
+    playerSeat: PONE,
+  },
+  play: async ({ canvas, canvasElement }) => {
+    await cutAfterDiscards(canvasElement);
+
+    await expect(canvas.getByText("Count 0")).toBeVisible();
+    await expect(
+      canvas.getByText("Starter (cut)").parentElement?.parentElement,
+    ).toHaveTextContent(/^Starter \(cut\)/u);
+    await expect(
+      within(
+        canvas.getByRole("list", { name: "Pegging history" }),
+      ).queryAllByRole("listitem"),
+    ).toStrictEqual([]);
   },
 };

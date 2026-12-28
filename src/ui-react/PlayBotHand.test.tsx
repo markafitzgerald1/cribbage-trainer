@@ -141,7 +141,7 @@ describe("play a hand against the bot", () => {
       cribHidden: null,
       cutDraws: 1,
       scoresHidden: [],
-      starter: "StarterQ♥",
+      starter: "Starter (cut)Q♥",
     });
 
     click("Play K of hearts");
@@ -280,7 +280,10 @@ describe("play a hand against the bot", () => {
     expect({
       cutDraws: random.mock.calls.length,
       starter: starterRowText(),
-    }).toStrictEqual({ cutDraws: 1, starter: "StarterJ♣You heels for 2" });
+    }).toStrictEqual({
+      cutDraws: 1,
+      starter: "Starter (cut)J♣You heels for 2",
+    });
   });
 
   it("resumes a pone hand after a rejected lookup following a pegging reset", async () => {
@@ -302,7 +305,7 @@ describe("play a hand against the bot", () => {
       "Reset",
       "You go for 1",
     ]);
-    expect(starterRowText()).toBe("StarterJ♣Bot heels for 2");
+    expect(starterRowText()).toBe("Starter (cut)J♣Bot heels for 2");
 
     click("Try again");
     const result = await screen.findByRole("region", { name: "Hand complete" });

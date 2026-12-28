@@ -199,21 +199,81 @@ summary .mini {
   width: 100%;
 }
 
-/* The line ends the starter's row, so its card cannot read as the first lead. */
+/* The line ends the starter's row, keeping it apart from the cards in play. */
 .starter-row {
+  align-items: center;
   border-block-end: 1px solid var(--secondary-border-color, #a7c7ad);
-  display: grid;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.3em 0.6em;
   grid-column: 1 / -1;
-  grid-template-columns: subgrid;
+  justify-content: flex-end;
   padding-block: 4px 6px;
-  place-items: center start;
 }
 
 .starter-spot {
   align-items: center;
   display: flex;
-  flex-wrap: wrap;
-  gap: 0.3em 0.8em;
+  flex-wrap: nowrap;
+  gap: 0.4em;
+  margin-inline-start: auto;
+}
+
+.starter-label {
+  background: var(--surface-elevated-background-color, #14361b);
+  border: 1px solid var(--secondary-border-color, #a7c7ad);
+  border-radius: 4px;
+  font-size: 0.8em;
+  font-weight: 700;
+  line-height: 1.1;
+  padding: 0.14em 0.3em;
+  white-space: nowrap;
+}
+
+/* The deck's top card takes the starter's box: same font size, width and
+   margin, stretched to the height the starter gives the row. */
+.deck {
+  align-self: stretch;
+  font-size: 1.7em;
+  isolation: isolate;
+  margin-block: 0.05em;
+  margin-inline: 0.05em 4px;
+  position: relative;
+  width: 0.9em;
+}
+
+.deck::before,
+.deck::after {
+  background-color: var(--card-background-color, white);
+  border: 1px solid #595959;
+  border-radius: var(--clickable-border-radius);
+  box-sizing: border-box;
+  content: "";
+  position: absolute;
+}
+
+.deck::before {
+  inset: 2px -2px -2px 2px;
+  z-index: 1;
+}
+
+.deck::after {
+  inset: 4px -4px -4px 4px;
+  z-index: 0;
+}
+
+.deck > svg {
+  aspect-ratio: auto;
+  block-size: 100%;
+  inline-size: 100%;
+  inset: 0;
+  position: absolute;
+  z-index: 2;
+}
+
+.heels {
+  margin-inline-end: auto;
+  order: -1;
 }
 
 .seat-labels {
@@ -509,9 +569,8 @@ summary .mini {
   margin-inline: 4px;
 }
 
-/* In line with the first card played: the timeline's inset, in this card's em. */
-.starter-spot .starter {
-  margin-inline: calc(0.12em / 1.7) 4px;
+.starter-spot > .starter {
+  display: flex;
 }
 
 /*
@@ -595,15 +654,6 @@ summary .mini {
   font-size: 1.1em;
   font-weight: 700;
   margin: 0;
-}
-
-/* Keeps its height with nothing to say. */
-.score-line:empty {
-  visibility: hidden;
-}
-
-.score-line:empty::before {
-  content: "\a0";
 }
 
 .marker {

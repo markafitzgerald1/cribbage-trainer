@@ -4,6 +4,7 @@ import type { BotHandResult, PlayingBotHand } from "../game/botHand";
 import { type Card, Suit, serializeCard } from "../game/Card";
 import { DEALER, PONE, type PeggingStep, type Seat } from "../game/pegging";
 import { describeScore, statesCount, tallyPlays } from "../game/pegScoreMarks";
+import { CardBack } from "./CardBack";
 import { CardLabel } from "./CardLabel";
 import { PossibleHandCard } from "./PossibleHandCard";
 
@@ -74,20 +75,23 @@ const renderStarterRow = ({
   starter,
 }: PlayingBotHand | BotHandResult) => (
   <div className={classes.starterRow}>
-    <span className={classes.seatLabel}>Starter</span>
     <div className={classes.starterSpot}>
+      <span className={classes.starterLabel}>Starter (cut)</span>
+      <span className={classes.deck}>
+        <CardBack />
+      </span>
       <span className={`${classes.mini} ${classes.starter}`}>
         <PossibleHandCard
           rank={starter.rank}
           suit={starter.suit}
         />
       </span>
-      {heels === 0 ? null : (
-        <span>
-          {seatName(DEALER, playerSeat)} heels for {heels}
-        </span>
-      )}
     </div>
+    {heels === 0 ? null : (
+      <span className={classes.heels}>
+        {seatName(DEALER, playerSeat)} heels for {heels}
+      </span>
+    )}
   </div>
 );
 
@@ -218,11 +222,11 @@ export function renderHistory(
           {pegging.steps.map(renderStep)}
         </ol>
       </div>
-      {/* There before the first play too, so that play never moves the hand below. */}
+      {/* Shown as Count 0 before any play too, so a lead due never reads as empty or shifts on play. */}
       <p
         className={`${classes.item} ${classes.scoreLine}${shown ? mineClass(shown.seat) : ""}`}
       >
-        {shown ? lineText : null}
+        {shown ? lineText : "Count 0"}
       </p>
     </>
   );

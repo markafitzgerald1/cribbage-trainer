@@ -1,13 +1,13 @@
 import { isObject } from "./isObject";
 
-const VERSION = 1;
-
 type Fields<Item> = Readonly<Record<keyof Item, unknown>>;
 
 interface StoredListRules<Item> {
   readonly isItem: (fields: Fields<Item>) => boolean;
   readonly key: string;
   readonly limit: number;
+  // Raise it when an older build would damage the list by writing it.
+  readonly version?: number;
 }
 
 const parseJson = (stored: string): unknown => {
@@ -28,6 +28,7 @@ export function createStoredList<Item>({
   isItem,
   key,
   limit,
+  version: ownVersion = 1,
 }: StoredListRules<Item>) {
   const isStoredItem = (value: unknown): value is Item =>
     isObject(value) && isItem(value as Fields<Item>);
@@ -42,10 +43,11 @@ export function createStoredList<Item>({
       }
       const { items, version } = parsed as Record<string, unknown>;
       // A newer build's list is left as it is for that build to read.
-      if (typeof version === "number" && version > VERSION) {
+      if (typeof version === "number" && version > ownVersion) {
         return null;
       }
-      return version === VERSION && Array.isArray(items)
+      // Every earlier version holds items of the same shape.
+      return typeof version === "number" && version >= 1 && Array.isArray(items)
         ? items.filter(isStoredItem)
         : [];
     } catch {
@@ -72,7 +74,7 @@ export function createStoredList<Item>({
     try {
       localStorage.setItem(
         key,
-        JSON.stringify({ items: newest(next), version: VERSION }),
+        JSON.stringify({ items: newest(next), version: ownVersion }),
       );
       isRefused = false;
     } catch {
