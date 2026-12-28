@@ -31,7 +31,7 @@ export const historyText = () =>
 
 // Null when any of the row's text is hidden from screen readers.
 export const starterRowText = () => {
-  const row = screen.getByText("Starter").parentElement;
+  const row = screen.getByText("Starter (cut)").parentElement?.parentElement;
   const hidden =
     row?.closest("[aria-hidden]") ??
     row?.querySelector("[aria-hidden]:not(svg)");

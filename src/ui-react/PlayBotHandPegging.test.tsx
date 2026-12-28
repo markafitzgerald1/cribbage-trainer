@@ -299,7 +299,7 @@ describe("play a hand compact pegging table", () => {
     });
   });
 
-  it("shows zero running count and an empty line when player opens as pone", async () => {
+  it("shows zero running count and Count 0 when player opens as pone", async () => {
     using random = cutAtQueen();
     await openPoneHand(botShard);
 
@@ -311,11 +311,41 @@ describe("play a hand compact pegging table", () => {
     }).toStrictEqual({
       count: "0",
       drawCount: 1,
-      line: "",
+      line: "Count 0",
     });
   });
 
-  it("leaves dealer heels beside the starter while the line waits for a play", async () => {
+  it("shows the starter cut beside a hidden deck, outside pegging history", async () => {
+    using random = cutAtQueen();
+    await openPoneHand(botShard);
+
+    const history = screen.getByRole("list", { name: "Pegging history" });
+    const label = screen.getByText("Starter (cut)");
+    const spot = label.parentElement;
+    const deckSvg = spot?.querySelector('svg[viewBox="0 0 50 70"]');
+
+    expect({
+      deckHidden: deckSvg?.getAttribute("aria-hidden"),
+      drawCount: random.mock.calls.length,
+      inHistory: history.contains(spot),
+      playButtons: within(history).queryAllByRole("button"),
+      spotChildren: Array.from((spot as HTMLElement).children).map(
+        (child) => child.tagName,
+      ),
+      starterButtons: within(spot as HTMLElement).queryAllByRole("button"),
+      starterText: starterRowText(),
+    }).toStrictEqual({
+      deckHidden: "true",
+      drawCount: 1,
+      inHistory: false,
+      playButtons: [],
+      spotChildren: ["SPAN", "SPAN", "SPAN"],
+      starterButtons: [],
+      starterText: "Starter (cut)Q♥",
+    });
+  });
+
+  it("leaves dealer heels beside the starter while Count 0 waits for a play", async () => {
     using random = jest.spyOn(Math, "random").mockReturnValue(8.5 / 40);
     await openPoneHand(botShard);
 
@@ -325,8 +355,8 @@ describe("play a hand compact pegging table", () => {
       starter: starterRowText(),
     }).toStrictEqual({
       drawCount: 1,
-      line: "",
-      starter: "StarterJ♣Bot heels for 2",
+      line: "Count 0",
+      starter: "Starter (cut)J♣Bot heels for 2",
     });
   });
 });
