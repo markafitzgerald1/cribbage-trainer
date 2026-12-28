@@ -43,7 +43,7 @@
     "policy:install": "python3 scripts/updatePolicyShards.py --pinned",
     "policy:clean": "rimraf --glob src/public/pegging-policy-shards 'src/.pegging-policy-shards-*' 'src/public/.pegging-policy-shards-*'",
     "table:update:play": "node scripts/updateExpectedPlayPointsTable.mjs",
-    "test:mutation": "stryker run",
+    "test:mutation": "stryker run && node scripts/checkMutationTargets.mjs",
     "test:lint-audit": "node --test scripts/lintAudit.test.mjs",
     "test:pages-content-merge": "node --test scripts/pagesContentMerge.test.mjs scripts/pagesWorkflows.test.mjs",
     "test:policy-shards": "python3 -B scripts/updatePolicyShards.test.py && node --test scripts/policyShardUrls.test.mjs",

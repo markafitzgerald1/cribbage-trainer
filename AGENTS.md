@@ -308,10 +308,11 @@
   browser. It was closed unmerged; #903 has the experiment. Check a
   concurrency fix in real engines before trusting a jsdom test of it.
 - `npm run test:mutation` runs Stryker on a few files where a wrong answer
-  ships silently and fails below the score in `stryker.config.json`. Neither
-  the hook nor CI runs it yet. The file list (`mutate`) and the specs that
-  may kill a mutant (`jest.config.testMatch`) are both explicit, so add a
-  file to both, and only raise `thresholds.break`.
+  ships silently and fails below the score in `stryker.config.json`, or when
+  a listed file had no mutant killed. Neither the hook nor CI runs it yet.
+  Only specs matched by `jest.config.testMatch` there can kill a mutant, so
+  check that list when adding a file to `mutate`, and only raise
+  `thresholds.break`. The HTML and JSON reports are in `reports/mutation/`.
 - Never judge a validation run by piping through `| tail` or `| grep`: the
   pipe masks the command's exit code and a "61 passed" line can sit directly
   below a failed-tests list. Redirect to a log file, echo `$?`, and read the

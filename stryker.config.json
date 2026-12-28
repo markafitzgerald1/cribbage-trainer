@@ -32,7 +32,9 @@
         "<rootDir>/src/ui-react/useAdmissionRecording.test.tsx",
         "<rootDir>/src/ui-react/useDiscardTelemetry*.test.ts",
         "<rootDir>/src/ui-react/useDiscardTelemetry*.test.tsx",
-        "<rootDir>/src/ui-react/usePracticeDrill*.test.ts"
+        "<rootDir>/src/ui-react/usePracticeDrill*.test.ts",
+        "<rootDir>/src/ui-react/TrainerAnalyticsWithdrawal.test.tsx",
+        "<rootDir>/src/ui-react/MistakeQueueDialogPending.test.tsx"
       ]
     }
   },
@@ -48,6 +50,6 @@
   "thresholds": {
     "high": 95,
     "low": 90,
-    "break": 89
+    "break": 92
   }
 }
