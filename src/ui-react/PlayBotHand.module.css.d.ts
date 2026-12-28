@@ -1,4 +1,5 @@
 export const action: string;
+export const averages: string;
 export const botRow: string;
 export const card: string;
 export const cardItem: string;
@@ -56,5 +57,4 @@ export const blocked: string;
 export const together: string;
 export const costly: string;
 export const earlier: string;
-export const summaryLine: string;
 export const trainerLink: string;
