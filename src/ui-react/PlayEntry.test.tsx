@@ -13,7 +13,6 @@ import type { TrackEvent } from "../ui/trackEvent";
 import { TrainerEntry } from "./TrainerEntry";
 import { botHandDeal } from "../game/botHand.test.common";
 import { hasPlayFlag } from "../ui/urlAnalysisState";
-import { watchArtifactLoad } from "../ui/trainingTelemetry";
 
 const click = (name: string) =>
   fireEvent.click(screen.getByRole("button", { name }));
@@ -213,22 +212,5 @@ describe("the way into playing a hand", () => {
     );
 
     expect(reportEvent).not.toHaveBeenCalled();
-  });
-
-  it("leaves a deal's table failure to the play events", async () => {
-    let settled: unknown = "not loaded";
-    render(
-      <PlayBotHand
-        deal={() => {
-          settled = watchArtifactLoad("tables")(true);
-          return Promise.reject(new Error("offline"));
-        }}
-        onOpenTrainer={() => null}
-      />,
-    );
-    click("Deal");
-    await screen.findByRole("alert");
-
-    expect(settled).toBeNull();
   });
 });

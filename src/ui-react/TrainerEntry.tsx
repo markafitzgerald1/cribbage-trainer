@@ -70,6 +70,7 @@ export function TrainerEntry(props: Omit<TrainerProps, "headingRef">) {
         isConsented &&
         !(
           event[0] === "play_error" &&
+          event[1].stage === "deal" &&
           handsDealtBeforeGrant.current.has(event[1].tryId)
         )
       ) {

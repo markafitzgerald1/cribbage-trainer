@@ -45,7 +45,6 @@ import { SortOrder } from "../ui/SortOrder";
 import { SortOrderInput } from "./SortOrderInput";
 import { createPolicyShardLoader } from "../game/pegPolicyShardLoader";
 import { focusButton } from "./PlayUnavailable";
-import { loadUnreported } from "../ui/trainingTelemetry";
 import { normalizePlayHandKey } from "../game/expectedPlayPoints";
 import { renderStoredLosses } from "./recentLosses";
 import { usePickedCard } from "./usePickedCard";
@@ -335,7 +334,7 @@ export function PlayBotHand({
     const nextSeat = playerSeat ?? seatAfter(lastSeat);
     const loadDeal = async () =>
       setScreen({
-        deal: await loadUnreported(() => deal(nextSeat)),
+        deal: await deal(nextSeat),
         kind: "discard",
         tryId,
       });

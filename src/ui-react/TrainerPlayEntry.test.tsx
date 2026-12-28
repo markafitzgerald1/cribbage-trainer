@@ -116,6 +116,23 @@ const pegWithUnreadableConsent = async (
   }
 };
 
+const eventsAroundBotFailure = async (afterDeal: () => unknown) => {
+  const trackEvent = jest.fn<TrackEvent>();
+  try {
+    await withPlayFlag(async () => {
+      const missingShard = jest.fn<BotShardLookup>(() => null);
+      const { play } = await openPlayEntry({ trackEvent }, missingShard);
+      afterDeal();
+
+      await cutPlay(playClicker(play));
+      await play.findByRole("alert");
+    });
+  } finally {
+    clearAnalyticsChoice();
+  }
+  return trackEvent.mock.calls.map(([, name]) => name);
+};
+
 describe("trainer play entry", () => {
   it("defers recovery of an expired trainer decision until the trainer opens", async () => {
     const tally = createSampleMistakeTally();
@@ -279,23 +296,18 @@ describe("trainer play entry", () => {
 
   it("checks consent again after the attempt starts", async () => {
     storePlayConsent(true);
-    const trackEvent = jest.fn<TrackEvent>();
-    try {
-      await withPlayFlag(async () => {
-        const missingShard = jest.fn<BotShardLookup>(() => null);
-        const { play } = await openPlayEntry({ trackEvent }, missingShard);
-        storeAnalyticsChoice(false);
 
-        await cutPlay(playClicker(play));
-        await play.findByRole("alert");
-      });
-    } finally {
-      clearAnalyticsChoice();
-    }
+    await expect(
+      eventsAroundBotFailure(() => storeAnalyticsChoice(false)),
+    ).resolves.toStrictEqual(["play_opened", "play_hand_started"]);
+  });
 
-    const eventNames = trackEvent.mock.calls.map(([, name]) => name);
+  it("reports a later bot failure for a hand dealt before the grant", async () => {
+    clearAnalyticsChoice();
 
-    expect(eventNames).toStrictEqual(["play_opened", "play_hand_started"]);
+    await expect(
+      eventsAroundBotFailure(() => storePlayConsent(true)),
+    ).resolves.toContain("play_error");
   });
 
   it("loads the bot lookup for the cut hand and returns to the normalized trainer URL", async () => {
