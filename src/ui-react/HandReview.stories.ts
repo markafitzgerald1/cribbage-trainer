@@ -60,8 +60,19 @@ const showReview = (
   play: async ({ canvas, canvasElement }) => {
     await openReview(canvas, settled);
     openRows(canvasElement);
+    // The averages table above the review can say the same words.
+    const averages = canvas.queryByRole("region", {
+      name: "Recent hands against the bot",
+    });
     await Promise.all(
-      shown.map((text) => expect(canvas.getByText(text)).toBeVisible()),
+      shown.map(async (text) => {
+        const matches = canvas
+          .getAllByText(text)
+          .filter((element) => !averages?.contains(element));
+
+        await expect(matches).toHaveLength(1);
+        await expect(matches[0]).toBeVisible();
+      }),
     );
   },
 });
