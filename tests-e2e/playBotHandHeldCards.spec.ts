@@ -91,7 +91,7 @@ const findReviewFaults = (panel: HTMLElement, zooms: readonly number[]) => {
 
 // The table has its own line, and the play and the cards held sit below it.
 const findBreakFaults = (panel: HTMLElement, zooms: readonly number[]) => {
-  const choices = [...panel.querySelectorAll("section li span")].filter(
+  const choices = [...panel.querySelectorAll("section li span > span")].filter(
     (span) => /^You (?:led|played)/u.test(span.textContent),
   );
   const faults = zooms.flatMap((zoom) => {
