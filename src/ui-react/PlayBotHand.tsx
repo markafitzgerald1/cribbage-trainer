@@ -35,15 +35,22 @@ import {
   seatAfter,
   seatLabel,
 } from "./playBotHandScreen";
+import { focusButton, handleKeyDown, renderRetry } from "./PlayUnavailable";
 import { inOrder, renderCounting } from "./playBotHandCounting";
-import { useCallback, useLayoutEffect, useMemo, useRef, useState } from "react";
+import {
+  useCallback,
+  useId,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
 import { CARDS_PER_DISCARD } from "../game/facts";
 import { CardLabel } from "./CardLabel";
 import type { PlayEvent } from "../ui/trackEvent";
 import { SortOrder } from "../ui/SortOrder";
 import { SortOrderInput } from "./SortOrderInput";
 import { createPolicyShardLoader } from "../game/pegPolicyShardLoader";
-import { focusButton } from "./PlayUnavailable";
 import { normalizePlayHandKey } from "../game/expectedPlayPoints";
 import { usePickedCard } from "./usePickedCard";
 import { useSortOrder } from "./useSortOrder";
@@ -86,6 +93,7 @@ function renderCardButton(
       disabled={disabled}
       key={serializeCard(card)}
       onClick={handleChoose}
+      onKeyDown={handleKeyDown}
       ref={focus ? focusButton : null}
       type="button"
     >
@@ -189,21 +197,6 @@ function renderPegging(
   );
 }
 
-function renderRetry(message: string, label: string, onClick: () => void) {
-  return (
-    <div className={classes.panel}>
-      <p role="alert">{message}</p>
-      <button
-        className={`${practiceClasses.primary} ${classes.action}`}
-        onClick={onClick}
-        type="button"
-      >
-        {label}
-      </button>
-    </div>
-  );
-}
-
 function renderDiscards(
   cards: readonly Card[],
   discards: readonly Card[],
@@ -237,6 +230,7 @@ function renderDiscards(
         className={`${practiceClasses.primary} ${classes.action}`}
         disabled={!canCut}
         onClick={actions.handleCut}
+        onKeyDown={handleKeyDown}
         type="button"
       >
         Discard and cut
@@ -256,6 +250,7 @@ export function PlayBotHand({
   playerSeat = null,
   reportEvent = ignorePlayEvent,
 }: PlayBotHandProps) {
+  const errorId = useId();
   const [screen, setScreen] = useState<Screen>({ kind: "ready" });
   const [discards, setDiscards] = useState<readonly Card[]>([]);
   const { picked, screenRef, setPicked } = usePickedCard();
@@ -432,8 +427,10 @@ export function PlayBotHand({
       {renderSeatRow(screen, sortOrder, handleSort)}
       {screen.kind === "dealing" && <p role="status">Dealing…</p>}
       {screen.kind === "deal-error" &&
-        renderRetry("Could not deal the hand.", "Reload page", () =>
-          window.location.reload(),
+        renderRetry(
+          errorId,
+          { label: "Reload page", message: "Could not deal the hand." },
+          () => window.location.reload(),
         )}
       {screen.kind === "discard" &&
         renderDiscards(inOrder(screen.deal.playerCards, sortOrder), discards, {
@@ -453,8 +450,10 @@ export function PlayBotHand({
         </div>
       )}
       {screen.kind === "retry-policy" &&
-        renderRetry("Bot pegging policy is unavailable.", "Try again", () =>
-          continuePegging(screen.hand, screen.lookup, screen.tryId),
+        renderRetry(
+          errorId,
+          { label: "Try again", message: "Bot pegging policy is unavailable." },
+          () => continuePegging(screen.hand, screen.lookup, screen.tryId),
         )}
       {screen.kind === "pegging" &&
         renderPegging(screen.hand, { busy: screen.busy, sortOrder }, (card) =>
@@ -481,6 +480,7 @@ export function PlayBotHand({
         <button
           className={`${practiceClasses.primary} ${classes.action}`}
           onClick={handleDeal}
+          onKeyDown={handleKeyDown}
           ref={focusButton}
           type="button"
         >

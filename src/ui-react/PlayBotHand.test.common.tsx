@@ -13,6 +13,9 @@ import { mine } from "./PlayBotHand.module.css";
 export const button = (name: string): HTMLButtonElement =>
   screen.getByRole("button", { name });
 
+export const hasButtonFocus = (name: string, description: string) =>
+  document.activeElement === screen.getByRole("button", { description, name });
+
 export const click = (name: string) => fireEvent.click(button(name));
 
 export const listItemText = (list: HTMLElement) =>
@@ -129,4 +132,18 @@ export const finishDealerPegging = async () => {
   await screen.findByText(/^Your play\. Count 0\. Pegging: you 2, bot 1\./u);
   click("Play J of hearts");
   return screen.findByRole("region", { name: "Hand complete" });
+};
+
+export const playToPoneResetFailure = async () => {
+  await openDeal();
+  cut();
+  click("Play 10 of clubs");
+  await screen.findByText(/^Your play\. Count 20\./u);
+  click("Play 4 of clubs");
+  await screen.findByText(/^Your play\. Count 24\./u);
+  click("Play 3 of clubs");
+  await screen.findByText(/^Your play\. Count 27\./u);
+  click("Play 2 of clubs");
+  await screen.findByRole("alert");
+  return screen.getByRole("status");
 };

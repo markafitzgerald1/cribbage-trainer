@@ -83,12 +83,13 @@ export function announceHand(
     );
     return `Hand complete.${describeBotTurns(hand)} ${describeLatestScore(hand)}. Totals: you ${mine}, bot ${theirs}.`;
   }
-  // The retry screen follows a bot turn that may not have been said yet.
-  if (screen.kind !== "pegging") {
-    return describeBotTurns(hand).trim();
+  const turns = describeBotTurns(hand);
+  const summary = `Count ${hand.pegging.count}. Pegging: you ${peggingPointsFor(hand, false)}, bot ${peggingPointsFor(hand, true)}.${turns}`;
+  // Keep completed turns unchanged while the same lookup is retried.
+  if (screen.kind !== "pegging" || (screen.busy && turns)) {
+    return summary;
   }
-  const activity = screen.busy ? "Resolving pegging" : "Your play";
-  return `${activity}. Count ${hand.pegging.count}. Pegging: you ${peggingPointsFor(hand, false)}, bot ${peggingPointsFor(hand, true)}.${describeBotTurns(hand)}`;
+  return `${screen.busy ? "Resolving pegging" : "Your play"}. ${summary}`;
 }
 
 const renderStarterRow = ({

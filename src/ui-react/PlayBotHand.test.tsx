@@ -14,12 +14,14 @@ import {
   cut,
   cutAtQueen,
   finishDealerPegging,
+  hasButtonFocus,
   historyText,
   mountCustomBotHandDeal,
   mountPlayBotHand,
   mountReportedHand,
   openDeal,
   openDealerPegging,
+  playToPoneResetFailure,
   recordPlayEvents,
   scoreLineText,
   scoredCards,
@@ -76,7 +78,9 @@ const mountPoneHandWithRejectedLookup = () => {
     .fn<BotShardLookup>()
     .mockReturnValue(shard)
     .mockReturnValueOnce(shard)
-    .mockRejectedValueOnce(new Error("shard failure"));
+    .mockRejectedValueOnce(new Error("shard failure"))
+    .mockReturnValueOnce(shard)
+    .mockReturnValueOnce(emptyBotShard);
   return mountReportedHand(lookup, deal);
 };
 
@@ -284,22 +288,30 @@ describe("play a hand against the bot", () => {
     using random = cutAtRemaining(4);
     const reportEvent = mountPoneHandWithRejectedLookup();
 
-    await openDeal();
-    cut();
-    click("Play 10 of clubs");
-    await screen.findByText(/^Your play\. Count 20\./u);
-    click("Play 4 of clubs");
-    await screen.findByText(/^Your play\. Count 24\./u);
-    click("Play 3 of clubs");
-    await screen.findByText(/^Your play\. Count 27\./u);
-    click("Play 2 of clubs");
-    await screen.findByRole("alert");
+    const status = await playToPoneResetFailure();
+    const resetStatus = status.textContent;
 
-    expect([historyText().at(-1), scoreLineText()]).toStrictEqual([
+    expect([
+      historyText().at(-1),
+      scoreLineText(),
+      starterRowText(),
+      resetStatus,
+    ]).toStrictEqual([
       "Reset",
       "You go for 1",
+      "StarterJ♣Bot heels for 2",
+      "Count 0. Pegging: you 4, bot 0. Bot said go. You said go.",
     ]);
-    expect(starterRowText()).toBe("StarterJ♣Bot heels for 2");
+
+    click("Try again");
+
+    expect(status.textContent).toBe(resetStatus);
+
+    await screen.findByRole("alert");
+
+    expect(status.textContent).toBe(
+      "Count 10. Pegging: you 4, bot 0. Bot said go. You said go. Bot played Q of clubs. You said go.",
+    );
 
     click("Try again");
     const result = await screen.findByRole("region", { name: "Hand complete" });
@@ -439,9 +451,13 @@ describe("play a hand against the bot", () => {
 
     click("Deal");
 
-    expect((await screen.findByRole("alert")).textContent).toBe(
-      "Could not deal the hand.",
-    );
+    const alert = await screen.findByRole("alert");
+    const message = "Could not deal the hand.";
+
+    expect([
+      alert.textContent,
+      hasButtonFocus("Reload page", message),
+    ]).toStrictEqual([message, true]);
 
     click("Reload page");
 
