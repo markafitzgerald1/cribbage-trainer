@@ -172,6 +172,12 @@ describe("the list of costliest pegging plays", () => {
     },
   );
 
+  it("names no best card when none of the best ranks is held", () => {
+    openWith([{ ...smallCost, best: ["K"] }]);
+
+    expect(rows()[0]).not.toContain("→ best");
+  });
+
   it("speaks a cost in points", () => {
     openWith([smallCost]);
 

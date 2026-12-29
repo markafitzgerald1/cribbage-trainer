@@ -28,6 +28,7 @@ const costliest = (plays: readonly CostlyPlay[]) =>
 const renderCostlyPlay = (play: CostlyPlay, sortOrder: SortOrder) => {
   const { count, earlier, laid, played, ...position } = positionOf(play);
   const held = inOrder(position.held, sortOrder);
+  const best = held.filter(({ rankLabel }) => play.best.includes(rankLabel));
   return (
     <li
       className={classes.costly}
@@ -48,9 +49,7 @@ const renderCostlyPlay = (play: CostlyPlay, sortOrder: SortOrder) => {
           })}
         </summary>
         <div className={classes.parts}>
-          {renderBestPlay(
-            held.filter(({ rankLabel }) => play.best.includes(rankLabel)),
-          )}
+          {best.length === 0 ? null : <div>{renderBestPlay(best)}</div>}
           {play.policy === policyFilesId ? null : (
             <p>Measured against another version of the bot.</p>
           )}
