@@ -192,6 +192,10 @@ test("the review shows every card held at each play, with one over 31 struck out
     "You played 2♣ from 9♣ (would pass 31) 2♣ A♣",
   );
   await expect(pegging).toContainText("lost 20.60, best A♣");
+  // A name of its own would hide the position from a screen reader.
+  await expect(pegging.locator("li summary").last()).toHaveAccessibleName(
+    /count 25.*You played.*from.*would pass 31/u,
+  );
   await expect(pegging.getByText("Crossed out: would pass 31.")).toHaveCount(1);
 
   await expect(
