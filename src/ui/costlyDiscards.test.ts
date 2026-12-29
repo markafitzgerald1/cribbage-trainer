@@ -1,4 +1,8 @@
-import { bigThrow, storeCostlyDiscards } from "./costlyDiscards.test.common";
+import {
+  bigThrow,
+  smallThrow,
+  storeCostlyDiscards,
+} from "./costlyDiscards.test.common";
 import { describe, expect, it } from "@jest/globals";
 import { readCostlyDiscards, recordCostlyDiscard } from "./costlyDiscards";
 
@@ -6,9 +10,10 @@ describe("stored costly discards", () => {
   it("counts a hand once however often its review is shown", () => {
     storeCostlyDiscards([]);
     recordCostlyDiscard(bigThrow);
+    recordCostlyDiscard(smallThrow);
     recordCostlyDiscard({ ...bigThrow, at: 2 });
 
-    expect(readCostlyDiscards()).toStrictEqual([bigThrow]);
+    expect(readCostlyDiscards()).toStrictEqual([bigThrow, smallThrow]);
   });
 
   it.each([
@@ -18,6 +23,9 @@ describe("stored costly discards", () => {
     { best: "9S" },
     { thrown: "8C, JC" },
     { cost: -1 },
+    { cost: 0 },
+    { thrown: "8C,JD" },
+    { best: "KD,QD" },
     { seat: "bot" },
     { handId: 1 },
     { tables: null },

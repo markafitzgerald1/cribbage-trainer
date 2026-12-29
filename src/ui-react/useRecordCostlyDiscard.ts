@@ -5,31 +5,43 @@ import { DEALER } from "../game/pegging";
 import type { useDiscardReview } from "./useHandReview";
 import { useEffect } from "react";
 
-// Kept only when the review calls the throw a loss, as noise is not a mistake.
+/*
+ * Judged once the sidecars settle, even if the next hand was dealt first.
+ * A throw within simulation noise is not a mistake, so it is not kept.
+ */
 export const useRecordCostlyDiscard = (
   hand: BotHandResult,
-  { best, diagnostics, thrown }: ReturnType<typeof useDiscardReview>,
+  {
+    best,
+    diagnostics,
+    settleVerdict,
+    thrown,
+  }: ReturnType<typeof useDiscardReview>,
   handId: string,
 ): void => {
-  const { captionAriaLabel, chosenClassification, withinNoiseThreshold } =
-    diagnostics;
-  const cost =
-    captionAriaLabel === null || withinNoiseThreshold !== null
-      ? null
-      : (chosenClassification?.netLoss ?? null);
+  const { chosenClassification, judgeAtDeadline } = diagnostics;
+  const cost = chosenClassification?.netLoss ?? 0;
   useEffect(() => {
-    if (best === null || cost === null || cost <= 0) {
+    if (best === null || cost <= 0) {
       return;
     }
-    recordCostlyDiscard({
-      at: Date.now(),
-      best: serializeHand(best.discard),
-      cost,
-      dealt: serializeHand(hand.playerDeal),
-      handId,
-      seat: hand.playerSeat === DEALER ? "dealer" : "pone",
-      tables: costlyTablesId,
-      thrown: thrown.map(serializeCard).join(","),
-    });
-  }, [best, cost, hand, handId, thrown]);
+    const at = Date.now();
+    // The sidecars report their own failures, so neither promise rejects.
+    const record = () => {
+      if (!judgeAtDeadline().eligible) {
+        return;
+      }
+      recordCostlyDiscard({
+        at,
+        best: serializeHand(best.discard),
+        cost,
+        dealt: serializeHand(hand.playerDeal),
+        handId,
+        seat: hand.playerSeat === DEALER ? "dealer" : "pone",
+        tables: costlyTablesId,
+        thrown: thrown.map(serializeCard).join(","),
+      });
+    };
+    settleVerdict().then(record, record);
+  }, [best, cost, hand, handId, judgeAtDeadline, settleVerdict, thrown]);
 };

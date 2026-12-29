@@ -1,38 +1,55 @@
+import { DEALER, PONE } from "../game/pegging";
+import { act, renderHook } from "@testing-library/react";
 import { describe, expect, it } from "@jest/globals";
-import { DEALER } from "../game/pegging";
 import { parseHand } from "../game/Card";
 import { readCostlyDiscards } from "../ui/costlyDiscards";
-import { renderHook } from "@testing-library/react";
 import { storeCostlyDiscards } from "../ui/costlyDiscards.test.common";
 import { useRecordCostlyDiscard } from "./useRecordCostlyDiscard";
 
+type Hand = Parameters<typeof useRecordCostlyDiscard>[0];
 type Review = Parameters<typeof useRecordCostlyDiscard>[1];
 
-const hand = {
-  playerDeal: parseHand("AC,8C,9C,JC,9S,AD"),
-  playerSeat: DEALER,
-} as unknown as Parameters<typeof useRecordCostlyDiscard>[0];
+interface Judged {
+  readonly eligible?: boolean;
+  readonly netLoss?: number | null;
+  readonly seat?: typeof DEALER | typeof PONE;
+}
 
-const judged = {
-  captionAriaLabel: "Sub-optimal",
-  chosenClassification: { netLoss: 4.2 },
-  withinNoiseThreshold: null,
-};
-
-const recordFrom = (diagnostics: object) => {
+// Leaves the screen before the sidecars settle, as a quick next deal would.
+const recordFrom = async ({
+  eligible = true,
+  netLoss = 4.2,
+  seat = DEALER,
+}: Judged) => {
   storeCostlyDiscards([]);
+  const hand = {
+    playerDeal: parseHand("AC,8C,9C,JC,9S,AD"),
+    playerSeat: seat,
+  } as unknown as Hand;
+  let settle: () => void = () => null;
+  const waiting = new Promise<void>((resolve) => {
+    settle = resolve;
+  });
   const review = {
     best: { discard: parseHand("9S,AD") },
-    diagnostics: { ...judged, ...diagnostics },
+    diagnostics: {
+      chosenClassification: netLoss === null ? null : { netLoss },
+      judgeAtDeadline: () => ({ eligible }),
+    },
+    settleVerdict: () => waiting,
     thrown: parseHand("8C,JC"),
   } as unknown as Review;
-  renderHook(() => useRecordCostlyDiscard(hand, review, "try"));
+  renderHook(() => useRecordCostlyDiscard(hand, review, "try")).unmount();
+  await act(async () => {
+    settle();
+    await waiting;
+  });
   return readCostlyDiscards();
 };
 
 describe("keeping a costly discard", () => {
-  it("keeps the deal, the throw, the best throw and the cost", () => {
-    expect(recordFrom({})).toStrictEqual([
+  it("keeps it after the review has closed", async () => {
+    await expect(recordFrom({})).resolves.toStrictEqual([
       expect.objectContaining({
         best: "9S,AD",
         cost: 4.2,
@@ -44,12 +61,17 @@ describe("keeping a costly discard", () => {
     ]);
   });
 
+  it("files a pone's throw as pone's", async () => {
+    await expect(recordFrom({ seat: PONE })).resolves.toStrictEqual([
+      expect.objectContaining({ seat: "pone" }),
+    ]);
+  });
+
   it.each([
-    { name: "not yet judged", was: { captionAriaLabel: null } },
-    { name: "within noise", was: { withinNoiseThreshold: 0.1 } },
-    { name: "the best throw", was: { chosenClassification: null } },
-    { name: "free", was: { chosenClassification: { netLoss: 0 } } },
-  ])("keeps nothing while the throw is $name", ({ was }) => {
-    expect(recordFrom(was)).toStrictEqual([]);
+    { name: "within noise", was: { eligible: false } },
+    { name: "the best one", was: { netLoss: null } },
+    { name: "free", was: { netLoss: 0 } },
+  ])("keeps nothing when the throw is $name", async ({ was }) => {
+    await expect(recordFrom(was)).resolves.toStrictEqual([]);
   });
 });

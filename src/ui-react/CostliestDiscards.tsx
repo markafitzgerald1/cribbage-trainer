@@ -56,8 +56,8 @@ const renderCostlyDiscard = (discard: CostlyDiscard, sortOrder: SortOrder) => {
           {cards(discard.thrown)}
         </summary>
         <div className={classes.parts}>
-          <p>Dealt: {cards(discard.dealt)}</p>
-          <p>Best throw: {cards(discard.best)}</p>
+          <div>Dealt: {cards(discard.dealt)}</div>
+          <div>Best throw: {cards(discard.best)}</div>
           {discard.tables === costlyTablesId ? null : (
             <p>Measured with other tables.</p>
           )}

@@ -326,6 +326,8 @@ export function HandReview({
     discardReview;
   const { captionAriaLabel, chosenClassification } = diagnostics;
   useRecordCostlyDiscard(hand, discardReview, tryId);
+  const isVerdictPending =
+    chosenClassification !== null && captionAriaLabel === null;
 
   const discardLoss =
     best === null ? null : (chosenClassification?.netLoss ?? 0);
@@ -486,7 +488,9 @@ export function HandReview({
         {renderPegging()}
       </section>
       {/* Shown once this hand is rated or cannot be, so an open list is not left without it. */}
-      {review === "loading" ? null : renderCostliestLists(sortOrder)}
+      {review === "loading" || isVerdictPending
+        ? null
+        : renderCostliestLists(sortOrder)}
     </>,
     { extraClass: classes.review, onToggle: handleToggle },
   );

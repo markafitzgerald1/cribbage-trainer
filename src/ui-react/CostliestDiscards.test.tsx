@@ -8,8 +8,11 @@ import { fireEvent, render, screen } from "@testing-library/react";
 import { CostliestDiscards } from "./CostliestDiscards";
 import { SortOrder } from "../ui/SortOrder";
 
+const middleThrow = { ...bigThrow, cost: 2, handId: "third" };
+
 const openList = () => {
-  storeCostlyDiscards([smallThrow, bigThrow]);
+  // Costs out of order either way, so newest first alone would not sort them.
+  storeCostlyDiscards([smallThrow, bigThrow, middleThrow]);
   window.history.replaceState(null, "", "?play=1");
   render(<CostliestDiscards sortOrder={SortOrder.Descending} />);
   const fold = screen.getByText("Your costliest discards").closest("details")!;
@@ -36,6 +39,7 @@ describe("the list of costliest discards", () => {
         expect.stringMatching(/4\.20 points lost · dealer · you threw J♣ 8♣$/u),
         false,
       ],
+      [expect.stringMatching(/2\.00 points lost/u), false],
       [
         expect.stringMatching(/0\.50 points lost · pone · you threw 9♠ A♣$/u),
         false,
@@ -46,7 +50,7 @@ describe("the list of costliest discards", () => {
   it("says when other tables measured a cost", () => {
     expect(
       eachEntry((entry) => oneLine(entry).includes("other tables")),
-    ).toStrictEqual([false, true]);
+    ).toStrictEqual([false, false, true]);
   });
 
   it("links to the hand and throw in the trainer, in a new tab", () => {
@@ -61,6 +65,7 @@ describe("the list of costliest discards", () => {
     });
 
     expect(links).toStrictEqual([
+      ["dealer", "8C,JC", bigThrow.dealt, false, "_blank"],
       ["dealer", "8C,JC", bigThrow.dealt, false, "_blank"],
       ["pone", "AC,9S", bigThrow.dealt, false, "_blank"],
     ]);

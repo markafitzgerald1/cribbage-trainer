@@ -1,5 +1,5 @@
 import { CARDS_PER_DEALT_HAND, CARDS_PER_DISCARD } from "../game/facts";
-import { parseHand, serializeHand } from "../game/Card";
+import { parseHand, serializeCard } from "../game/Card";
 import { createStoredList } from "./storedList";
 import { isFiniteNonNegative } from "./isFiniteNonNegative";
 import { shippedTableIdentity } from "../game/tableIdentity";
@@ -14,6 +14,8 @@ export const costlyTablesId = [
 ]
   .map(({ means_sha256: digest }) => digest.slice(0, DIGEST_LENGTH))
   .join("-");
+
+type CardFields = "best" | "dealt" | "thrown";
 
 // One throw that gave up points. Cards are written as in a game link, such as "KC,9C".
 export interface CostlyDiscard {
@@ -30,25 +32,31 @@ export interface CostlyDiscard {
   readonly thrown: string;
 }
 
-const readCards = (value: unknown, count: number): boolean => {
+const readCards = (value: unknown, count: number): readonly string[] => {
   try {
-    return (
-      typeof value === "string" &&
-      serializeHand(parseHand(value)) === value &&
-      parseHand(value).length === count
-    );
+    const cards =
+      typeof value === "string" ? parseHand(value).map(serializeCard) : [];
+    return cards.length === count && cards.join(",") === value ? cards : [];
   } catch {
-    return false;
+    return [];
   }
 };
 
+// Both throws must come from the hand they are filed under.
+const isDeal = ({ best, dealt, thrown }: Record<CardFields, unknown>) => {
+  const held = readCards(dealt, CARDS_PER_DEALT_HAND);
+  return [best, thrown].every((value) => {
+    const cards = readCards(value, CARDS_PER_DISCARD);
+    return cards.length > 0 && cards.every((card) => held.includes(card));
+  });
+};
+
 const store = createStoredList<CostlyDiscard>({
-  isItem: ({ at, best, cost, dealt, handId, seat, tables, thrown }) =>
-    readCards(dealt, CARDS_PER_DEALT_HAND) &&
-    readCards(best, CARDS_PER_DISCARD) &&
-    readCards(thrown, CARDS_PER_DISCARD) &&
+  isItem: ({ at, cost, handId, seat, tables, ...cards }) =>
+    isDeal(cards) &&
     isFiniteNonNegative(at) &&
     isFiniteNonNegative(cost) &&
+    cost !== 0 &&
     typeof handId === "string" &&
     typeof tables === "string" &&
     (seat === "dealer" || seat === "pone"),
