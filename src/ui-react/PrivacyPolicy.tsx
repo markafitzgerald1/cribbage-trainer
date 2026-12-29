@@ -62,9 +62,10 @@ export const PrivacyPolicy = forwardRef<HTMLDivElement>((_, ref) => (
       <li>
         Expected points lost by discarding, in regular play, in practice and in
         Play a hand, are sent only if you allow discard quality. You can accept
-        analytics without allowing discard quality; we then still send practice
-        success or failure, streaks and mastery. Anything added since you
-        accepted is sent only once you accept it.
+        analytics without allowing discard quality; while you allow practice
+        tracking, we still send practice success or failure, streaks and
+        mastery. Anything added since you accepted is sent only once you accept
+        it.
       </li>
       <li>
         In Play a hand, Google also receives your steps through each hand,
