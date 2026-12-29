@@ -1,7 +1,7 @@
 // The day this analytics release shipped. Frozen: stored grants are dated against it.
 export const ANALYTICS_RELEASE_DATE = "2026-12-22";
 // The day the Play a hand events were disclosed, frozen the same way.
-export const PLAY_RELEASE_DATE = "2026-12-27";
+export const PLAY_RELEASE_DATE = "2026-12-29";
 
 const whyDisclosure =
   "Why: to see how well people discard and play and whether they improve, so we can improve the advice where players lose the most points. We may also show you how your results compare with combined results from other players, drawn from enough people that no individual can be picked out. We also see which features people use and which data fails to load.";

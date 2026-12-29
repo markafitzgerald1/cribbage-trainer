@@ -72,6 +72,8 @@ const capturePlayFunnel = async (allowPlay: boolean) => {
   const shard = jest
     .fn<BotShardLookup>(() => botShard)
     .mockReturnValueOnce(null);
+  // The mocked deal loads no tables, and the discard rating needs them.
+  setAnalysisTables();
   try {
     await withPlayFlag(async () => {
       const { play } = await openPlayEntry(
@@ -282,7 +284,7 @@ describe("trainer play entry", () => {
         choice,
         "play_discard_rated",
         {
-          expectedPointsLoss: expect.any(Number) as unknown as number,
+          expectedPointsLoss: expect.closeTo(3.96, 2) as unknown as number,
           schemaVersion: 1,
           seat: "dealer",
           tableId: expect.any(String) as unknown as string,
