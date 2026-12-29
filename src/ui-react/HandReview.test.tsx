@@ -193,10 +193,10 @@ describe("post-hand review", () => {
       ["9: 75%", "8: 25%"],
     ]);
     expect(pegging()).toHaveTextContent(
-      /^PeggingJ♣ at count 10: the bot plays it 80%Q♣ → count 10You played J♣ from J♣ 9♣ 8♣ A♣J: 80%/u,
+      /^PeggingJ♣ at count 10: the bot plays it 80%bot Q♣ → count 10You played J♣ from J♣ 9♣ 8♣ A♣J: 80%/u,
     );
     expect(pegging()).toHaveTextContent(
-      /Q♣ J♣ Q♥ A♣ count ended · 5♣ → count 5You played 8♣ from 9♣ 8♣9: 75%/u,
+      /bot Q♣ you J♣ bot Q♥ you A♣ count ended · bot 5♣ → count 5You played 8♣ from 9♣ 8♣9: 75%/u,
     );
     expect(pegging()).not.toHaveTextContent(/never makes this play|pass 31/u);
     expect(explanationText()).toMatch(
@@ -337,7 +337,7 @@ describe("post-hand review", () => {
     spoken.querySelectorAll("[aria-hidden]").forEach((node) => node.remove());
 
     expect(spoken).toHaveTextContent(
-      /^PeggingLed 10♣: not rated Nothing played count 0You led 10♣ from 10♣ 4♣ 3♣ 2♣.*10♣ K♣ count 20You played 4♣ from 4♣ 3♣ 2♣.*10♣ K♣ 4♣ go count 24You played 3♣ from 3♣ 2♣/u,
+      /^PeggingLed 10♣: not rated Nothing played count 0You led 10♣ from 10♣ 4♣ 3♣ 2♣.*you 10♣ bot K♣ count 20You played 4♣ from 4♣ 3♣ 2♣.*you 10♣ bot K♣ you 4♣ go count 24You played 3♣ from 3♣ 2♣/u,
     );
     expect(summary()).toHaveTextContent("some plays not rated");
   });

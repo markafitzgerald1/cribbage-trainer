@@ -285,7 +285,7 @@ test("a costly play joins the list of costliest plays, which fits a phone", asyn
   await expect(detail).toBeVisible();
 
   await expect(entry).toHaveText(
-    /^20\.6020\.60 points lost · dealer.*10♦ K♣ 5♦ → count 25You played 2♣ from 9♣ 2♣ A♣→ best A♣$/u,
+    /^20\.6020\.60 points lost · dealer.*bot 10♦ you K♣ bot 5♦ → count 25You played 2♣ from 9♣ 2♣ A♣→ best A♣$/u,
   );
   expect(await list.evaluate(findWideZooms, TEXT_ZOOMS)).toStrictEqual([]);
   const { regionOverflowX } = await measureNoScroll(page);
