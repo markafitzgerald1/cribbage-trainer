@@ -631,12 +631,13 @@ an agent breaks them without knowing it has entered this domain.
   Only a sub-cent value diverges, so every other fixture passes and the
   leak reaches review unnoticed; pin a formatter pair with a sub-cent case
   rather than trusting a green suite.
-- CSS modules scope only class selectors, so a bare element selector in a
-  `*.module.css` leaks into every component. Stylelint rejects a selector
-  with no dot in it, which catches that case but not a leak that mentions a
-  class, such as `button:not(.on)`. When one element of a repeated set
-  renders offset, diff sibling `getComputedStyle` margins, then look for
-  global rules.
+- Vite scopes local classes and IDs in `*.module.css`. A bare element
+  selector stays global. Stylelint checks each selector in a list for a
+  literal dot, exempting `:root`, `from`, `to` and integer percentages.
+  This heuristic rejects even a local `#panel` but misses global matches
+  such as `button:not(.on)` and `a[href$=".pdf"]`. When one element of a
+  repeated set renders offset, diff sibling `getComputedStyle` margins,
+  then look for global rules.
 
 ## Responsive layout invariants
 
