@@ -57,11 +57,11 @@ import type { PlayEvent } from "../ui/trackEvent";
 import { ScoredKeepDiscardSortKey } from "../analysis/compareByExpectedScoreDescending";
 import type { SortOrder } from "../ui/SortOrder";
 import { positionOf } from "../ui/costlyPlayPosition";
-import { recordDiscardLoss } from "../ui/playLosses";
 import { renderCostliestLists } from "./costliestLists";
 import { renderDiscardVerdict } from "./discardVerdict";
 import { sortCards } from "../ui/sortCards";
-import { useRecordCostlyDiscard } from "./useRecordCostlyDiscard";
+import { usePlayRatingReports } from "./usePlayRatingReports";
+import { useRecordDiscardLosses } from "./useRecordCostlyDiscard";
 
 // Takes the link itself, so that focus can come back to it.
 export type OpenTrainer = (link: HTMLAnchorElement) => void;
@@ -320,22 +320,23 @@ export function HandReview({
   tryId,
 }: HandReviewProps) {
   const discardReview = useDiscardReview(hand);
+  const { reportDiscardLoss, reportPeggingLoss } = usePlayRatingReports(
+    hand,
+    tryId,
+    reportEvent,
+  );
   const { analysisRef, failureId, handleRetry, retryButtonRef, review } =
-    usePeggingReview(hand, lookup, tryId);
+    usePeggingReview(hand, lookup, { handId: tryId, reportPeggingLoss });
   const { best, cribRole, dealtCards, diagnostics, kept, thrown } =
     discardReview;
   const { captionAriaLabel, chosenClassification } = diagnostics;
-  useRecordCostlyDiscard(hand, discardReview, tryId);
   const isVerdictPending =
     chosenClassification !== null && captionAriaLabel === null;
 
-  const discardLoss =
-    best === null ? null : (chosenClassification?.netLoss ?? 0);
-  useEffect(() => {
-    if (discardLoss !== null) {
-      recordDiscardLoss(tryId, discardLoss);
-    }
-  }, [discardLoss, tryId]);
+  const discardLoss = useRecordDiscardLosses(hand, discardReview, {
+    handId: tryId,
+    reportDiscardLoss,
+  });
   const losses = useMemo(
     () =>
       discardLoss === null || review === "loading"

@@ -2,6 +2,7 @@ import { costlyTablesId, recordCostlyDiscard } from "../ui/costlyDiscards";
 import { serializeCard, serializeHand } from "../game/Card";
 import type { BotHandResult } from "../game/botHand";
 import { DEALER } from "../game/pegging";
+import { recordDiscardLoss } from "../ui/playLosses";
 import type { useDiscardReview } from "./useHandReview";
 import { useEffect } from "react";
 
@@ -44,4 +45,30 @@ export const useRecordCostlyDiscard = (
     };
     settleVerdict().then(record, record);
   }, [best, cost, hand, handId, judgeAtDeadline, settleVerdict, thrown]);
+};
+
+// The discard's loss, once judged, after keeping it wherever it is counted.
+export const useRecordDiscardLosses = (
+  hand: BotHandResult,
+  review: ReturnType<typeof useDiscardReview>,
+  {
+    handId,
+    reportDiscardLoss,
+  }: {
+    readonly handId: string;
+    readonly reportDiscardLoss: (expectedPointsLoss: number) => void;
+  },
+): number | null => {
+  useRecordCostlyDiscard(hand, review, handId);
+  const discardLoss =
+    review.best === null
+      ? null
+      : (review.diagnostics.chosenClassification?.netLoss ?? 0);
+  useEffect(() => {
+    if (discardLoss !== null) {
+      recordDiscardLoss(handId, discardLoss);
+      reportDiscardLoss(discardLoss);
+    }
+  }, [discardLoss, handId, reportDiscardLoss]);
+  return discardLoss;
 };

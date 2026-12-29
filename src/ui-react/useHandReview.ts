@@ -14,6 +14,7 @@ import { readSynchronousExpectedTables } from "./expectedTables";
 import { recordReviewedPlays } from "./recordReviewedPlays";
 import { shippedCribUncertainty } from "../game/cribUncertaintyLoader";
 import { shippedPlayUncertainty } from "../game/playUncertaintyLoader";
+import { totalPeggingLoss } from "./playCostText";
 import { useChosenDiagnosticInfo } from "./useChosenDiagnosticInfo";
 import { useRetryFocus } from "./useRetryFocus";
 
@@ -64,7 +65,13 @@ export type PeggingReview = readonly ReviewedPlay[] | "loading" | "unavailable";
 export const usePeggingReview = (
   hand: BotHandResult,
   lookup: BotShardLookup,
-  handId: string,
+  {
+    handId,
+    reportPeggingLoss,
+  }: {
+    readonly handId: string;
+    readonly reportPeggingLoss: (loss: number) => void;
+  },
 ) => {
   const [review, setReview] = useState<PeggingReview>("loading");
   const [attempt, setAttempt] = useState(0);
@@ -82,6 +89,10 @@ export const usePeggingReview = (
         // Also after the next deal has closed the review, or a slow download would lose the hand's figures.
         if (plays !== null) {
           recordReviewedPlays(hand, plays, handId);
+          const loss = totalPeggingLoss(plays);
+          if (loss !== null) {
+            reportPeggingLoss(loss);
+          }
         }
       },
       () => settle("unavailable"),
@@ -89,7 +100,7 @@ export const usePeggingReview = (
     return () => {
       isCurrent = false;
     };
-  }, [attempt, hand, handId, lookup]);
+  }, [attempt, hand, handId, lookup, reportPeggingLoss]);
 
   const retry = useCallback(() => {
     setReview("loading");
