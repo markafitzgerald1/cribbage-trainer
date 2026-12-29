@@ -1,4 +1,5 @@
 /* jscpd:ignore-start */
+import { CARDS, Rank, Suit, createCard } from "../game/Card";
 import {
   type Meta,
   SORT_ORDER_NAMES,
@@ -10,7 +11,6 @@ import {
 /* jscpd:ignore-end */
 import { basePanelArgs, sampleVerdict } from "./PracticeDrillPanel.test.common";
 import { expect, within } from "storybook/test";
-import { CARDS } from "../game/Card";
 import { CribRole } from "../game/expectedCribPoints";
 import { InteractiveHand } from "./InteractiveHand";
 import type { UncountedReason } from "./uncountedReason";
@@ -31,7 +31,7 @@ type Story = StoryObj<typeof meta>;
 const SAMPLE_HAND = [
   CARDS.JACK,
   CARDS.FIVE,
-  CARDS.JACK,
+  createCard(Rank.JACK, Suit.DIAMONDS),
   CARDS.ACE,
   CARDS.FOUR,
   CARDS.QUEEN,

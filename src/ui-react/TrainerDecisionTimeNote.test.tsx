@@ -156,6 +156,15 @@ describe("decided-in note", () => {
     expect(decidedNote()).toBeNull();
   });
 
+  it("keeps this hand's time hidden while the drill verdict is visible", async () => {
+    decideDrill();
+    clickTrainerButton(/^Check discard$/u);
+    await screen.findByText("Retry — current tables", {}, { timeout: 8000 });
+
+    expect(window.history.state).toHaveProperty("decisionActiveMs", 3300);
+    expect(decidedNote()).toBeNull();
+  });
+
   it.each([
     { finish: () => null, outcome: "never checked" },
     {
