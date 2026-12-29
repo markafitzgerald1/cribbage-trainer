@@ -76,14 +76,39 @@ describe("the list of costliest pegging plays", () => {
     expect(entry).not.toHaveAttribute("open");
     expect(
       entry.querySelector("summary")!.textContent.replaceAll(/\s+/gu, " "),
-    ).toMatch(/points lost · dealer · you played J♣$/u);
+    ).toMatch(/^0\.620\.62 points lost · dealer · you played J♣$/u);
+    expect(entry.parentElement!.children).toHaveLength(1);
+  });
+
+  it("keeps the list as it was while a mistake is opened", () => {
+    openWith([smallCost]);
+    storeCostlyPlays([smallCost, largeCost]);
+    fireEvent(
+      document.querySelector("li > details")!,
+      new Event("toggle", { bubbles: true }),
+    );
+
+    expect(rows()).toHaveLength(1);
+  });
+
+  it.each([
+    { plays: [smallCost], shown: 0, what: "only this bot's plays" },
+    { plays: [largeCost], shown: 1, what: "an older bot's play" },
+  ])("qualifies the closed list for $what", ({ plays, shown }) => {
+    openWith(plays);
+
+    expect(
+      screen.queryAllByText(/Some were measured against another version/u),
+    ).toHaveLength(shown);
   });
 
   it("says a lead was a lead", () => {
     openWith([{ ...smallCost, before: "", seat: "pone" }]);
 
     expect(rows()).toStrictEqual([
-      expect.stringMatching(/Nothing played → count 0You led J♣ from /u),
+      expect.stringMatching(
+        /· you led J♣ Nothing played → count 0You led J♣ from /u,
+      ),
     ]);
   });
 

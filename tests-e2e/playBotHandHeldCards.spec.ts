@@ -277,9 +277,14 @@ test("a costly play joins the list of costliest plays, which fits a phone", asyn
 }) => {
   await openReviewedHand(page);
   const list = page.getByText("Your costliest pegging plays").locator("..");
-  await list.locator("summary").press("Enter");
+  await list.locator("> summary").press("Enter");
+  const entry = list.getByRole("listitem");
+  const detail = entry.getByText(/^You played 2/u);
+  await expect(detail).toBeHidden();
+  await entry.locator("summary").press("Enter");
+  await expect(detail).toBeVisible();
 
-  await expect(list.getByRole("listitem")).toHaveText(
+  await expect(entry).toHaveText(
     /^20\.6020\.60 points lost · dealer.*10♦ K♣ 5♦ → count 25You played 2♣ from 9♣ 2♣ A♣ → best A♣$/u,
   );
   expect(await list.evaluate(findWideZooms, TEXT_ZOOMS)).toStrictEqual([]);

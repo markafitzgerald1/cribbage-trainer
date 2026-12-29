@@ -37,7 +37,8 @@ const renderCostlyPlay = (play: CostlyPlay, sortOrder: SortOrder) => {
         <summary>
           <strong>
             {renderLoss(play.cost)} lost <span aria-hidden="true">·</span>{" "}
-            {play.seat} <span aria-hidden="true">·</span> you played
+            {play.seat} <span aria-hidden="true">·</span> you{" "}
+            {count === 0 ? "led" : "played"}
           </strong>{" "}
           {renderMiniCards([played])}
         </summary>
@@ -80,6 +81,7 @@ const renderList = ({ isUnsaved, plays }: Recorded, sortOrder: SortOrder) => {
       )
     );
   }
+  const shown = costliest(plays);
   return (
     <>
       {notice}
@@ -88,9 +90,12 @@ const renderList = ({ isUnsaved, plays }: Recorded, sortOrder: SortOrder) => {
           ? `The ${MAX_SHOWN} costliest of ${plays.length} recorded plays. `
           : null}
         Costs are in points, on average against this bot, not a perfect player.
+        {shown.some(({ policy }) => policy !== policyFilesId)
+          ? " Some were measured against another version of the bot."
+          : null}
       </p>
       <ol className={classes.parts}>
-        {costliest(plays).map((play) => renderCostlyPlay(play, sortOrder))}
+        {shown.map((play) => renderCostlyPlay(play, sortOrder))}
       </ol>
     </>
   );
@@ -103,8 +108,9 @@ export function CostliestPlays({ sortOrder }: CostliestPlaysProps) {
   });
   // Read at each opening, so a hand reviewed since the last one is included.
   const handleToggle = useCallback(
-    ({ currentTarget }: SyntheticEvent<HTMLDetailsElement>) => {
-      if (currentTarget.open) {
+    ({ currentTarget, target }: SyntheticEvent<HTMLDetailsElement>) => {
+      // Opening a mistake inside bubbles here, and must not reorder the list.
+      if (target === currentTarget && currentTarget.open) {
         setRecorded({
           isUnsaved: areCostlyPlaysUnsaved(),
           plays: readCostlyPlays(),
