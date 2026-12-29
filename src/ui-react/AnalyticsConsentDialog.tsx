@@ -23,6 +23,8 @@ type AnalyticsConsentDialogProps = {
   readonly decisionQualityConsented?: boolean;
   // eslint-disable-next-line react/require-default-props
   readonly isPolicyUpdate?: boolean;
+  // eslint-disable-next-line react/require-default-props
+  readonly updateText?: string;
   readonly onChange: (value: boolean) => void;
   // Required rather than defaulted: a no-op default would swallow an answer to the update and ask again on the next load.
   readonly onPolicyUpdateChoice: (accepted: boolean) => void;
@@ -115,6 +117,7 @@ const getDialogClassName = (
 
 const renderPolicyUpdate = (
   privacyPolicyLink: ReactNode,
+  updateText: string,
   actions: {
     readonly handlePolicyAccept: () => void;
     readonly handlePolicyDecline: () => void;
@@ -123,7 +126,7 @@ const renderPolicyUpdate = (
   <>
     <h2>Analytics Consent Update</h2>
     <p>
-      {consentCopy.update} {privacyPolicyLink}
+      {updateText} {privacyPolicyLink}
     </p>
     <button
       onClick={actions.handlePolicyAccept}
@@ -144,6 +147,7 @@ export function AnalyticsConsentDialog({
   consent = null,
   decisionQualityConsented = false,
   isPolicyUpdate = false,
+  updateText = consentCopy.update,
   onAllowAdditions,
   onAllowDecisionQuality,
   onChange,
@@ -322,7 +326,7 @@ export function AnalyticsConsentDialog({
     }
 
     if (isPolicyUpdate) {
-      return renderPolicyUpdate(PrivacyPolicyLink, actions);
+      return renderPolicyUpdate(PrivacyPolicyLink, updateText, actions);
     }
 
     switch (consent) {
