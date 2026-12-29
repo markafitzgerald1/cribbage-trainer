@@ -51,6 +51,7 @@ import {
   serializeUrlAnalysisState,
 } from "../ui/urlAnalysisState";
 import { renderChoice, renderTable } from "./playPosition";
+import { CostliestDiscards } from "./CostliestDiscards";
 import { CostliestPlays } from "./CostliestPlays";
 import type { DealtCard } from "../game/DealtCard";
 import { POLICY_DENOMINATOR } from "../game/pegPolicyShard";
@@ -61,6 +62,7 @@ import { positionOf } from "../ui/costlyPlayPosition";
 import { recordDiscardLoss } from "../ui/playLosses";
 import { renderDiscardVerdict } from "./discardVerdict";
 import { sortCards } from "../ui/sortCards";
+import { useRecordCostlyDiscard } from "./useRecordCostlyDiscard";
 
 // Takes the link itself, so that focus can come back to it.
 export type OpenTrainer = (link: HTMLAnchorElement) => void;
@@ -324,6 +326,7 @@ export function HandReview({
   const { best, cribRole, dealtCards, diagnostics, kept, thrown } =
     discardReview;
   const { captionAriaLabel, chosenClassification } = diagnostics;
+  useRecordCostlyDiscard(hand, discardReview, tryId);
 
   const discardLoss =
     best === null ? null : (chosenClassification?.netLoss ?? 0);
@@ -484,7 +487,12 @@ export function HandReview({
         {renderPegging()}
       </section>
       {/* Shown once this hand is rated or cannot be, so an open list is not left without it. */}
-      {review === "loading" ? null : <CostliestPlays sortOrder={sortOrder} />}
+      {review === "loading" ? null : (
+        <>
+          <CostliestDiscards sortOrder={sortOrder} />
+          <CostliestPlays sortOrder={sortOrder} />
+        </>
+      )}
     </>,
     { extraClass: classes.review, onToggle: handleToggle },
   );
