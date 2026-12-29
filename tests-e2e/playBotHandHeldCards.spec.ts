@@ -224,7 +224,7 @@ test("the review folds every play to a line each, a costly one too", async ({
   const plays = pegging.locator("li > details");
   const lines = plays.locator("> summary");
   await expect(lines).toHaveText([
-    /^K♣ at count 10: level with the best$/u,
+    /^K♣ at count 10: level with the best, but the bot never plays it$/u,
     /^2♣ at count 25: lost 20\.60, best A♣$/u,
   ]);
   const botsChoice = pegging.getByText(

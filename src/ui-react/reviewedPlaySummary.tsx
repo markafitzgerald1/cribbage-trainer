@@ -66,7 +66,10 @@ const renderOutcome = (play: ReviewedPlay, sortOrder: SortOrder) => {
     );
   }
   if (play.cost === 0) {
-    return hasSharedBest(play.options) ? "level with the best" : "best";
+    const standing = hasSharedBest(play.options)
+      ? "level with the best"
+      : "best";
+    return play.isNever ? `${standing}, but the bot never plays it` : standing;
   }
   return (
     <>

@@ -57,11 +57,19 @@ describe("post-hand review, one line for each play", () => {
     },
     {
       lines: [
-        "closed: J♣ at count 10: best",
+        "closed: J♣ at count 10: best, but the bot never plays it",
         "closed: 8♣ at count 5: lost 0.18, best 9♣",
       ],
       lookup: () => cheapestNeverShard,
-      name: "calls the cheapest play best even when the bot never makes it",
+      name: "says the bot never plays the best card",
+    },
+    {
+      lines: [
+        "closed: J♣ at count 10: level with the best, but the bot never plays it",
+        "closed: 8♣ at count 5: lost 0.18, best 9♣",
+      ],
+      lookup: () => costedShard([0, 300, 700, 0], [9, 9, 0, 0]),
+      name: "says the bot never plays a card that is level with the best",
     },
     {
       lines: [
