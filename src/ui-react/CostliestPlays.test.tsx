@@ -60,7 +60,7 @@ describe("the list of costliest pegging plays", () => {
 
     expect(first).toMatch(/^2\.062\.06 points lost · pone/u);
     expect(first).toContain(
-      "10♥ K♦ 10♣ · go · go count ended · 4♠ → count 4You played 3♣ from 4♣ 3♣→ best 4♣Measured against another version",
+      "you 10♥ bot K♦ you 10♣ · go · go count ended · bot 4♠ → count 4You played 3♣ from 4♣ 3♣→ best 4♣Measured against another version",
     );
     expect(second).toMatch(/^0\.620\.62 points lost · dealer/u);
     expect(second).toMatch(
@@ -77,7 +77,7 @@ describe("the list of costliest pegging plays", () => {
     expect(
       entry.querySelector("summary")!.textContent.replaceAll(/\s+/gu, " "),
     ).toMatch(
-      /^0\.620\.62 points lost · dealerQ♣ → count 10You played J♣ from J♣ 9♣ 8♣ A♣$/u,
+      /^0\.620\.62 points lost · dealer(?:bot )Q♣ → count 10You played J♣ from J♣ 9♣ 8♣ A♣$/u,
     );
     expect(entry.parentElement!.children).toHaveLength(1);
   });
@@ -127,13 +127,24 @@ describe("the list of costliest pegging plays", () => {
     ]);
 
     expect(rows()[0]).toContain(
-      "Q♣ J♣ 9♦ · go · go count ended → count 0You led 8♣ from 9♣ 8♣ 7♣→ best 7♣",
+      "bot Q♣ you J♣ bot 9♦ · go · go count ended → count 0You led 8♣ from 9♣ 8♣ 7♣→ best 7♣",
     );
     expect(
       [...document.querySelectorAll("li .mock-earlier")].map(
         ({ textContent }) => textContent.replaceAll(/\s+/gu, " "),
       ),
-    ).toStrictEqual(["Q♣ J♣ 9♦", " · go", " · go count ended"]);
+    ).toStrictEqual(["bot Q♣ you J♣ bot 9♦", " · go", " · go count ended"]);
+  });
+
+  it("sets the player's laid cards low and the bot's high", () => {
+    openWith([largeCost]);
+
+    expect(
+      [...document.querySelectorAll("li .mock-laidByYou")].map(
+        ({ textContent }) => textContent,
+      ),
+    ).toStrictEqual(["you 10♥", "you 10♣"]);
+    expect(document.querySelectorAll("li .mock-laidByBot")).toHaveLength(2);
   });
 
   it("lists the cards held in the order chosen for the hand", () => {

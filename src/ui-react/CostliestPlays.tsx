@@ -26,7 +26,7 @@ const costliest = (plays: readonly CostlyPlay[]) =>
     .slice(0, MAX_SHOWN);
 
 const renderCostlyPlay = (play: CostlyPlay, sortOrder: SortOrder) => {
-  const { count, earlier, laid, played, ...position } = positionOf(play);
+  const { count, earlier, kept, laid, played, ...position } = positionOf(play);
   const held = inOrder(position.held, sortOrder);
   const best = held.filter(({ rankLabel }) => play.best.includes(rankLabel));
   return (
@@ -40,7 +40,7 @@ const renderCostlyPlay = (play: CostlyPlay, sortOrder: SortOrder) => {
             {renderLoss(play.cost)} lost <span aria-hidden="true">·</span>{" "}
             {play.seat}
           </strong>
-          {renderTable({ count, earlier, laid })}
+          {renderTable({ count, earlier, kept, laid })}
           {renderChoice({
             best: [],
             count,

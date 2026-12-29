@@ -17,6 +17,8 @@ export const meter: string;
 export const meterRow: string;
 export const mine: string;
 export const mini: string;
+export const laidByBot: string;
+export const laidByYou: string;
 export const line: string;
 export const pair: string;
 export const panel: string;

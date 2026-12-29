@@ -526,6 +526,33 @@ summary .mini {
   display: block;
 }
 
+/* Centred on the text, so the margin on one side moves the card to the other. */
+.laid-by-bot,
+.laid-by-you {
+  display: inline-block;
+  vertical-align: middle;
+}
+
+.laid-by-bot {
+  margin-block-end: 1.2em;
+}
+
+.laid-by-you {
+  margin-block-start: 1.2em;
+}
+
+/* Cards in a sequence sit closer than the lines around them, so each reads as a row. */
+.laid-by-bot + .laid-by-you,
+.laid-by-you + .laid-by-bot,
+.laid-by-bot + .laid-by-bot,
+.laid-by-you + .laid-by-you {
+  margin-inline-start: -0.15em;
+}
+
+summary .line + .line {
+  margin-block-start: 0.6em;
+}
+
 .pair {
   white-space: nowrap;
 }
