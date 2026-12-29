@@ -5,7 +5,7 @@ import {
   readCostlyPlays,
 } from "../ui/costlyPlays";
 import { inOrder, renderMiniCards } from "./playBotHandCounting";
-import { renderChoice, renderTable } from "./playPosition";
+import { renderBestPlay, renderChoice, renderTable } from "./playPosition";
 import type { SortOrder } from "../ui/SortOrder";
 import { policyFilesId } from "../game/pegPolicyShardLoader";
 import { positionOf } from "../ui/costlyPlayPosition";
@@ -28,19 +28,20 @@ const renderCostlyPlay = (play: CostlyPlay, sortOrder: SortOrder) => {
         <summary>
           <strong>
             {renderLoss(play.cost)} lost <span aria-hidden="true">·</span>{" "}
-            {play.seat} <span aria-hidden="true">·</span> you{" "}
-            {count === 0 ? "led" : "played"}
-          </strong>{" "}
-          {renderMiniCards([played])}
-        </summary>
-        <div className={classes.parts}>
+            {play.seat}
+          </strong>
           {renderTable({ count, earlier, laid })}
           {renderChoice({
-            best: held.filter(({ rankLabel }) => play.best.includes(rankLabel)),
+            best: [],
             count,
             held: <> {renderMiniCards(held)}</>,
             played,
           })}
+        </summary>
+        <div className={classes.parts}>
+          {renderBestPlay(
+            held.filter(({ rankLabel }) => play.best.includes(rankLabel)),
+          )}
           {play.policy === policyFilesId ? null : (
             <p>Measured against another version of the bot.</p>
           )}
