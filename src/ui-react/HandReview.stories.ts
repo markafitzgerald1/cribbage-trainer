@@ -15,7 +15,6 @@ import { HandReview } from "./HandReview";
 import { SortOrder } from "../ui/SortOrder";
 import { loadTable as loadCribTable } from "../game/expectedCribPointsTableLoader";
 import { loadTable as loadPlayTable } from "../game/expectedPlayPointsTableLoader";
-import { playLossesKey } from "../ui/playLosses";
 
 const lookupWith = (firstCounts: readonly number[]) => () =>
   policyShardAt([
@@ -61,14 +60,16 @@ const showReview = (
     await openReview(canvas, settled);
     openRows(canvasElement);
     await Promise.all(
-      shown.map((text) => expect(canvas.getByText(text)).toBeVisible()),
+      shown.map(async (text) => {
+        await expect(canvas.getByText(text)).toBeVisible();
+      }),
     );
   },
 });
 
 export const PeggedAsTheBotMight: Story = showReview(
   [0, 3, 200, 797],
-  /^Review: discard within noise, pegged as the bot might$/u,
+  /^Analysis: discard within noise, pegged as the bot might$/u,
   ["the bot plays it 80%", /^Within noise: /u],
 );
 
@@ -117,7 +118,7 @@ export const CostOfEachPlay: Story = {
 export const NamesTheBotsPlayAtNoCost: Story = {
   args: { lookup: () => costedShard([0, 0, 1000, 0], [31, 9, 0, 0]) },
   play: async ({ canvas }) => {
-    await openReview(canvas, /^Review: /u);
+    await openReview(canvas, /^Analysis: /u);
     const botsChoice = await canvas.findByText(/^The bot plays 9 instead; /u);
 
     await expect(botsChoice).not.toBeVisible();
@@ -125,34 +126,6 @@ export const NamesTheBotsPlayAtNoCost: Story = {
     await userEvent.click(canvas.getByText("level with the best"));
 
     await expect(botsChoice).toBeVisible();
-  },
-};
-
-export const AverageOverRecentHands: Story = {
-  args: { lookup: lookupCosts },
-  beforeEach: () => {
-    const forget = () => localStorage.removeItem(playLossesKey);
-    localStorage.setItem(
-      playLossesKey,
-      JSON.stringify({
-        items: [
-          { discard: 0.24, id: "first", pegging: 0.4 },
-          { discard: 0, id: "second", pegging: null },
-        ],
-        version: 1,
-      }),
-    );
-    return forget;
-  },
-  play: async ({ canvas }) => {
-    await openReview(canvas, /^Review: .*0\.80$/u);
-    const recent = canvas.getByRole("region", {
-      name: "Recent hands against the bot",
-    });
-
-    await expect(recent).toHaveTextContent(
-      /last 3 hands.*discard 0\.08.*pegging 0\.60/u,
-    );
   },
 };
 

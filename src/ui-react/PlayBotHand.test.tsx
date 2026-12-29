@@ -22,6 +22,7 @@ import {
   openDealerPegging,
   recordPlayEvents,
   scoreLineText,
+  scoreSummaryText,
   scoredCards,
   singlePickRow,
   starterRowText,
@@ -164,17 +165,15 @@ describe("play a hand against the bot", () => {
       text: announcer.textContent,
     }).toStrictEqual({
       sameRegion: true,
-      text: "Hand complete. You last card for 1. Totals: you 24, bot 13.",
+      text: "Hand complete. Totals: you 24, bot 13. You last card for 1.",
     });
-    expect(
-      within(result).getByText(/^Hand score:/u).parentElement?.textContent,
-    ).toBe("Hand score: You 24 Bot 13");
     expect({
       history: historyText(),
       scoreLine: scoreLineText(),
       scoredCards: scoredCards(),
       scores: countedRowText(result),
       shardCalls: lookup.mock.calls,
+      summary: scoreSummaryText(result),
     }).toStrictEqual({
       history: [
         "Bot played Q♣",
@@ -197,16 +196,21 @@ describe("play a hand against the bot", () => {
         "J of hearts: Count 10; You last card for 1",
       ],
       scores: [
-        "Pegging: You 3, Bot 1.",
-        "Bot (pone): Q♣ Q♥ starter 9♣ 5♦ 5♣ for 12.",
-        "You (dealer): K♥ K♣ Q♥ starter J♥ 6♥ for 9.",
-        "Dealer crib: Q♥ starter 8♥ 4♥ 3♥ 2♥ for 12.",
+        "Bot (pone): Q♣ Q♥ starter 9♣ 5♦ 5♣",
+        "You (dealer): K♥ K♣ Q♥ starter J♥ 6♥",
+        "Dealer crib: Q♥ starter 8♥ 4♥ 3♥ 2♥",
       ],
       shardCalls: [
         [PONE, "5_5_9_Q"],
         [PONE, "5_5_9_Q"],
         [PONE, "5_5_9_Q"],
         [DEALER, "6_J_K_K"],
+      ],
+      summary: [
+        "You (dealer): 24.",
+        "Bot (pone): 13.",
+        "Your points: Pegging 3, Hand 9, Crib 12.",
+        "Bot points: Pegging 1, Hand 12.",
       ],
     });
   });
@@ -333,6 +337,7 @@ describe("play a hand against the bot", () => {
       scoreLine: scoreLineText(),
       scoredCards: scoredCards(),
       scores: countedRowText(result),
+      summary: scoreSummaryText(result),
     }).toStrictEqual({
       completions: [
         {
@@ -349,11 +354,15 @@ describe("play a hand against the bot", () => {
         "8 of clubs: Count 27; Bot last card for 1",
       ],
       scores: [
-        "Bot heels for 2.",
-        "Pegging: You 4, Bot 1.",
-        "You (pone): J♣ starter 10♣ 4♣ 3♣ 2♣ for 12.",
-        "Bot (dealer): K♣ Q♣ J♣ starter 9♣ 8♣ for 8.",
-        "Dealer crib: J♣ starter 8♥ 4♥ 3♥ 2♥ for 7.",
+        "You (pone): J♣ starter 10♣ 4♣ 3♣ 2♣",
+        "Bot (dealer): K♣ Q♣ J♣ starter 9♣ 8♣",
+        "Dealer crib: J♣ starter 8♥ 4♥ 3♥ 2♥",
+      ],
+      summary: [
+        "You (pone): 16.",
+        "Bot (dealer): 18.",
+        "Your points: Pegging 4, Hand 12.",
+        "Bot points: Pegging 1, Hand 8, Crib 7, Heels 2.",
       ],
     });
   });

@@ -60,7 +60,7 @@ export function announceHand(
       hand.totals,
       hand.playerSeat === PONE ? DEALER : PONE,
     );
-    return `Hand complete. ${describeLatestScore(hand)}. Totals: you ${mine}, bot ${theirs}.`;
+    return `Hand complete. Totals: you ${mine}, bot ${theirs}. ${describeLatestScore(hand)}.`;
   }
   if (screen.kind !== "pegging") {
     return "";
