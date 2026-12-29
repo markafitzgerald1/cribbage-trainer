@@ -69,7 +69,7 @@ const showReview = (
 
 export const PeggedAsTheBotMight: Story = showReview(
   [0, 3, 200, 797],
-  /^Review: discard within noise, pegged as the bot might$/u,
+  /^Analysis: discard within noise, pegged as the bot might$/u,
   ["the bot plays it 80%", /^Within noise: /u],
 );
 
@@ -118,7 +118,7 @@ export const CostOfEachPlay: Story = {
 export const NamesTheBotsPlayAtNoCost: Story = {
   args: { lookup: () => costedShard([0, 0, 1000, 0], [31, 9, 0, 0]) },
   play: async ({ canvas }) => {
-    await openReview(canvas, /^Review: /u);
+    await openReview(canvas, /^Analysis: /u);
     const botsChoice = await canvas.findByText(/^The bot plays 9 instead; /u);
 
     await expect(botsChoice).not.toBeVisible();

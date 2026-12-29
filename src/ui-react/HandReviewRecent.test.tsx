@@ -50,7 +50,7 @@ const recentHands = () =>
     name: "Recent hands against the bot",
   });
 
-const reviewLine = () => screen.getByText(/^Review: /u);
+const reviewLine = () => screen.getByText(/^Analysis: /u);
 
 // Its discard trails the best by less than 0.01, and its two costs are 0.62 and 0.18.
 const expectStored = (

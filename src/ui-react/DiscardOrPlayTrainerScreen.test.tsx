@@ -55,7 +55,7 @@ const finishHandAndOpenReview = async (
   const click = playClicker(play);
   await cutPlay(click);
   await finishPegging(play, click);
-  fireEvent.click(await play.findByText(/^Review: /u));
+  fireEvent.click(await play.findByText(/^Analysis: /u));
 };
 
 const stepHistory = async (step: "back" | "forward") => {
