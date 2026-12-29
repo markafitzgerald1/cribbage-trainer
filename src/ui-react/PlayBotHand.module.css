@@ -522,6 +522,10 @@ summary .mini {
   padding-block-start: 6px;
 }
 
+.line {
+  display: block;
+}
+
 .pair {
   white-space: nowrap;
 }

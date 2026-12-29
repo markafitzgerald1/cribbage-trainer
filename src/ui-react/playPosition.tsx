@@ -37,13 +37,13 @@ export const renderTable = ({
   readonly earlier: readonly TableRun[];
   readonly laid: readonly TableRun[];
 }) => (
-  <div>
+  <span className={classes.line}>
     {renderRuns([...earlier, ...laid], earlier.length)}{" "}
     {earlier.length + laid.length === 0 ? "Nothing played " : null}
     <span className={classes.pair}>
       {renderMark("→")} count {count}
     </span>
-  </div>
+  </span>
 );
 
 const renderBest = (cards: readonly Card[]) =>
@@ -51,6 +51,12 @@ const renderBest = (cards: readonly Card[]) =>
     index > 0 ? " or " : "",
     renderMiniCards([card]),
   ]);
+
+export const renderBestPlay = (best: readonly Card[]) => (
+  <span className={classes.together}>
+    {renderMark("→")} best {renderBest(best)}
+  </span>
+);
 
 export const renderChoice = ({
   best,
@@ -64,18 +70,11 @@ export const renderChoice = ({
   readonly held: ReactNode;
   readonly played: Card;
 }) => (
-  <div>
+  <span className={classes.line}>
     <span className={classes.together}>
       {count === 0 ? "You led" : "You played"} {renderMiniCards([played])} from
       {held}
     </span>
-    {best.length === 0 ? null : (
-      <>
-        {" "}
-        <span className={classes.together}>
-          {renderMark("→")} best {renderBest(best)}
-        </span>
-      </>
-    )}
-  </div>
+    {best.length === 0 ? null : <> {renderBestPlay(best)}</>}
+  </span>
 );

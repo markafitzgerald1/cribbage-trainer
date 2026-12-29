@@ -17,6 +17,7 @@ export const meter: string;
 export const meterRow: string;
 export const mine: string;
 export const mini: string;
+export const line: string;
 export const pair: string;
 export const panel: string;
 export const pegScore: string;
