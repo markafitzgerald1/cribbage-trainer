@@ -171,6 +171,10 @@
 ## Setup
 
 - Node: use version specified in `.nvmrc` (install via `nvm install` if available).
+- Build on the newest release of that major: run `nvm install` again before
+  building, since `nvm use` picks only from what is already installed. An old
+  patch can keep a Node bug that is already fixed: 24.18.0 crashed in V8's
+  garbage collector during Jest runs, fixed in 24.22.0.
 - Install deps: `npm install`.
 - Run that install on the pinned Node. An older npm rewrites
   `package-lock.json` as a side effect of installing — npm 10 strips the
