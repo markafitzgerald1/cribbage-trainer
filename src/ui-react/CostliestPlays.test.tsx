@@ -195,13 +195,14 @@ describe("the list of costliest pegging plays", () => {
     expect(rows()).toHaveLength(2);
   });
 
-  it("is still offered after a deal, before the cut", async () => {
+  it("is offered closed after a deal, even if it was left open", async () => {
     mountPlayBotHand(() => botShard);
+    setOpen(true);
     await openDeal();
 
     expect(
-      screen.getByText("Your costliest pegging plays"),
-    ).toBeInTheDocument();
+      screen.getByText("Your costliest pegging plays").closest("details"),
+    ).not.toHaveAttribute("open");
   });
 
   it("is on the first screen, gone while pegging, then inside the review", async () => {
