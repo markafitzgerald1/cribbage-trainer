@@ -1,5 +1,4 @@
 import {
-  ANALYSIS_SORT_MEASUREMENT,
   DECISION_QUALITY_MEASUREMENT,
   DECISION_TIME_MEASUREMENT,
   PRIVACY_POLICY_VERSION,
@@ -41,7 +40,7 @@ describe("persisted analytics consent contract", () => {
     localStorage.setItem("analyticsPolicyAnswered", "2026-08-22");
     localStorage.setItem(
       "analyticsAcceptedMeasurements",
-      [DECISION_QUALITY_MEASUREMENT, ANALYSIS_SORT_MEASUREMENT].join(","),
+      "decisionQuality,analysisSort",
     );
 
     expect(readAnalyticsChoice()).toMatchObject({
@@ -62,10 +61,7 @@ describe("persisted analytics consent contract", () => {
 
     clearAnalyticsChoice();
     localStorage.setItem("analyticsConsent-2026-07-23", "false");
-    localStorage.setItem(
-      "analyticsDeclinedMeasurements",
-      DECISION_QUALITY_MEASUREMENT,
-    );
+    localStorage.setItem("analyticsDeclinedMeasurements", "decisionQuality");
 
     expect(storeAnalyticsChoice(true)).toMatchObject({
       consented: true,

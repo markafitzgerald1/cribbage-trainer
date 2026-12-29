@@ -8,6 +8,7 @@ import {
   PLAY_EVENTS_MEASUREMENT,
   TRAINING_MEASUREMENT,
   acceptedMeasurementsKey,
+  analyticsConsentKey,
   answeredPolicyVersionKey,
   clearAnalyticsChoice,
   readAnalyticsChoice,
@@ -21,14 +22,14 @@ import {
   acceptWithoutCards,
   analysisSortEvent,
   cards,
-  discardQualityReadFailures,
+  discardReadFailures,
   discardScore,
-  qualitySentWhenReadFails,
   queuedName,
   sendAndCapture,
   sentParams,
   setupDataLayer,
   storeFromAnotherTab,
+  withheldWhenReadFails,
 } from "./trackEvent.test.common";
 import {
   type TrainerEvent,
@@ -431,34 +432,37 @@ describe("send-time grant isolation", () => {
     },
   );
 
-  it.each(discardQualityReadFailures)(
-    "sends both quality fields or nothing when read $nth fails",
-    ({ nth, sent }) => {
-      expect(qualitySentWhenReadFails(nth, setupDataLayer)).toStrictEqual(sent);
+  it.each(discardReadFailures)(
+    "drops the event on a failed consent read or only the affected group on optional read $nth",
+    ({ nth, withheld }) => {
+      expect(withheldWhenReadFails(nth, setupDataLayer)).toStrictEqual(
+        withheld,
+      );
     },
   );
+
+  it("checks only base consent for a deal click", () => {
+    const choice = acceptWithoutCards();
+    const layer = setupDataLayer();
+    const read = jest.spyOn(Storage.prototype, "getItem");
+    try {
+      trackEvent(choice, "deal_clicked", { dealNonce: "n" });
+
+      expect(read.mock.calls).toStrictEqual([[analyticsConsentKey]]);
+    } finally {
+      read.mockRestore();
+    }
+
+    expect(layer).toHaveLength(1);
+  });
 });
 
 describe("independent training parameters", () => {
-  const choiceForOnlyMeasurement = (measurement: string) => {
+  const choiceForMeasurements = (...measurements: string[]) => {
     storeAnalyticsChoice(true);
-    localStorage.setItem(acceptedMeasurementsKey, measurement);
+    localStorage.setItem(acceptedMeasurementsKey, measurements.join(","));
     return readAnalyticsChoice();
   };
-
-  // The drill's quality grant gates the same keys, and must not reach this event.
-  it("keeps a scored discard's quality without the decision quality grant", () => {
-    const choice = choiceForOnlyMeasurement(TRAINING_MEASUREMENT);
-
-    expect(
-      sendAndCapture(["discard_scored", discardScore], choice),
-    ).toStrictEqual(
-      expect.objectContaining({
-        expected_points_loss: 1.25,
-        is_optimal: false,
-      }),
-    );
-  });
 
   const independentTrainingGrants = [
     {
@@ -486,7 +490,7 @@ describe("independent training parameters", () => {
             source: "manual",
           },
         ],
-        choiceForOnlyMeasurement(accepted),
+        choiceForMeasurements(accepted),
       );
 
       expect(params).toStrictEqual({
@@ -499,11 +503,11 @@ describe("independent training parameters", () => {
   );
 
   it.each(independentTrainingGrants)(
-    "filters opposite-role loss when only $accepted is granted",
+    "filters opposite-role loss with quality and $accepted granted",
     ({ accepted, trainingGranted }) => {
       const params = sendAndCapture(
         ["discard_scored", { ...discardScore, handStartSource: "manual" }],
-        choiceForOnlyMeasurement(accepted),
+        choiceForMeasurements(DECISION_QUALITY_MEASUREMENT, accepted),
       );
 
       expect(params).toHaveProperty("hand_start_source", "manual");

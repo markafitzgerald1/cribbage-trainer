@@ -151,17 +151,27 @@ export const FULL_PAYLOADS = [
   ["trend_opened", { cribRoleFilter: "all", decisions: 2 }],
 ] as const satisfies readonly TrainerEvent[];
 
-// Only the first read, of the consent answer, may cost the whole event.
-export const discardQualityReadFailures = Array.from(
-  { length: 10 },
-  (_, index) => ({ nth: index + 1, sent: index ? [[true, true]] : [] }),
-);
+// Each optional grant reads consent, policy version and accepted measurements.
+const cardKeys = ["kept_cards", "discarded_cards"];
+const optionalGroups = [
+  ["sort_order"],
+  ["decision_active_ms"],
+  cardKeys,
+  ["opposite_role_expected_points_loss"],
+];
+export const discardReadFailures = [
+  { nth: 1, withheld: [] },
+  ...optionalGroups.flatMap((keys, index) =>
+    [2, 3, 4].map((offset) => ({ nth: index * 3 + offset, withheld: [keys] })),
+  ),
+];
 
-export const qualitySentWhenReadFails = (
+export const withheldWhenReadFails = (
   nth: number,
   setUpLayer: () => unknown[],
 ) => {
-  const choice = storeAnalyticsChoice(true);
+  clearAnalyticsChoice();
+  const choice = acceptEverything();
   const layer = setUpLayer();
   let remaining = nth;
   whileReadsFail(
@@ -169,15 +179,23 @@ export const qualitySentWhenReadFails = (
       remaining -= 1;
       return remaining === 0;
     },
-    () => trackEvent(choice, "discard_scored", discardScore),
+    () =>
+      trackEvent(choice, "discard_scored", {
+        ...discardScore,
+        ...cards,
+        decisionActiveMs: 0,
+      }),
   );
   // Fewer reads would let a later case pass without any fault.
   if (remaining > 0) {
     throw new Error(`Read ${nth} never happened`);
   }
-  return layer.map((command) =>
-    ["expected_points_loss", "is_optimal"].map((key) =>
-      Object.hasOwn(Array.from(command as IArguments)[2] as object, key),
-    ),
-  );
+  return layer.map((command) => {
+    const params = Array.from(command as IArguments)[2] as object;
+    return [
+      ...optionalGroups.flat(),
+      "expected_points_loss",
+      "is_optimal",
+    ].filter((key) => !Object.hasOwn(params, key));
+  });
 };
