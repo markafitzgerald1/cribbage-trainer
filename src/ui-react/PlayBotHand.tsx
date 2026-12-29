@@ -47,6 +47,7 @@ import { SortOrderInput } from "./SortOrderInput";
 import { createPolicyShardLoader } from "../game/pegPolicyShardLoader";
 import { focusButton } from "./PlayUnavailable";
 import { normalizePlayHandKey } from "../game/expectedPlayPoints";
+import { renderRetry } from "./playBotHandRetry";
 import { usePickedCard } from "./usePickedCard";
 import { usePlayOpenedReport } from "./usePlayOpenedReport";
 import { useSortOrder } from "./useSortOrder";
@@ -190,21 +191,6 @@ function renderPegging(
         )}
       </div>
     </>
-  );
-}
-
-function renderRetry(message: string, label: string, onClick: () => void) {
-  return (
-    <div className={classes.panel}>
-      <p role="alert">{message}</p>
-      <button
-        className={`${practiceClasses.primary} ${classes.action}`}
-        onClick={onClick}
-        type="button"
-      >
-        {label}
-      </button>
-    </div>
   );
 }
 
