@@ -98,15 +98,16 @@ const ratingsFrom = async (lookup: BotShardLookup) => {
 };
 
 const hand = { schemaVersion: 1, seat: "dealer", tryId: "try" };
+const { crib, play } = shippedTableIdentity;
 const discardRating = [
   "play_discard_rated",
   {
     ...hand,
     // This throw trails the best one by 0.0001.
     expectedPointsLoss: expect.closeTo(0.0001, 4) as unknown as number,
-    tableId: expect.stringContaining(
-      shippedTableIdentity.crib.means_sha256.slice(0, 12),
-    ) as unknown as string,
+    tableId: [crib, play]
+      .map(({ means_sha256: digest }) => digest.slice(0, 12))
+      .join("-"),
   },
 ];
 

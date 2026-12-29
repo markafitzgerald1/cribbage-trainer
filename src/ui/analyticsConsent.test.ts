@@ -355,7 +355,7 @@ describe("play events grant", () => {
   const answeredDecember = () => {
     clearAnalyticsChoice();
     storeAnalyticsChoice(true);
-    localStorage.setItem(answeredPolicyVersionKey, ANALYTICS_RELEASE_DATE);
+    localStorage.setItem(answeredPolicyVersionKey, "2026-12-27");
     localStorage.setItem(
       acceptedMeasurementsKey,
       [DECISION_QUALITY_MEASUREMENT, ...additions.slice(0, -1)].join(","),
