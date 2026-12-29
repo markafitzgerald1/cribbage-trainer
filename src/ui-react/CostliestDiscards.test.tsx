@@ -62,18 +62,19 @@ describe("the list of costliest discards", () => {
   ])("warns above the closed entries only for $what", ({ notes, stored }) => {
     openList(stored);
 
-    expect(
-      screen.queryAllByText(/Some were measured with other tables\./u),
-    ).toHaveLength(notes);
+    const enclosingEntries = screen
+      .queryAllByText(/Some were measured with other tables\./u)
+      .map((note) => note.closest("li"));
+
+    expect(enclosingEntries).toStrictEqual(Array(notes).fill(null));
   });
 
   it("keeps the list as it was while an entry is opened", () => {
     const [entry] = openList();
     storeCostlyDiscards([]);
-    fireEvent(
-      entry!.querySelector("details")!,
-      new Event("toggle", { bubbles: true }),
-    );
+    const nested = entry!.querySelector("details")!;
+    nested.open = true;
+    fireEvent(nested, new Event("toggle", { bubbles: true }));
 
     expect(document.querySelectorAll("li")).toHaveLength(3);
   });
