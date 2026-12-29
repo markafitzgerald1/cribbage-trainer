@@ -20,6 +20,7 @@ export const mini: string;
 export const laidByBot: string;
 export const laidByYou: string;
 export const line: string;
+export const outcome: string;
 export const pair: string;
 export const panel: string;
 export const pegScore: string;

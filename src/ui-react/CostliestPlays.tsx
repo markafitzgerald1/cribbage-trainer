@@ -33,7 +33,6 @@ const renderCostlyPlay = (play: CostlyPlay, sortOrder: SortOrder) => {
           </strong>
           {renderTable({ count, earlier, kept, laid })}
           {renderChoice({
-            best: [],
             count,
             held: <> {renderMiniCards(held)}</>,
             played,

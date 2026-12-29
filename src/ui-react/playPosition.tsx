@@ -86,13 +86,10 @@ export const renderBestPlay = (best: readonly Card[]) => (
 );
 
 export const renderChoice = ({
-  best,
   count,
   held,
   played,
 }: {
-  // Empty when the play cost nothing, or has no cost.
-  readonly best: readonly Card[];
   readonly count: number;
   readonly held: ReactNode;
   readonly played: Card;
@@ -102,6 +99,5 @@ export const renderChoice = ({
       {count === 0 ? "You led" : "You played"} {renderMiniCards([played])} from
       {held}
     </span>
-    {best.length === 0 ? null : <> {renderBestPlay(best)}</>}
   </span>
 );

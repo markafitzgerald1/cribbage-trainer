@@ -541,6 +541,15 @@ summary .mini {
   display: block;
 }
 
+/* Its own box, so that it can be capitalized without changing what is read. */
+.outcome {
+  display: inline-block;
+}
+
+.outcome::first-letter {
+  text-transform: uppercase;
+}
+
 /* Centred on the text, so the margin on one side moves the card to the other. */
 .laid-by-bot,
 .laid-by-you {
