@@ -1,7 +1,9 @@
 import { useCallback, useLayoutEffect, useRef } from "react";
 
-export const useDecisionTime = (handId: string | null) => {
+export const useDecisionTime = (handId: string | null, isAway: boolean) => {
   const readElapsed = useRef<(() => number) | null>(null);
+  const away = useRef(isAway);
+  const recount = useRef<(() => void) | null>(null);
 
   useLayoutEffect(() => {
     let total = 0;
@@ -11,8 +13,10 @@ export const useDecisionTime = (handId: string | null) => {
       if (visibleSince !== null) {
         total += now - visibleSince;
       }
-      visibleSince = document.visibilityState === "visible" ? now : null;
+      visibleSince =
+        document.visibilityState === "visible" && !away.current ? now : null;
     };
+    recount.current = updateVisibility;
     if (handId !== null) {
       updateVisibility();
       document.addEventListener("visibilitychange", updateVisibility);
@@ -24,8 +28,14 @@ export const useDecisionTime = (handId: string | null) => {
     return () => {
       document.removeEventListener("visibilitychange", updateVisibility);
       readElapsed.current = null;
+      recount.current = null;
     };
   }, [handId]);
+
+  useLayoutEffect(() => {
+    away.current = isAway;
+    recount.current?.();
+  }, [isAway]);
 
   return useCallback(() => {
     const elapsed = readElapsed.current?.() ?? null;

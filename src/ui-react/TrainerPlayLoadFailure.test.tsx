@@ -17,7 +17,7 @@ describe("private play chunk", () => {
         "Play is unavailable.",
       );
       expect(
-        screen.getByRole("button", { name: "Back to trainer" }),
+        screen.getByRole("button", { name: "Back to discard trainer" }),
       ).toHaveFocus();
     });
 

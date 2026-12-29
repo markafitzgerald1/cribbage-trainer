@@ -203,7 +203,7 @@ describe("play a hand by keyboard and screen reader", () => {
       said: screen.getByRole("status").textContent,
     }).toStrictEqual({
       draws: 1,
-      said: "Hand complete. Bot said go. You said go. Bot played K of hearts. You said go. Bot played K of spades. Bot 20 for 3 (pair, last card). Totals: you 15, bot 27.",
+      said: "Hand complete. Bot said go. You said go. Bot played K of hearts. You said go. Bot played K of spades. Totals: you 15, bot 27. Bot 20 for 3 (pair, last card).",
     });
   });
 });

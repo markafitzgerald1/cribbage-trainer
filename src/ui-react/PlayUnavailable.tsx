@@ -59,7 +59,7 @@ export function renderPlayNotice({
           ref={role === "alert" ? focusButton : null}
           type="button"
         >
-          Back to trainer
+          Back to discard trainer
         </button>
       </div>
     </div>

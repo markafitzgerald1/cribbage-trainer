@@ -1,6 +1,7 @@
 /* jscpd:ignore-start */
 import {
   SIX_HEARTS_HAND,
+  clickBackToTrainer,
   setAnalysisTables,
   withPlayFlag,
 } from "./Trainer.test.common";
@@ -43,8 +44,7 @@ const playIsShown = () =>
   screen.queryByRole("region", { name: "Play a hand" }) !== null;
 const trainerLink = () =>
   screen.getByRole<HTMLAnchorElement>("link", { name: TRAINER_LINK });
-const returnToTrainer = () =>
-  fireEvent.click(screen.getByRole("button", { name: "Back to trainer" }));
+const returnToTrainer = clickBackToTrainer;
 const findAnalysis = () => screen.findByRole("table");
 
 const finishHandAndOpenReview = async (
@@ -55,7 +55,7 @@ const finishHandAndOpenReview = async (
   const click = playClicker(play);
   await cutPlay(click);
   await finishPegging(play, click);
-  fireEvent.click(await play.findByText(/^Review: /u));
+  fireEvent.click(await play.findByText(/^Analysis: /u));
 };
 
 const stepHistory = async (step: "back" | "forward") => {
@@ -113,6 +113,15 @@ describe("trainer link from a finished hand", () => {
     });
   });
 
+  it("keeps no board behind play once a review has been opened", async () => {
+    const headings = await visitTrainer(async () => {
+      await stepHistory("back");
+      return document.querySelectorAll("h1").length;
+    });
+
+    expect(headings).toBe(1);
+  });
+
   it("counts the visit once, as practice, however often it is reopened", async () => {
     const [first, reopened] = await visitTrainer(async () => {
       const visit = readTally();
@@ -136,11 +145,11 @@ describe("trainer link from a finished hand", () => {
       };
       await stepHistory("back");
       const second = await leaveAndReturn();
-      screen.getByRole("button", { name: "Back to trainer" }).focus();
+      screen.getByRole("button", { name: "Back to discard trainer" }).focus();
       return [second, await leaveAndReturn()];
     });
 
-    expect(focused).toStrictEqual([TRAINER_LINK, "Back to trainer"]);
+    expect(focused).toStrictEqual([TRAINER_LINK, "Back to discard trainer"]);
   });
 
   it("sorts the trainer's cards, not those of the hidden hand", async () => {
@@ -184,7 +193,8 @@ describe("trainer link from a finished hand", () => {
     const [linked, returned] = await visitTrainer(
       async () => {
         await stepHistory("back");
-        fireEvent.click(screen.getByTitle("Ascending Sort"));
+        // Play comes first, ahead of the trainer hidden behind it.
+        fireEvent.click(screen.getAllByTitle("Ascending Sort")[0]!);
         await stepHistory("forward");
         await findAnalysis();
         const order = orderInAddress();
@@ -216,7 +226,7 @@ describe("trainer link from a finished hand", () => {
       async () => {
         const visit = draws();
         await stepHistory("back");
-        screen.getByRole("button", { name: "Back to trainer" }).click();
+        screen.getByRole("button", { name: "Back to discard trainer" }).click();
         await screen.findByRole("heading", { name: "Cribbage Trainer" });
         return { opened: draws(), visit };
       },

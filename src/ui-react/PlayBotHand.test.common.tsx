@@ -1,14 +1,20 @@
+/* jscpd:ignore-start */
 import { type BotHandDeal, dealBotHand } from "../game/botHandDeal";
+import { DEALER, GO, PONE, RESET, historyKey } from "../game/pegging";
 import { POLICY_DENOMINATOR, type PolicyRow } from "../game/pegPolicyShard";
+import { Rank, parseHand } from "../game/Card";
+import {
+  botHandDeal,
+  emptyBotShard,
+  policyShardFromRows,
+} from "../game/botHand.test.common";
 import { fireEvent, render, screen, within } from "@testing-library/react";
 import { type BotShardLookup } from "../game/botHand";
-import { DEALER } from "../game/pegging";
 import { PlayBotHand } from "./PlayBotHand";
 import type { PlayEvent } from "../ui/trackEvent";
-import { type Rank } from "../game/Card";
-import { botHandDeal } from "../game/botHand.test.common";
 import { jest } from "@jest/globals";
 import { mine } from "./PlayBotHand.module.css";
+/* jscpd:ignore-end */
 
 export const button = (name: string): HTMLButtonElement =>
   screen.getByRole("button", { name });
@@ -29,12 +35,15 @@ export const countedRowText = (result: HTMLElement) =>
     (row) => (row.querySelector("summary") ?? row).textContent,
   );
 
+export const scoreSummaryText = (result: HTMLElement) =>
+  [...result.querySelector("div")!.children].map((card) => card.textContent);
+
 export const historyText = () =>
   listItemText(screen.getByRole("list", { name: "Pegging history" }));
 
 // Null when any of the row's text is hidden from screen readers.
 export const starterRowText = () => {
-  const row = screen.getByText("Starter").parentElement;
+  const row = screen.getByText("Starter (cut)").parentElement?.parentElement;
   const hidden =
     row?.closest("[aria-hidden]") ??
     row?.querySelector("[aria-hidden]:not(svg)");
@@ -146,4 +155,48 @@ export const playToPoneResetFailure = async () => {
   click("Play 2 of clubs");
   await screen.findByRole("alert");
   return screen.getByRole("status");
+};
+
+export const mountPoneHandWithRejectedLookup = () => {
+  const deal: BotHandDeal = {
+    ...botHandDeal,
+    botKeep: parseHand("8C,9C,QC,KC"),
+    playerCards: parseHand("2C,3C,4C,10C,2H,3H"),
+    playerSeat: PONE,
+  };
+  const throughReset = [
+    Rank.TEN,
+    Rank.KING,
+    Rank.FOUR,
+    GO,
+    Rank.THREE,
+    GO,
+    Rank.TWO,
+    GO,
+    GO,
+    RESET,
+  ] as const;
+  const policyRows = new Map([
+    [
+      historyKey([Rank.TEN]),
+      singlePickRow([Rank.EIGHT, Rank.NINE, Rank.QUEEN, Rank.KING], Rank.KING),
+    ],
+    [
+      historyKey(throughReset),
+      singlePickRow([Rank.EIGHT, Rank.NINE, Rank.QUEEN], Rank.QUEEN),
+    ],
+    [
+      historyKey([...throughReset, Rank.QUEEN, GO]),
+      singlePickRow([Rank.EIGHT, Rank.NINE], Rank.NINE),
+    ],
+  ]);
+  const shard = policyShardFromRows(policyRows);
+  const lookup = jest
+    .fn<BotShardLookup>()
+    .mockReturnValue(shard)
+    .mockReturnValueOnce(shard)
+    .mockRejectedValueOnce(new Error("shard failure"))
+    .mockReturnValueOnce(shard)
+    .mockReturnValueOnce(emptyBotShard);
+  return mountReportedHand(lookup, deal);
 };

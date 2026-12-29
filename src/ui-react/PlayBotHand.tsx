@@ -3,6 +3,7 @@ import * as handCardClasses from "./HandCard.module.css";
 import * as handClasses from "./Hand.module.css";
 import * as practiceClasses from "./PracticeDrillPanel.module.css";
 import * as trainerClasses from "./Trainer.module.css";
+
 import { type BotHandDeal, dealBotHand } from "../game/botHandDeal";
 import {
   type BotHandResult,
@@ -52,11 +53,14 @@ import { SortOrder } from "../ui/SortOrder";
 import { SortOrderInput } from "./SortOrderInput";
 import { createPolicyShardLoader } from "../game/pegPolicyShardLoader";
 import { normalizePlayHandKey } from "../game/expectedPlayPoints";
+import { renderFooter } from "./playBotHandFooter";
+import { storedLosses } from "./recentLosses";
 import { usePickedCard } from "./usePickedCard";
 import { useSortOrder } from "./useSortOrder";
 
 interface PlayBotHandProps {
   readonly deal?: typeof dealBotHand;
+  readonly headingRef?: ((heading: HTMLHeadingElement | null) => void) | null;
   readonly initialSortOrder?: SortOrder | null;
   readonly isHidden?: boolean;
   readonly lookupShard?: BotShardLookup | null;
@@ -241,6 +245,7 @@ function renderDiscards(
 
 export function PlayBotHand({
   deal = dealBotHand,
+  headingRef = null,
   initialSortOrder = null,
   isHidden,
   lookupShard = null,
@@ -252,12 +257,14 @@ export function PlayBotHand({
 }: PlayBotHandProps) {
   const errorId = useId();
   const [screen, setScreen] = useState<Screen>({ kind: "ready" });
+  const [averages, setAverages] = useState(storedLosses);
   const [discards, setDiscards] = useState<readonly Card[]>([]);
   const { picked, screenRef, setPicked } = usePickedCard();
   const loadShardsForHand = useMemo(() => createPolicyShardLoader(), []);
   const { changeSortOrder, sortOrder } = useSortOrder(
     initialSortOrder,
     markNoHistory,
+    { isAway: Boolean(isHidden), sortOrder: initialSortOrder },
   );
   // Reordering must not pull focus from the sort control to the new first card.
   const [resorted, setResorted] = useState(false);
@@ -323,6 +330,7 @@ export function PlayBotHand({
       seat: seatLabel(nextSeat),
       tryId,
     });
+    setAverages(storedLosses());
     setDiscards([]);
     setResorted(false);
     setScreen({ kind: "dealing", playerSeat: nextSeat, tryId });
@@ -413,14 +421,20 @@ export function PlayBotHand({
       ref={screenRef}
     >
       <header className={`${classes.row} ${classes.header}`}>
-        <h1 className={trainerClasses.appTitle}>Play a hand</h1>
+        <h1
+          className={trainerClasses.appTitle}
+          ref={headingRef}
+          tabIndex={-1}
+        >
+          Play a hand
+        </h1>
         {onReturn !== null && (
           <button
             className={`${practiceClasses.secondary} ${classes.action}`}
             onClick={onReturn}
             type="button"
           >
-            Back to trainer
+            Back to discard trainer
           </button>
         )}
       </header>
@@ -470,29 +484,21 @@ export function PlayBotHand({
           <HandReview
             hand={screen.hand}
             lookup={screen.lookup}
+            onLosses={setAverages}
             onOpenTrainer={onOpenTrainer}
             reportEvent={reportEvent}
             sortOrder={sortOrder}
             tryId={screen.tryId}
           />,
         )}
-      {(screen.kind === "ready" || screen.kind === "complete") && (
-        <button
-          className={`${practiceClasses.primary} ${classes.action}`}
-          onClick={handleDeal}
-          onKeyDown={handleKeyDown}
-          ref={focusButton}
-          type="button"
-        >
-          Deal
-        </button>
-      )}
+      {renderFooter(screen.kind, handleDeal, { averages, sortOrder })}
     </section>
   );
 }
 
 PlayBotHand.defaultProps = {
   deal: dealBotHand,
+  headingRef: null,
   initialSortOrder: null,
   isHidden: false,
   lookupShard: null,

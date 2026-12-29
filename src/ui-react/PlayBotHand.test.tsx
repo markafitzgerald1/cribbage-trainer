@@ -1,11 +1,9 @@
 import { type BotHandDeal, dealBotHand } from "../game/botHandDeal";
-import { DEALER, GO, PONE, RESET, historyKey } from "../game/pegging";
-import { Rank, parseHand } from "../game/Card";
+import { DEALER, PONE } from "../game/pegging";
 import {
   botHandDeal,
   botShard,
   emptyBotShard,
-  policyShardFromRows,
 } from "../game/botHand.test.common";
 import {
   button,
@@ -18,14 +16,14 @@ import {
   historyText,
   mountCustomBotHandDeal,
   mountPlayBotHand,
-  mountReportedHand,
+  mountPoneHandWithRejectedLookup,
   openDeal,
   openDealerPegging,
   playToPoneResetFailure,
   recordPlayEvents,
   scoreLineText,
+  scoreSummaryText,
   scoredCards,
-  singlePickRow,
   starterRowText,
 } from "./PlayBotHand.test.common";
 import { describe, expect, it, jest } from "@jest/globals";
@@ -33,56 +31,13 @@ import { render, screen, within } from "@testing-library/react";
 import { type BotShardLookup } from "../game/botHand";
 import { PlayBotHand } from "./PlayBotHand";
 import { type PolicyShard } from "../game/pegPolicyShard";
+import { parseHand } from "../game/Card";
 
 jest.mock("../game/botHandDeal");
 
 // Both tests that use it cut to the jack of clubs, counting from the ace.
 const cutAtRemaining = (index: number) =>
   jest.spyOn(Math, "random").mockReturnValue((index + 0.5) / 40);
-
-const mountPoneHandWithRejectedLookup = () => {
-  const deal: BotHandDeal = {
-    ...botHandDeal,
-    botKeep: parseHand("8C,9C,QC,KC"),
-    playerCards: parseHand("2C,3C,4C,10C,2H,3H"),
-    playerSeat: PONE,
-  };
-  const throughReset = [
-    Rank.TEN,
-    Rank.KING,
-    Rank.FOUR,
-    GO,
-    Rank.THREE,
-    GO,
-    Rank.TWO,
-    GO,
-    GO,
-    RESET,
-  ] as const;
-  const policyRows = new Map([
-    [
-      historyKey([Rank.TEN]),
-      singlePickRow([Rank.EIGHT, Rank.NINE, Rank.QUEEN, Rank.KING], Rank.KING),
-    ],
-    [
-      historyKey(throughReset),
-      singlePickRow([Rank.EIGHT, Rank.NINE, Rank.QUEEN], Rank.QUEEN),
-    ],
-    [
-      historyKey([...throughReset, Rank.QUEEN, GO]),
-      singlePickRow([Rank.EIGHT, Rank.NINE], Rank.NINE),
-    ],
-  ]);
-  const shard = policyShardFromRows(policyRows);
-  const lookup = jest
-    .fn<BotShardLookup>()
-    .mockReturnValue(shard)
-    .mockReturnValueOnce(shard)
-    .mockRejectedValueOnce(new Error("shard failure"))
-    .mockReturnValueOnce(shard)
-    .mockReturnValueOnce(emptyBotShard);
-  return mountReportedHand(lookup, deal);
-};
 
 describe("play a hand against the bot", () => {
   it("commits exactly two discards before drawing the starter", async () => {
@@ -145,7 +100,7 @@ describe("play a hand against the bot", () => {
       cribHidden: null,
       cutDraws: 1,
       scoresHidden: [],
-      starter: "StarterQ♥",
+      starter: "Starter (cut)Q♥",
     });
 
     click("Play K of hearts");
@@ -169,17 +124,15 @@ describe("play a hand against the bot", () => {
       text: announcer.textContent,
     }).toStrictEqual({
       sameRegion: true,
-      text: "Hand complete. You last card for 1. Totals: you 24, bot 13.",
+      text: "Hand complete. Totals: you 24, bot 13. You last card for 1.",
     });
-    expect(
-      within(result).getByText(/^Hand score:/u).parentElement?.textContent,
-    ).toBe("Hand score: You 24 Bot 13");
     expect({
       history: historyText(),
       scoreLine: scoreLineText(),
       scoredCards: scoredCards(),
       scores: countedRowText(result),
       shardCalls: lookup.mock.calls,
+      summary: scoreSummaryText(result),
     }).toStrictEqual({
       history: [
         "Bot played Q♣",
@@ -202,16 +155,21 @@ describe("play a hand against the bot", () => {
         "J of hearts: Count 10; You last card for 1",
       ],
       scores: [
-        "Pegging: You 3, Bot 1.",
-        "Bot (pone): Q♣ Q♥ starter 9♣ 5♦ 5♣ for 12.",
-        "You (dealer): K♥ K♣ Q♥ starter J♥ 6♥ for 9.",
-        "Dealer crib: Q♥ starter 8♥ 4♥ 3♥ 2♥ for 12.",
+        "Bot (pone): Q♣ Q♥ starter 9♣ 5♦ 5♣",
+        "You (dealer): K♥ K♣ Q♥ starter J♥ 6♥",
+        "Dealer crib: Q♥ starter 8♥ 4♥ 3♥ 2♥",
       ],
       shardCalls: [
         [PONE, "5_5_9_Q"],
         [PONE, "5_5_9_Q"],
         [PONE, "5_5_9_Q"],
         [DEALER, "6_J_K_K"],
+      ],
+      summary: [
+        "You (dealer): 24.",
+        "Bot (pone): 13.",
+        "Your points: Pegging 3, Hand 9, Crib 12.",
+        "Bot points: Pegging 1, Hand 12.",
       ],
     });
   });
@@ -281,7 +239,10 @@ describe("play a hand against the bot", () => {
     expect({
       cutDraws: random.mock.calls.length,
       starter: starterRowText(),
-    }).toStrictEqual({ cutDraws: 1, starter: "StarterJ♣You heels for 2" });
+    }).toStrictEqual({
+      cutDraws: 1,
+      starter: "Starter (cut)J♣You heels for 2",
+    });
   });
 
   it("resumes a pone hand after a rejected lookup following a pegging reset", async () => {
@@ -299,7 +260,7 @@ describe("play a hand against the bot", () => {
     ]).toStrictEqual([
       "Reset",
       "You go for 1",
-      "StarterJ♣Bot heels for 2",
+      "Starter (cut)J♣Bot heels for 2",
       "Count 0. Pegging: you 4, bot 0. Bot said go. You said go.",
     ]);
 
@@ -343,6 +304,7 @@ describe("play a hand against the bot", () => {
       scoreLine: scoreLineText(),
       scoredCards: scoredCards(),
       scores: countedRowText(result),
+      summary: scoreSummaryText(result),
     }).toStrictEqual({
       completions: [
         {
@@ -359,11 +321,15 @@ describe("play a hand against the bot", () => {
         "8 of clubs: Count 27; Bot last card for 1",
       ],
       scores: [
-        "Bot heels for 2.",
-        "Pegging: You 4, Bot 1.",
-        "You (pone): J♣ starter 10♣ 4♣ 3♣ 2♣ for 12.",
-        "Bot (dealer): K♣ Q♣ J♣ starter 9♣ 8♣ for 8.",
-        "Dealer crib: J♣ starter 8♥ 4♥ 3♥ 2♥ for 7.",
+        "You (pone): J♣ starter 10♣ 4♣ 3♣ 2♣",
+        "Bot (dealer): K♣ Q♣ J♣ starter 9♣ 8♣",
+        "Dealer crib: J♣ starter 8♥ 4♥ 3♥ 2♥",
+      ],
+      summary: [
+        "You (pone): 16.",
+        "Bot (dealer): 18.",
+        "Your points: Pegging 4, Hand 12.",
+        "Bot points: Pegging 1, Hand 8, Crib 7, Heels 2.",
       ],
     });
   });

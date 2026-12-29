@@ -24,7 +24,7 @@ import { SortOrder } from "../ui/SortOrder";
 jest.mock("../game/botHandDeal");
 
 const shard = costedShard([0, 3, 200, 797], [0, 0, 0, 0]);
-const REVIEW = /^Review: /u;
+const REVIEW = /^Analysis: /u;
 const EXPLANATION = "How these figures are worked out";
 const MIDDLE_BUTTON = 1;
 const RIGHT_BUTTON = 2;

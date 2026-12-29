@@ -85,36 +85,76 @@
   pointer-events: none;
 }
 
+/* These cards do nothing, so they show an arrow rather than a text cursor. */
 .mini {
+  cursor: default;
   font-size: 1.7em;
 }
 
-.final-row,
-.final-score,
+summary .mini {
+  cursor: inherit;
+}
+
+.score-grid {
+  display: grid;
+  gap: 0 0.5em;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  width: 100%;
+}
+
+.score-total {
+  align-items: center;
+  background: var(--surface-elevated-background-color, #14361b);
+  border: 1px solid var(--subtle-border-color, #2d6b38);
+  border-block-end: 0;
+  border-radius: 8px 8px 0 0;
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  gap: 0.05em;
+  min-width: 0;
+  padding: 0.08em 0.4em 0.04em;
+  text-align: center;
+}
+
+.score-player {
+  font-size: 0.9em;
+  font-weight: 700;
+  line-height: 1.2;
+}
+
+.score-value {
+  font-size: 2.1em;
+  font-weight: 700;
+  line-height: 1;
+}
+
+.score-parts {
+  align-items: baseline;
+  background: var(--surface-elevated-background-color, #14361b);
+  border: 1px solid var(--subtle-border-color, #2d6b38);
+  border-radius: 0 0 8px 8px;
+  box-sizing: border-box;
+  display: flex;
+  flex-wrap: wrap;
+  font-size: 0.8em;
+  gap: 0.1em 0.45em;
+  line-height: 1.25;
+  min-width: 0;
+  padding: 0.08em 0.35em 0.12em;
+  place-content: start center;
+}
+
+.score-part {
+  max-width: 100%;
+  white-space: nowrap;
+}
+
 .scoreboard {
   align-items: baseline;
   display: flex;
   flex-wrap: wrap;
   gap: 0.3em 0.8em;
-}
-
-.final-row {
-  justify-content: space-between;
-  width: 100%;
-}
-
-.final-score {
-  font-size: 1.3em;
-}
-
-.final-score strong {
-  white-space: nowrap;
-  border: 1px solid var(--panel-border-color, #43a047);
-  border-radius: 6px;
-  padding: 0 0.4em;
-}
-
-.scoreboard {
   justify-content: space-between;
   width: 100%;
 }
@@ -159,21 +199,81 @@
   width: 100%;
 }
 
-/* The line ends the starter's row, so its card cannot read as the first lead. */
+/* The line ends the starter's row, keeping it apart from the cards in play. */
 .starter-row {
+  align-items: center;
   border-block-end: 1px solid var(--secondary-border-color, #a7c7ad);
-  display: grid;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.3em 0.6em;
   grid-column: 1 / -1;
-  grid-template-columns: subgrid;
+  justify-content: flex-end;
   padding-block: 4px 6px;
-  place-items: center start;
 }
 
 .starter-spot {
   align-items: center;
   display: flex;
-  flex-wrap: wrap;
-  gap: 0.3em 0.8em;
+  flex-wrap: nowrap;
+  gap: 0.4em;
+  margin-inline-start: auto;
+}
+
+.starter-label {
+  background: var(--surface-elevated-background-color, #14361b);
+  border: 1px solid var(--secondary-border-color, #a7c7ad);
+  border-radius: 4px;
+  font-size: 1.15em;
+  font-weight: 700;
+  line-height: 1.1;
+  padding: 0.14em 0.3em;
+  white-space: nowrap;
+}
+
+/* The deck's top card takes the starter's box: same font size, width and
+   margin, stretched to the height the starter gives the row. */
+.deck {
+  align-self: stretch;
+  font-size: 1.7em;
+  isolation: isolate;
+  margin-block: 0.05em;
+  margin-inline: 0.05em 4px;
+  position: relative;
+  width: 0.9em;
+}
+
+.deck::before,
+.deck::after {
+  background-color: var(--card-background-color, white);
+  border: 1px solid #595959;
+  border-radius: var(--clickable-border-radius);
+  box-sizing: border-box;
+  content: "";
+  position: absolute;
+}
+
+.deck::before {
+  inset: 2px -2px -2px 2px;
+  z-index: 1;
+}
+
+.deck::after {
+  inset: 4px -4px -4px 4px;
+  z-index: 0;
+}
+
+.deck > svg {
+  aspect-ratio: auto;
+  block-size: 100%;
+  inline-size: 100%;
+  inset: 0;
+  position: absolute;
+  z-index: 2;
+}
+
+.heels {
+  margin-inline-end: auto;
+  order: -1;
 }
 
 .seat-labels {
@@ -347,9 +447,74 @@
   padding-block: 0.22em;
 }
 
+/* Says what tapping does, in the corner so it takes no width from the cards. */
+.counting summary {
+  list-style: none;
+  position: relative;
+}
+
+/* One arrow a row, the one beside the word. */
+.counting summary::-webkit-details-marker {
+  display: none;
+}
+
+.counting summary::after {
+  content: "count \25B8" / "";
+  font-size: 1em;
+  inset-block-start: 0;
+  inset-inline-end: 0;
+  line-height: 1;
+  opacity: 0.8;
+  pointer-events: none;
+  position: absolute;
+}
+
+.counting details[open] summary::after {
+  content: "count \25BE" / "";
+}
+
+/* Filled like a button, so it reads as the thing to press among the rows. */
+.review > summary {
+  background: var(--action-background-color, #197536);
+  border-radius: 5px;
+  color: #fff;
+  font-weight: bold;
+  margin-inline: -0.45em;
+  padding-inline: 0.45em;
+}
+
 .breakdown summary:focus-visible {
   outline: var(--focus-ring);
   outline-offset: var(--focus-ring-offset);
+}
+
+.averages {
+  align-self: center;
+  font-size: 0.94em;
+  line-height: 1.15;
+  max-inline-size: 100%;
+  text-align: center;
+}
+
+.averages table {
+  border-collapse: collapse;
+  margin-inline: auto;
+  overflow-wrap: anywhere;
+  width: 100%;
+}
+
+.averages th,
+.averages td {
+  padding: 0 0.4em;
+  text-align: end;
+}
+
+.averages th:first-child {
+  text-align: start;
+}
+
+.averages thead {
+  border-bottom: 1px solid var(--secondary-border-color, #a7c7ad);
 }
 
 /* A wrapped summary fills its touch target, so the room is on the content. */
@@ -377,6 +542,7 @@
 
 .review {
   align-self: stretch;
+  border-color: var(--action-border-color, #72d572);
 }
 
 .review[open] {
@@ -388,6 +554,27 @@
   display: flex;
   flex-direction: column;
   gap: 0.35em;
+}
+
+/* One block for each mistake, so where one ends is plain. */
+.review .parts > li.costly {
+  border: 1px solid var(--subtle-border-color, #2d6b38);
+  border-radius: 6px;
+  padding: 0.4em 0.5em;
+}
+
+.earlier {
+  opacity: 0.7;
+}
+
+.review section h2,
+.review section h4,
+.review section p {
+  margin: 0;
+}
+
+.review section h2 {
+  font-size: 1em;
 }
 
 .review section + section {
@@ -444,9 +631,8 @@
   margin-inline: 4px;
 }
 
-/* In line with the first card played: the timeline's inset, in this card's em. */
-.starter-spot .starter {
-  margin-inline: calc(0.12em / 1.7) 4px;
+.starter-spot > .starter {
+  display: flex;
 }
 
 /*
@@ -510,20 +696,26 @@
   color: var(--surface-tint-text-color, #eafaf1);
 }
 
+.score-total.mine,
+.score-parts.mine {
+  border-color: var(--action-border-color, #72d572);
+  border-inline-width: 2px;
+}
+
+.score-total.mine {
+  border-block-start-width: 2px;
+}
+
+.score-parts.mine {
+  border-block-end-width: 2px;
+  border-block-start-color: var(--panel-border-color, #43a047);
+}
+
 .score-line {
   align-self: flex-start;
   font-size: 1.1em;
   font-weight: 700;
   margin: 0;
-}
-
-/* Keeps its height with nothing to say. */
-.score-line:empty {
-  visibility: hidden;
-}
-
-.score-line:empty::before {
-  content: "\a0";
 }
 
 .marker {
@@ -547,6 +739,15 @@
   .screen {
     align-items: flex-start;
     font-size: min(0.92rem, 2.2vw);
+  }
+
+  .screen > .averages {
+    font-size: 0.86em;
+    justify-self: center;
+  }
+
+  .screen:has(> .averages) {
+    row-gap: min(0.3em, 1vh);
   }
 
   .split {
