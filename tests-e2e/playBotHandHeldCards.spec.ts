@@ -189,8 +189,9 @@ test("the review shows every card held at each play, with one over 31 struck out
   const pegging = await openReviewedHand(page);
   await pegging.locator("li summary").first().press("Enter");
   await expect(pegging).toContainText(
-    "You played 2♣ from 9♣ (would pass 31) 2♣ A♣ → best A♣",
+    "You played 2♣ from 9♣ (would pass 31) 2♣ A♣",
   );
+  await expect(pegging).toContainText("lost 20.60, best A♣");
   await expect(pegging.getByText("Crossed out: would pass 31.")).toHaveCount(1);
 
   await expect(
@@ -224,8 +225,8 @@ test("the review folds every play to a line each, a costly one too", async ({
   const plays = pegging.locator("li > details");
   const lines = plays.locator("> summary");
   await expect(lines).toHaveText([
-    /^K♣ at count 10: level with the best, but the bot never plays it$/u,
-    /^2♣ at count 25: lost 20\.60, best A♣$/u,
+    /^level with the best, but the bot never plays it.*→ count \d+You played K♣ from /u,
+    /^lost 20\.60, best A♣.*→ count 25You played 2♣ from /u,
   ]);
   const botsChoice = pegging.getByText(
     "The bot plays 9 instead; any cost difference is too small to show.",

@@ -193,7 +193,7 @@ describe("post-hand review", () => {
       ["9: 75%", "8: 25%"],
     ]);
     expect(pegging()).toHaveTextContent(
-      /^PeggingJ♣ at count 10: the bot plays it 80%bot Q♣ → count 10You played J♣ from J♣ 9♣ 8♣ A♣J: 80%/u,
+      /^Pegging(?:the) bot plays it 80%bot Q♣ → count 10You played J♣ from J♣ 9♣ 8♣ A♣J: 80%/u,
     );
     expect(pegging()).toHaveTextContent(
       /bot Q♣ you J♣ bot Q♥ you A♣ count ended · bot 5♣ → count 5You played 8♣ from 9♣ 8♣9: 75%/u,
@@ -231,7 +231,7 @@ describe("post-hand review", () => {
       ["9: 0.00, 75%", "8: 0.18, 25%"],
     ]);
     expect(pegging()).toHaveTextContent(
-      /A♣ → best 9♣Close call \(0\.04\).*8♣ → best 9♣Probably worse \(0\.18\)/u,
+      /lost 0\.04, best 9♣.*Close call \(0\.04\).*lost 0\.18, best 9♣.*Probably worse \(0\.18\)/u,
     );
     expect(explanationText()).toMatch(
       /^How these figures are worked outEach card shows the points it costs on average against this bot, then how often the bot plays it\.A cost is/u,
@@ -253,7 +253,7 @@ describe("post-hand review", () => {
     await screen.findByText(/^A cost is the pegging margin/u);
 
     expect(pegging()).toHaveTextContent(
-      /from J♣ 9♣ 8♣ A♣ → best 9♣ or 8♣ or A♣Close call \(0\.09\)/u,
+      /best 9♣ or 8♣ or A♣bot Q♣ → count 10You played J♣ from J♣ 9♣ 8♣ A♣Close call \(0\.09\)/u,
     );
     expect(pegging()).not.toHaveTextContent(/Costs /u);
   });
@@ -337,7 +337,7 @@ describe("post-hand review", () => {
     spoken.querySelectorAll("[aria-hidden]").forEach((node) => node.remove());
 
     expect(spoken).toHaveTextContent(
-      /^PeggingLed 10♣: not rated Nothing played count 0You led 10♣ from 10♣ 4♣ 3♣ 2♣.*you 10♣ bot K♣ count 20You played 4♣ from 4♣ 3♣ 2♣.*you 10♣ bot K♣ you 4♣ go count 24You played 3♣ from 3♣ 2♣/u,
+      /^Pegging(?:not) rated Nothing played count 0You led 10♣ from 10♣ 4♣ 3♣ 2♣.*you 10♣ bot K♣ count 20You played 4♣ from 4♣ 3♣ 2♣.*you 10♣ bot K♣ you 4♣ go count 24You played 3♣ from 3♣ 2♣/u,
     );
     expect(summary()).toHaveTextContent("some plays not rated");
   });
