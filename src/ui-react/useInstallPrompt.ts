@@ -3,6 +3,7 @@ import {
   canFindInstalledApps,
   findInstalledApps,
   forgetInstallEvent,
+  installDismissedKey,
   isAndroidChrome,
   isIosSafari,
   isStandalone,
@@ -31,11 +32,27 @@ export interface InstallPrompt {
 const canOffer = (): boolean =>
   !isStandalone() && !wasRecentlyDismissed(Date.now());
 
+const subscribeToDismissal = (notify: () => void) => {
+  const onStorage = ({ key }: StorageEvent) => {
+    if (key === installDismissedKey || key === null) {
+      notify();
+    }
+  };
+  window.addEventListener("storage", onStorage);
+  return () => {
+    window.removeEventListener("storage", onStorage);
+  };
+};
+
 const recordDecline = () => {
   recordDismissal(Date.now());
 };
 
-const installThrough = (event: InstallPromptEvent, onUsed: () => void) => {
+const installThrough = (
+  event: InstallPromptEvent,
+  onUsed: () => void,
+  onFailure: () => void,
+) => {
   let used = false;
   return () => {
     if (used) {
@@ -50,7 +67,7 @@ const installThrough = (event: InstallPromptEvent, onUsed: () => void) => {
         if (outcome === "dismissed") {
           recordDecline();
         }
-      }, recordDecline);
+      }, onFailure);
   };
 };
 
@@ -59,7 +76,6 @@ export function useInstallPrompt(): InstallPrompt {
     subscribeToInstallState,
     readInstallState,
   );
-  // Once an offer is used or declined, nothing that arrives later brings one back.
   const [isClosed, setIsClosed] = useState(false);
   // Where the browser can be asked, the menu hint waits for its answer rather than flashing and vanishing.
   const [isAbsent, setIsAbsent] = useState(() => !canFindInstalledApps());
@@ -68,12 +84,37 @@ export function useInstallPrompt(): InstallPrompt {
     setIsClosed(true);
   }, []);
   const install = useMemo(
-    () => (event === null ? null : installThrough(event, clear)),
+    () =>
+      event === null
+        ? null
+        : installThrough(event, clear, () => setIsClosed(false)),
     [clear, event],
   );
 
-  // Asked at each render, since another tab can record a dismissal and an old one can expire.
-  const isEligible = canOffer();
+  const isEligible = useSyncExternalStore(subscribeToDismissal, canOffer);
+  const [revision, setRevision] = useState(0);
+  useEffect(() => {
+    const refresh = () => {
+      setIsAbsent(!canFindInstalledApps());
+      setRevision((previous) => previous + 1);
+    };
+    const onVisibilityChange = () => {
+      if (document.visibilityState === "visible") {
+        refresh();
+      }
+    };
+    const onPageShow = ({ persisted }: PageTransitionEvent) => {
+      if (persisted) {
+        refresh();
+      }
+    };
+    document.addEventListener("visibilitychange", onVisibilityChange);
+    window.addEventListener("pageshow", onPageShow);
+    return () => {
+      document.removeEventListener("visibilitychange", onVisibilityChange);
+      window.removeEventListener("pageshow", onPageShow);
+    };
+  }, []);
 
   // An answer from before a dismissal is out of date by the time the offer returns.
   if (!isEligible && isAbsent && canFindInstalledApps()) {
@@ -101,7 +142,7 @@ export function useInstallPrompt(): InstallPrompt {
     return () => {
       isStale = true;
     };
-  }, [isEligible]);
+  }, [isEligible, revision]);
 
   const onDismiss = useCallback(() => {
     recordDecline();

@@ -15,7 +15,7 @@ import {
   settle,
 } from "./TallyWithInstallOffer.test.common";
 import { StrictMode, useLayoutEffect } from "react";
-import { act, render } from "@testing-library/react";
+import { act, fireEvent, render, screen } from "@testing-library/react";
 import { describe, expect, it, jest } from "@jest/globals";
 import {
   installDismissedKey,
@@ -67,11 +67,14 @@ const renderSettledPhone = async (
   // Stored after the environment, which starts each test with empty storage.
   setEnvironment(environment);
   localStorage.setItem(installDismissedKey, String(dismissedAtMount));
-  const view = render(offer());
+  render(offer());
   await settle();
   return (dismissedAt: number) => {
     localStorage.setItem(installDismissedKey, String(dismissedAt));
-    view.rerender(offer());
+    fireEvent(
+      window,
+      new StorageEvent("storage", { key: installDismissedKey }),
+    );
   };
 };
 
@@ -174,11 +177,71 @@ describe("install banner timing", () => {
       const dismissElsewhere = await renderSettledPhone();
       arrive();
 
+      expect(screen.queryByRole("region")).not.toBeNull();
+
       dismissElsewhere(Date.now());
 
       expectNoBanner();
     },
   );
+
+  it("keeps the current answer on unrelated notifications", async () => {
+    const relatedApps = jest.fn(NOT_INSTALLED_PHONE.relatedApps);
+    mount({ relatedApps, userAgent: ANDROID_CHROME });
+    await settle();
+    const visibility = jest
+      .spyOn(document, "visibilityState", "get")
+      .mockReturnValue("hidden");
+    try {
+      fireEvent(document, new Event("visibilitychange"));
+      fireEvent(window, new PageTransitionEvent("pageshow"));
+      localStorage.setItem(installDismissedKey, String(Date.now()));
+      fireEvent(window, new StorageEvent("storage", { key: "other" }));
+    } finally {
+      visibility.mockRestore();
+    }
+
+    expect(relatedApps).toHaveBeenCalledTimes(1);
+
+    expectStepsOnly(/Install app/u);
+  });
+
+  it("shows the menu hint after another tab clears storage", async () => {
+    await renderSettledPhone(Date.now());
+    expectNoBanner();
+    localStorage.clear();
+    await settleWith(() => fireEvent(window, new StorageEvent("storage")));
+
+    expectStepsOnly(/Install app/u);
+  });
+
+  it.each([
+    {
+      name: "visibility",
+      resume: () => fireEvent(document, new Event("visibilitychange")),
+    },
+    {
+      name: "history",
+      resume: () =>
+        fireEvent(
+          window,
+          new PageTransitionEvent("pageshow", { persisted: true }),
+        ),
+    },
+  ])("checks again on return from $name", async ({ resume }) => {
+    const questions = heldQuestions();
+    mount({ ...NOT_INSTALLED_PHONE, relatedApps: questions.relatedApps });
+    await settleWith(() => questions.answers.at(0)?.([]));
+    expectStepsOnly(/Install app/u);
+
+    resume();
+    expectNoBanner();
+
+    expect(questions.answers).toHaveLength(2);
+
+    await settleWith(() => questions.answers.at(1)?.([{ platform: "webapp" }]));
+    expectNoBanner();
+  });
 
   it("asks about installed apps once an old dismissal expires", async () => {
     const dismissedLongAgo = await renderSettledPhone(Date.now());

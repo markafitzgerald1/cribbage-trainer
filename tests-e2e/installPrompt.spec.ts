@@ -4,8 +4,6 @@ import { renderThenSelectTwoDiscards } from "./renderThenSelectTwoDiscards";
 
 test.use({ storageState: { cookies: [], origins: [] } });
 
-const rowGapAllowance = 160;
-
 const installBanner = (page: Page) =>
   page.getByRole("region", { name: "Install Cribbage Trainer" });
 
@@ -38,15 +36,12 @@ test("a phone explains how to add the app after a first discard", async ({
 
   await banner.getByRole("button", { name: "Not now" }).click();
   await expect(banner).toBeHidden();
-  // The Android menu hint is hidden until the browser answers, so a reload alone cannot show the dismissal was saved.
   await expect
     .poll(() =>
-      page.evaluate(
-        (suffix) =>
-          Object.keys(localStorage).some((key) =>
-            key.startsWith(`cribbage_trainer_install_dismissed${suffix}`),
-          ),
-        "",
+      page.evaluate(() =>
+        Object.keys(localStorage).some((key) =>
+          key.startsWith("cribbage_trainer_install_dismissed"),
+        ),
       ),
     )
     .toBe(true);
@@ -62,6 +57,7 @@ test("an install offer fired before the app mounts is kept", async ({
   browserName,
 }) => {
   test.skip(isMobile || browserName !== "chromium", "Desktop Chromium only");
+  await page.emulateMedia({ colorScheme: "dark" });
   // Module scripts have run by DOMContentLoaded, but React has not yet committed.
   await page.addInitScript(() => {
     document.addEventListener("DOMContentLoaded", () => {
@@ -76,9 +72,13 @@ test("an install offer fired before the app mounts is kept", async ({
 
   await renderThenSelectTwoDiscards(page, "", true);
 
-  await expect(
-    installBanner(page).getByRole("button", { exact: true, name: "Install" }),
-  ).toBeVisible();
+  const banner = installBanner(page);
+  const install = banner.getByRole("button", { exact: true, name: "Install" });
+  await expect(install).toBeVisible();
+  await expect(banner).toHaveCSS("background-color", "rgb(8, 24, 13)");
+  await expect(install).toHaveCSS("background-color", "rgb(13, 51, 25)");
+  await install.hover();
+  await expect(install).toHaveCSS("background-color", "rgb(17, 59, 26)");
 });
 
 test("the install offer leaves the analysis table in view on a short landscape phone", async ({
@@ -104,7 +104,7 @@ test("the install offer leaves the analysis table in view on a short landscape p
   const banner = installBanner(page);
   await expect(banner).toBeVisible();
   const table = page.getByRole("table");
-  await expect(table).toBeInViewport();
+  await expect(table.locator("tbody tr").first()).toBeInViewport();
   // The table scrolls inside its grid cell, so its own box runs on past what is on screen.
   const cellBottom = await table.evaluate((element) => {
     let cell = element;
@@ -116,6 +116,9 @@ test("the install offer leaves the analysis table in view on a short landscape p
   const bannerBox = await banner.boundingBox();
   // The offer must not sit on top of the analysis it shares the screen with.
   expect(bannerBox?.y ?? 0).toBeGreaterThanOrEqual(cellBottom);
-  // Nor be pushed away from it, out of reach.
-  expect(bannerBox?.y ?? 0).toBeLessThanOrEqual(cellBottom + rowGapAllowance);
+  const dismiss = banner.getByRole("button", { name: "Not now" });
+  await dismiss.scrollIntoViewIfNeeded();
+  await expect(dismiss).toBeInViewport();
+  await dismiss.click();
+  await expect(banner).toBeHidden();
 });

@@ -2,8 +2,8 @@
 
 .install-banner {
   align-items: center;
-  background-color: #10381b;
-  border: 2px solid #43a047;
+  background-color: var(--surface-background-color, #10381b);
+  border: 2px solid var(--panel-border-color, #43a047);
   border-radius: 0.5em;
   color: var(--text-color);
   display: flex;
@@ -27,8 +27,8 @@
 }
 
 .install-button {
-  background-color: #197536;
-  border: 2px solid #72d572;
+  background-color: var(--action-background-color, #197536);
+  border: 2px solid var(--action-border-color, #72d572);
   border-radius: 6px;
   color: white;
   cursor: pointer;
@@ -37,8 +37,8 @@
 }
 
 .install-button:hover {
-  background-color: #218838;
-  border-color: #8cee8c;
+  background-color: var(--action-hover-background-color, #218838);
+  border-color: var(--action-hover-border-color, #8cee8c);
 }
 
 .install-button:focus-visible {

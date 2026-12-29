@@ -30,7 +30,6 @@ export function TallyWithInstallOffer({
   sortOrder,
   summary,
 }: TallyWithInstallOfferProps) {
-  // Called before the early return: the browser fires its install event once, usually before any discard.
   const { onDismiss, onInstall, showsIosSteps, showsMenuSteps } =
     useInstallPrompt();
   if (!hasTallyToShow(summary)) {

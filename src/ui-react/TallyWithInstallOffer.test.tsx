@@ -53,7 +53,6 @@ describe("install banner", () => {
 
   it.each([
     { button: "Install", outcome: "dismissed" as const },
-    { button: "Install", outcome: "unavailable" as const },
     { button: "Not now", outcome: "accepted" as const },
   ])("remembers a decline made with $button", async ({ button, outcome }) => {
     mount(desktop);
@@ -62,6 +61,17 @@ describe("install banner", () => {
     await clickButton(button);
 
     expect(localStorage.getItem(installDismissedKey)).not.toBeNull();
+  });
+
+  it("allows a fresh offer after the browser fails to prompt", async () => {
+    mount(desktop);
+    fireInstallPrompt("unavailable");
+    await clickButton("Install");
+
+    expect(localStorage.getItem(installDismissedKey)).toBeNull();
+
+    fireInstallPrompt("accepted");
+    expectInstallOffered();
   });
 
   it("offers nothing to a later visit after Not now", async () => {
