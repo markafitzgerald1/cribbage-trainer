@@ -21,7 +21,8 @@ import { SortOrder } from "../ui/SortOrder";
 import { botShard } from "../game/botHand.test.common";
 /* jscpd:ignore-end */
 
-const fold = () => screen.getByRole<HTMLDetailsElement>("group");
+const fold = () =>
+  screen.getByText("Your costliest pegging plays").closest("details")!;
 const setOpen = (open: boolean) => {
   fold().open = open;
   fireEvent(fold(), new Event("toggle"));
@@ -65,6 +66,17 @@ describe("the list of costliest pegging plays", () => {
     expect(second).toMatch(
       /Q♣ → count 10You played J♣ from J♣ 9♣ 8♣ A♣ → best A♣$/u,
     );
+  });
+
+  it("keeps each mistake closed under its cost, seat and card", () => {
+    openWith([smallCost]);
+
+    const entry = document.querySelector("li > details")!;
+
+    expect(entry).not.toHaveAttribute("open");
+    expect(
+      entry.querySelector("summary")!.textContent.replaceAll(/\s+/gu, " "),
+    ).toMatch(/points lost · dealer · you played J♣$/u);
   });
 
   it("says a lead was a lead", () => {

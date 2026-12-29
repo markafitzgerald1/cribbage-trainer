@@ -33,20 +33,27 @@ const renderCostlyPlay = (play: CostlyPlay, sortOrder: SortOrder) => {
       className={classes.costly}
       key={`${play.handId} ${play.played}`}
     >
-      <strong>
-        {renderLoss(play.cost)} lost <span aria-hidden="true">·</span>{" "}
-        {play.seat}
-      </strong>
-      {renderTable({ count, earlier, laid })}
-      {renderChoice({
-        best: held.filter(({ rankLabel }) => play.best.includes(rankLabel)),
-        count,
-        held: <> {renderMiniCards(held)}</>,
-        played,
-      })}
-      {play.policy === policyFilesId ? null : (
-        <p>Measured against another version of the bot.</p>
-      )}
+      <details>
+        <summary>
+          <strong>
+            {renderLoss(play.cost)} lost <span aria-hidden="true">·</span>{" "}
+            {play.seat} <span aria-hidden="true">·</span> you played
+          </strong>{" "}
+          {renderMiniCards([played])}
+        </summary>
+        <div className={classes.parts}>
+          {renderTable({ count, earlier, laid })}
+          {renderChoice({
+            best: held.filter(({ rankLabel }) => play.best.includes(rankLabel)),
+            count,
+            held: <> {renderMiniCards(held)}</>,
+            played,
+          })}
+          {play.policy === policyFilesId ? null : (
+            <p>Measured against another version of the bot.</p>
+          )}
+        </div>
+      </details>
     </li>
   );
 };
