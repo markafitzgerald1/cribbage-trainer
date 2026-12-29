@@ -36,16 +36,9 @@ import {
   seatAfter,
   seatLabel,
 } from "./playBotHandScreen";
-import { focusButton, handleKeyDown, renderRetry } from "./PlayUnavailable";
+import { focusButton, handleKeyDown } from "./PlayUnavailable";
 import { inOrder, renderCounting } from "./playBotHandCounting";
-import {
-  useCallback,
-  useId,
-  useLayoutEffect,
-  useMemo,
-  useRef,
-  useState,
-} from "react";
+import { useCallback, useId, useLayoutEffect, useMemo, useState } from "react";
 import { CARDS_PER_DISCARD } from "../game/facts";
 import { CardLabel } from "./CardLabel";
 import type { PlayEvent } from "../ui/trackEvent";
@@ -54,8 +47,11 @@ import { SortOrderInput } from "./SortOrderInput";
 import { createPolicyShardLoader } from "../game/pegPolicyShardLoader";
 import { normalizePlayHandKey } from "../game/expectedPlayPoints";
 import { renderFooter } from "./playBotHandFooter";
+import { renderRetry } from "./playBotHandRetry";
 import { storedLosses } from "./recentLosses";
 import { usePickedCard } from "./usePickedCard";
+import { usePlayOpenedReport } from "./usePlayOpenedReport";
+import { usePlayScreenReports } from "./usePlayScreenReports";
 import { useSortOrder } from "./useSortOrder";
 
 interface PlayBotHandProps {
@@ -67,6 +63,7 @@ interface PlayBotHandProps {
   readonly onOpenTrainer?: OpenTrainer | null;
   readonly onReturn?: (() => void) | null;
   readonly onSortOrderChange?: (sortOrder: SortOrder) => void;
+  readonly opening?: number;
   readonly playerSeat?: Seat | null;
   readonly reportEvent?: (...event: PlayEvent) => void;
 }
@@ -252,6 +249,7 @@ export function PlayBotHand({
   onOpenTrainer,
   onReturn = null,
   onSortOrderChange = ignoreSortOrder,
+  opening = 0,
   playerSeat = null,
   reportEvent = ignorePlayEvent,
 }: PlayBotHandProps) {
@@ -268,40 +266,8 @@ export function PlayBotHand({
   );
   // Reordering must not pull focus from the sort control to the new first card.
   const [resorted, setResorted] = useState(false);
-  const reportedScreen = useRef<Screen | null>(null);
-
-  useLayoutEffect(() => {
-    if (reportedScreen.current === screen) {
-      return;
-    }
-    reportedScreen.current = screen;
-    switch (screen.kind) {
-      case "ready":
-        reportEvent("play_opened", {
-          source: "url",
-          tryId: crypto.randomUUID(),
-        });
-        break;
-      case "deal-error":
-        reportEvent("play_error", { stage: "deal", tryId: screen.tryId });
-        break;
-      case "retry-policy":
-        reportEvent("play_error", { stage: "bot_policy", tryId: screen.tryId });
-        break;
-      case "complete": {
-        const { pegging, playerSeat: completedSeat } = screen.hand;
-        reportEvent("play_hand_completed", {
-          botPeggingPoints: seatValue(pegging.points, otherSeat(completedSeat)),
-          playerPeggingPoints: seatValue(pegging.points, completedSeat),
-          seat: seatLabel(completedSeat),
-          tryId: screen.tryId,
-        });
-        break;
-      }
-      default:
-        break;
-    }
-  }, [reportEvent, screen]);
+  usePlayOpenedReport(opening, Boolean(isHidden), reportEvent);
+  usePlayScreenReports(screen, reportEvent);
 
   /*
    * Playing a card removes its button, which drops keyboard focus to the page.
@@ -325,7 +291,11 @@ export function PlayBotHand({
     const tryId = crypto.randomUUID();
     const nextSeat = playerSeat ?? seatAfter(lastSeat);
     const loadDeal = async () =>
-      setScreen({ deal: await deal(nextSeat), kind: "discard", tryId });
+      setScreen({
+        deal: await deal(nextSeat),
+        kind: "discard",
+        tryId,
+      });
     reportEvent("play_hand_started", {
       seat: seatLabel(nextSeat),
       tryId,
@@ -505,6 +475,7 @@ PlayBotHand.defaultProps = {
   onOpenTrainer: null,
   onReturn: null,
   onSortOrderChange: ignoreSortOrder,
+  opening: 0,
   playerSeat: null,
   reportEvent: ignorePlayEvent,
 };

@@ -253,9 +253,16 @@ describe("trainer link from a finished hand", () => {
     );
 
     expect(visit).toStrictEqual([
+      "play_opened url",
+      "play_hand_started undefined",
+      "play_discarded undefined",
+      "play_hand_completed undefined",
+      "play_discard_rated undefined",
+      "play_trainer_opened undefined",
       "hand_started deeplink",
       "analysis_shown deeplink",
       "discard_scored deeplink",
+      "play_review_opened undefined",
     ]);
     expect(afterBack).toStrictEqual(visit);
   });

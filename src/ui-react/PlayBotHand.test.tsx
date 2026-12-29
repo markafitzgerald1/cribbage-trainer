@@ -309,7 +309,9 @@ describe("play a hand against the bot", () => {
       completions: [
         {
           botPeggingPoints: 1,
+          botTotalPoints: 18,
           playerPeggingPoints: 4,
+          playerTotalPoints: 16,
           seat: "pone",
           tryId: started?.[1].tryId,
         },
