@@ -83,10 +83,9 @@ describe("the list of costliest pegging plays", () => {
   it("keeps the list as it was while a mistake is opened", () => {
     openWith([smallCost]);
     storeCostlyPlays([smallCost, largeCost]);
-    fireEvent(
-      document.querySelector("li > details")!,
-      new Event("toggle", { bubbles: true }),
-    );
+    const entry = document.querySelector<HTMLDetailsElement>("li > details")!;
+    entry.open = true;
+    fireEvent(entry, new Event("toggle", { bubbles: true }));
 
     expect(rows()).toHaveLength(1);
   });
@@ -97,9 +96,11 @@ describe("the list of costliest pegging plays", () => {
   ])("qualifies the closed list for $what", ({ plays, shown }) => {
     openWith(plays);
 
-    expect(
-      screen.queryAllByText(/Some were measured against another version/u),
-    ).toHaveLength(shown);
+    const outsideEntries = screen
+      .queryAllByText(/Some were measured against another version/u)
+      .filter((note) => note.closest("li") === null);
+
+    expect(outsideEntries).toHaveLength(shown);
   });
 
   it("says a lead was a lead", () => {
