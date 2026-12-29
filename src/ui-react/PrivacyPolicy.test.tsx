@@ -96,7 +96,7 @@ describe("privacy policy component", () => {
     ]);
     expect(summary?.nextElementSibling?.closest("details")).toBeNull();
     expect(summary?.nextElementSibling?.textContent).toContain(
-      "Points lost by discarding, in regular play, in practice and in Play a hand, are sent only if you allow discard quality. Practice success or failure, streaks and mastery are sent either way",
+      "Expected points lost by discarding, in regular play, in practice and in Play a hand, are sent only if you allow discard quality. Practice success or failure, streaks and mastery are sent either way",
     );
   });
 });

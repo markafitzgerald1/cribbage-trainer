@@ -429,7 +429,7 @@ describe("analytics consent dialog fade-out behavior", () => {
 
     expect(rendered.getByText("Allow these additions")).toBeTruthy();
     expect(rendered.getByText(additionsDisclosure)).toHaveTextContent(
-      "Points lost by discarding, top-discard choices and card sorting need discard-quality permission. Practice success or failure does not.",
+      "Expected points lost by discarding, top-discard choices and card sorting need discard-quality permission. Practice success or failure does not.",
     );
   });
 });

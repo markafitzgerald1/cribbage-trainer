@@ -44,8 +44,8 @@ export const PrivacyPolicy = forwardRef<HTMLDivElement>((_, ref) => (
         costs you as dealer or pone, how you sort cards, your practice results,
         which features you open, whether the app runs as an installed app, and
         load errors. It also receives your device and browser details, your
-        language, your approximate location, and a random ID for each practice
-        record.
+        language, your approximate location (estimated from your IP address),
+        and a random ID for each practice record.
       </li>
       <li>
         Why: to see how well people discard and play and whether they improve,
@@ -60,16 +60,16 @@ export const PrivacyPolicy = forwardRef<HTMLDivElement>((_, ref) => (
         trainer is used.
       </li>
       <li>
-        Points lost by discarding, in regular play, in practice and in Play a
-        hand, are sent only if you allow discard quality. Practice success or
-        failure, streaks and mastery are sent either way.
+        Expected points lost by discarding, in regular play, in practice and in
+        Play a hand, are sent only if you allow discard quality. Practice
+        success or failure, streaks and mastery are sent either way.
       </li>
       <li>
         In Play a hand, Google also receives your steps through each hand,
         whether you&rsquo;re dealer or pone, the pegging points and total points
-        you and the bot score, the points your pegging loses, and load errors.
-        If you allow discard quality, it also receives the points your discard
-        loses there.
+        you and the bot score, the expected points your pegging loses, and load
+        errors. If you allow discard quality, it also receives the expected
+        points your discard loses there.
       </li>
       <li>Your cards, hands and discards are never sent.</li>
       <li>
@@ -176,11 +176,6 @@ export const PrivacyPolicy = forwardRef<HTMLDivElement>((_, ref) => (
     <p>{analyticsCopy.withdrawal}</p>
     <p>
       You may also block analytics with browser privacy settings or extensions.
-      You can use the{" "}
-      <a href="https://tools.google.com/dlpage/gaoptout">
-        Google Analytics Opt-Out Browser Add-on
-      </a>
-      , although it is not required to use Cribbage Trainer’s own setting.
     </p>
 
     <h2>Privacy questions and applicable rights</h2>

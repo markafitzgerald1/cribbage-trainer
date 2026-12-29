@@ -8,7 +8,7 @@ const whyDisclosure =
 const firstVisitWhy =
   "Why: to help you discard and play better, see what gets used, and fix load errors.";
 const discardQualityRequirement =
-  "Points lost by discarding, top-discard choices and card sorting need discard-quality permission. Practice success or failure does not.";
+  "Expected points lost by discarding, top-discard choices and card sorting need discard-quality permission. Practice success or failure does not.";
 
 export const consentCopy = {
   additions: `Allow whatever you have not already: sorting, other-role loss, practice retries, feature use, Play a hand, installed mode and load failures? ${discardQualityRequirement}`,
@@ -17,13 +17,13 @@ export const consentCopy = {
     "Turning it on allows cookies and measurements in this policy, except those you declined separately.",
   firstVisit: `Google Analytics stays off unless you accept. If you do, Google sets 13-month cookies and receives: the points each discard costs you (also in the other role), sorting, practice results joined by a random ID, feature use, Play a hand use and results, installed-app use and load errors. ${firstVisitWhy} Your cards are never sent.`,
   playUpdate:
-    "May Google Analytics also measure how you use Play a hand, including when it fails to load, the points you and the bot score, and the points your pegging loses? If you allow discard quality, also the points your discards lose there. Your cards are never sent. Declining keeps your earlier choices.",
-  update: `May Google Analytics also measure the points each discard costs you, card and analysis sorting, loss in the other role, practice retries joined by a random ID, feature use, Play a hand use, scores and pegging points lost, installed-app use and load errors? ${discardQualityRequirement} ${whyDisclosure} Your cards are never sent. Declining keeps your earlier choices.`,
+    "May Google Analytics also measure how you use Play a hand, including when it fails to load, the points you and the bot score, and the expected points your pegging loses? If you allow discard quality, also the expected points your discards lose there. Your cards are never sent. Declining keeps your earlier choices.",
+  update: `May Google Analytics also measure the expected points each discard costs you, card and analysis sorting, loss in the other role, practice retries joined by a random ID, feature use, Play a hand use, scores and expected pegging points lost, installed-app use and load errors? ${discardQualityRequirement} ${whyDisclosure} Your cards are never sent. Declining keeps your earlier choices.`,
 };
 
 export const analyticsCopy = {
   changes:
-    "This update adds Play a hand: your steps through each hand, your seat, the points you and the bot score, and the points your discard and pegging lose.",
+    "This update adds Play a hand: your steps through each hand, your seat, the points you and the bot score, and the expected points your discard and pegging lose.",
   choice:
     "You can use the trainer without analytics. Google Analytics stays off until you accept or turn it on in Analytics Settings.",
   interactions:
@@ -43,7 +43,7 @@ export const analyticsCopy = {
   ],
   quality:
     "If you allow discard quality measurements, we can report your role (dealer or pone) and whether you chose a top discard. We include the expected points lost compared with the best discard and the measurement version. We report this when results appear.",
-  scope: `If you accept the new measurements, Google Analytics may also receive the details below. ${discardQualityRequirement}`,
+  scope: `Google Analytics may also receive the details below. Some were added on December 22 or December 29, 2026. If you accepted analytics before an addition, we send it only after you accept it too. ${discardQualityRequirement}`,
   storage:
     "Even with analytics off, we try to save your tally in this browser. It includes hands, discards, results, decision times, card sorting and dates of retries. While practice tracking is allowed, it also includes practice identifiers and dates of first attempts and mastery. We keep lifetime totals and up to 10,000 decisions, 10,000 skips, 10,000 practice records and details of 1,000 recent retries. If storage fills up, progress may be lost on reload. Turning analytics off keeps the tally. Clearing site data removes the stored tally and choices. Game links and browser history can still contain hands and discards. History entries can also indicate that a hand came from a drill and hold decision times, sorting choices, a random hand ID and permission flags.",
   updateChoice:
