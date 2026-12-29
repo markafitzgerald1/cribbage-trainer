@@ -51,8 +51,6 @@ import {
   serializeUrlAnalysisState,
 } from "../ui/urlAnalysisState";
 import { renderChoice, renderTable } from "./playPosition";
-import { CostliestDiscards } from "./CostliestDiscards";
-import { CostliestPlays } from "./CostliestPlays";
 import type { DealtCard } from "../game/DealtCard";
 import { POLICY_DENOMINATOR } from "../game/pegPolicyShard";
 import type { PlayEvent } from "../ui/trackEvent";
@@ -60,6 +58,7 @@ import { ScoredKeepDiscardSortKey } from "../analysis/compareByExpectedScoreDesc
 import type { SortOrder } from "../ui/SortOrder";
 import { positionOf } from "../ui/costlyPlayPosition";
 import { recordDiscardLoss } from "../ui/playLosses";
+import { renderCostliestLists } from "./costliestLists";
 import { renderDiscardVerdict } from "./discardVerdict";
 import { sortCards } from "../ui/sortCards";
 import { useRecordCostlyDiscard } from "./useRecordCostlyDiscard";
@@ -487,12 +486,7 @@ export function HandReview({
         {renderPegging()}
       </section>
       {/* Shown once this hand is rated or cannot be, so an open list is not left without it. */}
-      {review === "loading" ? null : (
-        <>
-          <CostliestDiscards sortOrder={sortOrder} />
-          <CostliestPlays sortOrder={sortOrder} />
-        </>
-      )}
+      {review === "loading" ? null : renderCostliestLists(sortOrder)}
     </>,
     { extraClass: classes.review, onToggle: handleToggle },
   );

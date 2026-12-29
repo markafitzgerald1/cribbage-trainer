@@ -426,6 +426,21 @@ summary .mini {
   padding: 0;
 }
 
+.costliest {
+  display: flex;
+  flex-wrap: wrap;
+  gap: max(0.35em, 6px);
+}
+
+.costliest > details {
+  flex: 1 1 0;
+  min-inline-size: 0;
+}
+
+.costliest > details[open] {
+  flex-basis: 100%;
+}
+
 /* Score rows and the review share one right edge. */
 .counting {
   align-self: stretch;
