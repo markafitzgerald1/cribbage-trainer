@@ -61,6 +61,7 @@ import { positionOf } from "../ui/costlyPlayPosition";
 import { recordDiscardLoss } from "../ui/playLosses";
 import { renderDiscardVerdict } from "./discardVerdict";
 import { sortCards } from "../ui/sortCards";
+import { usePlayRatingReports } from "./usePlayRatingReports";
 
 // Takes the link itself, so that focus can come back to it.
 export type OpenTrainer = (link: HTMLAnchorElement) => void;
@@ -319,8 +320,13 @@ export function HandReview({
   tryId,
 }: HandReviewProps) {
   const discardReview = useDiscardReview(hand);
+  const { reportDiscardLoss, reportPeggingLoss } = usePlayRatingReports(
+    hand,
+    tryId,
+    reportEvent,
+  );
   const { analysisRef, failureId, handleRetry, retryButtonRef, review } =
-    usePeggingReview(hand, lookup, tryId);
+    usePeggingReview(hand, lookup, { handId: tryId, reportPeggingLoss });
   const { best, cribRole, dealtCards, diagnostics, kept, thrown } =
     discardReview;
   const { captionAriaLabel, chosenClassification } = diagnostics;
@@ -330,8 +336,9 @@ export function HandReview({
   useEffect(() => {
     if (discardLoss !== null) {
       recordDiscardLoss(tryId, discardLoss);
+      reportDiscardLoss(discardLoss);
     }
-  }, [discardLoss, tryId]);
+  }, [discardLoss, reportDiscardLoss, tryId]);
   const losses = useMemo(
     () =>
       discardLoss === null || review === "loading"

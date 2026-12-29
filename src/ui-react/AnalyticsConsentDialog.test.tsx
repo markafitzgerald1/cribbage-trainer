@@ -15,7 +15,7 @@ const additionsDisclosure =
   /(?:feature use|features you use).*need discard-quality permission\. Practice success or failure does not/u;
 
 const firstVisitDisclosure =
-  /points each discard costs you \(also in the other role\).*practice results joined by a random ID.*(?:feature use|features you use).*Why: to see if discards improve, what gets used, and fix load errors\. Your cards are never sent/u;
+  /points each discard costs you \(also in the other role\).*practice results joined by a random ID.*(?:feature use|features you use).*Why: to help you discard and play better, see what gets used, and fix load errors\. Your cards are never sent/u;
 
 const createMockOnChange = () => jest.fn();
 
@@ -366,7 +366,7 @@ describe("analytics consent dialog fade-out behavior", () => {
     expect(
       getParagraph("Declining keeps your earlier choices"),
     ).toHaveTextContent(
-      "Why: to see whether discards improve, which features people use and which data fails to load, so we build and fix what helps.",
+      "Why: to see how well people discard and play and whether they improve, so we can improve the advice where players lose the most points. We may also show you how your results compare with combined results from other players, drawn from enough people that no individual can be picked out. We also see which features people use and which data fails to load.",
     );
   });
 
@@ -429,7 +429,7 @@ describe("analytics consent dialog fade-out behavior", () => {
 
     expect(rendered.getByText("Allow these additions")).toBeTruthy();
     expect(rendered.getByText(additionsDisclosure)).toHaveTextContent(
-      "Points lost, top-discard choices and card sorting need discard-quality permission. Practice success or failure does not.",
+      "Points lost by discarding, top-discard choices and card sorting need discard-quality permission. Practice success or failure does not.",
     );
   });
 });

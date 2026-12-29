@@ -63,7 +63,7 @@ describe("privacy policy component", () => {
     "google may also receive device, language and approximate-location details with these events",
     "the random id links one practice record",
     "device and screen details help us decide which layouts to fix. language and approximate location show us where the trainer is used",
-    "why: to see whether discards improve, which features people use and which data fails to load, so we build and fix what helps",
+    "why: to see how well people discard and play and whether they improve, so we can improve the advice where players lose the most points. We may also show you how your results compare with combined results from other players, drawn from enough people that no individual can be picked out. We also see which features people use and which data fails to load",
     "we use this to see which sorting features people use",
     "we use this to see which analysis features people use",
     "we use this to see how often people use the trainer as an installed app",
@@ -96,7 +96,7 @@ describe("privacy policy component", () => {
     ]);
     expect(summary?.nextElementSibling?.closest("details")).toBeNull();
     expect(summary?.nextElementSibling?.textContent).toContain(
-      "Points lost, in regular play and in practice, are sent only if you allow discard quality. Practice success or failure, streaks and mastery are sent either way",
+      "Points lost by discarding, in regular play, in practice and in Play a hand, are sent only if you allow discard quality. Practice success or failure, streaks and mastery are sent either way",
     );
   });
 });

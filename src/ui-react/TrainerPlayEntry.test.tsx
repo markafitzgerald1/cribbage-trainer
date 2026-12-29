@@ -271,8 +271,21 @@ describe("trainer play entry", () => {
         "play_hand_completed",
         {
           botPeggingPoints: 1,
+          botTotalPoints: expect.any(Number) as unknown as number,
           playerPeggingPoints: 3,
+          playerTotalPoints: expect.any(Number) as unknown as number,
           seat: "dealer",
+          tryId,
+        },
+      ],
+      [
+        choice,
+        "play_discard_rated",
+        {
+          expectedPointsLoss: expect.any(Number) as unknown as number,
+          schemaVersion: 1,
+          seat: "dealer",
+          tableId: expect.any(String) as unknown as string,
           tryId,
         },
       ],

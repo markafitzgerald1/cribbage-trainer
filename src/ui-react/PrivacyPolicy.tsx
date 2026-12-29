@@ -48,22 +48,28 @@ export const PrivacyPolicy = forwardRef<HTMLDivElement>((_, ref) => (
         record.
       </li>
       <li>
-        Why: to see whether discards improve, which features people use and
-        which data fails to load, so we build and fix what helps. Google may
-        also receive device, language and approximate-location details with
-        these events, and the random ID links one practice record&rsquo;s
-        retries. Device and screen details help us decide which layouts to fix.
-        Language and approximate location show us where the trainer is used.
+        Why: to see how well people discard and play and whether they improve,
+        so we can improve the advice where players lose the most points. We may
+        also show you how your results compare with combined results from other
+        players, drawn from enough people that no individual can be picked out.
+        We also see which features people use and which data fails to load.
+        Google may also receive device, language and approximate-location
+        details with these events, and the random ID links one practice
+        record&rsquo;s retries. Device and screen details help us decide which
+        layouts to fix. Language and approximate location show us where the
+        trainer is used.
       </li>
       <li>
-        Points lost, in regular play and in practice, are sent only if you allow
-        discard quality. Practice success or failure, streaks and mastery are
-        sent either way.
+        Points lost by discarding, in regular play, in practice and in Play a
+        hand, are sent only if you allow discard quality. Practice success or
+        failure, streaks and mastery are sent either way.
       </li>
       <li>
         In Play a hand, Google also receives your steps through each hand,
-        whether you&rsquo;re dealer or pone, the pegging points you and the bot
-        score, and load errors.
+        whether you&rsquo;re dealer or pone, the pegging points and total points
+        you and the bot score, the points your pegging loses, and load errors.
+        If you allow discard quality, it also receives the points your discard
+        loses there.
       </li>
       <li>Your cards, hands and discards are never sent.</li>
       <li>

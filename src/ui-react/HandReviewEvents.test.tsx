@@ -1,8 +1,13 @@
 /* jscpd:ignore-start */
+import * as cribLoader from "../game/expectedCribPointsTableLoader";
+import * as playLoader from "../game/expectedPlayPointsTableLoader";
+import type { BotHandResult, BotShardLookup } from "../game/botHand";
+import { act, fireEvent, render, screen } from "@testing-library/react";
 import {
   botHandDeal,
   botShard,
   costedShard,
+  frequencyShard,
   leadingHand,
   reviewedHand,
 } from "../game/botHand.test.common";
@@ -15,10 +20,9 @@ import {
   recordPlayEvents,
 } from "./PlayBotHand.test.common";
 import { describe, expect, it, jest } from "@jest/globals";
-import { fireEvent, render, screen } from "@testing-library/react";
-import type { BotHandResult } from "../game/botHand";
 import { HandReview } from "./HandReview";
 import { SortOrder } from "../ui/SortOrder";
+import { loadExpectedTables } from "./expectedTables";
 /* jscpd:ignore-end */
 
 jest.mock("../game/botHandDeal");
@@ -48,13 +52,69 @@ const mountReview = (hand: BotHandResult) => {
     <HandReview
       hand={hand}
       lookup={() => shard}
-      reportEvent={(...[name, parameters]) => reportEvent(name, parameters)}
+      reportEvent={(...[name, parameters]) => {
+        // Ratings report themselves, so they have their own tests below.
+        if (!name.endsWith("_rated")) {
+          reportEvent(name, parameters);
+        }
+      }}
       sortOrder={SortOrder.Descending}
       tryId="try"
     />,
   );
   return reportEvent;
 };
+
+const ratingsFrom = async (lookup: BotShardLookup) => {
+  // The app has them loaded already, as the bot's discard needs both.
+  await loadExpectedTables(cribLoader.loadTable, playLoader.loadTable);
+  const reportEvent = recordPlayEvents();
+  const { unmount } = render(
+    <HandReview
+      hand={reviewedHand}
+      lookup={lookup}
+      reportEvent={(...[name, parameters]) => reportEvent(name, parameters)}
+      sortOrder={SortOrder.Descending}
+      tryId="try"
+    />,
+  );
+  // Leaving at once, as the next deal would, must not lose the pegging figure.
+  unmount();
+  await act(() => Promise.resolve());
+  return reportEvent.mock.calls;
+};
+
+const hand = { schemaVersion: 1, seat: "dealer", tryId: "try" };
+const discardRating = [
+  "play_discard_rated",
+  {
+    ...hand,
+    expectedPointsLoss: expect.any(Number) as unknown as number,
+    tableId: expect.any(String) as unknown as string,
+  },
+];
+
+describe("ratings reported from a finished hand", () => {
+  it("sends each loss once, even after the review has closed", async () => {
+    await expect(ratingsFrom(() => shard)).resolves.toStrictEqual([
+      discardRating,
+      [
+        "play_pegging_rated",
+        {
+          ...hand,
+          peggingPointsLoss: 0.18,
+          policyId: expect.any(String) as unknown as string,
+        },
+      ],
+    ]);
+  });
+
+  it("sends no pegging loss when the plays have no costs", async () => {
+    await expect(ratingsFrom(() => frequencyShard)).resolves.toStrictEqual([
+      discardRating,
+    ]);
+  });
+});
 
 describe("reports from the post-hand review", () => {
   it("counts each opening, but not a close or the explanation inside", async () => {

@@ -304,10 +304,13 @@ export function PlayBotHand({
         reportEvent("play_error", { stage: "bot_policy", tryId: screen.tryId });
         break;
       case "complete": {
-        const { pegging, playerSeat: completedSeat } = screen.hand;
+        const { pegging, totals, playerSeat: completedSeat } = screen.hand;
+        const botSeat = otherSeat(completedSeat);
         reportEvent("play_hand_completed", {
-          botPeggingPoints: seatValue(pegging.points, otherSeat(completedSeat)),
+          botPeggingPoints: seatValue(pegging.points, botSeat),
+          botTotalPoints: seatValue(totals, botSeat),
           playerPeggingPoints: seatValue(pegging.points, completedSeat),
+          playerTotalPoints: seatValue(totals, completedSeat),
           seat: seatLabel(completedSeat),
           tryId: screen.tryId,
         });

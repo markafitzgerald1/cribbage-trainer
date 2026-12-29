@@ -257,6 +257,7 @@ describe("trainer link from a finished hand", () => {
       "play_hand_started undefined",
       "play_discarded undefined",
       "play_hand_completed undefined",
+      "play_discard_rated undefined",
       "play_trainer_opened undefined",
       "hand_started deeplink",
       "analysis_shown deeplink",

@@ -342,7 +342,9 @@ describe("play a hand against the bot", () => {
       completions: [
         {
           botPeggingPoints: 1,
+          botTotalPoints: expect.any(Number) as unknown as number,
           playerPeggingPoints: 4,
+          playerTotalPoints: expect.any(Number) as unknown as number,
           seat: "pone",
           tryId: started?.[1].tryId,
         },

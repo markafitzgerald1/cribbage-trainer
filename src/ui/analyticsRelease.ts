@@ -4,26 +4,26 @@ export const ANALYTICS_RELEASE_DATE = "2026-12-22";
 export const PLAY_RELEASE_DATE = "2026-12-27";
 
 const whyDisclosure =
-  "Why: to see whether discards improve, which features people use and which data fails to load, so we build and fix what helps.";
+  "Why: to see how well people discard and play and whether they improve, so we can improve the advice where players lose the most points. We may also show you how your results compare with combined results from other players, drawn from enough people that no individual can be picked out. We also see which features people use and which data fails to load.";
 const firstVisitWhy =
-  "Why: to see if discards improve, what gets used, and fix load errors.";
+  "Why: to help you discard and play better, see what gets used, and fix load errors.";
 const discardQualityRequirement =
-  "Points lost, top-discard choices and card sorting need discard-quality permission. Practice success or failure does not.";
+  "Points lost by discarding, top-discard choices and card sorting need discard-quality permission. Practice success or failure does not.";
 
 export const consentCopy = {
   additions: `Allow whatever you have not already: sorting, other-role loss, practice retries, feature use, Play a hand, installed mode and load failures? ${discardQualityRequirement}`,
   disabled: "Analytics is disabled on this page.",
   enable:
     "Turning it on allows cookies and measurements in this policy, except those you declined separately.",
-  firstVisit: `Google Analytics stays off unless you accept. If you do, Google sets 13-month cookies and receives: the points each discard costs you (also in the other role), sorting, practice results joined by a random ID, feature use, Play a hand use and pegging points, installed-app use and load errors. ${firstVisitWhy} Your cards are never sent.`,
+  firstVisit: `Google Analytics stays off unless you accept. If you do, Google sets 13-month cookies and receives: the points each discard costs you (also in the other role), sorting, practice results joined by a random ID, feature use, Play a hand use and results, installed-app use and load errors. ${firstVisitWhy} Your cards are never sent.`,
   playUpdate:
-    "May Google Analytics also measure how you use Play a hand, including when it fails to load, and the pegging points you and the bot score? Your cards are never sent. Declining keeps your earlier choices.",
-  update: `May Google Analytics also measure the points each discard costs you, card and analysis sorting, loss in the other role, practice retries joined by a random ID, feature use, Play a hand use and pegging points, installed-app use and load errors? ${discardQualityRequirement} ${whyDisclosure} Your cards are never sent. Declining keeps your earlier choices.`,
+    "May Google Analytics also measure how you use Play a hand, including when it fails to load, the points you and the bot score, and the points your pegging loses? If you allow discard quality, also the points your discards lose there. Your cards are never sent. Declining keeps your earlier choices.",
+  update: `May Google Analytics also measure the points each discard costs you, card and analysis sorting, loss in the other role, practice retries joined by a random ID, feature use, Play a hand use, scores and pegging points lost, installed-app use and load errors? ${discardQualityRequirement} ${whyDisclosure} Your cards are never sent. Declining keeps your earlier choices.`,
 };
 
 export const analyticsCopy = {
   changes:
-    "This update adds Play a hand: your steps through each hand, your seat and the pegging points scored.",
+    "This update adds Play a hand: your steps through each hand, your seat, the points you and the bot score, and the points your discard and pegging lose.",
   choice:
     "You can use the trainer without analytics. Google Analytics stays off until you accept or turn it on in Analytics Settings.",
   interactions:
@@ -39,7 +39,7 @@ export const analyticsCopy = {
     "When we can identify first mastery of a practice record, we report the number of tries. If you allow discard quality, we add the original discard's expected loss and the total expected loss on failed retries. We include seconds since the first try when known. The number of tries counts retries only. We use this and the practice reports above to see how much people use practice.",
     "A random ID for each practice record joins its retries and its mastery. When you turn analytics off, we try to remove this ID so later reports are not linked to earlier ones. Another copy of the trainer on this site, such as a preview, keeps its own tally and may still hold its ID. Practice counts, losses and elapsed times can include play and practice while analytics was off, or before you accepted these measurements.",
     "If data fails to load, we report which kind failed. The categories are scoring tables (discard and pegging), the simulation uncertainty estimates (behind the ± figures and the “Within noise” label) and opening plays. We use this to find loading failures sooner.",
-    "In Play a hand, we report when you open it, deal, discard and finish a hand, tap a card to see the count, and open the hand review or one of its discards in the trainer. We send whether you opened it with the button or a link, whether you're dealer or pone, a random ID for each opening and each hand, the pegging points you and the bot scored, and whether dealing or the bot's play failed to load. We use this to see whether people finish hands, whether they check the count or open the review, and how they do against the bot.",
+    "In Play a hand, we report when you open it, deal, discard and finish a hand, tap a card to see the count, and open the analysis or one of its discards in the trainer. We send whether you opened it with the button or a link, whether you're dealer or pone, a random ID for each opening and each hand, the pegging points and total points you and the bot scored, the expected points your pegging lost against the bot when every play can be rated, and whether dealing or the bot's play failed to load. If you allow discard quality, we also send the expected points your discard lost. Each figure for points lost carries a measurement version. We use this to see whether people finish hands, whether they check the count or open the analysis, and how well they discard and peg against the bot.",
   ],
   quality:
     "If you allow discard quality measurements, we can report your role (dealer or pone) and whether you chose a top discard. We include the expected points lost compared with the best discard and the measurement version. We report this when results appear.",
