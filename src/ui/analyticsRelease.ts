@@ -15,7 +15,7 @@ export const consentCopy = {
   disabled: "Analytics is disabled on this page.",
   enable:
     "Turning it on allows cookies and measurements in this policy, except those you declined separately.",
-  firstVisit: `Google Analytics stays off unless you accept. If you do, Google sets 13-month cookies and receives: the points each discard costs you (also in the other role), sorting, practice results joined by a random ID, feature use, Play a hand use and results, installed-app use and load errors. ${firstVisitWhy} Your cards are never sent.`,
+  firstVisit: `Google Analytics stays off unless you accept. If you do, Google sets 13-month cookies and receives: the expected points each discard costs you (also in the other role), sorting, practice results joined by a random ID, feature use, Play a hand use and results, installed-app use and load errors. ${firstVisitWhy} Your cards are never sent.`,
   playUpdate:
     "May Google Analytics also measure how you use Play a hand, including when it fails to load, the points you and the bot score, and the expected points your pegging loses? If you allow discard quality, also the expected points your discards lose there. Your cards are never sent. Declining keeps your earlier choices.",
   update: `May Google Analytics also measure the expected points each discard costs you, card and analysis sorting, loss in the other role, practice retries joined by a random ID, feature use, Play a hand use, scores and expected pegging points lost, installed-app use and load errors? ${discardQualityRequirement} ${whyDisclosure} Your cards are never sent. Declining keeps your earlier choices.`,

@@ -40,12 +40,12 @@ export const PrivacyPolicy = forwardRef<HTMLDivElement>((_, ref) => (
         again in Analytics Settings.
       </li>
       <li>
-        If you accept, Google receives how you play: the points each discard
-        costs you as dealer or pone, how you sort cards, your practice results,
-        which features you open, whether the app runs as an installed app, and
-        load errors. It also receives your device and browser details, your
-        language, your approximate location (estimated from your IP address),
-        and a random ID for each practice record.
+        If you accept, Google receives how you play: the expected points each
+        discard costs you as dealer or pone, how you sort cards, your practice
+        results, which features you open, whether the app runs as an installed
+        app, and load errors. It also receives your device and browser details,
+        your language, your approximate location (estimated from your IP
+        address), and a random ID for each practice record.
       </li>
       <li>
         Why: to see how well people discard and play and whether they improve,
@@ -61,8 +61,10 @@ export const PrivacyPolicy = forwardRef<HTMLDivElement>((_, ref) => (
       </li>
       <li>
         Expected points lost by discarding, in regular play, in practice and in
-        Play a hand, are sent only if you allow discard quality. Practice
-        success or failure, streaks and mastery are sent either way.
+        Play a hand, are sent only if you allow discard quality. You can accept
+        analytics without allowing discard quality; we then still send practice
+        success or failure, streaks and mastery. Anything added since you
+        accepted is sent only once you accept it.
       </li>
       <li>
         In Play a hand, Google also receives your steps through each hand,
