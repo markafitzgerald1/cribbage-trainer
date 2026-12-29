@@ -15,6 +15,8 @@ interface Costly {
 interface CostliestList<Item extends Costly> {
   readonly empty: string;
   readonly isRefused: () => boolean;
+  // Said above the closed entries, which cannot show it themselves.
+  readonly note: (shown: readonly Item[]) => string | null;
   // Plural, as in "recorded plays".
   readonly noun: string;
   readonly read: () => readonly Item[] | null;
@@ -38,7 +40,7 @@ const costliest = <Item extends Costly>(items: readonly Item[]) =>
 
 const renderList = <Item extends Costly>(
   { isUnsaved, items }: Recorded<Item>,
-  { empty, noun, renderItem, scale, unsaved }: CostliestList<Item>,
+  { empty, note, noun, renderItem, scale, unsaved }: CostliestList<Item>,
 ) => {
   if (items === null) {
     return <p>Your recorded {noun} cannot be read in this browser.</p>;
@@ -47,6 +49,7 @@ const renderList = <Item extends Costly>(
   if (items.length === 0) {
     return notice ?? <p>{empty}</p>;
   }
+  const shown = costliest(items);
   return (
     <>
       {notice}
@@ -55,8 +58,9 @@ const renderList = <Item extends Costly>(
           ? `The ${MAX_SHOWN} costliest of ${items.length} recorded ${noun}. `
           : null}
         {scale}
+        {note(shown)}
       </p>
-      <ol className={classes.parts}>{costliest(items).map(renderItem)}</ol>
+      <ol className={classes.parts}>{shown.map(renderItem)}</ol>
     </>
   );
 };
@@ -71,8 +75,9 @@ export function useCostliestList<Item extends Costly>(
   });
   // Read at each opening, so a hand reviewed since the last one is included.
   const handleToggle = useCallback(
-    ({ currentTarget }: SyntheticEvent<HTMLDetailsElement>) => {
-      if (currentTarget.open) {
+    ({ currentTarget, target }: SyntheticEvent<HTMLDetailsElement>) => {
+      // Opening an entry inside bubbles here, and must not reorder the list.
+      if (target === currentTarget && currentTarget.open) {
         setRecorded({ isUnsaved: isRefused(), items: read() });
       }
     },

@@ -22,6 +22,8 @@ describe("stored costly discards", () => {
     { dealt: "AC,8C,9C,JC,9S,zz" },
     { best: "9S" },
     { thrown: "8C, JC" },
+    { thrown: "8♣,J♣" },
+    { at: -1 },
     { cost: -1 },
     { cost: 0 },
     { thrown: "8C,JD" },

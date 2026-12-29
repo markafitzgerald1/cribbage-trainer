@@ -28,7 +28,8 @@ const renderCostlyPlay = (play: CostlyPlay, sortOrder: SortOrder) => {
         <summary>
           <strong>
             {renderLoss(play.cost)} lost <span aria-hidden="true">·</span>{" "}
-            {play.seat} <span aria-hidden="true">·</span> you played
+            {play.seat} <span aria-hidden="true">·</span> you{" "}
+            {count === 0 ? "led" : "played"}
           </strong>{" "}
           {renderMiniCards([played])}
         </summary>
@@ -54,6 +55,10 @@ export function CostliestPlays({ sortOrder }: CostliestPlaysProps) {
     empty:
       "None yet. When you finish a hand, each pegging play that cost you points is added here.",
     isRefused: areCostlyPlaysUnsaved,
+    note: (shown) =>
+      shown.some(({ policy }) => policy !== policyFilesId)
+        ? " Some were measured against another version of the bot."
+        : null,
     noun: "plays",
     read: readCostlyPlays,
     renderItem: (play) => renderCostlyPlay(play, sortOrder),

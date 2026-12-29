@@ -1,3 +1,4 @@
+import "@testing-library/jest-dom/jest-globals";
 import {
   bigThrow,
   smallThrow,
@@ -10,9 +11,11 @@ import { SortOrder } from "../ui/SortOrder";
 
 const middleThrow = { ...bigThrow, cost: 2, handId: "third" };
 
-const openList = () => {
-  // Costs out of order either way, so newest first alone would not sort them.
-  storeCostlyDiscards([smallThrow, bigThrow, middleThrow]);
+// Costs out of order either way, so newest first alone would not sort them.
+const outOfOrder = [smallThrow, bigThrow, middleThrow];
+
+const openList = (stored = outOfOrder) => {
+  storeCostlyDiscards(stored);
   window.history.replaceState(null, "", "?play=1");
   render(<CostliestDiscards sortOrder={SortOrder.Descending} />);
   const fold = screen.getByText("Your costliest discards").closest("details")!;
@@ -25,7 +28,7 @@ const oneLine = (element: Element) =>
   element.textContent.replaceAll(/\s+/gu, " ");
 
 const eachEntry = <Value,>(read: (entry: HTMLLIElement) => Value) =>
-  openList().map(read);
+  openList().map((entry) => read(entry));
 
 describe("the list of costliest discards", () => {
   it("shows the largest cost first, each closed under one line", () => {
@@ -51,6 +54,28 @@ describe("the list of costliest discards", () => {
     expect(
       eachEntry((entry) => oneLine(entry).includes("other tables")),
     ).toStrictEqual([false, false, true]);
+  });
+
+  it.each([
+    { notes: 1, stored: [smallThrow], what: "other tables" },
+    { notes: 0, stored: [bigThrow], what: "these tables" },
+  ])("warns above the closed entries only for $what", ({ notes, stored }) => {
+    openList(stored);
+
+    expect(
+      screen.queryAllByText(/Some were measured with other tables\./u),
+    ).toHaveLength(notes);
+  });
+
+  it("keeps the list as it was while an entry is opened", () => {
+    const [entry] = openList();
+    storeCostlyDiscards([]);
+    fireEvent(
+      entry!.querySelector("details")!,
+      new Event("toggle", { bubbles: true }),
+    );
+
+    expect(document.querySelectorAll("li")).toHaveLength(3);
   });
 
   it("links to the hand and throw in the trainer, in a new tab", () => {

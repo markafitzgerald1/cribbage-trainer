@@ -80,6 +80,10 @@ export function CostliestDiscards({ sortOrder }: CostliestDiscardsProps) {
     empty:
       "None yet. When you finish a hand, a throw that cost you points is added here.",
     isRefused: areCostlyDiscardsUnsaved,
+    note: (shown) =>
+      shown.some(({ tables }) => tables !== costlyTablesId)
+        ? " Some were measured with other tables."
+        : null,
     noun: "discards",
     read: readCostlyDiscards,
     renderItem: (discard) => renderCostlyDiscard(discard, sortOrder),

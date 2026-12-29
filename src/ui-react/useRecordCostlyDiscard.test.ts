@@ -1,8 +1,8 @@
 import { DEALER, PONE } from "../game/pegging";
 import { act, renderHook } from "@testing-library/react";
+import { costlyTablesId, readCostlyDiscards } from "../ui/costlyDiscards";
 import { describe, expect, it } from "@jest/globals";
 import { parseHand } from "../game/Card";
-import { readCostlyDiscards } from "../ui/costlyDiscards";
 import { storeCostlyDiscards } from "../ui/costlyDiscards.test.common";
 import { useRecordCostlyDiscard } from "./useRecordCostlyDiscard";
 
@@ -56,6 +56,7 @@ describe("keeping a costly discard", () => {
         dealt: "AC,8C,9C,JC,9S,AD",
         handId: "try",
         seat: "dealer",
+        tables: costlyTablesId,
         thrown: "8C,JC",
       }),
     ]);
