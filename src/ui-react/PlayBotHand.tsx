@@ -36,17 +36,17 @@ import {
   seatLabel,
 } from "./playBotHandScreen";
 import { inOrder, renderCounting } from "./playBotHandCounting";
-import { renderRecentLosses, storedLosses } from "./recentLosses";
 import { useCallback, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { CARDS_PER_DISCARD } from "../game/facts";
 import { CardLabel } from "./CardLabel";
-import { CostliestPlays } from "./CostliestPlays";
 import type { PlayEvent } from "../ui/trackEvent";
 import { SortOrder } from "../ui/SortOrder";
 import { SortOrderInput } from "./SortOrderInput";
 import { createPolicyShardLoader } from "../game/pegPolicyShardLoader";
 import { focusButton } from "./PlayUnavailable";
 import { normalizePlayHandKey } from "../game/expectedPlayPoints";
+import { renderFooter } from "./playBotHandFooter";
+import { storedLosses } from "./recentLosses";
 import { usePickedCard } from "./usePickedCard";
 import { useSortOrder } from "./useSortOrder";
 
@@ -246,34 +246,6 @@ function renderDiscards(
     </>
   );
 }
-
-const renderFooter = (
-  kind: Screen["kind"],
-  handleDeal: () => void,
-  {
-    averages,
-    sortOrder,
-  }: {
-    readonly averages: ReturnType<typeof storedLosses>;
-    readonly sortOrder: SortOrder;
-  },
-) => (
-  <>
-    {(kind === "ready" || kind === "complete") && (
-      <button
-        className={`${practiceClasses.primary} ${classes.action}`}
-        onClick={handleDeal}
-        ref={focusButton}
-        type="button"
-      >
-        Deal
-      </button>
-    )}
-    {["ready", "discard", "pegging", "complete"].includes(kind) &&
-      renderRecentLosses(averages)}
-    {kind === "ready" && <CostliestPlays sortOrder={sortOrder} />}
-  </>
-);
 
 export function PlayBotHand({
   deal = dealBotHand,

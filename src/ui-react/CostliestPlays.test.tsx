@@ -5,6 +5,7 @@ import {
   cutAtQueen,
   finishDealerPegging,
   mountPlayBotHand,
+  openDeal,
   openDealerPegging,
 } from "./PlayBotHand.test.common";
 import { describe, expect, it, jest } from "@jest/globals";
@@ -194,7 +195,16 @@ describe("the list of costliest pegging plays", () => {
     expect(rows()).toHaveLength(2);
   });
 
-  it("is on the first screen, and then only inside the finished hand's review", async () => {
+  it("is still offered after a deal, before the cut", async () => {
+    mountPlayBotHand(() => botShard);
+    await openDeal();
+
+    expect(
+      screen.getByText("Your costliest pegging plays"),
+    ).toBeInTheDocument();
+  });
+
+  it("is on the first screen, gone while pegging, then inside the review", async () => {
     const lists = () => screen.queryAllByText("Your costliest pegging plays");
     mountPlayBotHand(() => botShard);
 
