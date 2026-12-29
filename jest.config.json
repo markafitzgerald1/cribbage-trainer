@@ -52,7 +52,7 @@
   "testEnvironment": "jsdom",
   "modulePathIgnorePatterns": ["<rootDir>/\\.stryker-tmp/"],
   "testPathIgnorePatterns": [
-    "<rootDir>/.stryker-tmp/",
+    "<rootDir>/\\.stryker-tmp/",
     "<rootDir>/\\.claude/",
     "<rootDir>/scripts/",
     "<rootDir>/tests-e2e/",
