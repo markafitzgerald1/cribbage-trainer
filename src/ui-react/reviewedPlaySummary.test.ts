@@ -31,7 +31,7 @@ const openPlays = () => plays().map(({ open }) => open);
 const playLines = () =>
   plays().map(
     (play) =>
-      `${play.open ? "open" : "closed"}: ${play.querySelector("summary")!.textContent}`,
+      `${play.open ? "open" : "closed"}: ${play.querySelector("summary > span")!.textContent}`,
   );
 
 const losingAtMost = (cost: number) => () =>
@@ -40,50 +40,43 @@ const losingAtMost = (cost: number) => () =>
 describe("post-hand review, one line for each play", () => {
   it.each([
     {
-      lines: [
-        "closed: J♣ at count 10: lost 0.04, best 9♣",
-        "closed: 8♣ at count 5: lost 0.18, best 9♣",
-      ],
+      lines: ["closed: lost 0.04, best 9♣", "closed: lost 0.18, best 9♣"],
       lookup: () => smallCostsShard,
       name: "names the best card against a play that cost points",
     },
     {
-      lines: [
-        "closed: J♣ at count 10: level with the best",
-        "closed: 8♣ at count 5: lost 0.18, best 9♣",
-      ],
+      lines: ["closed: level with the best", "closed: lost 0.18, best 9♣"],
       lookup: () => sharedBestShard,
       name: "says a play shares the lowest cost",
     },
     {
       lines: [
-        "closed: J♣ at count 10: best",
-        "closed: 8♣ at count 5: lost 0.18, best 9♣",
+        "closed: best, but the bot never plays it",
+        "closed: lost 0.18, best 9♣",
       ],
       lookup: () => cheapestNeverShard,
-      name: "calls the cheapest play best even when the bot never makes it",
+      name: "says the bot never plays the best card",
     },
     {
       lines: [
-        "closed: J♣ at count 10: lost 0.31, best 9♣ or 8♣",
-        "closed: 8♣ at count 5: lost 0.18, best 9♣",
+        "closed: level with the best, but the bot never plays it",
+        "closed: lost 0.18, best 9♣",
       ],
+      lookup: () => costedShard([0, 300, 700, 0], [9, 9, 0, 0]),
+      name: "says the bot never plays a card that is level with the best",
+    },
+    {
+      lines: ["closed: lost 0.31, best 9♣ or 8♣", "closed: lost 0.18, best 9♣"],
       lookup: () => costedShard([0, 200, 200, 600], [9, 0, 0, 31]),
       name: "names every card level with the best",
     },
     {
-      lines: [
-        "closed: J♣ at count 10: the bot plays it 80%",
-        "closed: 8♣ at count 5: the bot plays it 25%",
-      ],
+      lines: ["closed: the bot plays it 80%", "closed: the bot plays it 25%"],
       lookup: () => frequencyShard,
       name: "says how often the bot plays it when there are no costs",
     },
     {
-      lines: [
-        "closed: J♣ at count 10: the bot never plays it",
-        "closed: 8♣ at count 5: not rated",
-      ],
+      lines: ["closed: the bot never plays it", "closed: not rated"],
       lookup: () => neverShard,
       name: "says the bot never plays a card when there are no costs",
     },
@@ -92,6 +85,15 @@ describe("post-hand review, one line for each play", () => {
     await screen.findByText(/^Percentages are/u);
 
     expect(playLines()).toStrictEqual(lines);
+  });
+
+  it("shows on a closed row where the play was made and what it came from", async () => {
+    mountReview(() => sharedBestShard);
+    await screen.findByText(/^Percentages are/u);
+
+    expect(plays()[1]!.querySelector("summary")!.textContent).toBe(
+      "lost 0.18, best 9♣bot Q♣ you J♣ bot Q♥ you A♣ count ended · bot 5♣ → count 5You played 8♣ from 9♣ 8♣",
+    );
   });
 
   it.each([
@@ -103,9 +105,11 @@ describe("post-hand review, one line for each play", () => {
     await screen.findByText(/^Percentages are/u);
 
     expect(
-      [...document.querySelectorAll("li > details > summary strong")].map(
-        ({ textContent }) => textContent,
-      ),
+      [
+        ...document.querySelectorAll(
+          "li > details > summary > span:first-child strong",
+        ),
+      ].map(({ textContent }) => textContent),
     ).toStrictEqual(bold);
   });
 

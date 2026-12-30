@@ -8,10 +8,16 @@ import {
   isClearLoss,
 } from "./playCostText";
 import { formatShare, formatSpokenShare } from "./openingPlaysText";
-import { inOrder, renderMiniCards } from "./playBotHandCounting";
+import {
+  inOrder,
+  renderMarkedCard,
+  renderMiniCards,
+} from "./playBotHandCounting";
+import { renderChoice, renderTable } from "./playPosition";
+import { serializeCard, serializeHand } from "../game/Card";
 import { POLICY_DENOMINATOR } from "../game/pegPolicyShard";
 import type { SortOrder } from "../ui/SortOrder";
-import { serializeCard } from "../game/Card";
+import { positionOf } from "../ui/costlyPlayPosition";
 
 // Screen readers may skip a bare "<" or ">", so those two are spelled out.
 export const renderFrequency = (share: number) => {
@@ -28,7 +34,7 @@ export const renderFrequency = (share: number) => {
   );
 };
 
-export const bestCards = ({ held, options }: RatedPlay, sortOrder: SortOrder) =>
+const bestCards = ({ held, options }: RatedPlay, sortOrder: SortOrder) =>
   inOrder(held, sortOrder).filter((card) =>
     options.some(({ cost, rank }) => cost === 0 && rank === card.rank),
   );
@@ -66,7 +72,10 @@ const renderOutcome = (play: ReviewedPlay, sortOrder: SortOrder) => {
     );
   }
   if (play.cost === 0) {
-    return hasSharedBest(play.options) ? "level with the best" : "best";
+    const standing = hasSharedBest(play.options)
+      ? "level with the best"
+      : "best";
+    return play.isNever ? `${standing}, but the bot never plays it` : standing;
   }
   return (
     <>
@@ -75,13 +84,35 @@ const renderOutcome = (play: ReviewedPlay, sortOrder: SortOrder) => {
   );
 };
 
-export const renderPlaySummary = (play: ReviewedPlay, sortOrder: SortOrder) => (
+const OVER_31 = { className: classes.blocked, spoken: "(would pass 31)" };
+
+export interface Dealt {
+  readonly keep: string;
+  readonly seat: "dealer" | "pone";
+}
+
+// Closed, a row has to show where in the hand the play was made.
+export const renderPlaySummary = (
+  play: ReviewedPlay,
+  { keep, seat }: Dealt,
+  sortOrder: SortOrder,
+) => (
   <summary>
-    <span className={classes.pair}>
-      {play.count === 0 ? "Led " : null}
-      {renderMiniCards([play.card])}
-      {play.count === 0 ? null : ` at count ${play.count}`}:
-    </span>{" "}
-    <span className={classes.together}>{renderOutcome(play, sortOrder)}</span>
+    <span className={classes.outcome}>{renderOutcome(play, sortOrder)}</span>
+    {renderTable(
+      positionOf({
+        before: serializeHand(play.before),
+        keep,
+        played: serializeCard(play.card),
+        seat,
+      }),
+    )}
+    {renderChoice({
+      count: play.count,
+      held: inOrder(play.held, sortOrder).map((card) =>
+        renderMarkedCard(card, play.legal.includes(card.rank) ? null : OVER_31),
+      ),
+      played: play.card,
+    })}
   </summary>
 );

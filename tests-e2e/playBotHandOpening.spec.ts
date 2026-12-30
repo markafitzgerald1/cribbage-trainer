@@ -23,7 +23,7 @@ for (const viewport of [
   { height: 390, width: 844 },
   { height: 568, width: 320 },
 ]) {
-  test(`prior averages fit through discard and pegging at ${viewport.width}`, async ({
+  test(`prior averages and the costliest plays line fit a hand at ${viewport.width}`, async ({
     page,
   }) => {
     const earlier = Array.from({ length: 25 }, (_, index) => ({
@@ -72,10 +72,13 @@ for (const viewport of [
       });
     };
     await checkFit("Your deal");
+    const costliest = page.getByText("Your costliest pegging plays");
+    await expect(costliest).toBeInViewport({ ratio: 1 });
     await cut.click();
     await expect(
       page.getByRole("button", { name: "Play Q of clubs" }),
     ).toBeEnabled();
     await checkFit("Your remaining cards");
+    await expect(costliest).toBeHidden();
   });
 }
