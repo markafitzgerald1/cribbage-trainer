@@ -39,12 +39,16 @@ describe("the list of costliest discards", () => {
 
     expect(shown).toStrictEqual([
       [
-        expect.stringMatching(/4\.20 points lost · dealer · you threw J♣ 8♣$/u),
+        expect.stringMatching(
+          /4\.20 points lost · dealerYou kept 9♠ 9♣ A♦ A♣ and threw J♣ 8♣$/u,
+        ),
         false,
       ],
       [expect.stringMatching(/2\.00 points lost/u), false],
       [
-        expect.stringMatching(/0\.50 points lost · pone · you threw 9♠ A♣$/u),
+        expect.stringMatching(
+          /0\.50 points lost · poneYou kept J♣ 9♣ 8♣ A♦ and threw 9♠ A♣$/u,
+        ),
         false,
       ],
     ]);

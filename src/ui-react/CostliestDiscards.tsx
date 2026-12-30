@@ -42,6 +42,13 @@ const trainerHref = (
 const renderCostlyDiscard = (discard: CostlyDiscard, sortOrder: SortOrder) => {
   const cards = (serialized: string) =>
     renderMiniCards(inOrder(parseHand(serialized), sortOrder));
+  const thrown = discard.thrown.split(",");
+  const kept = inOrder(
+    parseHand(discard.dealt).filter(
+      (card) => !thrown.includes(serializeCard(card)),
+    ),
+    sortOrder,
+  );
   return (
     <li
       className={classes.costly}
@@ -51,12 +58,18 @@ const renderCostlyDiscard = (discard: CostlyDiscard, sortOrder: SortOrder) => {
         <summary>
           <strong>
             {renderLoss(discard.cost)} lost <span aria-hidden="true">·</span>{" "}
-            {discard.seat} <span aria-hidden="true">·</span> you threw
-          </strong>{" "}
-          {cards(discard.thrown)}
+            {discard.seat}
+          </strong>
+          <span className={classes.line}>
+            <span className={classes.together}>
+              You kept {renderMiniCards(kept)}
+            </span>{" "}
+            <span className={classes.together}>
+              and threw {cards(discard.thrown)}
+            </span>
+          </span>
         </summary>
         <div className={classes.parts}>
-          <div>Dealt: {cards(discard.dealt)}</div>
           <div>Best throw: {cards(discard.best)}</div>
           {discard.tables === costlyTablesId ? null : (
             <p>Measured with other tables.</p>
