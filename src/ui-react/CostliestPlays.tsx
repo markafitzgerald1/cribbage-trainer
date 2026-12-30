@@ -6,7 +6,7 @@ import {
 } from "../ui/costlyPlays";
 import { type SyntheticEvent, useCallback, useState } from "react";
 import { inOrder, renderMiniCards } from "./playBotHandCounting";
-import { renderChoice, renderTable } from "./playPosition";
+import { renderBestPlay, renderChoice, renderTable } from "./playPosition";
 import type { SortOrder } from "../ui/SortOrder";
 import { policyFilesId } from "../game/pegPolicyShardLoader";
 import { positionOf } from "../ui/costlyPlayPosition";
@@ -26,27 +26,34 @@ const costliest = (plays: readonly CostlyPlay[]) =>
     .slice(0, MAX_SHOWN);
 
 const renderCostlyPlay = (play: CostlyPlay, sortOrder: SortOrder) => {
-  const { count, earlier, laid, played, ...position } = positionOf(play);
+  const { count, earlier, kept, laid, played, ...position } = positionOf(play);
   const held = inOrder(position.held, sortOrder);
+  const best = held.filter(({ rankLabel }) => play.best.includes(rankLabel));
   return (
     <li
       className={classes.costly}
       key={`${play.handId} ${play.played}`}
     >
-      <strong>
-        {renderLoss(play.cost)} lost <span aria-hidden="true">·</span>{" "}
-        {play.seat}
-      </strong>
-      {renderTable({ count, earlier, laid })}
-      {renderChoice({
-        best: held.filter(({ rankLabel }) => play.best.includes(rankLabel)),
-        count,
-        held: <> {renderMiniCards(held)}</>,
-        played,
-      })}
-      {play.policy === policyFilesId ? null : (
-        <p>Measured against another version of the bot.</p>
-      )}
+      <details>
+        <summary>
+          <strong>
+            {renderLoss(play.cost)} lost <span aria-hidden="true">·</span>{" "}
+            {play.seat}
+          </strong>
+          {renderTable({ count, earlier, kept, laid })}
+          {renderChoice({
+            count,
+            held: <> {renderMiniCards(held)}</>,
+            played,
+          })}
+        </summary>
+        <div className={classes.parts}>
+          {best.length === 0 ? null : <div>{renderBestPlay(best)}</div>}
+          {play.policy === policyFilesId ? null : (
+            <p>Measured against another version of the bot.</p>
+          )}
+        </div>
+      </details>
     </li>
   );
 };
@@ -73,6 +80,7 @@ const renderList = ({ isUnsaved, plays }: Recorded, sortOrder: SortOrder) => {
       )
     );
   }
+  const shown = costliest(plays);
   return (
     <>
       {notice}
@@ -81,9 +89,12 @@ const renderList = ({ isUnsaved, plays }: Recorded, sortOrder: SortOrder) => {
           ? `The ${MAX_SHOWN} costliest of ${plays.length} recorded plays. `
           : null}
         Costs are in points, on average against this bot, not a perfect player.
+        {shown.some(({ policy }) => policy !== policyFilesId)
+          ? " Some were measured against another version of the bot."
+          : null}
       </p>
       <ol className={classes.parts}>
-        {costliest(plays).map((play) => renderCostlyPlay(play, sortOrder))}
+        {shown.map((play) => renderCostlyPlay(play, sortOrder))}
       </ol>
     </>
   );
@@ -96,8 +107,9 @@ export function CostliestPlays({ sortOrder }: CostliestPlaysProps) {
   });
   // Read at each opening, so a hand reviewed since the last one is included.
   const handleToggle = useCallback(
-    ({ currentTarget }: SyntheticEvent<HTMLDetailsElement>) => {
-      if (currentTarget.open) {
+    ({ currentTarget, target }: SyntheticEvent<HTMLDetailsElement>) => {
+      // Opening a mistake inside bubbles here, and must not reorder the list.
+      if (target === currentTarget && currentTarget.open) {
         setRecorded({
           isUnsaved: areCostlyPlaysUnsaved(),
           plays: readCostlyPlays(),

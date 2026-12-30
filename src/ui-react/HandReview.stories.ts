@@ -123,7 +123,9 @@ export const NamesTheBotsPlayAtNoCost: Story = {
 
     await expect(botsChoice).not.toBeVisible();
 
-    await userEvent.click(canvas.getByText("level with the best"));
+    await userEvent.click(
+      canvas.getByText("level with the best, but the bot never plays it"),
+    );
 
     await expect(botsChoice).toBeVisible();
   },

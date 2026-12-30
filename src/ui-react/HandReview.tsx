@@ -4,6 +4,11 @@ import * as verdictClasses from "./ScoredPossibleKeepDiscards.module.css";
 import type { BotHandResult, BotShardLookup } from "../game/botHand";
 import { CARD_LABELS, serializeCard, serializeHand } from "../game/Card";
 import {
+  type Dealt,
+  renderFrequency,
+  renderPlaySummary,
+} from "./reviewedPlaySummary";
+import {
   type MouseEvent,
   type SyntheticEvent,
   useCallback,
@@ -34,30 +39,18 @@ import {
   renderLoss,
   useRecentLosses,
 } from "./recentLosses";
-import {
-  bestCards,
-  renderFrequency,
-  renderPlaySummary,
-} from "./reviewedPlaySummary";
 import { ignorePlayEvent, seatLabel } from "./playBotHandScreen";
-import {
-  inOrder,
-  renderMarkedCard,
-  renderMiniCards,
-  renderToggledBreakdown,
-} from "./playBotHandCounting";
 import {
   removePlayFlag,
   serializeUrlAnalysisState,
 } from "../ui/urlAnalysisState";
-import { renderChoice, renderTable } from "./playPosition";
+import { renderMiniCards, renderToggledBreakdown } from "./playBotHandCounting";
 import { CostliestPlays } from "./CostliestPlays";
 import type { DealtCard } from "../game/DealtCard";
 import { POLICY_DENOMINATOR } from "../game/pegPolicyShard";
 import type { PlayEvent } from "../ui/trackEvent";
 import { ScoredKeepDiscardSortKey } from "../analysis/compareByExpectedScoreDescending";
 import type { SortOrder } from "../ui/SortOrder";
-import { positionOf } from "../ui/costlyPlayPosition";
 import { recordDiscardLoss } from "../ui/playLosses";
 import { renderDiscardVerdict } from "./discardVerdict";
 import { sortCards } from "../ui/sortCards";
@@ -194,58 +187,21 @@ const renderPlayRating = (play: ReviewedPlay) => {
   );
 };
 
-const OVER_31 = { className: classes.blocked, spoken: "(would pass 31)" };
-
-interface Dealt {
-  readonly keep: string;
-  readonly seat: "dealer" | "pone";
-}
-
-const renderPlayDetail = (
-  play: ReviewedPlay,
-  { keep, seat }: Dealt,
-  sortOrder: SortOrder,
-) => {
-  const held = inOrder(play.held, sortOrder);
-  return (
-    <div className={classes.parts}>
-      {renderTable(
-        positionOf({
-          before: serializeHand(play.before),
-          keep,
-          played: serializeCard(play.card),
-          seat,
-        }),
-      )}
-      {renderChoice({
-        // Empty unless the play cost something, as only then is there a better one.
-        best:
-          play.kind === "rated" && Number(play.cost) > 0
-            ? bestCards(play, sortOrder)
-            : [],
-        count: play.count,
-        held: held.map((card) =>
-          renderMarkedCard(
-            card,
-            play.legal.includes(card.rank) ? null : OVER_31,
-          ),
-        ),
-        played: play.card,
-      })}
-      {play.held.every(({ rank }) => play.legal.includes(rank)) ? null : (
-        <p aria-hidden="true">Crossed out: would pass 31.</p>
-      )}
-      {renderPlayRating(play)}
-    </div>
-  );
-};
+const renderPlayDetail = (play: ReviewedPlay) => (
+  <div className={classes.parts}>
+    {play.held.every(({ rank }) => play.legal.includes(rank)) ? null : (
+      <p aria-hidden="true">Crossed out: would pass 31.</p>
+    )}
+    {renderPlayRating(play)}
+  </div>
+);
 
 // It has no name, so opening one play leaves the others as they were.
 const renderPlay = (play: ReviewedPlay, dealt: Dealt, sortOrder: SortOrder) => (
   <li key={serializeCard(play.card)}>
     <details className={classes.breakdown}>
-      {renderPlaySummary(play, sortOrder)}
-      {renderPlayDetail(play, dealt, sortOrder)}
+      {renderPlaySummary(play, dealt, sortOrder)}
+      {renderPlayDetail(play)}
     </details>
   </li>
 );

@@ -91,7 +91,7 @@ const findReviewFaults = (panel: HTMLElement, zooms: readonly number[]) => {
 
 // The table has its own line, and the play and the cards held sit below it.
 const findBreakFaults = (panel: HTMLElement, zooms: readonly number[]) => {
-  const choices = [...panel.querySelectorAll("section li span")].filter(
+  const choices = [...panel.querySelectorAll("section li span > span")].filter(
     (span) => /^You (?:led|played)/u.test(span.textContent),
   );
   const faults = zooms.flatMap((zoom) => {
@@ -189,7 +189,12 @@ test("the review shows every card held at each play, with one over 31 struck out
   const pegging = await openReviewedHand(page);
   await pegging.locator("li summary").first().press("Enter");
   await expect(pegging).toContainText(
-    "You played 2♣ from 9♣ (would pass 31) 2♣ A♣ → best A♣",
+    "You played 2♣ from 9♣ (would pass 31) 2♣ A♣",
+  );
+  await expect(pegging).toContainText("lost 20.60, best A♣");
+  // A name of its own would hide the position from a screen reader.
+  await expect(pegging.locator("li summary").last()).toHaveAccessibleName(
+    /count 25.*You played.*from.*would pass 31/u,
   );
   await expect(pegging.getByText("Crossed out: would pass 31.")).toHaveCount(1);
 
@@ -224,8 +229,8 @@ test("the review folds every play to a line each, a costly one too", async ({
   const plays = pegging.locator("li > details");
   const lines = plays.locator("> summary");
   await expect(lines).toHaveText([
-    /^K♣ at count 10: level with the best$/u,
-    /^2♣ at count 25: lost 20\.60, best A♣$/u,
+    /^level with the best, but the bot never plays it.*→ count \d+You played K♣ from /u,
+    /^lost 20\.60, best A♣.*→ count 25You played 2♣ from /u,
   ]);
   const botsChoice = pegging.getByText(
     "The bot plays 9 instead; any cost difference is too small to show.",
@@ -277,10 +282,15 @@ test("a costly play joins the list of costliest plays, which fits a phone", asyn
 }) => {
   await openReviewedHand(page);
   const list = page.getByText("Your costliest pegging plays").locator("..");
-  await list.locator("summary").press("Enter");
+  await list.locator("> summary").press("Enter");
+  const entry = list.getByRole("listitem");
+  const detail = entry.locator("details > div");
+  await expect(detail).toBeHidden();
+  await entry.locator("summary").press("Enter");
+  await expect(detail).toBeVisible();
 
-  await expect(list.getByRole("listitem")).toHaveText(
-    /^20\.6020\.60 points lost · dealer.*10♦ K♣ 5♦ → count 25You played 2♣ from 9♣ 2♣ A♣ → best A♣$/u,
+  await expect(entry).toHaveText(
+    /^20\.6020\.60 points lost · dealer.*bot 10♦ you K♣ bot 5♦ → count 25You played 2♣ from 9♣ 2♣ A♣→ best A♣$/u,
   );
   expect(await list.evaluate(findWideZooms, TEXT_ZOOMS)).toStrictEqual([]);
   const { regionOverflowX } = await measureNoScroll(page);

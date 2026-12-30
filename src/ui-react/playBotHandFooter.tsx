@@ -1,11 +1,10 @@
 import * as classes from "./PlayBotHand.module.css";
 import * as practiceClasses from "./PracticeDrillPanel.module.css";
-
 import { focusButton, handleKeyDown } from "./PlayUnavailable";
 import { renderRecentLosses, storedLosses } from "./recentLosses";
 import { CostliestPlays } from "./CostliestPlays";
 import type { Screen } from "./playBotHandScreen";
-import { SortOrder } from "../ui/SortOrder";
+import type { SortOrder } from "../ui/SortOrder";
 
 export const renderFooter = (
   kind: Screen["kind"],
@@ -32,6 +31,8 @@ export const renderFooter = (
     )}
     {["ready", "discard", "pegging", "complete"].includes(kind) &&
       renderRecentLosses(averages)}
-    {kind === "ready" && <CostliestPlays sortOrder={sortOrder} />}
+    {(kind === "ready" || kind === "discard") && (
+      <CostliestPlays sortOrder={sortOrder} />
+    )}
   </>
 );
