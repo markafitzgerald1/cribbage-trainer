@@ -14,10 +14,13 @@ const middleThrow = { ...bigThrow, cost: 2, handId: "third" };
 // Costs out of order either way, so newest first alone would not sort them.
 const outOfOrder = [smallThrow, bigThrow, middleThrow];
 
-const openList = (stored = outOfOrder) => {
+const openList = (
+  stored = outOfOrder,
+  sortOrder: SortOrder = SortOrder.Descending,
+) => {
   storeCostlyDiscards(stored);
   window.history.replaceState(null, "", "?play=1");
-  render(<CostliestDiscards sortOrder={SortOrder.Descending} />);
+  render(<CostliestDiscards sortOrder={sortOrder} />);
   const fold = screen.getByText("Your costliest discards").closest("details")!;
   fold.open = true;
   fireEvent(fold, new Event("toggle"));
@@ -52,6 +55,22 @@ describe("the list of costliest discards", () => {
         false,
       ],
     ]);
+  });
+
+  it("shows the kept cards in the chosen order", () => {
+    const [entry] = openList([bigThrow], SortOrder.DealOrder);
+
+    expect(oneLine(entry!.querySelector("summary")!)).toContain(
+      "You kept A♣ 9♣ 9♠ A♦ and threw",
+    );
+  });
+
+  it("adds the best throw when opened, without repeating the deal", () => {
+    const [entry] = openList([bigThrow]);
+    const opened = oneLine(entry!.querySelector("details > div")!);
+
+    expect(opened).toMatch(/^Best throw: 9♠ A♦/u);
+    expect(opened).not.toContain("Dealt");
   });
 
   it("says when other tables measured a cost", () => {
