@@ -45,16 +45,16 @@ import {
   serializeUrlAnalysisState,
 } from "../ui/urlAnalysisState";
 import { renderMiniCards, renderToggledBreakdown } from "./playBotHandCounting";
-import { CostliestPlays } from "./CostliestPlays";
 import type { DealtCard } from "../game/DealtCard";
 import { POLICY_DENOMINATOR } from "../game/pegPolicyShard";
 import type { PlayEvent } from "../ui/trackEvent";
 import { ScoredKeepDiscardSortKey } from "../analysis/compareByExpectedScoreDescending";
 import type { SortOrder } from "../ui/SortOrder";
-import { recordDiscardLoss } from "../ui/playLosses";
+import { renderCostliestLists } from "./costliestLists";
 import { renderDiscardVerdict } from "./discardVerdict";
 import { sortCards } from "../ui/sortCards";
 import { usePlayRatingReports } from "./usePlayRatingReports";
+import { useRecordDiscardLosses } from "./useRecordCostlyDiscard";
 
 // Takes the link itself, so that focus can come back to it.
 export type OpenTrainer = (link: HTMLAnchorElement) => void;
@@ -286,15 +286,13 @@ export function HandReview({
   const { best, cribRole, dealtCards, diagnostics, kept, thrown } =
     discardReview;
   const { captionAriaLabel, chosenClassification } = diagnostics;
+  const isVerdictPending =
+    chosenClassification !== null && captionAriaLabel === null;
 
-  const discardLoss =
-    best === null ? null : (chosenClassification?.netLoss ?? 0);
-  useEffect(() => {
-    if (discardLoss !== null) {
-      recordDiscardLoss(tryId, discardLoss);
-      reportDiscardLoss(discardLoss);
-    }
-  }, [discardLoss, reportDiscardLoss, tryId]);
+  const discardLoss = useRecordDiscardLosses(hand, discardReview, {
+    handId: tryId,
+    reportDiscardLoss,
+  });
   const losses = useMemo(
     () =>
       discardLoss === null || review === "loading"
@@ -447,7 +445,9 @@ export function HandReview({
         {renderPegging()}
       </section>
       {/* Shown once this hand is rated or cannot be, so an open list is not left without it. */}
-      {review === "loading" ? null : <CostliestPlays sortOrder={sortOrder} />}
+      {review === "loading" || isVerdictPending
+        ? null
+        : renderCostliestLists(sortOrder)}
     </>,
     { extraClass: classes.review, onToggle: handleToggle },
   );

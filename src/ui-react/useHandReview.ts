@@ -31,6 +31,11 @@ const unreported = (source: UncertaintySource): UncertaintySource => ({
 });
 const cribUncertaintySource = unreported(shippedCribUncertainty);
 const playUncertaintySource = unreported(shippedPlayUncertainty);
+const settleVerdict = () =>
+  Promise.allSettled([
+    cribUncertaintySource.loadUncertainty(),
+    playUncertaintySource.loadUncertainty(),
+  ]);
 
 export const useDiscardReview = (hand: BotHandResult) => {
   // The bot's own discard needed both tables, so a hand that finished has them.
@@ -50,6 +55,7 @@ export const useDiscardReview = (hand: BotHandResult) => {
     dealtCards,
     diagnostics,
     kept: dealtCards.filter(({ kept }) => kept),
+    settleVerdict,
     thrown: dealtCards.filter(({ kept }) => !kept),
   };
 };

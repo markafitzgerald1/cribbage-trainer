@@ -20,6 +20,8 @@
     "/tsconfig.tsbuildinfo"
   ],
   "words": [
+    "noopener",
+    "noreferrer",
     "pageshow",
     "combobox",
     "rng",
