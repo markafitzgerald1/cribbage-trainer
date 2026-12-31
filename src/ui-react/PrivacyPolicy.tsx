@@ -86,8 +86,8 @@ export const PrivacyPolicy = forwardRef<HTMLDivElement>((_, ref) => (
       names the ranks of four kept cards, without suits, and whether that hand
       was dealer or pone: the bot&rsquo;s while you play, yours for the review
       shown when the hand ends. The page address can hold your hand, so opening
-      or reloading it sends that hand to GitHub too. I can&rsquo;t see
-      GitHub&rsquo;s logs of these requests.
+      or reloading it sends that hand, and any discard in the address, to GitHub
+      too. I can&rsquo;t see GitHub&rsquo;s logs of these requests.
     </p>
 
     <h2>Information collected after acceptance</h2>
