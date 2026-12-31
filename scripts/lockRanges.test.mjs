@@ -1,6 +1,11 @@
-import { deepStrictEqual } from "node:assert/strict";
+import { deepStrictEqual, strictEqual } from "node:assert/strict";
+import { dirname, join } from "node:path";
+import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { fileURLToPath } from "node:url";
 import { findStaleLocks } from "./lockRanges.mjs";
+import { spawnSync } from "node:child_process";
 import { test } from "node:test";
+import { tmpdir } from "node:os";
 
 const lockOf = (spec, version) => ({
   "node_modules/dependency": { version },
@@ -99,5 +104,48 @@ for (const field of [
       staleVersions({ "": { [field]: { dependency: "^11.0.28" } } }),
       [],
     );
+  });
+}
+
+test("ignores a peer range that a production range supersedes", () => {
+  deepStrictEqual(
+    staleVersions({
+      "node_modules/dependency": { version: "1.0.0" },
+      "node_modules/dependent": {
+        dependencies: { dependency: "^1.0.0" },
+        peerDependencies: { dependency: "^1.1.0" },
+      },
+    }),
+    [],
+  );
+});
+
+test("allows another major beside a range arm that nothing satisfies", () => {
+  deepStrictEqual(
+    staleVersions(lockOf("^11.0.28 <11.0.27 || ^12.0.0", "10.0.0")),
+    [],
+  );
+});
+
+const exitStatusFor = (packages) => {
+  const directory = mkdtempSync(join(tmpdir(), "lock-ranges-"));
+  try {
+    const lockPath = join(directory, "package-lock.json");
+    writeFileSync(lockPath, JSON.stringify({ packages }));
+    return spawnSync(process.execPath, [
+      join(dirname(fileURLToPath(import.meta.url)), "lockRanges.mjs"),
+      lockPath,
+    ]).status;
+  } finally {
+    rmSync(directory, { force: true, recursive: true });
+  }
+};
+
+for (const [version, status] of [
+  ["11.0.25", 1],
+  ["11.0.28", 0],
+]) {
+  test(`the command exits ${status} for ${version} under ^11.0.28`, () => {
+    strictEqual(exitStatusFor(lockOf("^11.0.28", version)), status);
   });
 }

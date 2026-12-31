@@ -3,13 +3,6 @@ import { readFileSync, realpathSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import semver from "semver";
 
-const DEPENDENCY_FIELDS = [
-  "dependencies",
-  "devDependencies",
-  "optionalDependencies",
-  "peerDependencies",
-];
-
 const parentDirectory = (path) => {
   const nested = path.lastIndexOf("/node_modules/");
   return nested < 0 ? "" : path.slice(0, nested);
@@ -41,13 +34,23 @@ const isStale = (version, range) =>
     const floor = semver.minVersion(
       comparators.map((comparator) => comparator.value).join(" "),
     );
+    // An arm no version satisfies, such as `^2.1.0 <2.0.1`, has no floor.
     return (
-      semver.major(floor) === semver.major(version) && semver.lt(version, floor)
+      floor !== null &&
+      semver.major(floor) === semver.major(version) &&
+      semver.lt(version, floor)
     );
   });
 
+// The order is npm's precedence: a later field supersedes an earlier range
+// for the same name, so a peer range never outranks a production one.
 const declaredDependencies = (entry) =>
-  DEPENDENCY_FIELDS.flatMap((field) => Object.entries(entry[field] ?? {}));
+  Object.entries({
+    ...entry.peerDependencies,
+    ...entry.devDependencies,
+    ...entry.dependencies,
+    ...entry.optionalDependencies,
+  });
 
 export const findStaleLocks = (packages) =>
   Object.entries(packages).flatMap(([path, entry]) =>
@@ -64,11 +67,9 @@ export const findStaleLocks = (packages) =>
   );
 
 const main = () => {
-  const lockPath = join(
-    dirname(fileURLToPath(import.meta.url)),
-    "..",
-    "package-lock.json",
-  );
+  const lockPath =
+    process.argv[2] ??
+    join(dirname(fileURLToPath(import.meta.url)), "..", "package-lock.json");
   const stale = findStaleLocks(
     JSON.parse(readFileSync(lockPath, "utf8")).packages,
   );

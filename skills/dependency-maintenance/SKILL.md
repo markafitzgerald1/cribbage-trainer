@@ -217,11 +217,12 @@ clean-install` with an `ERESOLVE` naming `eslint-plugin-jsx-a11y` (#942, at
   newer dependent asks for more: #1181 moved `glob` and left `minimatch` at
   11.0.25 under `^11.0.28`, and `npm install`, `lint:audit` and CI all
   passed. To fix a finding, raise that package's override floor, or the
-  direct dependency's, to the declared minimum, then run `npm update
-<package>`; if the entry does not move, delete it from the lockfile and run
-  `npm install`. Re-run the check, because the newer release can raise floors
-  for its own dependencies. A mismatch across majors is not reported, since
-  `overrides` creates those on purpose.
+  direct dependency's, to the declared minimum. Where a package has both, as
+  `semver` does, raise them together, or npm stops with `EOVERRIDE`. Then run
+  `npm update` on it; if the entry does not move, delete it from the lockfile
+  and run `npm install`. Re-run the check, because the newer release can raise
+  floors for its own dependencies. A mismatch across majors is not reported,
+  since `overrides` creates those on purpose.
 
 ## Bumping GitHub Actions pins
 
