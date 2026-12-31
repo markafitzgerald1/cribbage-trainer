@@ -117,8 +117,15 @@ test("the install offer leaves the analysis table in view on a short landscape p
   // The offer must not sit on top of the analysis it shares the screen with.
   expect(bannerBox?.y ?? 0).toBeGreaterThanOrEqual(cellBottom);
   const dismiss = banner.getByRole("button", { name: "Not now" });
-  await dismiss.scrollIntoViewIfNeeded();
-  await expect(dismiss).toBeInViewport();
+  // Scrolling the button into view can move the page or even a hidden overflow container.
+  const overflowY = await page
+    .locator("[class*='dynamic-ui']")
+    .evaluate((grid) => {
+      grid.scrollTop = grid.scrollHeight;
+      return getComputedStyle(grid).overflowY;
+    });
+  expect(["auto", "scroll"]).toContain(overflowY);
+  await expect(dismiss).toBeInViewport({ ratio: 1 });
   await dismiss.click();
   await expect(banner).toBeHidden();
 });

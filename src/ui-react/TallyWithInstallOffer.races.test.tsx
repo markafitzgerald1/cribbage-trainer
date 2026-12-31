@@ -169,13 +169,19 @@ describe("install banner timing", () => {
   );
 
   it.each([
-    ["menu hint", jest.fn()],
-    ["install offer", () => fireInstallPrompt("accepted")],
+    ["menu hint", () => expectStepsOnly(/Install app/u)],
+    [
+      "install offer",
+      () => {
+        fireInstallPrompt("accepted");
+        expectInstallOffered();
+      },
+    ],
   ])(
     "takes down a visible %s once a dismissal is stored elsewhere",
-    async (_shown, arrive) => {
+    async (_shown, checkBanner) => {
       const dismissElsewhere = await renderSettledPhone();
-      arrive();
+      checkBanner();
 
       expect(screen.queryByRole("region")).not.toBeNull();
 
