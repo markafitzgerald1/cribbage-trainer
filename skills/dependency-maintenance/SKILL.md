@@ -211,6 +211,18 @@ clean-install` with an `ERESOLVE` naming `eslint-plugin-jsx-a11y` (#942, at
   ERESOLVE until the lock entries are rebuilt this way; a Dependabot group may
   fail identically.
 
+- `npm run lint:lock-ranges` (in `lint` and `verify:fast`) fails when a
+  locked package is older than a range that declares it, within the same
+  major. npm keeps an old entry that an override still allows, even after a
+  newer dependent asks for more: #1181 moved `glob` and left `minimatch` at
+  11.0.25 under `^11.0.28`, and `npm install`, `lint:audit` and CI all
+  passed. To fix a finding, raise that package's override floor, or the
+  direct dependency's, to the declared minimum, then run `npm update
+<package>`; if the entry does not move, delete it from the lockfile and run
+  `npm install`. Re-run the check, because the newer release can raise floors
+  for its own dependencies. A mismatch across majors is not reported, since
+  `overrides` creates those on purpose.
+
 ## Bumping GitHub Actions pins
 
 **Description:** How to tell whether an action pin runs on a deprecated Node
