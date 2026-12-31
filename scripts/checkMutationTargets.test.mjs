@@ -95,6 +95,17 @@ test("naming the project config or no reporter keeps the check", (context) => {
   match(run(context, ["--reporters", ""], passing).stdout, /"json"/u);
 });
 
+test("an argument after the config filename is still read", (context) => {
+  const config = "stryker.config.json";
+  strictEqual(run(context, [config, "--concurrency", "2"], null).status, 1);
+  for (const args of [
+    [config, "--mutate=first"],
+    [config, "--dryRunOnly"],
+  ]) {
+    strictEqual(run(context, args, { files: { first: killed } }).status, 0);
+  }
+});
+
 test("scoped runs and informational commands do not require the full target list", (context) => {
   for (const args of [
     ["-m", "first"],

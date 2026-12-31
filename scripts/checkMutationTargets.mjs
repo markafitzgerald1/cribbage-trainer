@@ -31,9 +31,10 @@ function usesProjectTargets() {
   ]);
   for (let index = 0; index < args.length; index += 1) {
     const arg = args[index];
+    // The project config is not an option, so it takes no following value.
+    if (/^(?:\.\/)?stryker\.config\.json$/u.test(arg)) continue;
     if (
-      (!arg.startsWith("-") &&
-        !/^(?:\.\/)?stryker\.config\.json$/u.test(arg)) ||
+      !arg.startsWith("-") ||
       /^(?:--(?:dryRunOnly|help|version|mutate)(?:=|$)|-m|-[hV]$)/u.test(arg)
     )
       return false;
