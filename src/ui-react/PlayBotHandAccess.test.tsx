@@ -97,10 +97,10 @@ describe("play a hand by keyboard and screen reader", () => {
 
     expect(focused()).toBe("Play K of hearts");
 
-    await screen.findByText(/^Your play\. Count 10\./u);
+    await screen.findByText(/Your play\. Count 10\./u);
 
     await user.keyboard("{Enter}");
-    await screen.findByText(/^Your play\. Count 25\./u);
+    await screen.findByText(/Your play\. Count 25\./u);
 
     expect({
       afterPlay: focused(),
@@ -117,7 +117,7 @@ describe("play a hand by keyboard and screen reader", () => {
     const elsewhere = screen.getByRole("radio", { name: "Ascending" });
     elsewhere.focus();
     bot.answer(botShard);
-    await screen.findByText(/^Your play\. Count 10\./u);
+    await screen.findByText(/Your play\. Count 10\./u);
     const kept = document.activeElement === elsewhere;
     fireEvent.click(elsewhere);
 
@@ -143,7 +143,7 @@ describe("play a hand by keyboard and screen reader", () => {
     using random = cutAtQueen();
     const bot = await cutWithSlowBot();
     bot.answer(botShard);
-    await screen.findByText(/^Your play\. Count 10\./u);
+    await screen.findByText(/Your play\. Count 10\./u);
     click("Play K of hearts");
     const elsewhere = button("Q of clubs: Count 10");
     elsewhere.focus();
@@ -169,13 +169,13 @@ describe("play a hand by keyboard and screen reader", () => {
     const announcer = screen.getByRole("status");
     const opening = announcer.textContent;
     click("Play K of hearts");
-    await screen.findByText(/^Your play\. Count 25\./u);
+    await screen.findByText(/Your play\. Count 25\./u);
     const reply = announcer.textContent;
     click("Play 6 of hearts");
-    await screen.findByText(/^Your play\. Count 9\./u);
+    await screen.findByText(/Your play\. Count 9\./u);
     const afterReset = announcer.textContent;
     click("Play K of clubs");
-    await screen.findByText(/^Your play\. Count 0\./u);
+    await screen.findByText(/Your play\. Count 0\./u);
 
     expect({
       afterGo: announcer.textContent,
@@ -185,14 +185,14 @@ describe("play a hand by keyboard and screen reader", () => {
       reply,
     }).toStrictEqual({
       afterGo:
-        "Your play. Count 0. Pegging: you 2, bot 1. Bot played 5 of diamonds. You said go. Bot said go.",
+        "Bot played 5 of diamonds. You said go. Bot said go. Your play. Count 0. Pegging: you 2, bot 1.",
       afterReset:
-        "Your play. Count 9. Pegging: you 2, bot 0. Bot played 9 of clubs.",
+        "Bot played 9 of clubs. Your play. Count 9. Pegging: you 2, bot 0.",
       draws: 1,
       opening:
-        "Your play. Count 10. Pegging: you 0, bot 0. Bot played Q of clubs.",
+        "Bot played Q of clubs. Your play. Count 10. Pegging: you 0, bot 0.",
       reply:
-        "Your play. Count 25. Pegging: you 0, bot 0. Bot played 5 of clubs.",
+        "Bot played 5 of clubs. Your play. Count 25. Pegging: you 0, bot 0.",
     });
   });
 
@@ -207,7 +207,7 @@ describe("play a hand by keyboard and screen reader", () => {
       said: screen.getByRole("status").textContent,
     }).toStrictEqual({
       draws: 1,
-      said: "Hand complete. Totals: you 15, bot 27. Bot said go. You said go. Bot played K of hearts. You said go. Bot played K of spades. Bot 20 for 3 (pair, last card).",
+      said: "Bot said go. You said go. Bot played K of hearts. You said go. Bot played K of spades. Bot 20 for 3 (pair, last card). Hand complete. Totals: you 15, bot 27.",
     });
   });
 

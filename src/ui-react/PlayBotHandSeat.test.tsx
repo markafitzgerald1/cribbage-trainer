@@ -31,8 +31,8 @@ const mountForcedBot = (events: PlayEvent[]) =>
   );
 
 const playToEnd = async (): Promise<void> => {
-  const status = await screen.findByText(/^(?:Your play|Hand complete)\./u);
-  if (status.textContent.startsWith("Your play")) {
+  const status = await screen.findByText(/(?:Your play|Hand complete)\./u);
+  if (status.textContent.includes("Your play.")) {
     const playable = screen
       .getAllByRole<HTMLButtonElement>("button", { name: /^Play /u })
       .find((card) => !card.disabled)!;

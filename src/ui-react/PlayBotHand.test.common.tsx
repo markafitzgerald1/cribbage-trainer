@@ -130,15 +130,15 @@ export const openDeal = async () => {
 export const openDealerPegging = async () => {
   await openDeal();
   cut();
-  return screen.findByText(/^Your play\. Count 10\./u);
+  return screen.findByText(/Your play\. Count 10\./u);
 };
 
 export const finishDealerPegging = async () => {
-  await screen.findByText(/^Your play\. Count 25\./u);
+  await screen.findByText(/Your play\. Count 25\./u);
   click("Play 6 of hearts");
-  await screen.findByText(/^Your play\. Count 9\. Pegging: you 2, bot 0\./u);
+  await screen.findByText(/Your play\. Count 9\. Pegging: you 2, bot 0\./u);
   click("Play K of clubs");
-  await screen.findByText(/^Your play\. Count 0\. Pegging: you 2, bot 1\./u);
+  await screen.findByText(/Your play\. Count 0\. Pegging: you 2, bot 1\./u);
   click("Play J of hearts");
   return screen.findByRole("region", { name: "Hand complete" });
 };
@@ -147,11 +147,11 @@ export const playToPoneResetFailure = async () => {
   await openDeal();
   cut();
   click("Play 10 of clubs");
-  await screen.findByText(/^Your play\. Count 20\./u);
+  await screen.findByText(/Your play\. Count 20\./u);
   click("Play 4 of clubs");
-  await screen.findByText(/^Your play\. Count 24\./u);
+  await screen.findByText(/Your play\. Count 24\./u);
   click("Play 3 of clubs");
-  await screen.findByText(/^Your play\. Count 27\./u);
+  await screen.findByText(/Your play\. Count 27\./u);
   click("Play 2 of clubs");
   await screen.findByRole("alert");
   return screen.getByRole("status");

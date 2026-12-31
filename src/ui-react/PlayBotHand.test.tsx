@@ -96,7 +96,7 @@ describe("play a hand against the bot", () => {
       starter: starterRowText(),
     }).toStrictEqual({
       countAtOpening:
-        "Your play. Count 10. Pegging: you 0, bot 0. Bot played Q of clubs.",
+        "Bot played Q of clubs. Your play. Count 10. Pegging: you 0, bot 0.",
       cribHidden: null,
       cutDraws: 1,
       scoresHidden: [],
@@ -104,7 +104,7 @@ describe("play a hand against the bot", () => {
     });
 
     click("Play K of hearts");
-    await screen.findByText(/^Your play\. Count 25\./u);
+    await screen.findByText(/Your play\. Count 25\./u);
 
     expect({
       kingClubsDisabled: button("Play K of clubs").disabled,
@@ -124,7 +124,7 @@ describe("play a hand against the bot", () => {
       text: announcer.textContent,
     }).toStrictEqual({
       sameRegion: true,
-      text: "Hand complete. Totals: you 24, bot 13. You last card for 1.",
+      text: "You last card for 1. Hand complete. Totals: you 24, bot 13.",
     });
     expect({
       history: historyText(),
@@ -261,7 +261,7 @@ describe("play a hand against the bot", () => {
       "Reset",
       "You go for 1",
       "Starter (cut)J♣Bot heels for 2",
-      "Count 0. Pegging: you 4, bot 0. Bot said go. You said go.",
+      "Bot said go. You said go. Count 0. Pegging: you 4, bot 0.",
     ]);
 
     click("Try again");
@@ -271,7 +271,7 @@ describe("play a hand against the bot", () => {
     await screen.findByRole("alert");
 
     expect(status.textContent).toBe(
-      "Count 10. Pegging: you 4, bot 0. Bot said go. You said go. Bot played Q of clubs. You said go.",
+      "Bot said go. You said go. Bot played Q of clubs. You said go. Count 10. Pegging: you 4, bot 0.",
     );
 
     click("Try again");
@@ -357,7 +357,7 @@ describe("play a hand against the bot", () => {
     expect(screen.getByText("You are the dealer.")).toBeTruthy();
 
     cut();
-    await screen.findByText(/^Your play\. Count 10\./u);
+    await screen.findByText(/Your play\. Count 10\./u);
 
     expect(screen.getByText("You are the dealer.")).toBeTruthy();
   });
@@ -473,7 +473,7 @@ describe("play a hand against the bot", () => {
     await screen.findByRole("alert");
     click("Try again");
 
-    await screen.findByText(/^Your play\. Count 25\. Pegging: you 0, bot 0\./u);
+    await screen.findByText(/Your play\. Count 25\. Pegging: you 0, bot 0\./u);
 
     expect(historyText()).toStrictEqual([
       "Bot played Q♣",

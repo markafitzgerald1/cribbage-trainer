@@ -139,7 +139,7 @@ describe("the averages before a deal", () => {
 
     localStorage.setItem(playLossesKey, hands(3));
     cut();
-    await screen.findByText(/^Your play\. Count 10/u);
+    await screen.findByText(/Your play\. Count 10/u);
 
     expect(table()).toHaveTextContent(/All 2.*1\.50.*0\.50.*\(1 rated\)/u);
   });

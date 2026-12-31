@@ -49,7 +49,7 @@ const openPoneHand = async (
   });
   await openDeal();
   cut();
-  await screen.findByText(/^Your play\. Count 0\./u);
+  await screen.findByText(/Your play\. Count 0\./u);
 };
 
 describe("play a hand compact pegging table", () => {
@@ -72,7 +72,7 @@ describe("play a hand compact pegging table", () => {
 
     await openDeal();
     cut();
-    await screen.findByText(/^Your play\. Count 10\./u);
+    await screen.findByText(/Your play\. Count 10\./u);
 
     const progress = document.querySelector("progress");
     const countLabel = progress?.nextElementSibling;
@@ -88,7 +88,7 @@ describe("play a hand compact pegging table", () => {
     });
 
     click("Play 5 of hearts");
-    await screen.findByText(/^Your play\. Count 20\./u);
+    await screen.findByText(/Your play\. Count 20\./u);
 
     expect({
       count: progress?.nextElementSibling?.textContent,
@@ -109,7 +109,7 @@ describe("play a hand compact pegging table", () => {
     const mineAfterMyPlay = scoreLineIsMine();
     click("K of hearts: Count 20");
     const tapped = scoreLineText();
-    await screen.findByText(/^Your play\. Count 25\./u);
+    await screen.findByText(/Your play\. Count 25\./u);
 
     expect({
       drawCount: random.mock.calls.length,
@@ -173,14 +173,14 @@ describe("play a hand compact pegging table", () => {
   it("shows a tapped card's score until it is tapped again or another card is played", async () => {
     using random = cutAtQueen();
     await leadKing();
-    await screen.findByText(/^Your play\. Count 25\./u);
+    await screen.findByText(/Your play\. Count 25\./u);
 
     click("Play 6 of hearts");
-    await screen.findByText(/^Your play\. Count 9\./u);
+    await screen.findByText(/Your play\. Count 9\./u);
     const afterReply = scoreLineText();
     const card = "6 of hearts: You 31 for 2";
     click("Play K of clubs");
-    await screen.findByText(/^Your play\. Count 0\./u);
+    await screen.findByText(/Your play\. Count 0\./u);
     const afterGo = scoreLineText();
     click(card);
     const tapped = [scoreLineText(), button(card).getAttribute("aria-pressed")];
@@ -231,9 +231,9 @@ describe("play a hand compact pegging table", () => {
       playerCards: parseHand("5C,5H,KC,2C,2H,3H"),
     });
     click("Play 5 of clubs");
-    await screen.findByText(/^Your play\. Count 10\./u);
+    await screen.findByText(/Your play\. Count 10\./u);
     click("Play 5 of hearts");
-    await screen.findByText(/^Your play\. Count 16\./u);
+    await screen.findByText(/Your play\. Count 16\./u);
     const shown: (string | null)[][] = [];
     const tap = (name: string) => {
       click(name);
@@ -246,7 +246,7 @@ describe("play a hand compact pegging table", () => {
     const cleared = scoreLineText();
     tap("5 of clubs: Count 5");
     click("Play K of clubs");
-    await screen.findByText(/^Your play\. Count 28\./u);
+    await screen.findByText(/Your play\. Count 28\./u);
 
     expect({
       afterPlay: scoreLineText(),

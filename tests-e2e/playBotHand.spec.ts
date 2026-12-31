@@ -262,7 +262,7 @@ test("a failed shard can be retried after reloading play without sending analyti
   await selectDiscards(page);
   await retryAfterShardUnavailable(page);
   await retryAfterShardUnavailable(page);
-  await expect(page.getByText(/^Your play\. Count /u)).toBeVisible();
+  await expect(page.getByText(/Your play\. Count /u)).toBeVisible();
   const shardRequests = requests.filter((url) => SHARD_PATH.test(url));
   const firstShard = shardRequests.at(0);
   expect(firstShard).toMatch(/\/pone\/7_8_9_T\.bin\.gz$/u);

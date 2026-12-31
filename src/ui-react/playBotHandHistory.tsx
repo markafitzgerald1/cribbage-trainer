@@ -82,15 +82,20 @@ export function announceHand(
       hand.totals,
       hand.playerSeat === PONE ? DEALER : PONE,
     );
-    return `Hand complete. Totals: you ${mine}, bot ${theirs}.${describeBotTurns(hand)} ${describeLatestScore(hand)}.`;
+    const ending = `${describeBotTurns(hand)} ${describeLatestScore(hand)}.`;
+    return `${ending.trimStart()} Hand complete. Totals: you ${mine}, bot ${theirs}.`;
   }
   const turns = describeBotTurns(hand);
-  const summary = `Count ${hand.pegging.count}. Pegging: you ${peggingPointsFor(hand, false)}, bot ${peggingPointsFor(hand, true)}.${turns}`;
+  const summary = `Count ${hand.pegging.count}. Pegging: you ${peggingPointsFor(hand, false)}, bot ${peggingPointsFor(hand, true)}.`;
+  // What happened is said before the state it led to.
+  const announce = (state: string) => `${turns} ${state}`.trimStart();
   // Keep completed turns unchanged while the same lookup is retried.
   if (screen.kind !== "pegging" || (screen.busy && turns)) {
-    return summary;
+    return announce(summary);
   }
-  return `${screen.busy ? "Resolving pegging" : "Your play"}. ${summary}`;
+  return announce(
+    `${screen.busy ? "Resolving pegging" : "Your play"}. ${summary}`,
+  );
 }
 
 const renderStarterRow = ({
