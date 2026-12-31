@@ -1,6 +1,10 @@
 import * as classes from "./PlayBotHand.module.css";
 import * as practiceClasses from "./PracticeDrillPanel.module.css";
-import { focusButton, handleKeyDown } from "./PlayUnavailable";
+import {
+  focusButton,
+  focusButtonIfFree,
+  handleKeyDown,
+} from "./PlayUnavailable";
 import { renderRecentLosses, storedLosses } from "./recentLosses";
 import type { Screen } from "./playBotHandScreen";
 import type { SortOrder } from "../ui/SortOrder";
@@ -23,7 +27,7 @@ export const renderFooter = (
         className={`${practiceClasses.primary} ${classes.action}`}
         onClick={handleDeal}
         onKeyDown={handleKeyDown}
-        ref={focusButton}
+        ref={kind === "complete" ? focusButtonIfFree : focusButton}
         type="button"
       >
         Deal

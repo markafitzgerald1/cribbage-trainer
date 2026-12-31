@@ -82,7 +82,7 @@ export function announceHand(
       hand.totals,
       hand.playerSeat === PONE ? DEALER : PONE,
     );
-    return `Hand complete.${describeBotTurns(hand)} Totals: you ${mine}, bot ${theirs}. ${describeLatestScore(hand)}.`;
+    return `Hand complete. Totals: you ${mine}, bot ${theirs}.${describeBotTurns(hand)} ${describeLatestScore(hand)}.`;
   }
   const turns = describeBotTurns(hand);
   const summary = `Count ${hand.pegging.count}. Pegging: you ${peggingPointsFor(hand, false)}, bot ${peggingPointsFor(hand, true)}.${turns}`;

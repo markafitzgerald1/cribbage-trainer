@@ -67,6 +67,27 @@ const cutWithSlowBot = async () => {
   return bot;
 };
 
+const playToTheLastAce = async () => {
+  mountCustomBotHandDeal(() => botShard, {
+    ...botHandDeal,
+    // A bot holding one rank never consults its policy.
+    botKeep: parseHand("KC,KD,KH,KS"),
+    playerCards: parseHand("AH,AS,AD,AC,2H,3H"),
+    playerSeat: PONE,
+  });
+  await openDeal();
+  cut();
+  // Wait right after each click, so the bot's turns land inside the wait.
+  const ready = (suit: string) =>
+    waitFor(() => expect(button(`Play A of ${suit}`).disabled).toBe(false));
+  click("Play A of hearts");
+  await ready("spades");
+  click("Play A of spades");
+  await ready("diamonds");
+  click("Play A of diamonds");
+  await ready("clubs");
+};
+
 describe("play a hand by keyboard and screen reader", () => {
   it("focuses the first playable card but waits for a fresh Enter press", async () => {
     using random = cutAtQueen();
@@ -177,24 +198,7 @@ describe("play a hand by keyboard and screen reader", () => {
 
   it("says the bot's last card when the bot ends the hand", async () => {
     using random = cutAtQueen();
-    mountCustomBotHandDeal(() => botShard, {
-      ...botHandDeal,
-      // A bot holding one rank never consults its policy.
-      botKeep: parseHand("KC,KD,KH,KS"),
-      playerCards: parseHand("AH,AS,AD,AC,2H,3H"),
-      playerSeat: PONE,
-    });
-    await openDeal();
-    cut();
-    // Wait right after each click, so the bot's turns land inside the wait.
-    const ready = (suit: string) =>
-      waitFor(() => expect(button(`Play A of ${suit}`).disabled).toBe(false));
-    click("Play A of hearts");
-    await ready("spades");
-    click("Play A of spades");
-    await ready("diamonds");
-    click("Play A of diamonds");
-    await ready("clubs");
+    await playToTheLastAce();
     click("Play A of clubs");
     await screen.findByRole("region", { name: "Hand complete" });
 
@@ -203,7 +207,53 @@ describe("play a hand by keyboard and screen reader", () => {
       said: screen.getByRole("status").textContent,
     }).toStrictEqual({
       draws: 1,
-      said: "Hand complete. Bot said go. You said go. Bot played K of hearts. You said go. Bot played K of spades. Totals: you 15, bot 27. Bot 20 for 3 (pair, last card).",
+      said: "Hand complete. Totals: you 15, bot 27. Bot said go. You said go. Bot played K of hearts. You said go. Bot played K of spades. Bot 20 for 3 (pair, last card).",
     });
+  });
+
+  const focusKeptThrough = async (
+    start: string,
+    arrives: string,
+    finish: () => void = () => null,
+  ) => {
+    const elsewhere = document.body.appendChild(
+      document.createElement("button"),
+    );
+    try {
+      click(start);
+      elsewhere.focus();
+      finish();
+      await screen.findByRole("button", { name: arrives });
+      return document.activeElement === elsewhere;
+    } finally {
+      elsewhere.remove();
+    }
+  };
+
+  it("leaves focus where the player put it while the cards are dealt", async () => {
+    let deal: () => void = () => null;
+    mountPlayBotHand(
+      () => botShard,
+      PONE,
+      () =>
+        new Promise((resolve) => {
+          deal = () => resolve({ ...botHandDeal, playerSeat: PONE });
+        }),
+    );
+
+    await expect(
+      focusKeptThrough("Deal", "Discard 2 of hearts", () => deal()),
+    ).resolves.toBe(true);
+  });
+
+  it("leaves focus where the player put it when the bot ends the hand", async () => {
+    using random = cutAtQueen();
+    await playToTheLastAce();
+    const kept = await focusKeptThrough("Play A of clubs", "Deal");
+
+    expect({
+      draws: random.mock.calls.length,
+      kept,
+    }).toStrictEqual({ draws: 1, kept: true });
   });
 });

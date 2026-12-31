@@ -36,7 +36,7 @@ import {
   seatAfter,
   seatLabel,
 } from "./playBotHandScreen";
-import { focusButton, handleKeyDown } from "./PlayUnavailable";
+import { focusButtonIfFree, handleKeyDown } from "./PlayUnavailable";
 import { inOrder, renderCounting } from "./playBotHandCounting";
 import { useCallback, useId, useLayoutEffect, useMemo, useState } from "react";
 import { CARDS_PER_DISCARD } from "../game/facts";
@@ -95,7 +95,7 @@ function renderCardButton(
       key={serializeCard(card)}
       onClick={handleChoose}
       onKeyDown={handleKeyDown}
-      ref={focus ? focusButton : null}
+      ref={focus ? focusButtonIfFree : null}
       type="button"
     >
       <CardLabel
