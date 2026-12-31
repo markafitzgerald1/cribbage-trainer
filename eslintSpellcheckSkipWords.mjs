@@ -94,6 +94,7 @@ export const spellcheckSkipWords = [
   "Rect",
   "rects",
   "redrilled",
+  "referer",
   "relabelings",
   "rerender",
   "rerenders",

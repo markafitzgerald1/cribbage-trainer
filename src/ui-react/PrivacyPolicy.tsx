@@ -84,8 +84,10 @@ export const PrivacyPolicy = forwardRef<HTMLDivElement>((_, ref) => (
       When you play or review a hand against the bot, the trainer downloads
       strategy files from GitHub Pages, which hosts this site. Each request
       names the ranks of four kept cards, without suits, and whether that hand
-      was dealer or pone: the bot&rsquo;s while you play, yours when you review.
-      I can&rsquo;t see GitHub&rsquo;s logs of these requests.
+      was dealer or pone: the bot&rsquo;s while you play, yours for the review
+      shown when the hand ends. The page address can hold your hand, so opening
+      or reloading it sends that hand to GitHub too. I can&rsquo;t see
+      GitHub&rsquo;s logs of these requests.
     </p>
 
     <h2>Information collected after acceptance</h2>
