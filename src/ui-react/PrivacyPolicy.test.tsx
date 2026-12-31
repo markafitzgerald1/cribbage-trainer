@@ -60,7 +60,7 @@ describe("privacy policy component", () => {
     "Each request names the ranks of four kept cards, without suits, and whether that hand was dealer or pone",
     "while you play, yours when you review",
     "logs of these requests",
-    "keeps lists of your costliest plays and discards, with the cards involved, in this browser. The lists are not sent anywhere",
+    "It also keeps your costliest plays and discards, with the cards involved, up to 500 of each",
     "Every measurement, in detail",
     "What the trainer saves in your browser",
     "Earlier updates",

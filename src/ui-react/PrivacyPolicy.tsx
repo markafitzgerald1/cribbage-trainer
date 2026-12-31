@@ -87,10 +87,6 @@ export const PrivacyPolicy = forwardRef<HTMLDivElement>((_, ref) => (
       was dealer or pone: the bot&rsquo;s while you play, yours when you review.
       I can&rsquo;t see GitHub&rsquo;s logs of these requests.
     </p>
-    <p>
-      Play a hand also keeps lists of your costliest plays and discards, with
-      the cards involved, in this browser. The lists are not sent anywhere.
-    </p>
 
     <h2>Information collected after acceptance</h2>
     <details>
