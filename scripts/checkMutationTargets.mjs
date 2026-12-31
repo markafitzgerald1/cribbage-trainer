@@ -32,7 +32,8 @@ function usesProjectTargets() {
   for (let index = 0; index < args.length; index += 1) {
     const arg = args[index];
     if (
-      !arg.startsWith("-") ||
+      (!arg.startsWith("-") &&
+        !/^(?:\.\/)?stryker\.config\.json$/u.test(arg)) ||
       /^(?:--(?:dryRunOnly|help|version|mutate)(?:=|$)|-m|-[hV]$)/u.test(arg)
     )
       return false;
@@ -51,13 +52,13 @@ if (fullRun) {
     const index = args[reporters] === "--reporters" ? reporters + 1 : reporters;
     const value = args[index];
     if (
-      value &&
+      typeof value === "string" &&
       !value
         .replace(/^--reporters=/u, "")
         .split(",")
         .includes("json")
     ) {
-      args[index] = `${value},json`;
+      args[index] = value ? `${value},json` : "json";
     }
   }
   // A failed reporter can leave Stryker's exit status at zero.

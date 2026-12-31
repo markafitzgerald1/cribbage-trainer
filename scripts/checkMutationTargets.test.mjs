@@ -71,6 +71,30 @@ test("every configured target needs a kill", (context) => {
   strictEqual(run(context, [], passing).status, 0);
 });
 
+test("one unmeasured target fails beside a measured one", (context) => {
+  const mixed = { mutants: [{ status: "Survived" }, { status: "Killed" }] };
+  const result = run(context, [], { files: { first: mixed } });
+  strictEqual(result.status, 1);
+  match(result.stderr, /No mutant was killed in: second\n/u);
+  strictEqual(
+    run(context, [], { files: { first: mixed, second: mixed } }).status,
+    0,
+  );
+});
+
+test("naming the project config or no reporter keeps the check", (context) => {
+  for (const args of [
+    ["stryker.config.json"],
+    ["./stryker.config.json"],
+    ["--reporters", ""],
+  ]) {
+    const result = run(context, args, null);
+    strictEqual(result.status, 1, args.join(" "));
+    match(result.stderr, /mutation\.json/u);
+  }
+  match(run(context, ["--reporters", ""], passing).stdout, /"json"/u);
+});
+
 test("scoped runs and informational commands do not require the full target list", (context) => {
   for (const args of [
     ["-m", "first"],
