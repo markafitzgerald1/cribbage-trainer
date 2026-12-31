@@ -149,3 +149,16 @@ for (const [version, status] of [
     strictEqual(exitStatusFor(lockOf("^11.0.28", version)), status);
   });
 }
+
+test("takes a dev range over a production range for the same name", () => {
+  deepStrictEqual(
+    staleVersions({
+      "": {
+        dependencies: { dependency: "^11.0.0" },
+        devDependencies: { dependency: "^11.0.28" },
+      },
+      "node_modules/dependency": { version: "11.0.25" },
+    }),
+    staleDependency,
+  );
+});

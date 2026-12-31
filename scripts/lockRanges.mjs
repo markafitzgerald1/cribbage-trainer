@@ -47,9 +47,9 @@ const isStale = (version, range) =>
 const declaredDependencies = (entry) =>
   Object.entries({
     ...entry.peerDependencies,
-    ...entry.devDependencies,
     ...entry.dependencies,
     ...entry.optionalDependencies,
+    ...entry.devDependencies,
   });
 
 export const findStaleLocks = (packages) =>
