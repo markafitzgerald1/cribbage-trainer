@@ -15,7 +15,7 @@ const additionsDisclosure =
   /(?:feature use|features you use).*need discard-quality permission\. Practice success or failure does not/u;
 
 const firstVisitDisclosure =
-  /points each discard costs you \(also in the other role\).*practice results joined by a random ID.*(?:feature use|features you use).*Why: to help you discard and play better, see what gets used, and fix load errors\. Your cards are never sent/u;
+  /points each discard costs you \(also in the other role\).*practice results joined by a random ID.*(?:feature use|features you use).*Why: to help you discard and play better, see what gets used, and fix load errors\. Google never gets cards/u;
 
 const createMockOnChange = () => jest.fn();
 

@@ -73,13 +73,22 @@ export const PrivacyPolicy = forwardRef<HTMLDivElement>((_, ref) => (
         errors. If you allow discard quality, it also receives the expected
         points your discard loses there.
       </li>
-      <li>Your cards, hands and discards are never sent.</li>
+      <li>Your cards, hands and discards are never sent to Google.</li>
       <li>
         Google’s cookies last about 13 months. Google keeps event data for 14
         months, and so does our own copy in BigQuery, in Canada.
       </li>
       <li>Advertising is off.</li>
     </ul>
+    <p>
+      When you play or review a hand against the bot, the trainer downloads
+      strategy files from GitHub Pages, which hosts this site. Each request
+      names the ranks of four kept cards, without suits, and whether that hand
+      was dealer or pone: the bot&rsquo;s while you play, yours for the review
+      shown when the hand ends. The page address can hold your hand, so opening
+      or reloading it sends that hand, and any discard in the address, to GitHub
+      too. I can&rsquo;t see GitHub&rsquo;s logs of these requests.
+    </p>
 
     <h2>Information collected after acceptance</h2>
     <details>
