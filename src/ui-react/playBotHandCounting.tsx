@@ -1,12 +1,12 @@
 import * as classes from "./PlayBotHand.module.css";
 import * as trainerClasses from "./Trainer.module.css";
 import { type Card, serializeCard } from "../game/Card";
-import { DEALER, PONE } from "../game/pegging";
+import { DEALER, PONE, type Seat } from "../game/pegging";
+import type { ReactNode, ToggleEventHandler } from "react";
 import { type ScorePart, scoreParts } from "../game/handPoints";
 import { seatName, seatValue } from "./playBotHandHistory";
 import type { BotHandResult } from "../game/botHand";
 import { PossibleHandCard } from "./PossibleHandCard";
-import type { ReactNode } from "react";
 import type { SortOrder } from "../ui/SortOrder";
 import { sortCards } from "../ui/sortCards";
 
@@ -40,11 +40,6 @@ export const renderMiniCards = (cards: readonly Card[]) =>
     </span>
   ));
 
-// Text zoom must not part a word from its number.
-const renderPair = (text: string) => (
-  <span className={classes.pair}>{text}</span>
-);
-
 const PART_LABELS = new Map<ScorePart["type"], string>([
   ["fifteen", "Fifteen"],
   ["flush", "Flush"],
@@ -57,16 +52,27 @@ const PART_LABELS = new Map<ScorePart["type"], string>([
 const partName = ({ cards, points, type }: ScorePart) =>
   `${PART_LABELS.get(type)}${type === "run" ? ` of ${cards.length}` : ""} for ${points}`;
 
-// The outline alone would say nothing to a screen reader.
-const renderPartCard = (card: Card, starter: Card) =>
-  serializeCard(card) === serializeCard(starter) ? (
+// The mark is seen as a style on the card and heard as words after it.
+export const renderMarkedCard = (
+  card: Card,
+  mark: { readonly className: string; readonly spoken: string } | null,
+) =>
+  mark === null ? (
+    <span key={serializeCard(card)}> {renderMiniCards([card])}</span>
+  ) : (
     <span key={serializeCard(card)}>
       {" "}
-      <span className={classes.starter}>{renderMiniCards([card])}</span>
-      <span className={trainerClasses.visuallyHidden}> starter</span>
+      <span className={mark.className}>{renderMiniCards([card])}</span>
+      <span className={trainerClasses.visuallyHidden}> {mark.spoken}</span>
     </span>
-  ) : (
-    <span key={serializeCard(card)}> {renderMiniCards([card])}</span>
+  );
+
+const renderPartCard = (card: Card, starter: Card) =>
+  renderMarkedCard(
+    card,
+    serializeCard(card) === serializeCard(starter)
+      ? { className: classes.starter, spoken: "starter" }
+      : null,
   );
 
 // Counted as five cards, so the starter takes its sorted place among them.
@@ -135,89 +141,197 @@ const renderParts = (
 };
 
 // Sharing one name closes the open breakdown when another one opens.
-export const renderBreakdown = (
+export const renderToggledBreakdown = (
   summary: ReactNode,
   parts: ReactNode,
-  extraClass: string | null,
+  {
+    extraClass,
+    onToggle,
+  }: {
+    readonly extraClass: string | null;
+    readonly onToggle?: ToggleEventHandler<HTMLDetailsElement>;
+  },
 ) => (
   <details
     className={[classes.breakdown, extraClass].filter(Boolean).join(" ")}
     name="hand-score"
+    onToggle={onToggle}
   >
     <summary>{summary}</summary>
     {parts}
   </details>
 );
 
-// Listed in the order the points are scored: heels, the play, then the hands.
+export const renderBreakdown = (
+  summary: ReactNode,
+  parts: ReactNode,
+  extraClass: string | null,
+) => renderToggledBreakdown(summary, parts, { extraClass });
+
+interface PlayerScore {
+  readonly crib: number | null;
+  readonly hand: number;
+  readonly heels: number;
+  readonly isMine: boolean;
+  readonly name: string;
+  readonly pegging: number;
+  readonly role: "dealer" | "pone";
+  readonly total: number;
+}
+
+const playerScore = (hand: BotHandResult, seat: Seat): PlayerScore => ({
+  crib: seat === DEALER ? hand.cribScore.total : null,
+  hand: seatValue(hand.handScores, seat).total,
+  heels: seat === DEALER ? hand.heels : 0,
+  isMine: seat === hand.playerSeat,
+  name: seatName(seat, hand.playerSeat),
+  pegging: seatValue(hand.pegging.points, seat),
+  role: seat === DEALER ? "dealer" : "pone",
+  total: seatValue(hand.totals, seat),
+});
+
+const scorePartsOf = ({ crib, hand, heels, pegging }: PlayerScore) => [
+  ["Pegging", pegging] as const,
+  ["Hand", hand] as const,
+  ...(crib === null ? [] : ([["Crib", crib]] as const)),
+  ...(heels === 0 ? [] : ([["Heels", heels]] as const)),
+];
+
+const hiddenText = (text: string) => (
+  <span className={trainerClasses.visuallyHidden}>{text}</span>
+);
+
+const renderScoreBox = (
+  {
+    baseClass,
+    isMine,
+    key,
+  }: {
+    readonly baseClass: string;
+    readonly isMine: boolean;
+    readonly key: string;
+  },
+  content: ReactNode,
+) => (
+  <div
+    className={`${baseClass}${isMine ? ` ${classes.mine}` : ""}`}
+    key={key}
+  >
+    {content}
+    {hiddenText(".")}
+  </div>
+);
+
+const renderTotalCard = ({ isMine, name, role, total }: PlayerScore) =>
+  renderScoreBox(
+    { baseClass: classes.scoreTotal, isMine, key: `${name}-total` },
+    <>
+      <span className={classes.scorePlayer}>
+        {name} ({role}){hiddenText(": ")}
+      </span>
+      <strong className={classes.scoreValue}>{total}</strong>
+    </>,
+  );
+
+const renderPartsCard = (summary: PlayerScore) =>
+  renderScoreBox(
+    {
+      baseClass: classes.scoreParts,
+      isMine: summary.isMine,
+      key: `${summary.name}-parts`,
+    },
+    <>
+      {hiddenText(`${summary.isMine ? "Your" : "Bot"} points: `)}
+      {scorePartsOf(summary).map(([label, points], index) => (
+        <span
+          className={classes.scorePart}
+          key={label}
+        >
+          {index === 0 ? null : hiddenText(", ")}
+          {label} <strong>{points}</strong>
+        </span>
+      ))}
+    </>,
+  );
+
+const renderScoreGrid = (hand: BotHandResult) => {
+  const botSeat = hand.playerSeat === PONE ? DEALER : PONE;
+  const players = [
+    playerScore(hand, hand.playerSeat),
+    playerScore(hand, botSeat),
+  ];
+  // Totals come before breakdowns in DOM order so screen readers announce both totals first.
+  return (
+    <div className={classes.scoreGrid}>
+      {players.map(renderTotalCard)}
+      {players.map(renderPartsCard)}
+    </div>
+  );
+};
+
+const renderCardsBreakdown = (
+  label: ReactNode,
+  counted: readonly Card[],
+  {
+    crib,
+    extraClass,
+    sortOrder,
+    starter,
+  }: {
+    readonly crib: boolean;
+    readonly extraClass: string | null;
+    readonly sortOrder: SortOrder;
+    readonly starter: Card;
+  },
+) =>
+  renderBreakdown(
+    <>
+      {label}
+      {renderCounted(counted, { sortOrder, starter })}
+    </>,
+    renderParts(counted, starter, { crib, sortOrder }),
+    extraClass,
+  );
+
+// Listed after the totals in the order the cards are scored: hands, then crib.
 export function renderCounting(
   hand: BotHandResult,
   sortOrder: SortOrder,
   review: ReactNode = null,
 ) {
-  const botSeat = hand.playerSeat === PONE ? DEALER : PONE;
   return (
     <section
       aria-label="Hand complete"
       className={classes.panel}
     >
-      <div className={classes.finalRow}>
-        <h3>Hand complete</h3>
-        <p className={classes.finalScore}>
-          <span className={trainerClasses.visuallyHidden}>Hand score: </span>
-          <strong className={classes.mine}>
-            You {seatValue(hand.totals, hand.playerSeat)}
-          </strong>{" "}
-          <strong>Bot {seatValue(hand.totals, botSeat)}</strong>
-        </p>
-      </div>
+      {/* The totals show the hand is over, and a phone has no room for both. */}
+      <h3 className={trainerClasses.visuallyHidden}>Hand complete</h3>
+      {renderScoreGrid(hand)}
       <ul className={`${classes.list} ${classes.counting}`}>
-        {hand.heels === 0 ? null : (
-          <li className={classes.item}>
-            {seatName(DEALER, hand.playerSeat)}{" "}
-            {renderPair(`heels for ${hand.heels}.`)}
-          </li>
-        )}
-        <li className={classes.item}>
-          Pegging:{" "}
-          {renderPair(
-            `You ${seatValue(hand.pegging.points, hand.playerSeat)},`,
-          )}{" "}
-          {renderPair(`Bot ${seatValue(hand.pegging.points, botSeat)}.`)}
-        </li>
         {([PONE, DEALER] as const).map((seat) => (
           <li key={seat}>
-            {renderBreakdown(
+            {renderCardsBreakdown(
               <>
                 {seatName(seat, hand.playerSeat)} (
                 {seat === PONE ? "pone" : "dealer"}):
-                {renderCounted(seatValue(hand.keeps, seat), {
-                  sortOrder,
-                  starter: hand.starter,
-                })}{" "}
-                {renderPair(`for ${seatValue(hand.handScores, seat).total}.`)}
               </>,
-              renderParts(seatValue(hand.keeps, seat), hand.starter, {
+              seatValue(hand.keeps, seat),
+              {
                 crib: false,
+                extraClass: seat === hand.playerSeat ? classes.mine : null,
                 sortOrder,
-              }),
-              seat === hand.playerSeat ? classes.mine : null,
+                starter: hand.starter,
+              },
             )}
           </li>
         ))}
         <li>
-          {renderBreakdown(
-            <>
-              Dealer crib:
-              {renderCounted(hand.crib, {
-                sortOrder,
-                starter: hand.starter,
-              })}{" "}
-              {renderPair(`for ${hand.cribScore.total}.`)}
-            </>,
-            renderParts(hand.crib, hand.starter, { crib: true, sortOrder }),
-            null,
-          )}
+          {renderCardsBreakdown("Dealer crib:", hand.crib, {
+            crib: true,
+            extraClass: null,
+            sortOrder,
+            starter: hand.starter,
+          })}
         </li>
       </ul>
       {review}

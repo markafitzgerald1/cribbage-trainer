@@ -19,6 +19,7 @@ import {
   normalizeAttemptLog,
 } from "./practiceAttemptLog";
 import { extendDecisionTally, extendPracticeTally } from "./tallyUpdates";
+import { forgetPendingRetries, revokePendingConsent } from "./pendingRetries";
 import { DISCARD_TALLY_KEY_PREFIX } from "./discardTallyKeyPrefix";
 import { encodeTableIdentities } from "./tableIdentityCodec";
 import { forgetSkippedHandKeys } from "./skippedHandKeys";
@@ -301,12 +302,7 @@ const forgetUnsaved = () => {
   unsavedBase = null;
 };
 
-/*
- * The unsaved copy only when storage still holds what it grew from.
- * Otherwise this tab's pending hands are dropped: losing them costs a
- * session's own statistics, where keeping them would cost another tab its
- * entire history.
- */
+// The unsaved copy only while storage still holds what it grew from; dropping this tab's pending hands beats costing another tab its whole history.
 const basisFor = (persisted: StoredTally): StoredTally => {
   if (
     unsavedTally !== null &&
@@ -489,11 +485,15 @@ export const hasTallyToShow = (summary: DiscardTallySummary): boolean =>
 // Exported for the specs and stories that need a browser with no history.
 export const clearDiscardTally = () => {
   forgetSkippedHandKeys();
+  forgetPendingRetries();
   forgetUnsaved();
   localStorage.removeItem(discardTallyKey);
 };
 
 // Every write drops these too, so an unsaved copy cannot bring them back after withdrawal.
 export const dropPracticeTiming = (): void => {
+  if (!hasStoredTrainingConsent()) {
+    revokePendingConsent();
+  }
   extendStoredTally(Date.now(), withAllowedTiming);
 };

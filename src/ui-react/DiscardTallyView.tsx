@@ -229,7 +229,7 @@ export function DiscardTallyView({
   return (
     <div className={`${classes.tally} ${columns}`}>
       <details className={classes.historyHelp}>
-        <summary>As recorded</summary>
+        <summary>Discards</summary>
         <p>{TALLY_HISTORY_HELP}</p>
       </details>
       <span />

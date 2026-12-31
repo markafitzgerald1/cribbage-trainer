@@ -8,6 +8,7 @@ import type { PlayEvent } from "../ui/trackEvent";
 import { type Rank } from "../game/Card";
 import { botHandDeal } from "../game/botHand.test.common";
 import { jest } from "@jest/globals";
+import { mine } from "./PlayBotHand.module.css";
 
 export const button = (name: string): HTMLButtonElement =>
   screen.getByRole("button", { name });
@@ -25,26 +26,34 @@ export const countedRowText = (result: HTMLElement) =>
     (row) => (row.querySelector("summary") ?? row).textContent,
   );
 
+export const scoreSummaryText = (result: HTMLElement) =>
+  [...result.querySelector("div")!.children].map((card) => card.textContent);
+
 export const historyText = () =>
   listItemText(screen.getByRole("list", { name: "Pegging history" }));
 
 // Null when any of the row's text is hidden from screen readers.
 export const starterRowText = () => {
-  const row = screen.getByText("Starter").parentElement;
+  const row = screen.getByText("Starter (cut)").parentElement?.parentElement;
   const hidden =
     row?.closest("[aria-hidden]") ??
     row?.querySelector("[aria-hidden]:not(svg)");
   return hidden ? null : row?.textContent;
 };
 
-export const scoreLineText = () =>
+const scoreLine = () =>
   screen.getByRole("list", { name: "Pegging history" }).parentElement
-    ?.nextElementSibling?.textContent ?? null;
+    ?.nextElementSibling;
+
+export const scoreLineText = () => scoreLine()?.textContent ?? null;
+
+export const scoreLineIsMine = () => scoreLine()?.classList.contains(mine);
 
 export const scoredCards = () =>
   within(screen.getByRole("list", { name: "Pegging history" }))
     .queryAllByRole("button")
-    .map((card) => card.getAttribute("aria-label"));
+    .map((card) => String(card.getAttribute("aria-label")))
+    .filter((label) => label.includes(" for "));
 
 export const cut = () => {
   click("Discard 2 of hearts");
@@ -87,6 +96,22 @@ export const mountCustomBotHandDeal = (
   deal: BotHandDeal,
 ) =>
   mountPlayBotHand(lookupShard, deal.playerSeat, () => Promise.resolve(deal));
+
+export const mountReportedHand = (
+  lookupShard: BotShardLookup,
+  deal: BotHandDeal,
+) => {
+  const reportEvent = recordPlayEvents();
+  render(
+    <PlayBotHand
+      deal={() => Promise.resolve(deal)}
+      lookupShard={lookupShard}
+      playerSeat={deal.playerSeat}
+      reportEvent={(...[name, parameters]) => reportEvent(name, parameters)}
+    />,
+  );
+  return reportEvent;
+};
 
 export const openDeal = async () => {
   click("Deal");

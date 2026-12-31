@@ -107,15 +107,40 @@ export const FULL_PAYLOADS = [
   ["play_opened", { source: "url", tryId: "t" }],
   ["play_hand_started", { seat: "dealer", tryId: "t" }],
   ["play_discarded", { seat: "dealer", tryId: "t" }],
+  ["play_count_tapped", { seat: "dealer", tryId: "t" }],
   [
     "play_hand_completed",
     {
       botPeggingPoints: 1,
+      botTotalPoints: 8,
       playerPeggingPoints: 3,
+      playerTotalPoints: 14,
       seat: "dealer",
       tryId: "t",
     },
   ],
+  [
+    "play_discard_rated",
+    {
+      expectedPointsLoss: 0,
+      schemaVersion: 1,
+      seat: "dealer",
+      tableId: "a-b",
+      tryId: "t",
+    },
+  ],
+  [
+    "play_pegging_rated",
+    {
+      peggingPointsLoss: 0,
+      policyId: "c",
+      schemaVersion: 1,
+      seat: "dealer",
+      tryId: "t",
+    },
+  ],
+  ["play_review_opened", { seat: "dealer", tryId: "t" }],
+  ["play_trainer_opened", { seat: "dealer", tryId: "t" }],
   ["play_error", { stage: "bot_policy", tryId: "t" }],
   [
     "drill_attempt_scored",

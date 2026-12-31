@@ -250,11 +250,12 @@ const findLayoutFaults = (
       }),
     );
   };
+  const splitRows = ":scope > ul > li, :scope > div > div";
   const splitAt = (zoom: number) =>
-    [...panel.querySelectorAll(":scope > ul > li")].flatMap((row) => {
+    [...panel.querySelectorAll(splitRows)].flatMap((row) => {
       const glyphs = glyphsOf(row);
       const text = glyphs.map(({ letter }) => letter).join("");
-      return [...text.matchAll(/(?:heels for|for|You|Bot) \d+/gu)]
+      return [...text.matchAll(/(?:for|Pegging|Hand|Crib|Heels) \d+/gu)]
         .filter((match) => {
           const tops = glyphs
             .slice(match.index, match.index + match[0].length)
@@ -265,7 +266,7 @@ const findLayoutFaults = (
         .map(([pair]) => `${pair} at text zoom ${zoom}`);
     });
   const crowdedAt = (zoom: number) =>
-    [...panel.querySelectorAll("summary")].flatMap((row) => {
+    [...panel.querySelectorAll(":not(details *) > summary")].flatMap((row) => {
       range.selectNodeContents(row);
       const inner = range.getBoundingClientRect();
       const outer = row.getBoundingClientRect();
@@ -328,8 +329,8 @@ const findKeyFaults = (
   return faults;
 };
 
-const reviewRow = (page: Page) =>
-  page.locator("details", { hasText: "Review: " });
+export const reviewRow = (page: Page) =>
+  page.locator("details", { hasText: "Analysis: " });
 
 export interface ReviewText {
   readonly closed: RegExp;
@@ -341,7 +342,7 @@ export const expectHandCompleteLayout = async (
   { closed }: ReviewText,
 ) => {
   // The longest closed text has to be there before the fit is measured.
-  await expect(reviewRow(page).locator("summary")).toHaveText(closed);
+  await expect(reviewRow(page).locator("> summary")).toHaveText(closed);
   await expectSortBesideSeat(page);
   const panel = page.getByRole("region", { name: "Hand complete" });
   const limits = { space: MIN_ROW_SPACE, zooms: TEXT_ZOOMS };
@@ -434,7 +435,7 @@ export const expectBadgesClearOfIndexes = async (page: Page) => {
       const indexes = [
         ...list.querySelectorAll("li div > span:first-child, li div svg"),
       ].map((glyph) => glyph.getBoundingClientRect());
-      return [...list.querySelectorAll("button")].map((card) => {
+      return [...list.querySelectorAll("button:has(> span)")].map((card) => {
         const badge = card.lastElementChild as HTMLElement;
         const box = badge.getBoundingClientRect();
         const { height, left, top } = card.getBoundingClientRect();
@@ -503,13 +504,13 @@ export const openSeededPlayHand = async (
 
 export const expectReviewOpens = async (page: Page, { open }: ReviewText) => {
   const row = reviewRow(page);
-  await row.locator("summary").press("Enter");
+  await row.locator("> summary").press("Enter");
   await expect(row.getByText(open)).toBeVisible();
   await expect(
     row.getByText(/^(?:Sub-optimal|Within noise|Optimal)/u),
   ).toBeVisible();
   const rights = await page
-    .locator("details")
+    .locator("details:not(details *)")
     .evaluateAll((rows) =>
       rows.map((each) => Math.round(each.getBoundingClientRect().right)),
     );

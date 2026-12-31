@@ -20,11 +20,13 @@
     "/tsconfig.tsbuildinfo"
   ],
   "words": [
+    "appinstalled",
+    "beforeinstallprompt",
     "Edgi",
     "FBAV",
     "Miui",
-    "appinstalled",
-    "beforeinstallprompt",
+    "noopener",
+    "noreferrer",
     "reoffer",
     "pageshow",
     "combobox",

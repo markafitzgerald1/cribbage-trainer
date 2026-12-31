@@ -1,3 +1,4 @@
+import { CARD_LABELS } from "../game/Card";
 import { COSTS_PER_POINT } from "../game/pegPolicyShard";
 import type { ReviewedPlay } from "../game/policyReview";
 
@@ -9,30 +10,51 @@ import type { ReviewedPlay } from "../game/policyReview";
 const CLOSE_CALL_BELOW = 10;
 const PROBABLY_WORSE_BELOW = 25;
 const FRACTION_DIGITS = 2;
+const alternatives = new Intl.ListFormat("en", { type: "disjunction" });
 
-type RatedPlay = Extract<ReviewedPlay, { readonly kind: "rated" }>;
+export type RatedPlay = Extract<ReviewedPlay, { readonly kind: "rated" }>;
 
 export const formatCost = (cost: number): string =>
   (cost / COSTS_PER_POINT).toFixed(FRACTION_DIGITS);
 
 // Two cards at 0 may still differ by less than a file can store.
-const hasSharedBest = (options: RatedPlay["options"]) =>
+export const hasSharedBest = (options: RatedPlay["options"]) =>
   options.filter(({ cost }) => cost === 0).length > 1;
 
-export const describeCost = (
-  cost: number,
-  options: RatedPlay["options"],
-): string => {
-  const shown = formatCost(cost);
-  if (cost === 0) {
-    return `${hasSharedBest(options) ? "Level with the best" : "Best play"} (${shown})`;
+export const isClearLoss = (cost: number) => cost >= PROBABLY_WORSE_BELOW;
+
+// A cost says more than the row's heading only when it is one to doubt.
+export const describeDoubt = (cost: number): string | null => {
+  if (cost === 0 || isClearLoss(cost)) {
+    return null;
   }
-  if (cost < CLOSE_CALL_BELOW) {
-    return `Close call (${shown})`;
+  return `${cost < CLOSE_CALL_BELOW ? "Close call" : "Probably worse"} (${formatCost(cost)})`;
+};
+
+/*
+ * A cost that shows as 0.00 beside "never" reads as a contradiction, so that
+ * case names what the bot plays. The policy can also prefer a dearer card.
+ */
+export const describeNever = ({ cost, count, options }: RatedPlay): string => {
+  if (cost !== 0) {
+    return "The bot never makes this play.";
   }
-  return cost < PROBABLY_WORSE_BELOW
-    ? `Probably worse (${shown})`
-    : `Costs ${shown}`;
+  const chosen = options
+    .filter(({ frequency }) => Number(frequency) > 0)
+    .sort(
+      (first, second) => Number(second.frequency) - Number(first.frequency),
+    );
+  const names = alternatives.format(
+    chosen.map(({ rank }) => String(CARD_LABELS.at(rank))),
+  );
+  const start = `The bot ${count === 0 ? "leads" : "plays"} ${names} instead`;
+  const dearest = Math.max(...chosen.map((option) => Number(option.cost)));
+  if (dearest === 0) {
+    return `${start}; any cost difference is too small to show.`;
+  }
+  return chosen.length === 1
+    ? `${start}, which costs ${formatCost(dearest)} by this measure.`
+    : `${start}, at the costs shown.`;
 };
 
 /*
@@ -62,4 +84,18 @@ export const summarizeCosts = (
   return isPartial
     ? `pegging lost at least ${formatCost(total)}, some plays not rated`
     : `pegging lost ${formatCost(total)}`;
+};
+
+// In points, or null unless every play has a cost: a floor would understate an average.
+export const totalPeggingLoss = (
+  plays: readonly ReviewedPlay[],
+): number | null => {
+  const total = plays.reduce<number | null>(
+    (sum, play) =>
+      sum === null || play.kind !== "rated" || play.cost === null
+        ? null
+        : sum + play.cost,
+    0,
+  );
+  return total === null ? null : total / COSTS_PER_POINT;
 };

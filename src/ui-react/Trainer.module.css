@@ -10,8 +10,17 @@
   width: 100%;
 }
 
+.app[hidden] {
+  display: none;
+}
+
 .app-header {
+  align-items: center;
   color: var(--text-color);
+  column-gap: 0.6em;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
   font-family: var(--text-font-family);
   padding: 0.7em 0.7em 0;
   text-align: center;
@@ -26,6 +35,26 @@
 .tagline {
   margin: 0.2em 0 0;
   opacity: 0.82;
+}
+
+.play-entry {
+  background: none;
+  border: 1px solid currentcolor;
+  border-radius: 6px;
+  color: inherit;
+  cursor: pointer;
+  font: inherit;
+  font-size: min(3.4vw, 0.95rem);
+  line-height: 1.1;
+  margin-block: -2px;
+  min-block-size: 24px;
+  padding-block: 0;
+  padding-inline: 0.6em;
+}
+
+.play-entry:disabled {
+  cursor: default;
+  opacity: 0.45;
 }
 
 .visually-hidden {
@@ -60,7 +89,9 @@
   }
 
   .tagline {
+    flex-basis: 100%;
     font-size: min(3.1vw, 1.05rem);
+    order: 1;
   }
 
   .dynamic-ui {
@@ -130,10 +161,6 @@
    */
   .app-header {
     align-items: baseline;
-    column-gap: 0.6em;
-    display: flex;
-    flex-wrap: wrap;
-    justify-content: center;
     padding-block: 0.2em 0;
   }
 
@@ -146,6 +173,12 @@
    */
   .app-title {
     font-size: clamp(min(1rem, 2vw), 1.7vw, 1.5rem);
+  }
+
+  .play-entry {
+    align-self: center;
+    font-size: min(1.4vw, 0.95rem);
+    margin-block: -6px;
   }
 
   .tagline {
