@@ -1,13 +1,15 @@
-import { deepStrictEqual, notStrictEqual } from "node:assert/strict";
+import { deepStrictEqual, ok } from "node:assert/strict";
+import { dirname } from "node:path";
 import stylelint from "stylelint";
 import { test } from "node:test";
 
+const cwd = dirname(import.meta.dirname);
 const moduleFile = "src/ui-react/Fixture.module.css";
 
 async function lintRules(code, codeFilename = moduleFile) {
-  const { results } = await stylelint.lint({ code, codeFilename });
+  const { results } = await stylelint.lint({ code, codeFilename, cwd });
   const [result] = results;
-  notStrictEqual(result.ignored, true);
+  ok(result && !result.ignored, `Stylelint skipped ${codeFilename}`);
   return result.warnings.map(({ severity, rule }) => [severity, rule]);
 }
 

@@ -6,7 +6,7 @@
   "scripts": {
     "prepare": "husky",
     "lint:eslint": "eslint --max-warnings 0 '**/*.{js,ts,tsx,mjs}'",
-    "lint:stylelint": "stylelint '**/*.css' && node --test scripts/stylelintScope.test.mjs",
+    "lint:stylelint": "node --test scripts/stylelintScope.test.mjs && stylelint '**/*.css'",
     "lint:markdownlint": "markdownlint .",
     "lint:prettier": "prettier --check .",
     "lint:cspell": "cspell '**'",
