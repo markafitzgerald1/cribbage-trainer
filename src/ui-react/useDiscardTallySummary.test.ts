@@ -76,13 +76,17 @@ describe("the tally summary on screen", () => {
 
   // The write that recovers may be a practice retry dated an earlier day.
   it("counts today's hands when an older event recovers saving", () => {
+    // Frozen, so midnight cannot fall between the skips and the recovery.
+    const today = AT + 10 * 24 * 60 * 60 * 1_000;
+    const clock = jest.spyOn(Date, "now").mockReturnValue(today);
     const result = renderWithNoHistory();
     refuseRecording(() => {
-      recordSkippedHand(Date.now());
-      recordSkippedHand(Date.now());
+      recordSkippedHand(today);
+      recordSkippedHand(today);
     });
 
     recordOldSkip();
+    clock.mockRestore();
 
     expect(result.current[0].todaySkippedHands).toBe(2);
   });
