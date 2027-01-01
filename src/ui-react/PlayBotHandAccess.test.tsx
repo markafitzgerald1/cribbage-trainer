@@ -162,7 +162,7 @@ describe("play a hand by keyboard and screen reader", () => {
     });
   });
 
-  it("says pegging is resolving only while there is no card to tell", async () => {
+  it("says pegging is resolving while the bot leads", async () => {
     using random = cutAtQueen();
     await cutWithSlowBot();
 
