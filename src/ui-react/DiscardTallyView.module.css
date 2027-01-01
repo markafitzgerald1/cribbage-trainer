@@ -59,10 +59,22 @@
   white-space: normal;
 }
 
+/* The dark amber fill and amber border that the pegging loss markers use. */
 .unsaved {
+  background: #4a270f;
+  border: 2px solid #ffb74d;
+  border-radius: 4px;
+  color: #fff;
+  display: flex;
   font-weight: bold;
+  gap: 0.5em;
   grid-column: 1 / -1;
   margin: 0 0 0.25em;
+  padding: 0.25em 0.5em;
+}
+
+.unsaved-sign {
+  color: #ffb74d;
 }
 
 .figure {

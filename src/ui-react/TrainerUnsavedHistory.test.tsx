@@ -39,8 +39,8 @@ const finish = (spy: { readonly mockRestore: () => void }) => {
 };
 
 const notices = (view: { readonly container: HTMLElement }) =>
-  Array.from(view.container.querySelectorAll("p")).filter(
-    (paragraph) => paragraph.textContent === HISTORY_UNSAVED_NOTICE,
+  Array.from(view.container.querySelectorAll("p")).filter((paragraph) =>
+    paragraph.textContent.includes(HISTORY_UNSAVED_NOTICE),
   ).length;
 
 describe("history that is not being saved", () => {

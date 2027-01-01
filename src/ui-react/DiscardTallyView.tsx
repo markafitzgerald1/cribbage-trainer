@@ -63,7 +63,16 @@ const blankWhen = (hasToday: boolean) => (hasToday ? "" : null);
 // Announced from Trainer, whose live region is in the page before this appears.
 const renderUnsavedNotice = ({ isUnsaved }: DiscardTallySummary) =>
   isUnsaved === true ? (
-    <p className={classes.unsaved}>{HISTORY_UNSAVED_NOTICE}</p>
+    <p className={classes.unsaved}>
+      {/* The selector keeps phones from drawing the sign as an emoji. */}
+      <span
+        aria-hidden="true"
+        className={classes.unsavedSign}
+      >
+        {"\u26A0\uFE0E"}
+      </span>
+      <span>{HISTORY_UNSAVED_NOTICE}</span>
+    </p>
   ) : null;
 
 // Alone when no figures exist yet, rather than over an empty table.

@@ -251,9 +251,10 @@ describe("discard tally view", () => {
 });
 
 describe("a tally that is not being saved", () => {
-  it("says so above the figures", () => {
+  it("says so above the figures, beside a sign screen readers skip", () => {
     const view = renderTally({ isUnsaved: true });
 
+    expect(view.getByText(/\u26A0/u)).toHaveAttribute("aria-hidden", "true");
     expect(view.getByText(HISTORY_UNSAVED_NOTICE)).toBeVisible();
   });
 
