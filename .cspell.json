@@ -20,6 +20,7 @@
     "/tsconfig.tsbuildinfo"
   ],
   "words": [
+    "networkidle",
     "noopener",
     "noreferrer",
     "pageshow",

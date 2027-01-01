@@ -74,7 +74,6 @@ describe("history that is not being saved", () => {
     const texts = recordTexts(region);
     spy.mockRestore();
     await deal();
-    await wait(1);
     const again = refuseWrites();
     await deal();
     await waitOutTheDelay();

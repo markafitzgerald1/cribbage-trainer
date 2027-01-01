@@ -1,7 +1,8 @@
-import { type Page, expect, test } from "@playwright/test";
+import { type Locator, type Page, expect, test } from "@playwright/test";
 import {
   applyViewportSize,
   exactTextMatch,
+  finishTransitions,
   requireBoundingBox,
 } from "./layoutMeasurements";
 import { blockGoogleAnalytics } from "./blockGoogleAnalytics";
@@ -28,15 +29,24 @@ const refuseHistoryWrites = (page: Page) =>
 const deal = (page: Page) =>
   page.getByRole("button", { ...exactTextMatch, name: "Deal" });
 
+// To the pixel, as WebKit shifts the Deal button by hundredths between reads.
+const wholePixels = async (locator: Locator) =>
+  Object.values(await requireBoundingBox(locator)).map(Math.round);
+
 // Deal, then the six whole cards.
 const boardBoxes = async (page: Page) => [
-  await requireBoundingBox(deal(page)),
+  await wholePixels(deal(page)),
   ...(await Promise.all(
-    (await page.locator("ul").first().locator("label").all()).map(
-      requireBoundingBox,
-    ),
+    (await page.locator("ul").first().locator("label").all()).map(wholePixels),
   )),
 ];
+
+// The cards can still be moving into place just after the page loads.
+const settledBoardBoxes = async (page: Page) => {
+  await page.waitForLoadState("networkidle");
+  await finishTransitions(page);
+  return boardBoxes(page);
+};
 
 const visibleNotice = (page: Page) => page.locator("p", { hasText: NOTICE });
 
@@ -48,14 +58,14 @@ test("says when history is not saved, without moving the board", async ({
   await page.goto("/");
   await applyViewportSize(page, PHONE);
   await expect(visibleNotice(page)).toHaveCount(0);
-  const before = await boardBoxes(page);
+  const before = await settledBoardBoxes(page);
 
   await deal(page).click();
 
   await expect(visibleNotice(page)).toBeInViewport({ ratio: 1 });
   await expect(page.locator("[data-history-saving]")).toHaveText(NOTICE);
   await expect(deal(page)).toBeInViewport({ ratio: 1 });
-  await expect(boardBoxes(page)).resolves.toStrictEqual(before);
+  await expect.poll(() => settledBoardBoxes(page)).toStrictEqual(before);
   await page.screenshot({ path: "test-results/unsaved-history-412x800.png" });
 
   await page.evaluate(() => {

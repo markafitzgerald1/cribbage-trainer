@@ -12,14 +12,14 @@ export interface LiveRegionsProps {
 // Writing after the control that caused it has spoken keeps it from being talked over.
 const useDelayedText = (text: string) => {
   const [delayed, setDelayed] = useState("");
+  // Emptied while rendering, so a second failure soon after is heard too.
+  if (text === "" && delayed !== "") {
+    setDelayed("");
+  }
   useEffect(() => {
-    // Emptying is not delayed, so a second failure soon after is heard too.
-    const timeout = window.setTimeout(
-      () => {
-        setDelayed(text);
-      },
-      text === "" ? 0 : LOAD_ANNOUNCEMENT_DELAY_MS,
-    );
+    const timeout = window.setTimeout(() => {
+      setDelayed(text);
+    }, LOAD_ANNOUNCEMENT_DELAY_MS);
     return () => {
       window.clearTimeout(timeout);
     };

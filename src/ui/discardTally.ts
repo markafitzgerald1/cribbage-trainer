@@ -503,8 +503,8 @@ export const clearDiscardTally = () => {
   forgetSkippedHandKeys();
   forgetPendingRetries();
   forgetUnsaved();
-  noteSaving(false);
   localStorage.removeItem(discardTallyKey);
+  noteSaving(false);
 };
 
 // Every write drops these too, so an unsaved copy cannot bring them back after withdrawal.
