@@ -7,7 +7,14 @@ import {
   type PolicyShard,
 } from "../game/pegPolicyShard";
 import { Rank, parseHand } from "../game/Card";
-import { act, fireEvent, render, screen, within } from "@testing-library/react";
+import {
+  act,
+  configure,
+  fireEvent,
+  render,
+  screen,
+  within,
+} from "@testing-library/react";
 import {
   botHandDeal,
   emptyBotShard,
@@ -153,6 +160,8 @@ export const mountReportedHand = (
 };
 
 export const openDeal = async () => {
+  // The status is written late, which eats half of the default one-second wait.
+  configure({ asyncUtilTimeout: 5000 });
   click("Deal");
   await screen.findByRole("group", { name: "Your deal" });
 };

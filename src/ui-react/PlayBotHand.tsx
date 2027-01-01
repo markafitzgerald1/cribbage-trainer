@@ -241,8 +241,11 @@ function renderDiscards(
   );
 }
 
-// Null while the bot is moving, so that a turn's news is written once and whole.
-const newsOf = (screen: Screen): string | null => {
+// Null while the bot moves, so a turn is written whole, and while the screen is away, so it is heard.
+const newsOf = (screen: Screen, isAway: boolean): string | null => {
+  if (isAway) {
+    return null;
+  }
   if (!("hand" in screen)) {
     return "";
   }
@@ -280,7 +283,7 @@ export function PlayBotHand({
   const [averages, setAverages] = useState(storedLosses);
   const [discards, setDiscards] = useState<readonly Card[]>([]);
   const { picked, screenRef, setPicked } = usePickedCard();
-  const status = useSettledStatus(newsOf(screen));
+  const status = useSettledStatus(newsOf(screen, Boolean(isHidden)));
   const loadShardsForHand = useMemo(() => createPolicyShardLoader(), []);
   const { changeSortOrder, sortOrder } = useSortOrder(
     initialSortOrder,

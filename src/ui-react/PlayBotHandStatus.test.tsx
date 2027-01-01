@@ -1,4 +1,5 @@
-import { act, screen } from "@testing-library/react";
+import { act, render, screen } from "@testing-library/react";
+import { botHandDeal, botShard } from "../game/botHand.test.common";
 import {
   click,
   cut,
@@ -10,8 +11,9 @@ import {
 } from "./PlayBotHand.test.common";
 import { describe, expect, it, jest } from "@jest/globals";
 import type { BotShardLookup } from "../game/botHand";
+import { DEALER } from "../game/pegging";
+import { PlayBotHand } from "./PlayBotHand";
 import { STATUS_DELAY_MS } from "./useSettledStatus";
-import { botShard } from "../game/botHand.test.common";
 
 jest.mock("../game/botHandDeal");
 
@@ -63,7 +65,10 @@ describe("play a hand status timing", () => {
       });
       // The timer starts once the reply has rendered, which ends the first wait.
       await clock.elapse(0);
-      await clock.elapse(STATUS_DELAY_MS);
+      await clock.elapse(STATUS_DELAY_MS - 1);
+      const atReply = statusText();
+      await clock.elapse(1);
+      return atReply;
     };
     cut();
     await deliver();
@@ -71,16 +76,49 @@ describe("play a hand status timing", () => {
     click("Play K of hearts");
     await clock.elapse(STATUS_DELAY_MS * 4);
     const whileBotMoves = statusText();
-    await deliver();
+    const atReply = await deliver();
 
     expect({
+      atReply,
       replied: statusText(),
       whileBotMoves,
     }).toStrictEqual({
+      atReply: opening,
       replied:
         "You played K of hearts. Bot played 5 of clubs. Your play. Count 25. Pegging: you 0, bot 0.",
       whileBotMoves: opening,
     });
+    expect(random).toHaveBeenCalledWith();
+  });
+
+  // A region hidden behind the trainer is not read, so the news waits for it.
+  it("holds news while the player is on the trainer, and writes it on return", async () => {
+    using random = cutAtQueen();
+    const play = (isHidden: boolean) => (
+      <PlayBotHand
+        deal={() => Promise.resolve(botHandDeal)}
+        isHidden={isHidden}
+        lookupShard={() => botShard}
+        playerSeat={DEALER}
+      />
+    );
+    const { rerender } = render(play(false));
+    await openDeal();
+    using clock = fakeClock();
+    cut();
+    await clock.elapse(0);
+    rerender(play(true));
+    await clock.elapse(STATUS_DELAY_MS);
+    const whileAway = screen.getByRole("status", { hidden: true }).textContent;
+    rerender(play(false));
+    const onReturn = statusText();
+    await clock.elapse(STATUS_DELAY_MS);
+
+    expect([whileAway, onReturn, statusText()]).toStrictEqual([
+      "",
+      "",
+      "Bot played Q of clubs. Your play. Count 10. Pegging: you 0, bot 0.",
+    ]);
     expect(random).toHaveBeenCalledWith();
   });
 });
