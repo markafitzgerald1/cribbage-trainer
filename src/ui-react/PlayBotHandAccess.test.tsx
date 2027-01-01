@@ -162,6 +162,16 @@ describe("play a hand by keyboard and screen reader", () => {
     });
   });
 
+  it("says pegging is resolving only while there is no card to tell", async () => {
+    using random = cutAtQueen();
+    await cutWithSlowBot();
+
+    expect(screen.getByRole("status").textContent).toBe(
+      "Resolving pegging. Count 0. Pegging: you 0, bot 0.",
+    );
+    expect(random).toHaveBeenCalledTimes(1);
+  });
+
   it("says the player's card, then the bot's card and each go after it", async () => {
     using random = cutAtQueen();
     mountPlayBotHand(() => botShard);

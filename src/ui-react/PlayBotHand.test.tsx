@@ -386,8 +386,7 @@ describe("play a hand against the bot", () => {
       status: screen.getByRole("status").textContent,
     }).toStrictEqual({
       disabled: true,
-      status:
-        "You played K of clubs. Resolving pegging. Count 10. Pegging: you 0, bot 0.",
+      status: "You played K of clubs. Count 10. Pegging: you 0, bot 0.",
     });
     expect(lookup).toHaveBeenCalledWith(DEALER, "5_5_9_Q");
 

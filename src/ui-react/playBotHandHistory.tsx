@@ -54,7 +54,7 @@ const describeLatestTurns = ({
   pegging,
   plays,
   playerSeat,
-}: PlayingBotHand | BotHandResult) => {
+}: PlayingBotHand | BotHandResult): string => {
   let played = 0;
   let own = "";
   let after: string[] = [];
@@ -73,7 +73,7 @@ const describeLatestTurns = ({
       after.push(` ${seatName(seat as Seat, playerSeat)} said go.`);
     }
   }
-  return { followed: after.length > 0, turns: `${own}${after.join("")}` };
+  return `${own}${after.join("")}`;
 };
 
 // One live region lasts from the first lead to the result, so the last score is heard.
@@ -87,16 +87,15 @@ export function announceHand(
       hand.totals,
       hand.playerSeat === PONE ? DEALER : PONE,
     );
-    const { turns } = describeLatestTurns(hand);
-    const ending = `${turns} ${describeLatestScore(hand)}.`;
+    const ending = `${describeLatestTurns(hand)} ${describeLatestScore(hand)}.`;
     return `${ending.trimStart()} Hand complete. Totals: you ${mine}, bot ${theirs}.`;
   }
-  const { followed, turns } = describeLatestTurns(hand);
+  const turns = describeLatestTurns(hand);
   const summary = `Count ${hand.pegging.count}. Pegging: you ${peggingPointsFor(hand, false)}, bot ${peggingPointsFor(hand, true)}.`;
   // What happened is said before the state it led to.
   const announce = (state: string) => `${turns} ${state}`.trimStart();
   // Keep completed turns unchanged while the same lookup is retried.
-  if (screen.kind !== "pegging" || (screen.busy && followed)) {
+  if (screen.kind !== "pegging" || (screen.busy && turns)) {
     return announce(summary);
   }
   return announce(
