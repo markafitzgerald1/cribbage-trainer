@@ -176,11 +176,15 @@ describe("play a hand by keyboard and screen reader", () => {
       const beforeCut = announcer.textContent;
       cut();
       await screen.findByText(/Your play\. Count/u);
+      click("Play K of hearts");
+      const afterFirstPlay = await screen.findByText(
+        /^You played K of hearts\./u,
+      );
 
       expect({
         beforeCut,
         draws: random.mock.calls.length,
-        same: screen.getByRole("status") === announcer,
+        same: afterFirstPlay === announcer,
       }).toStrictEqual({ beforeCut: "", draws: 1, same: true });
     },
   );
