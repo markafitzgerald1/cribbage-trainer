@@ -347,13 +347,14 @@ summary .mini {
   color: #fff;
   cursor: pointer;
   font-family: inherit;
-  font-size: 1.1em;
+  font-size: 1.05em;
   font-weight: 700;
   inset-block-start: calc(100% + 1px);
   inset-inline-start: 50%;
   line-height: 1;
   margin: 0;
-  padding: 0.1em 0.15em;
+  letter-spacing: -0.03em;
+  padding: 0.1em;
   position: absolute;
   translate: -50%;
   white-space: nowrap;
@@ -398,7 +399,7 @@ summary .mini {
   inset-block-start: -1px;
   inset-inline-start: 50%;
   min-block-size: 24px;
-  min-inline-size: 24px;
+  min-inline-size: 30px;
   position: absolute;
   translate: -50%;
 }
@@ -865,7 +866,7 @@ summary .line + .line {
 
 .score-line {
   align-self: flex-start;
-  font-size: 1.1em;
+  font-size: 1.05em;
   font-weight: 700;
   margin: 0;
 }

@@ -14,8 +14,18 @@ const markKing = (mark: PlayMarks) => {
   return screen.getByRole("button");
 };
 
+// A break has no text, so it is named by its tag.
+const describeNodes = (parent: Element) =>
+  [...parent.childNodes].map((node) => node.textContent || node.nodeName);
+
 // The shards the screen's tests play cannot reach these lists of ranks.
 describe("a marker naming several ranks", () => {
+  it("gives a level ten the smaller type", () => {
+    expect(markKing(new Map([["KH", { level: ["10", "Q"] }]]))).toHaveClass(
+      "mock-long",
+    );
+  });
+
   it("shows and speaks three level ranks", () => {
     const marker = markKing(new Map([["KH", { level: ["6", "J", "Q"] }]]));
 
@@ -27,16 +37,41 @@ describe("a marker naming several ranks", () => {
 
   // A list too long for the card goes under its heading, with no space.
   it.each([
-    { best: ["4", "J"], breaks: 0, spoken: "4 or J", text: "best 4,J" },
-    { best: ["10", "K"], breaks: 1, spoken: "10 or K", text: "best10,K" },
-  ])("shows the best of a loss as $text", ({ best, breaks, spoken, text }) => {
-    const marker = markKing(new Map([["KH", { best, cost: 53 }]]));
+    {
+      best: ["4"],
+      nodes: ["best ", "4"],
+      size: "mock-best",
+      spoken: "4",
+      text: "best 4",
+    },
+    {
+      best: ["4", "J"],
+      nodes: ["best ", "4,J"],
+      size: "mock-long",
+      spoken: "4 or J",
+      text: "best 4,J",
+    },
+    {
+      best: ["10", "K"],
+      nodes: ["best", "BR", "10,K"],
+      size: "mock-long",
+      spoken: "10 or K",
+      text: "best10,K",
+    },
+  ])(
+    "shows the best of a loss as $text",
+    ({ best, nodes, size, spoken, text }) => {
+      const marker = markKing(new Map([["KH", { best, cost: 53 }]]));
 
-    expect(marker).toHaveTextContent(`−0.53${text}`);
-    // The only element inside the line is its break.
-    expect(marker.querySelector("small")!.childElementCount).toBe(breaks);
-    expect(marker).toHaveAccessibleName(
-      `Lost 0.53 points playing K of hearts, the best was ${spoken}: show in analysis`,
-    );
-  });
+      expect(marker).toHaveTextContent(`−0.53${text}`);
+
+      const line = marker.querySelector("small")!;
+
+      expect(describeNodes(line)).toStrictEqual(nodes);
+      expect(line).toHaveClass(size);
+      expect(marker).toHaveAccessibleName(
+        `Lost 0.53 points playing K of hearts, the best was ${spoken}: show in analysis`,
+      );
+    },
+  );
 });

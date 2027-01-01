@@ -23,7 +23,7 @@ const openReviewedPlay = ({ currentTarget }: MouseEvent<HTMLElement>) => {
 
 // The most characters that fit under a card at each size of type.
 const FIRST_LINE_FIT = 5;
-const BEST_LINE_FIT = 7;
+const BEST_LINE_FIT = 6;
 // A best list longer than this goes under its heading.
 const LINE_LENGTH = 8;
 const disjunction = new Intl.ListFormat("en", { type: "disjunction" });
@@ -119,7 +119,10 @@ const firstLine = (mark: Mark) =>
   "cost" in mark ? `−${formatCost(mark.cost)}` : `=${mark.level.join()}`;
 
 const classNames = (mark: Mark) => {
-  const long = firstLine(mark).length > FIRST_LINE_FIT;
+  // A ten takes the room of two digits in a list of ranks.
+  const text = firstLine(mark);
+  const long =
+    text.length > FIRST_LINE_FIT || ("level" in mark && text.includes("10"));
   const size = long ? ` ${classes.long}` : "";
   if ("cost" in mark) {
     const height = isTall(mark.best) ? ` ${classes.tall}` : "";

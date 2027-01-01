@@ -14,9 +14,11 @@ import { eightCardGoRows } from "./playBotHandGoRows";
 
 // The measured policy's largest cost, 20.60 points, makes the widest marker.
 const LARGEST_COST = 2060;
+const TYPICAL_COST = 63;
 const FOCUS_REACH = 3;
 // A pixel inside each side of a 24px target, as Firefox snaps to whole pixels.
 const PROBE = 22;
+const ROUNDING = 2;
 const SCREEN_SIZES = [
   { height: 800, rootFont: 16, width: 412 },
   { height: 667, rootFont: 16, width: 375 },
@@ -48,7 +50,7 @@ const everyCardLevel = () => costedRows(() => 0);
 // Lists what each marker touches, and whether it can be seen and tapped.
 const measureMarkers = (page: Page) =>
   page.getByRole("list", { name: "Pegging history" }).evaluate(
-    (list, [reach, edge]) => {
+    (list, [reach, edge, rounding]) => {
       const markers = [
         ...list.querySelectorAll<HTMLElement>(
           'button[aria-label$="show in analysis"]',
@@ -81,6 +83,8 @@ const measureMarkers = (page: Page) =>
             // A tap target past the list's edge makes it scroll down instead.
             list.scrollHeight <= list.clientHeight,
           // The corners of the smallest tap target, which may pass the marker's edge.
+          // A pixel of rounding either side.
+          narrow: box.width <= cardBox.width + rounding,
           onTarget: [-edge * middle, edge * middle].every((across) =>
             [1, edge].every(
               (down) =>
@@ -98,7 +102,7 @@ const measureMarkers = (page: Page) =>
         };
       });
     },
-    [FOCUS_REACH, PROBE] as const,
+    [FOCUS_REACH, PROBE, ROUNDING] as const,
   );
 
 const expectMarkersClear = async (page: Page) => {
@@ -107,6 +111,7 @@ const expectMarkersClear = async (page: Page) => {
     expect(marker).toStrictEqual({
       below: true,
       inside: true,
+      narrow: true,
       onTarget: true,
       onTop: true,
       touches: [],
@@ -214,12 +219,11 @@ for (const viewport of SCREEN_SIZES) {
       await expectNoScrollAtPortrait(page);
     }
     await expect(markers.first().locator("small")).toBeVisible();
+    const overflow = await measureNoScroll(page);
+    expect(overflow.regionOverflowX).toBe(0);
     // A long history already scrolls sideways in landscape.
     if (viewport.height > viewport.width) {
-      await expect(measureNoScroll(page)).resolves.toMatchObject({
-        regionOverflowX: 0,
-        timelineOverflowX: 0,
-      });
+      expect(overflow.timelineOverflowX).toBe(0);
     }
     // The widest list of ranks there is, which this hand cannot deal.
     await markers
@@ -228,6 +232,21 @@ for (const viewport of SCREEN_SIZES) {
       .evaluate((best) => {
         (best.lastChild as Node).textContent = "10,Q,K";
       });
+    await expectMarkersClear(page);
+  });
+
+  test(`a typical loss stays within its card at ${viewport.width}x${viewport.height}, ${viewport.rootFont}px root`, async ({
+    page,
+  }) => {
+    await playToLastCard(
+      page,
+      viewport,
+      costedRows((index) => (index === 0 ? 0 : TYPICAL_COST)),
+    );
+    await playCards(page, ["2 of clubs"]);
+    const markers = page.getByRole("button", { name: /show in analysis$/u });
+
+    await expect(markers.first()).toHaveText("\u22120.63best 2");
     await expectMarkersClear(page);
   });
 }
