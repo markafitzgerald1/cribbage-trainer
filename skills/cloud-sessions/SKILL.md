@@ -65,8 +65,8 @@ relying on either side, then correct the bullet.
   The committed `Dockerfile` is correct as written and must stay
   byte-identical: the two added lines copy a CA bundle from the `certs` build
   context, which only the command above supplies, so committing them breaks
-  the build for CI and every other machine. With them applied out of tree the
-  image builds in about three minutes with every lint, unit, and Storybook
+  CI and the repository's standard local builds. With them applied out of tree
+  the image builds in about three minutes with every lint, unit, and Storybook
   step green.
 
 - Docker Hub was blocked by egress policy on 2026-08-25 (`hello-world` failed
