@@ -402,7 +402,7 @@ const extendStoredTally = (
   if (persisted === unreadable) {
     // Held for this session only; with no basis, the next successful read drops it in favor of the stored history.
     unsavedTally = next;
-    noteSaving(true);
+    noteSaving(null);
   } else {
     try {
       localStorage.setItem(
@@ -410,7 +410,7 @@ const extendStoredTally = (
         JSON.stringify(encodeTableIdentities(next)),
       );
       forgetUnsaved();
-      noteSaving(false);
+      noteSaving(summarize(next, at));
     } catch {
       /*
        * A quota or a storage-disabled browser must not break the deal. The
@@ -419,7 +419,7 @@ const extendStoredTally = (
        * the unchanged stored value.
        */
       unsavedTally = next;
-      noteSaving(true);
+      noteSaving(null);
       // The first failure's basis is kept through a run of them, so a later success still compares against what storage held before any of this.
       unsavedBase ??= persisted;
     }
@@ -504,7 +504,7 @@ export const clearDiscardTally = () => {
   forgetPendingRetries();
   forgetUnsaved();
   localStorage.removeItem(discardTallyKey);
-  noteSaving(false);
+  noteSaving(summarize(emptyTally, Date.now()));
 };
 
 // Every write drops these too, so an unsaved copy cannot bring them back after withdrawal.

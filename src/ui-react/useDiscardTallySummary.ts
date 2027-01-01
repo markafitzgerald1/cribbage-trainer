@@ -14,9 +14,9 @@ export const useDiscardTallySummary = () => {
     };
     document.addEventListener("visibilitychange", refreshWhenVisible);
     // A write that works again drops hands the figures still count.
-    const unsubscribe = subscribeToTallySaving(() => {
-      if (!isTallyUnsaved()) {
-        setSummary(readDiscardTally(Date.now()));
+    const unsubscribe = subscribeToTallySaving((written) => {
+      if (written !== null) {
+        setSummary(written);
       }
     });
     return () => {

@@ -5,7 +5,7 @@ import {
   discardTallyKey,
   recordSkippedHand,
 } from "../ui/discardTally";
-import { describe, expect, it } from "@jest/globals";
+import { describe, expect, it, jest } from "@jest/globals";
 import { useDiscardTallySummary } from "./useDiscardTallySummary";
 import { whileReadsFail } from "../ui/blockedStorage.test.common";
 
@@ -14,14 +14,18 @@ const renderWithNoHistory = () => {
   return renderHook(useDiscardTallySummary).result;
 };
 
+const renderWithRefusedHand = () => {
+  const result = renderWithNoHistory();
+  act(() => {
+    withFailingWrite(() => recordSkippedHand(AT));
+  });
+  return result;
+};
+
 describe("the tally summary on screen", () => {
   // Practice attempts are written like this, handing no summary back to the screen.
   it("learns of a refused write that hands it nothing", () => {
-    const result = renderWithNoHistory();
-
-    act(() => {
-      withFailingWrite(() => recordSkippedHand(AT));
-    });
+    const result = renderWithRefusedHand();
 
     expect(result.current[0].isUnsaved).toBe(true);
   });
@@ -43,5 +47,21 @@ describe("the tally summary on screen", () => {
     });
 
     expect(result.current[0].skippedHands).toBe(1);
+  });
+
+  // The write is the only proof of what is stored; a later read may fail.
+  it("shows the written figures when the read after a recovery fails", () => {
+    const result = renderWithRefusedHand();
+    // The write reads the tally first, so only the reads after that one fail.
+    const failsAfterFirstRead = jest
+      .fn<() => boolean>()
+      .mockReturnValue(true)
+      .mockReturnValueOnce(false);
+
+    act(() => {
+      whileReadsFail(failsAfterFirstRead, () => recordSkippedHand(AT));
+    });
+
+    expect(result.current[0].skippedHands).toBe(2);
   });
 });
