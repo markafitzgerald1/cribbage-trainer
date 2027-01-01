@@ -1,4 +1,5 @@
 import type { StoredTally } from "./discardTally";
+import { encodeTableIdentities } from "./tableIdentityCodec";
 
 export type TallyChange = (tally: StoredTally) => StoredTally;
 
@@ -17,6 +18,11 @@ export const withHeldChanges = (tally: StoredTally): StoredTally =>
 
 export const holdChange = (change: TallyChange): void => {
   heldChanges = [...heldChanges, change];
+};
+
+// For changes just applied to stored history with no effect.
+export const dropHeldChanges = (): void => {
+  heldChanges = [];
 };
 
 export const forgetUnwritten = (): void => {
@@ -43,15 +49,26 @@ export const basisFor = (persisted: StoredTally): StoredTally => {
   return persisted;
 };
 
-// For a refused write, whose tally already includes the held changes.
-export const keepUnsaved = (
+export const saveTally = (
+  key: string,
   next: StoredTally,
   persisted: StoredTally,
 ): void => {
-  unsavedTally = next;
-  // The first failure's basis is kept through a run of them, so a later success still compares against what storage held before any of this.
-  unsavedBase ??= persisted;
-  heldChanges = [];
+  try {
+    localStorage.setItem(key, JSON.stringify(encodeTableIdentities(next)));
+    forgetUnwritten();
+  } catch {
+    /*
+     * A quota or a storage-disabled browser must not break the deal. The tally
+     * it could not persist is kept so the rest of the session accumulates onto
+     * it rather than onto the unchanged stored value.
+     */
+    unsavedTally = next;
+    // The first failure's basis is kept through a run of them, so a later success still compares against what storage held before any of this.
+    unsavedBase ??= persisted;
+    // The tally kept already includes them.
+    heldChanges = [];
+  }
 };
 
 export const hasUnsaved = (): boolean => unsavedTally !== null;

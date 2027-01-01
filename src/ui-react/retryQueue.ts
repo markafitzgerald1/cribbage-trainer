@@ -15,6 +15,7 @@ import {
 import { readTallyForDisplay, recordPracticeAttempt } from "../ui/discardTally";
 import { RECOVERY_GRACE_MS } from "./useAdmissionRecording";
 import { SIDECAR_SETTLE_TIMEOUT_MS } from "./useUncertainty";
+import { isAttemptLogged } from "../ui/tallyUpdates";
 import { reportRetry } from "../ui/trainingTelemetry";
 
 const PENDING_GRACE_MS = 250;
@@ -31,13 +32,8 @@ export const isRetryWithinNoise = (
   !admission.eligible;
 
 // A stored retry outlives its record when storage keeps the tally write and refuses the removal.
-const isLogged = ({ at, discardKey, handKey }: PendingRetry): boolean =>
-  (readTallyForDisplay().attemptLog ?? []).some(
-    (attempt) =>
-      attempt.at === at &&
-      attempt.handKey === handKey &&
-      attempt.discardKey === discardKey,
-  );
+const isLogged = (retry: PendingRetry): boolean =>
+  isAttemptLogged(readTallyForDisplay().attemptLog, retry);
 
 const recordRetry = ({
   admission,

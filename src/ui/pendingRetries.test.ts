@@ -140,14 +140,15 @@ describe("retries read only once", () => {
     savePendingRetry(retryAt(1));
     whileReadsFail(
       failingReads(pendingRetriesKey, (place) => place > 1),
-      () => updatePendingRetry(grantedRetry()),
+      () => updatePendingRetry({ ...grantedRetry(), admission: null }),
     );
 
     expect(
       readPendingRetries().flatMap((stored) => [
+        stored.admission,
         stored.consented,
         stored.qualityConsented,
       ]),
-    ).toStrictEqual([false, false]);
+    ).toStrictEqual([null, false, false]);
   });
 });

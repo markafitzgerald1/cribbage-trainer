@@ -10,9 +10,7 @@ import {
 import {
   type PracticeAttempt,
   type PracticeRecord,
-  hasPracticeTiming,
   isStoredPracticeRecord,
-  withoutPracticeTiming,
 } from "./practiceLedger";
 import {
   type PracticeAttemptEntry,
@@ -20,17 +18,18 @@ import {
 } from "./practiceAttemptLog";
 import {
   basisFor,
+  dropHeldChanges,
   forgetUnwritten,
   hasUnsaved,
   holdChange,
-  keepUnsaved,
+  saveTally,
   unreadableBasis,
   withHeldChanges,
 } from "./unwrittenTally";
 import { extendDecisionTally, extendPracticeTally } from "./tallyUpdates";
 import { forgetPendingRetries, revokePendingConsent } from "./pendingRetries";
+import { withAllowedTiming, withoutTiming } from "./tallyTiming";
 import { DISCARD_TALLY_KEY_PREFIX } from "./discardTallyKeyPrefix";
-import { encodeTableIdentities } from "./tableIdentityCodec";
 import { forgetSkippedHandKeys } from "./skippedHandKeys";
 import { hasStoredTrainingConsent } from "./analyticsConsent";
 import { isObject } from "./isObject";
@@ -345,11 +344,6 @@ export interface DiscardDecisionOutcome {
 }
 
 type TallyObserver = (was: StoredTally, now: StoredTally, ok: boolean) => void;
-const withAllowedTiming = (tally: StoredTally): StoredTally =>
-  hasStoredTrainingConsent() || !tally.practice.some(hasPracticeTiming)
-    ? tally
-    : { ...tally, practice: tally.practice.map(withoutPracticeTiming) };
-
 const extendStoredTally = (
   at: number,
   extend: (tally: StoredTally) => StoredTally,
@@ -379,6 +373,9 @@ const extendStoredTally = (
   const recorded = extended !== stored;
   // Held changes are written even when this one adds nothing to them.
   if (extended === basis) {
+    if (persisted !== unreadable) {
+      dropHeldChanges();
+    }
     return { recorded, summary: summarize(stored, at) };
   }
   // Every write advances the revision, which is what lets another tab's write be noticed at all.
@@ -387,23 +384,12 @@ const extendStoredTally = (
     revision: extended.revision + 1,
   };
   if (persisted === unreadable) {
-    holdChange(extend);
-  } else {
-    try {
-      localStorage.setItem(
-        discardTallyKey,
-        JSON.stringify(encodeTableIdentities(next)),
-      );
-      forgetUnwritten();
-    } catch {
-      /*
-       * A quota or a storage-disabled browser must not break the deal. The
-       * summary still reflects this hand, and the tally it could not persist is
-       * kept so the rest of the session accumulates onto it rather than onto
-       * the unchanged stored value.
-       */
-      keepUnsaved(next, persisted);
+    // A refused change must not be replayed, or it could win against a history it never saw.
+    if (recorded) {
+      holdChange(extend);
     }
+  } else {
+    saveTally(discardTallyKey, next, persisted);
   }
   if (recorded) {
     onRecorded?.(stored, next, persisted !== unreadable && !hasUnsaved());
@@ -471,15 +457,25 @@ export const recordPracticeAttempt = (
  * player who abandons the hands they find hard would otherwise show a better
  * average for having avoided them.
  */
-export const recordSkippedHand = (at: number): DiscardTallySummary =>
-  extendStoredTally(at, (tally) => ({
-    ...tally,
-    lifetime: {
-      ...tally.lifetime,
-      skippedHands: tally.lifetime.skippedHands + 1,
-    },
-    skipped: [...tally.skipped, { at }].slice(-MAX_RECORDS),
-  })).summary;
+export const recordSkippedHand = (
+  at: number,
+  handKey: string | null = null,
+): DiscardTallySummary =>
+  extendStoredTally(at, (tally) =>
+    // The caller could not see a decision in a history it could not read.
+    tally.records.some(
+      (record) => record.handKey === handKey && !record.isPractice,
+    )
+      ? tally
+      : {
+          ...tally,
+          lifetime: {
+            ...tally.lifetime,
+            skippedHands: tally.lifetime.skippedHands + 1,
+          },
+          skipped: [...tally.skipped, { at }].slice(-MAX_RECORDS),
+        },
+  ).summary;
 
 /*
  * Whether there is anything to show. Exported so the view and the layout that
@@ -501,6 +497,8 @@ export const clearDiscardTally = () => {
 export const dropPracticeTiming = (): void => {
   if (!hasStoredTrainingConsent()) {
     revokePendingConsent();
+    // Held so that a grant given before the tally can be read again does not keep what was withdrawn.
+    holdChange(withoutTiming);
   }
-  extendStoredTally(Date.now(), withAllowedTiming);
+  extendStoredTally(Date.now(), (tally) => tally);
 };

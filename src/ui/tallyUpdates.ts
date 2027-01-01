@@ -134,6 +134,21 @@ export const extendDecisionTally = (
   };
 };
 
+export const isAttemptLogged = (
+  log: StoredTally["attemptLog"],
+  {
+    at,
+    discardKey,
+    handKey,
+  }: { at: number; discardKey: string; handKey: string },
+): boolean =>
+  (log ?? []).some(
+    (attempt) =>
+      attempt.at === at &&
+      attempt.handKey === handKey &&
+      attempt.discardKey === discardKey,
+  );
+
 const lastAttemptOrder = (tally: StoredTally): number =>
   tally.attemptLog?.[tally.attemptLog.length - 1]?.order ?? 0;
 
@@ -142,6 +157,17 @@ export const extendPracticeTally = (
   attempt: PracticeAttempt,
   { consented, maxRecords }: { consented: boolean; maxRecords: number },
 ): StoredTally => {
+  // Checked against the history being written, which a caller reading an unreadable tally never saw.
+  if (
+    attempt.detail &&
+    isAttemptLogged(tally.attemptLog, {
+      at: attempt.at,
+      discardKey: attempt.detail.discardKey,
+      handKey: attempt.handKey,
+    })
+  ) {
+    return tally;
+  }
   const latestDecisionAt = latestDecisionRecencyAt(
     tally.records,
     attempt.at - 1,
