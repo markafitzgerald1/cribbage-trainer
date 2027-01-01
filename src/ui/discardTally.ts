@@ -10,26 +10,18 @@ import {
 import {
   type PracticeAttempt,
   type PracticeRecord,
+  hasPracticeTiming,
   isStoredPracticeRecord,
+  withoutPracticeTiming,
 } from "./practiceLedger";
 import {
   type PracticeAttemptEntry,
   normalizeAttemptLog,
 } from "./practiceAttemptLog";
-import {
-  basisFor,
-  dropHeldChanges,
-  forgetUnwritten,
-  hasUnsaved,
-  holdChange,
-  saveTally,
-  unreadableBasis,
-  withHeldChanges,
-} from "./unwrittenTally";
 import { extendDecisionTally, extendPracticeTally } from "./tallyUpdates";
 import { forgetPendingRetries, revokePendingConsent } from "./pendingRetries";
-import { withAllowedTiming, withoutTiming } from "./tallyTiming";
 import { DISCARD_TALLY_KEY_PREFIX } from "./discardTallyKeyPrefix";
+import { encodeTableIdentities } from "./tableIdentityCodec";
 import { forgetSkippedHandKeys } from "./skippedHandKeys";
 import { hasStoredTrainingConsent } from "./analyticsConsent";
 import { isObject } from "./isObject";
@@ -293,8 +285,40 @@ const summarize = (
   };
 };
 
+/*
+ * In-memory fallback held only when a write fails, so a browser refusing writes
+ * accumulates on top of pending session hands rather than resetting to stale storage.
+ * If storage moves on independently, the stale branch is dropped to protect other tabs.
+ */
+let unsavedTally: StoredTally | null = null;
+let unsavedBase: StoredTally | null = null;
+
+const sameHistory = (one: StoredTally, other: StoredTally) =>
+  one.revision === other.revision;
+
+const forgetUnsaved = () => {
+  unsavedTally = null;
+  unsavedBase = null;
+};
+
 // A failed read says nothing about what is stored, so unlike absent or malformed data it must not be written over.
 const unreadable = "unreadable";
+
+// The unsaved copy only while storage still holds what it grew from; dropping this tab's pending hands beats costing another tab its whole history.
+const basisFor = (persisted: StoredTally | typeof unreadable): StoredTally => {
+  if (persisted === unreadable) {
+    return unsavedTally ?? emptyTally;
+  }
+  if (
+    unsavedTally !== null &&
+    unsavedBase !== null &&
+    sameHistory(persisted, unsavedBase)
+  ) {
+    return unsavedTally;
+  }
+  forgetUnsaved();
+  return persisted;
+};
 
 const parseOrEmpty = (stored: string | null): StoredTally | null => {
   try {
@@ -314,14 +338,7 @@ const readPersisted = (): StoredTally | typeof unreadable | null => {
 
 export const readTallyForDisplay = (): StoredTally => {
   const persisted = readPersisted();
-  if (persisted === null) {
-    return emptyTally;
-  }
-  return withHeldChanges(
-    persisted === unreadable
-      ? unreadableBasis(emptyTally)
-      : basisFor(persisted),
-  );
+  return persisted === null ? emptyTally : basisFor(persisted);
 };
 
 export const hasRecordedAuthenticDecision = (handKey: string): boolean =>
@@ -344,6 +361,11 @@ export interface DiscardDecisionOutcome {
 }
 
 type TallyObserver = (was: StoredTally, now: StoredTally, ok: boolean) => void;
+const withAllowedTiming = (tally: StoredTally): StoredTally =>
+  hasStoredTrainingConsent() || !tally.practice.some(hasPracticeTiming)
+    ? tally
+    : { ...tally, practice: tally.practice.map(withoutPracticeTiming) };
+
 const extendStoredTally = (
   at: number,
   extend: (tally: StoredTally) => StoredTally,
@@ -356,27 +378,18 @@ const extendStoredTally = (
    * flush its own history over that one the moment writing worked again.
    */
   const persisted = readPersisted();
+  const stored = persisted === null ? null : basisFor(persisted);
   /*
    * A tally this build cannot read is left exactly as it is. Recording over
    * it would discard a richer history for the sake of one hand, and the tab
    * that can read it is the one that should keep writing it.
    */
-  if (persisted === null) {
+  if (stored === null) {
     return { recorded: false, summary: summarize(emptyTally, at) };
   }
-  const basis =
-    persisted === unreadable
-      ? unreadableBasis(emptyTally)
-      : basisFor(persisted);
-  const stored = withHeldChanges(basis);
   const extended = extend(stored);
-  const recorded = extended !== stored;
-  // Held changes are written even when this one adds nothing to them.
-  if (extended === basis) {
-    if (persisted !== unreadable) {
-      dropHeldChanges();
-    }
-    return { recorded, summary: summarize(stored, at) };
+  if (extended === stored) {
+    return { recorded: false, summary: summarize(stored, at) };
   }
   // Every write advances the revision, which is what lets another tab's write be noticed at all.
   const next: StoredTally = {
@@ -384,17 +397,29 @@ const extendStoredTally = (
     revision: extended.revision + 1,
   };
   if (persisted === unreadable) {
-    // A refused change must not be replayed, or it could win against a history it never saw.
-    if (recorded) {
-      holdChange(extend);
-    }
+    // Held for this session only; with no basis, the next successful read drops it in favor of the stored history.
+    unsavedTally = next;
   } else {
-    saveTally(discardTallyKey, next, persisted);
+    try {
+      localStorage.setItem(
+        discardTallyKey,
+        JSON.stringify(encodeTableIdentities(next)),
+      );
+      forgetUnsaved();
+    } catch {
+      /*
+       * A quota or a storage-disabled browser must not break the deal. The
+       * summary still reflects this hand, and the tally it could not persist is
+       * kept so the rest of the session accumulates onto it rather than onto
+       * the unchanged stored value.
+       */
+      unsavedTally = next;
+      // The first failure's basis is kept through a run of them, so a later success still compares against what storage held before any of this.
+      unsavedBase ??= persisted;
+    }
   }
-  if (recorded) {
-    onRecorded?.(stored, next, persisted !== unreadable && !hasUnsaved());
-  }
-  return { recorded, summary: summarize(next, at) };
+  onRecorded?.(stored, next, unsavedTally === null);
+  return { recorded: true, summary: summarize(next, at) };
 };
 
 export const recordDiscardDecisionOutcome = (
@@ -457,25 +482,15 @@ export const recordPracticeAttempt = (
  * player who abandons the hands they find hard would otherwise show a better
  * average for having avoided them.
  */
-export const recordSkippedHand = (
-  at: number,
-  handKey: string | null = null,
-): DiscardTallySummary =>
-  extendStoredTally(at, (tally) =>
-    // The caller could not see a decision in a history it could not read.
-    tally.records.some(
-      (record) => record.handKey === handKey && !record.isPractice,
-    )
-      ? tally
-      : {
-          ...tally,
-          lifetime: {
-            ...tally.lifetime,
-            skippedHands: tally.lifetime.skippedHands + 1,
-          },
-          skipped: [...tally.skipped, { at }].slice(-MAX_RECORDS),
-        },
-  ).summary;
+export const recordSkippedHand = (at: number): DiscardTallySummary =>
+  extendStoredTally(at, (tally) => ({
+    ...tally,
+    lifetime: {
+      ...tally.lifetime,
+      skippedHands: tally.lifetime.skippedHands + 1,
+    },
+    skipped: [...tally.skipped, { at }].slice(-MAX_RECORDS),
+  })).summary;
 
 /*
  * Whether there is anything to show. Exported so the view and the layout that
@@ -489,7 +504,7 @@ export const hasTallyToShow = (summary: DiscardTallySummary): boolean =>
 export const clearDiscardTally = () => {
   forgetSkippedHandKeys();
   forgetPendingRetries();
-  forgetUnwritten();
+  forgetUnsaved();
   localStorage.removeItem(discardTallyKey);
 };
 
@@ -497,8 +512,6 @@ export const clearDiscardTally = () => {
 export const dropPracticeTiming = (): void => {
   if (!hasStoredTrainingConsent()) {
     revokePendingConsent();
-    // Held so that a grant given before the tally can be read again does not keep what was withdrawn.
-    holdChange(withoutTiming);
   }
-  extendStoredTally(Date.now(), (tally) => tally);
+  extendStoredTally(Date.now(), withAllowedTiming);
 };

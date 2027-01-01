@@ -332,7 +332,7 @@ export const useDiscardTally = ({
         // Another tab on the same hand may already have charged its skip.
         claimSkip(abandoned.key)
       ) {
-        setSummary(recordSkippedHand(Date.now(), abandoned.key));
+        setSummary(recordSkippedHand(Date.now()));
       }
       // The board that offered Retry may be leaving, so its waiting choices retry themselves.
       retryWaiting();
