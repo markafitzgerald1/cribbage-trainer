@@ -19,6 +19,10 @@ jest.mock("../game/botHandDeal");
 const KING_LOST = "Lost 0.75 points playing K of hearts: show in analysis";
 const CLUBS_LOST = "Lost 0.01 points playing K of clubs: show in analysis";
 const markerNames = /^Lost .*: show in analysis$/u;
+const JACK_LEVEL = "J was level with your play of K of clubs: show in analysis";
+const BOTH_LEVEL =
+  "6 and J were level with your play of K of hearts: show in analysis";
+const levelNames = /level with your play/u;
 const kingCostsMost = lossShard([0, 0, 75], [0, 0]);
 
 const playHand = async () => {
@@ -64,10 +68,40 @@ describe("pegging losses under the played cards", () => {
     expect(markers()).toStrictEqual([marker]);
   });
 
-  it("marks nothing when every play was the best one", async () => {
-    await playReviewedBy(() => lossShard([0, 0, 0], [0, 0]));
-    await screen.findByText(/^Analysis: .*level with the best$/u);
+  it("marks nothing on a play that was the only best one", async () => {
+    // The loss on the other play shows that the marks have arrived.
+    await reviewedMarker(lossShard([0, 0, 75], [40, 0]));
 
+    expect(
+      screen.getAllByRole("button", { name: /show in analysis$/u }),
+    ).toStrictEqual(markers());
+  });
+
+  it("names the other rank level with a best play, and not with a loss", async () => {
+    await reviewedMarker();
+    const level = screen.getByRole("button", { name: levelNames });
+
+    expect(level).toHaveAccessibleName(JACK_LEVEL);
+    expect(level).toHaveTextContent(/^=J$/u);
+  });
+
+  it("leaves a dearer rank out of the level ones", async () => {
+    await playReviewedBy(() => lossShard([0, 40, 0], [40, 0]));
+
+    await expect(
+      screen.findByRole("button", { name: levelNames }),
+    ).resolves.toHaveTextContent(/^=6$/u);
+  });
+
+  it("names every other rank level with the play, and opens it", async () => {
+    await playReviewedBy(() => lossShard([0, 0, 0], [40, 0]));
+    const level = await screen.findByRole("button", { name: BOTH_LEVEL });
+
+    expect(level).toHaveTextContent(/^=6,J$/u);
+
+    fireEvent.click(level);
+
+    expect(document.querySelector('[data-play="KH"]')).toHaveAttribute("open");
     expect(markers()).toStrictEqual([]);
   });
 

@@ -3,7 +3,7 @@ import * as trainerClasses from "./Trainer.module.css";
 import type { BotHandResult, PlayingBotHand } from "../game/botHand";
 import { type Card, Suit, serializeCard } from "../game/Card";
 import { DEALER, PONE, type PeggingStep, type Seat } from "../game/pegging";
-import { type LossMarks, renderLossMarker } from "./playLossMarkers";
+import { type PlayMarks, renderPlayMarker } from "./playMarkers";
 import { describeScore, statesCount, tallyPlays } from "../game/pegScoreMarks";
 import { CardBack } from "./CardBack";
 import { CardLabel } from "./CardLabel";
@@ -103,7 +103,7 @@ export function renderHistory(
     onPick,
     picked,
   }: {
-    readonly marks: LossMarks | null;
+    readonly marks: PlayMarks | null;
     readonly onPick: (next: PickedCard | null) => void;
     readonly picked: PickedCard | null;
   },
@@ -210,7 +210,7 @@ export function renderHistory(
         )}
         {card === null
           ? null
-          : renderLossMarker({ card, name: cardName(card) }, marks)}
+          : renderPlayMarker({ card, name: cardName(card) }, marks)}
       </li>
     );
   };

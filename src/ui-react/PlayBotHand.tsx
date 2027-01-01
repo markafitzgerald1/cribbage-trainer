@@ -49,7 +49,7 @@ import { renderFooter } from "./playBotHandFooter";
 import { renderRetry } from "./playBotHandRetry";
 import { storedLosses } from "./recentLosses";
 import { usePickedCard } from "./usePickedCard";
-import { usePlayLosses } from "./playLossMarkers";
+import { usePlayMarks } from "./playMarkers";
 import { usePlayOpenedReport } from "./usePlayOpenedReport";
 import { useSortOrder } from "./useSortOrder";
 
@@ -253,7 +253,7 @@ export function PlayBotHand({
   const [averages, setAverages] = useState(storedLosses);
   const [discards, setDiscards] = useState<readonly Card[]>([]);
   const { picked, screenRef, setPicked } = usePickedCard();
-  const { costsFor, handleReviewed } = usePlayLosses();
+  const { handleReviewed, marksFor } = usePlayMarks();
   const loadShardsForHand = useMemo(() => createPolicyShardLoader(), []);
   const { changeSortOrder, sortOrder } = useSortOrder(
     initialSortOrder,
@@ -432,7 +432,7 @@ export function PlayBotHand({
       {"hand" in screen && (
         <div className={`${classes.panel} ${classes.side}`}>
           {renderHistory(screen.hand, {
-            marks: costsFor(screen.tryId),
+            marks: marksFor(screen.tryId),
             onPick: (next) => pickCard(screen, next),
             picked,
           })}

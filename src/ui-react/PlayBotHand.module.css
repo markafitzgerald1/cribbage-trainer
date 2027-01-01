@@ -311,7 +311,7 @@ summary .mini {
   flex-shrink: 0;
 }
 
-/* The loss marker hangs below its card without widening the row. */
+/* The marker hangs below its card without widening the row. */
 .card-item {
   position: relative;
 }
@@ -337,10 +337,10 @@ summary .mini {
 }
 
 /*
- * Square, amber and below the card, with a minus sign, so that it is not read
- * as one of the round green scores on a card.
+ * A loss is square, amber and below the card, with a minus sign, so that it is
+ * not read as one of the round green scores on a card.
  */
-.loss-marker {
+.play-marker {
   background: #4a270f;
   border: 1px solid #ffb74d;
   border-radius: 3px;
@@ -359,8 +359,19 @@ summary .mini {
   white-space: nowrap;
 }
 
+/* A card level with the one played: quieter, as nothing was lost. */
+.play-marker.level {
+  background: transparent;
+  border-color: #8a9a90;
+  color: #d5ddd8;
+  font-weight: 400;
+  max-inline-size: 4em;
+  white-space: normal;
+  width: max-content;
+}
+
 /* An unseen tap target of at least 24px, growing away from the card. */
-.loss-marker::after {
+.play-marker::after {
   block-size: calc(100% + 2px);
   content: "";
   inline-size: calc(100% + 2px);
@@ -372,7 +383,7 @@ summary .mini {
   translate: -50%;
 }
 
-.loss-marker:focus-visible {
+.play-marker:focus-visible {
   outline: var(--focus-ring);
   outline-offset: 1px;
 }

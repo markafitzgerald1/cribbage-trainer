@@ -278,8 +278,14 @@ export const MarksALostPlay: Story = {
 
     await expect(marker).toHaveTextContent("−0.75");
     await expect(
-      canvas.getAllByRole("button", { name: /show in analysis$/u }),
+      canvas.getAllByRole("button", { name: /^Lost .*show in analysis$/u }),
     ).toStrictEqual([marker]);
+    // The club king was one of two equally good cards.
+    await expect(
+      canvas.getByRole("button", {
+        name: "J was level with your play of K of clubs: show in analysis",
+      }),
+    ).toHaveTextContent("=J");
     await expect(marker.getBoundingClientRect().top).toBeGreaterThan(
       (marker.previousElementSibling as Element).getBoundingClientRect().bottom,
     );

@@ -12,8 +12,9 @@ import { eightCardGoRows } from "./playBotHandGoRows";
 
 // The measured policy's largest cost, 20.60 points, makes the widest marker.
 const LARGEST_COST = 2060;
-const MIN_TARGET = 24;
 const FOCUS_REACH = 3;
+// A pixel inside each side of a 24px target, as Firefox snaps to whole pixels.
+const PROBE = 22;
 const SCREEN_SIZES = [
   { height: 800, rootFont: 16, width: 412 },
   { height: 667, rootFont: 16, width: 375 },
@@ -22,16 +23,22 @@ const SCREEN_SIZES = [
   { height: 1080, rootFont: 32, width: 1920 },
 ];
 
-const everyPlayCosts = (): ShardRowSpec[] =>
+const costedRows = (costOf: (index: number) => number): ShardRowSpec[] =>
   eightCardGoRows().map((row) => ({
     ...row,
-    costs: row.ranks.map((_, index) => (index === 0 ? 0 : LARGEST_COST)),
+    costs: row.ranks.map((_, index) => costOf(index)),
   }));
+
+const everyPlayCosts = () =>
+  costedRows((index) => (index === 0 ? 0 : LARGEST_COST));
+
+// Every card level gives the longest lists of ranks.
+const everyCardLevel = () => costedRows(() => 0);
 
 // Lists what each marker touches, and whether it can be seen and tapped.
 const measureMarkers = (page: Page) =>
   page.getByRole("list", { name: "Pegging history" }).evaluate(
-    (list, [reach, target]) => {
+    (list, [reach, edge]) => {
       const markers = [
         ...list.querySelectorAll<HTMLElement>(
           'button[aria-label$="show in analysis"]',
@@ -55,7 +62,6 @@ const measureMarkers = (page: Page) =>
         const cardBox = card.getBoundingClientRect();
         const bounds = list.getBoundingClientRect();
         const center = box.left + box.width * middle;
-        const edge = target - 1;
         return {
           below: box.top >= cardBox.bottom,
           inside:
@@ -82,7 +88,7 @@ const measureMarkers = (page: Page) =>
         };
       });
     },
-    [FOCUS_REACH, MIN_TARGET] as const,
+    [FOCUS_REACH, PROBE] as const,
   );
 
 const expectMarkersClear = async (page: Page) => {
@@ -120,26 +126,34 @@ const expectEachMarkerToOpenItsPlay = async (page: Page) => {
   );
 };
 
+const playToLastCard = async (
+  page: Page,
+  viewport: (typeof SCREEN_SIZES)[number],
+  rows: ShardRowSpec[],
+) => {
+  await openSeededPlayHand(page, {
+    botSpec: "8C,9C,QC,KC,AH,2H",
+    playerSeat: PONE,
+    playerSpec: "2C,3C,4C,10C,AD,2D",
+    shard: encodeShard(rows),
+    starterSpec: "JD",
+    viewport,
+  });
+  await page.addStyleTag({
+    content: `html { font-size: ${viewport.rootFont}px; }`,
+  });
+  await discardTwo(page, ["A of diamonds", "2 of diamonds"]);
+  await playCards(page, ["10 of clubs", "4 of clubs", "3 of clubs"]);
+  await expect(page.locator("progress + span")).toHaveText("27");
+};
+
 for (const viewport of SCREEN_SIZES) {
   test(`loss markers overlap nothing at ${viewport.width}x${viewport.height}, ${viewport.rootFont}px root, and open their play`, async ({
     page,
   }) => {
-    await openSeededPlayHand(page, {
-      botSpec: "8C,9C,QC,KC,AH,2H",
-      playerSeat: PONE,
-      playerSpec: "2C,3C,4C,10C,AD,2D",
-      shard: encodeShard(everyPlayCosts()),
-      starterSpec: "JD",
-      viewport,
-    });
-    await page.addStyleTag({
-      content: `html { font-size: ${viewport.rootFont}px; }`,
-    });
-    await discardTwo(page, ["A of diamonds", "2 of diamonds"]);
-    await playCards(page, ["10 of clubs", "4 of clubs", "3 of clubs"]);
+    await playToLastCard(page, viewport, everyPlayCosts());
 
     const markers = page.getByRole("button", { name: /show in analysis$/u });
-    await expect(page.locator("progress + span")).toHaveText("27");
     await expect(markers).toHaveCount(0);
 
     await playCards(page, ["2 of clubs"]);
@@ -157,5 +171,16 @@ for (const viewport of SCREEN_SIZES) {
     const analysis = page.locator("details", { hasText: "Analysis: " }).first();
     await expect(analysis).not.toHaveAttribute("open");
     await expectEachMarkerToOpenItsPlay(page);
+  });
+
+  test(`level markers overlap nothing at ${viewport.width}x${viewport.height}, ${viewport.rootFont}px root`, async ({
+    page,
+  }) => {
+    await playToLastCard(page, viewport, everyCardLevel());
+    await playCards(page, ["2 of clubs"]);
+    const markers = page.getByRole("button", { name: /level with your play/u });
+
+    await expect(markers.first()).toHaveText(/^=/u);
+    await expectMarkersClear(page);
   });
 }
