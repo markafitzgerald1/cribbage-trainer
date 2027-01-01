@@ -72,8 +72,14 @@ export const useAnalyticsConsent = (
     },
     [analyticsConsented],
   );
+  const [policyUpdateUnsaved, setPolicyUpdateUnsaved] = useState(false);
   const choosePolicyUpdate = (accepted: boolean) => {
-    setChoice(storePolicyUpdateChoice(accepted, choice));
+    try {
+      setChoice(storePolicyUpdateChoice(accepted, choice));
+    } catch {
+      // The question stays owed, and the prompt offers withdrawal instead.
+      setPolicyUpdateUnsaved(true);
+    }
   };
   const allowAdditions = useCallback(() => {
     setChoice(storeAdditionsAccepted());
@@ -103,6 +109,7 @@ export const useAnalyticsConsent = (
     allowDecisionQuality,
     choice,
     choosePolicyUpdate,
+    policyUpdateUnsaved,
     setConsented,
     wasAnsweredOnFirstRender: choiceOnFirstRender.consented !== null,
     withdrawalUnsaved,
