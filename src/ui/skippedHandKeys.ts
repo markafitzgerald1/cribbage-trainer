@@ -9,7 +9,7 @@ const readKeys = (): string[] | null =>
     (key): key is string => typeof key === "string",
   ) ?? null;
 
-// Whether this call is the first to charge the hand a skip, so two tabs left on one hand charge it once between them; when the list cannot be read, it charges.
+// Whether this call is the first to charge the hand a skip, so two tabs left on one hand charge it once between them. A list that cannot be read or saved can let both charge it.
 export const claimSkip = (handKey: string): boolean => {
   const keys = readKeys();
   if (keys === null) {

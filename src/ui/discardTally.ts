@@ -286,7 +286,7 @@ const summarize = (
 };
 
 /*
- * In-memory fallback held only when a write fails, so a browser refusing writes
+ * In-memory fallback for what could not be saved, so a browser refusing storage
  * accumulates on top of pending session hands rather than resetting to stale storage.
  * If storage moves on independently, the stale branch is dropped to protect other tabs.
  */
@@ -304,7 +304,7 @@ const forgetUnsaved = () => {
 // A failed read says nothing about what is stored, so unlike absent or malformed data it must not be written over.
 const unreadable = "unreadable";
 
-// The unsaved copy only while storage still holds what it grew from; dropping this tab's pending hands beats costing another tab its whole history.
+// When storage can be read, the unsaved copy only while it still holds what the copy grew from; dropping this tab's pending hands beats costing another tab its whole history.
 const basisFor = (persisted: StoredTally | typeof unreadable): StoredTally => {
   if (persisted === unreadable) {
     return unsavedTally ?? emptyTally;
