@@ -161,6 +161,7 @@ export function Trainer({
     allowDecisionQuality,
     choice,
     choosePolicyUpdate,
+    policyUpdateUnsaved,
     setConsented,
     wasAnsweredOnFirstRender,
     withdrawalUnsaved,
@@ -450,6 +451,7 @@ export function Trainer({
           onAllowDecisionQuality={allowDecisionQuality}
           onChange={setConsented}
           onPolicyUpdateChoice={choosePolicyUpdate}
+          policyUpdateUnsaved={policyUpdateUnsaved}
           updateText={policyUpdateCopy(choice)}
           wasInitiallyConsented={wasAnsweredOnFirstRender}
           withdrawalUnsaved={withdrawalUnsaved}
