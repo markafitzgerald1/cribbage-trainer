@@ -30,9 +30,8 @@ const everyPlayCosts = (): ShardRowSpec[] =>
 
 // Lists what each marker touches, and whether it can be seen and tapped.
 const measureMarkers = (page: Page) =>
-  page
-    .getByRole("list", { name: "Pegging history" })
-    .evaluate((list, reach) => {
+  page.getByRole("list", { name: "Pegging history" }).evaluate(
+    (list, [reach, target]) => {
       const markers = [
         ...list.querySelectorAll<HTMLElement>(
           'button[aria-label$="show in analysis"]',
@@ -55,37 +54,45 @@ const measureMarkers = (page: Page) =>
         const card = marker.previousElementSibling as HTMLElement;
         const cardBox = card.getBoundingClientRect();
         const bounds = list.getBoundingClientRect();
+        const center = box.left + box.width * middle;
+        const edge = target - 1;
         return {
           below: box.top >= cardBox.bottom,
-          height: box.height,
           inside:
             box.bottom + reach <= bounds.bottom &&
             box.left >= bounds.left &&
             box.right <= bounds.right,
+          onTarget: [-edge * middle, edge * middle].every((across) =>
+            [1, edge].every(
+              (down) =>
+                document.elementFromPoint(center + across, box.top + down) ===
+                marker,
+            ),
+          ),
           onTop:
-            document.elementFromPoint(
-              box.left + box.width * middle,
-              box.top + box.height * middle,
-            ) === marker,
+            document.elementFromPoint(center, box.top + box.height * middle) ===
+            marker,
+          // The corners of the smallest tap target, wider than the marker.
           touches: others
             .filter((other) => other !== marker)
             .filter((other) => overlaps(box, other.getBoundingClientRect()))
             .map((other) => other.textContent),
-          width: box.width,
         };
       });
-    }, FOCUS_REACH);
+    },
+    [FOCUS_REACH, MIN_TARGET] as const,
+  );
 
 const expectMarkersClear = async (page: Page) => {
   const measured = await measureMarkers(page);
-  for (const { below, height, inside, onTop, touches, width } of measured) {
-    expect({ below, inside, onTop, touches }).toStrictEqual({
+  for (const marker of measured) {
+    expect(marker).toStrictEqual({
       below: true,
       inside: true,
+      onTarget: true,
       onTop: true,
       touches: [],
     });
-    expect(Math.min(height, width)).toBeGreaterThanOrEqual(MIN_TARGET);
   }
 };
 
