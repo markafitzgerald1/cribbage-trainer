@@ -1,4 +1,5 @@
 /* jscpd:ignore-start */
+import { DEALER, PONE, type Seat } from "../game/pegging";
 import {
   botHandDeal,
   botShard,
@@ -18,7 +19,6 @@ import {
 import { describe, expect, it, jest } from "@jest/globals";
 import { fireEvent, screen, waitFor } from "@testing-library/react";
 import type { BotShardLookup } from "../game/botHand";
-import { PONE } from "../game/pegging";
 import type { PolicyShard } from "../game/pegPolicyShard";
 import { clearStoredSortOrder } from "../ui/sortOrderPreference";
 import { parseHand } from "../game/Card";
@@ -161,6 +161,29 @@ describe("play a hand by keyboard and screen reader", () => {
       shown: "Bot pegging policy is unavailable.",
     });
   });
+
+  // A screen reader can miss the first text of a live region added with it.
+  it.each<{ readonly seat: Seat; readonly who: string }>([
+    { seat: DEALER, who: "dealer" },
+    { seat: PONE, who: "pone" },
+  ])(
+    "puts the opening news in a status that was already empty, as $who",
+    async ({ seat }) => {
+      using random = cutAtQueen();
+      mountPlayBotHand(() => botShard, seat);
+      await openDeal();
+      const announcer = screen.getByRole("status");
+      const beforeCut = announcer.textContent;
+      cut();
+      await screen.findByText(/Your play\. Count/u);
+
+      expect({
+        beforeCut,
+        draws: random.mock.calls.length,
+        same: screen.getByRole("status") === announcer,
+      }).toStrictEqual({ beforeCut: "", draws: 1, same: true });
+    },
+  );
 
   it("says pegging is resolving while the bot leads", async () => {
     using random = cutAtQueen();

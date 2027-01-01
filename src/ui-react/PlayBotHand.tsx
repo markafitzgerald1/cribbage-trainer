@@ -240,6 +240,17 @@ function renderDiscards(
   );
 }
 
+// Mounted empty before the cut, as a screen reader can miss the first text of a region added with it.
+const renderAnnouncer = (screen: Screen) =>
+  (screen.kind === "discard" || "hand" in screen) && (
+    <p
+      className={trainerClasses.visuallyHidden}
+      role="status"
+    >
+      {"hand" in screen ? announceHand(screen, screen.hand) : ""}
+    </p>
+  );
+
 export function PlayBotHand({
   deal = dealBotHand,
   headingRef = null,
@@ -425,14 +436,9 @@ export function PlayBotHand({
       {"hand" in screen && (
         <div className={`${classes.panel} ${classes.side}`}>
           {renderHistory(screen.hand, picked, (next) => pickCard(screen, next))}
-          <p
-            className={trainerClasses.visuallyHidden}
-            role="status"
-          >
-            {announceHand(screen, screen.hand)}
-          </p>
         </div>
       )}
+      {renderAnnouncer(screen)}
       {screen.kind === "retry-policy" &&
         renderRetry(
           errorId,

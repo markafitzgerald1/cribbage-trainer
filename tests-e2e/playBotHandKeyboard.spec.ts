@@ -32,6 +32,8 @@ test("a hand played by keyboard keeps its focus and announces both cards", async
   const discards = page
     .getByRole("group", { name: "Your deal" })
     .getByRole("button");
+  // Already there and empty, so a screen reader hears what fills it.
+  await expect(page.getByRole("status")).toHaveText("");
   await discards.first().press("Enter");
   await discards.nth(1).press("Enter");
   await page.getByRole("button", { name: "Discard and cut" }).press("Enter");
