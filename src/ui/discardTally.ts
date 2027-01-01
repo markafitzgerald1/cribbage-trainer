@@ -18,6 +18,15 @@ import {
   type PracticeAttemptEntry,
   normalizeAttemptLog,
 } from "./practiceAttemptLog";
+import {
+  basisFor,
+  forgetUnwritten,
+  hasUnsaved,
+  holdChange,
+  keepUnsaved,
+  unreadableBasis,
+  withHeldChanges,
+} from "./unwrittenTally";
 import { extendDecisionTally, extendPracticeTally } from "./tallyUpdates";
 import { forgetPendingRetries, revokePendingConsent } from "./pendingRetries";
 import { DISCARD_TALLY_KEY_PREFIX } from "./discardTallyKeyPrefix";
@@ -175,8 +184,7 @@ const readableTally = (parsed: unknown): MaybeTally | null => {
  * Returning empty for both is what let the next completed discard erase a
  * richer history; returning null for both would brick the tally instead.
  */
-const readStoredTally = (): StoredTally | null => {
-  const stored = localStorage.getItem(discardTallyKey);
+const parseStoredTally = (stored: string | null): StoredTally | null => {
   if (stored === null) {
     return emptyTally;
   }
@@ -286,46 +294,35 @@ const summarize = (
   };
 };
 
-/*
- * In-memory fallback held only when a write fails, so a browser refusing writes
- * accumulates on top of pending session hands rather than resetting to stale storage.
- * If storage moves on independently, the stale branch is dropped to protect other tabs.
- */
-let unsavedTally: StoredTally | null = null;
-let unsavedBase: StoredTally | null = null;
+// A failed read says nothing about what is stored, so unlike absent or malformed data it must not be written over.
+const unreadable = "unreadable";
 
-const sameHistory = (one: StoredTally, other: StoredTally) =>
-  one.revision === other.revision;
-
-const forgetUnsaved = () => {
-  unsavedTally = null;
-  unsavedBase = null;
-};
-
-// The unsaved copy only while storage still holds what it grew from; dropping this tab's pending hands beats costing another tab its whole history.
-const basisFor = (persisted: StoredTally): StoredTally => {
-  if (
-    unsavedTally !== null &&
-    unsavedBase !== null &&
-    sameHistory(persisted, unsavedBase)
-  ) {
-    return unsavedTally;
-  }
-  forgetUnsaved();
-  return persisted;
-};
-
-const readTallyOrNull = (): StoredTally | null => {
+const parseOrEmpty = (stored: string | null): StoredTally | null => {
   try {
-    return readStoredTally();
+    return parseStoredTally(stored);
   } catch {
     return emptyTally;
   }
 };
 
+const readPersisted = (): StoredTally | typeof unreadable | null => {
+  try {
+    return parseOrEmpty(localStorage.getItem(discardTallyKey));
+  } catch {
+    return unreadable;
+  }
+};
+
 export const readTallyForDisplay = (): StoredTally => {
-  const persisted = readTallyOrNull();
-  return persisted === null ? emptyTally : basisFor(persisted);
+  const persisted = readPersisted();
+  if (persisted === null) {
+    return emptyTally;
+  }
+  return withHeldChanges(
+    persisted === unreadable
+      ? unreadableBasis(emptyTally)
+      : basisFor(persisted),
+  );
 };
 
 export const hasRecordedAuthenticDecision = (handKey: string): boolean =>
@@ -364,44 +361,54 @@ const extendStoredTally = (
    * schema since. Trusting the in-memory copy alone would let this build
    * flush its own history over that one the moment writing worked again.
    */
-  const persisted = readTallyOrNull();
-  const stored = persisted === null ? null : basisFor(persisted);
+  const persisted = readPersisted();
   /*
    * A tally this build cannot read is left exactly as it is. Recording over
    * it would discard a richer history for the sake of one hand, and the tab
    * that can read it is the one that should keep writing it.
    */
-  if (stored === null) {
+  if (persisted === null) {
     return { recorded: false, summary: summarize(emptyTally, at) };
   }
+  const basis =
+    persisted === unreadable
+      ? unreadableBasis(emptyTally)
+      : basisFor(persisted);
+  const stored = withHeldChanges(basis);
   const extended = extend(stored);
-  if (extended === stored) {
-    return { recorded: false, summary: summarize(stored, at) };
+  const recorded = extended !== stored;
+  // Held changes are written even when this one adds nothing to them.
+  if (extended === basis) {
+    return { recorded, summary: summarize(stored, at) };
   }
   // Every write advances the revision, which is what lets another tab's write be noticed at all.
   const next: StoredTally = {
     ...withAllowedTiming(extended),
     revision: extended.revision + 1,
   };
-  try {
-    localStorage.setItem(
-      discardTallyKey,
-      JSON.stringify(encodeTableIdentities(next)),
-    );
-    forgetUnsaved();
-  } catch {
-    /*
-     * A quota or a storage-disabled browser must not break the deal. The
-     * summary still reflects this hand, and the tally it could not persist is
-     * kept so the rest of the session accumulates onto it rather than onto
-     * the unchanged stored value.
-     */
-    unsavedTally = next;
-    // The first failure's basis is kept through a run of them, so a later success still compares against what storage held before any of this.
-    unsavedBase ??= persisted;
+  if (persisted === unreadable) {
+    holdChange(extend);
+  } else {
+    try {
+      localStorage.setItem(
+        discardTallyKey,
+        JSON.stringify(encodeTableIdentities(next)),
+      );
+      forgetUnwritten();
+    } catch {
+      /*
+       * A quota or a storage-disabled browser must not break the deal. The
+       * summary still reflects this hand, and the tally it could not persist is
+       * kept so the rest of the session accumulates onto it rather than onto
+       * the unchanged stored value.
+       */
+      keepUnsaved(next, persisted);
+    }
   }
-  onRecorded?.(stored, next, unsavedTally === null);
-  return { recorded: true, summary: summarize(next, at) };
+  if (recorded) {
+    onRecorded?.(stored, next, persisted !== unreadable && !hasUnsaved());
+  }
+  return { recorded, summary: summarize(next, at) };
 };
 
 export const recordDiscardDecisionOutcome = (
@@ -486,7 +493,7 @@ export const hasTallyToShow = (summary: DiscardTallySummary): boolean =>
 export const clearDiscardTally = () => {
   forgetSkippedHandKeys();
   forgetPendingRetries();
-  forgetUnsaved();
+  forgetUnwritten();
   localStorage.removeItem(discardTallyKey);
 };
 
