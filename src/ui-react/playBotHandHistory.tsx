@@ -50,25 +50,30 @@ const peggingPointsFor = (
 ) => pegging.points[(playerSeat === PONE) === other ? DEALER : PONE];
 
 // The history also shows these, but nothing reads it out as it grows.
-const describeBotTurns = ({
+const describeLatestTurns = ({
   pegging,
   plays,
   playerSeat,
-}: PlayingBotHand | BotHandResult): string => {
+}: PlayingBotHand | BotHandResult) => {
   let played = 0;
-  let turns: string[] = [];
+  let own = "";
+  let after: string[] = [];
   for (const { kind, seat } of pegging.steps) {
     if (kind === "play") {
       const { card } = plays.at(played) as (typeof plays)[number];
       played += 1;
-      // Everything before the player's own card has been said already.
-      turns =
-        seat === playerSeat ? [] : [...turns, ` Bot played ${cardName(card)}.`];
+      if (seat === playerSeat) {
+        // Everything before the player's own card has been said already.
+        own = ` You played ${cardName(card)}.`;
+        after = [];
+      } else {
+        after.push(` Bot played ${cardName(card)}.`);
+      }
     } else if (kind === "go") {
-      turns.push(` ${seatName(seat as Seat, playerSeat)} said go.`);
+      after.push(` ${seatName(seat as Seat, playerSeat)} said go.`);
     }
   }
-  return turns.join("");
+  return { followed: after.length > 0, turns: `${own}${after.join("")}` };
 };
 
 // One live region lasts from the first lead to the result, so the last score is heard.
@@ -82,15 +87,16 @@ export function announceHand(
       hand.totals,
       hand.playerSeat === PONE ? DEALER : PONE,
     );
-    const ending = `${describeBotTurns(hand)} ${describeLatestScore(hand)}.`;
+    const { turns } = describeLatestTurns(hand);
+    const ending = `${turns} ${describeLatestScore(hand)}.`;
     return `${ending.trimStart()} Hand complete. Totals: you ${mine}, bot ${theirs}.`;
   }
-  const turns = describeBotTurns(hand);
+  const { followed, turns } = describeLatestTurns(hand);
   const summary = `Count ${hand.pegging.count}. Pegging: you ${peggingPointsFor(hand, false)}, bot ${peggingPointsFor(hand, true)}.`;
   // What happened is said before the state it led to.
   const announce = (state: string) => `${turns} ${state}`.trimStart();
   // Keep completed turns unchanged while the same lookup is retried.
-  if (screen.kind !== "pegging" || (screen.busy && turns)) {
+  if (screen.kind !== "pegging" || (screen.busy && followed)) {
     return announce(summary);
   }
   return announce(

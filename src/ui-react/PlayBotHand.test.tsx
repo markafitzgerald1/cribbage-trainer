@@ -124,7 +124,7 @@ describe("play a hand against the bot", () => {
       text: announcer.textContent,
     }).toStrictEqual({
       sameRegion: true,
-      text: "You last card for 1. Hand complete. Totals: you 24, bot 13.",
+      text: "You played J of hearts. You last card for 1. Hand complete. Totals: you 24, bot 13.",
     });
     expect({
       history: historyText(),
@@ -261,7 +261,7 @@ describe("play a hand against the bot", () => {
       "Reset",
       "You go for 1",
       "Starter (cut)J♣Bot heels for 2",
-      "Bot said go. You said go. Count 0. Pegging: you 4, bot 0.",
+      "You played 2 of clubs. Bot said go. You said go. Count 0. Pegging: you 4, bot 0.",
     ]);
 
     click("Try again");
@@ -271,7 +271,7 @@ describe("play a hand against the bot", () => {
     await screen.findByRole("alert");
 
     expect(status.textContent).toBe(
-      "Bot said go. You said go. Bot played Q of clubs. You said go. Count 10. Pegging: you 4, bot 0.",
+      "You played 2 of clubs. Bot said go. You said go. Bot played Q of clubs. You said go. Count 10. Pegging: you 4, bot 0.",
     );
 
     click("Try again");
@@ -386,14 +386,21 @@ describe("play a hand against the bot", () => {
       status: screen.getByRole("status").textContent,
     }).toStrictEqual({
       disabled: true,
-      status: "Resolving pegging. Count 10. Pegging: you 0, bot 0.",
+      status:
+        "You played K of clubs. Resolving pegging. Count 10. Pegging: you 0, bot 0.",
     });
     expect(lookup).toHaveBeenCalledWith(DEALER, "5_5_9_Q");
 
     delivery.resolve!(emptyBotShard);
     const alert = await screen.findByRole("alert");
 
-    expect(alert.textContent).toBe("Bot pegging policy is unavailable.");
+    expect([
+      alert.textContent,
+      screen.getByRole("status").textContent,
+    ]).toStrictEqual([
+      "Bot pegging policy is unavailable.",
+      "You played K of clubs. Count 10. Pegging: you 0, bot 0.",
+    ]);
     expect(
       screen.queryByRole("group", { name: "Your remaining cards" }),
     ).toBeNull();

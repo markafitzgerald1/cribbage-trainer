@@ -3,7 +3,7 @@ import { Rank } from "../src/game/Card";
 import { encodeShard } from "./playBotHandSetup";
 import { historyKey } from "../src/game/pegging";
 
-test("a hand played by keyboard keeps its focus and announces the bot's card", async ({
+test("a hand played by keyboard keeps its focus and announces both cards", async ({
   page,
 }) => {
   // The bot leads its seven, then answers a four with its eight.
@@ -44,6 +44,6 @@ test("a hand played by keyboard keeps its focus and announces the bot's card", a
   await page.keyboard.press("Enter");
   await expect(focused).toHaveAccessibleName("Play 3 of clubs");
   await expect(page.getByRole("status")).toContainText(
-    "Bot played 8 of clubs.",
+    "You played 4 of clubs. Bot played 8 of clubs.",
   );
 });

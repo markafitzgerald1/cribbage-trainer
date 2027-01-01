@@ -162,7 +162,7 @@ describe("play a hand by keyboard and screen reader", () => {
     });
   });
 
-  it("says the bot's card and each go since the player's last card", async () => {
+  it("says the player's card, then the bot's card and each go after it", async () => {
     using random = cutAtQueen();
     mountPlayBotHand(() => botShard);
     await openDealerPegging();
@@ -185,18 +185,18 @@ describe("play a hand by keyboard and screen reader", () => {
       reply,
     }).toStrictEqual({
       afterGo:
-        "Bot played 5 of diamonds. You said go. Bot said go. Your play. Count 0. Pegging: you 2, bot 1.",
+        "You played K of clubs. Bot played 5 of diamonds. You said go. Bot said go. Your play. Count 0. Pegging: you 2, bot 1.",
       afterReset:
-        "Bot played 9 of clubs. Your play. Count 9. Pegging: you 2, bot 0.",
+        "You played 6 of hearts. Bot played 9 of clubs. Your play. Count 9. Pegging: you 2, bot 0.",
       draws: 1,
       opening:
         "Bot played Q of clubs. Your play. Count 10. Pegging: you 0, bot 0.",
       reply:
-        "Bot played 5 of clubs. Your play. Count 25. Pegging: you 0, bot 0.",
+        "You played K of hearts. Bot played 5 of clubs. Your play. Count 25. Pegging: you 0, bot 0.",
     });
   });
 
-  it("says the bot's last card when the bot ends the hand", async () => {
+  it("says the player's card, then the bot's last card, when the bot ends the hand", async () => {
     using random = cutAtQueen();
     await playToTheLastAce();
     click("Play A of clubs");
@@ -207,7 +207,7 @@ describe("play a hand by keyboard and screen reader", () => {
       said: screen.getByRole("status").textContent,
     }).toStrictEqual({
       draws: 1,
-      said: "Bot said go. You said go. Bot played K of hearts. You said go. Bot played K of spades. Bot 20 for 3 (pair, last card). Hand complete. Totals: you 15, bot 27.",
+      said: "You played A of clubs. Bot said go. You said go. Bot played K of hearts. You said go. Bot played K of spades. Bot 20 for 3 (pair, last card). Hand complete. Totals: you 15, bot 27.",
     });
   });
 
