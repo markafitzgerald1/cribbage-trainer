@@ -289,7 +289,9 @@ export const MarksALostPlay: Story = {
 
     await expect(row).toHaveAttribute("open");
     await expect(row?.querySelector("summary")).toHaveFocus();
-    await expect(canvas.getByText("Probably worse (0.75)")).toBeDefined();
+    await expect(row?.querySelector("summary")).toHaveTextContent(
+      /lost 0\.75/iu,
+    );
   },
 };
 
