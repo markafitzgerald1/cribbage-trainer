@@ -6,6 +6,7 @@ import { describe, expect, it, jest } from "@jest/globals";
 import { fireEvent, render } from "@testing-library/react";
 import { CribRole } from "../game/expectedCribPoints";
 import { DiscardTallyView } from "./DiscardTallyView";
+import { HISTORY_UNSAVED_NOTICE } from "../ui/recordedHistory";
 import type { MistakeQueueItem } from "../ui/mistakeQueue";
 import { SortOrder } from "../ui/SortOrder";
 import { discardTallySummary } from "./discardTally.test.common";
@@ -246,5 +247,22 @@ describe("discard tally view", () => {
 
     expect(container).toHaveTextContent("5♥6♥7♥8♥9♥10♥");
     expect(container).toHaveTextContent("Previous discard:5♥6♥");
+  });
+});
+
+describe("a tally that is not being saved", () => {
+  it("says so above the figures", () => {
+    const view = renderTally({ isUnsaved: true });
+
+    expect(view.getByText(HISTORY_UNSAVED_NOTICE)).toBeVisible();
+  });
+
+  it("says so when there is nothing else to show, without the table", () => {
+    const view = renderTally({ ...NOTHING_SCORED, isUnsaved: true });
+
+    expect([
+      view.queryByText(HISTORY_UNSAVED_NOTICE) === null,
+      view.queryByRole("button", { name: "Quality trend" }),
+    ]).toStrictEqual([false, null]);
   });
 });

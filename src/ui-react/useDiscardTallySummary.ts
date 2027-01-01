@@ -1,4 +1,5 @@
-import { useEffect, useState } from "react";
+import { isTallyUnsaved, subscribeToTallySaving } from "../ui/tallySaving";
+import { useEffect, useMemo, useState, useSyncExternalStore } from "react";
 import { readDiscardTally } from "../ui/discardTally";
 
 export const useDiscardTallySummary = () => {
@@ -17,5 +18,15 @@ export const useDiscardTallySummary = () => {
     };
   }, []);
 
-  return [summary, setSummary] as const;
+  // Subscribed, as practice attempts are written without handing back a summary.
+  const isUnsaved = useSyncExternalStore(
+    subscribeToTallySaving,
+    isTallyUnsaved,
+  );
+  const shown = useMemo(
+    () => ({ ...summary, isUnsaved }),
+    [isUnsaved, summary],
+  );
+
+  return [shown, setSummary] as const;
 };

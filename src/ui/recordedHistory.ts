@@ -15,5 +15,9 @@ export const TALLY_HISTORY_HELP = `${TRAINER_ONLY} ${recordedHistoryHelp(
   `${WITHIN_NOISE} until it ages out of the retained decisions, after which the all-time figure counts it as not best`,
 )}`;
 
+// No cause is named, since a refused write and a failed read look alike from here.
+export const HISTORY_UNSAVED_NOTICE =
+  "Your history isn't being saved. Reload, or check that your browser lets this site store data.";
+
 // The trend reads retained records alone, so a decision that ages out of them leaves every figure here.
 export const TREND_HISTORY_HELP = recordedHistoryHelp(WITHIN_NOISE);

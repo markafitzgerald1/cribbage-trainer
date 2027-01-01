@@ -366,3 +366,12 @@ export const disableAnalyticsFromSettings = async (
   consoleErrorSpy.mockRestore();
   return reportedErrors;
 };
+
+// Every text a live region goes on to hold, as a screen reader would meet them.
+export const recordTexts = (region: Element) => {
+  const texts: string[] = [];
+  new MutationObserver(() => {
+    texts.push(region.textContent ?? "");
+  }).observe(region, { characterData: true, childList: true, subtree: true });
+  return texts;
+};

@@ -2,9 +2,12 @@ import * as classes from "./DiscardTallyView.module.css";
 import {
   type DiscardTallySummary,
   type StoredTally,
-  hasTallyToShow,
   readTallyForDisplay,
 } from "../ui/discardTally";
+import {
+  HISTORY_UNSAVED_NOTICE,
+  TALLY_HISTORY_HELP,
+} from "../ui/recordedHistory";
 import { type MistakeQueueItem, buildMistakeQueue } from "../ui/mistakeQueue";
 import {
   type ReactNode,
@@ -26,8 +29,8 @@ import { DecisionQualityTrendDialog } from "./DecisionQualityTrendDialog";
 import type { DrillSource } from "../ui/trackEvent";
 import { MistakeQueueDialog } from "./MistakeQueueDialog";
 import { SortOrder } from "../ui/SortOrder";
-import { TALLY_HISTORY_HELP } from "../ui/recordedHistory";
 import { formatDecisionTime } from "../ui/decisionTime";
+import { hasTallyToShow } from "../ui/hasTallyToShow";
 import { reportTraining } from "../ui/trainingTelemetry";
 
 const SHARE_FRACTION_DIGITS = 1;
@@ -56,6 +59,18 @@ const countAndShare = (part: number, whole: number): ReactNode => (
 
 // An empty cell holds the column open; omitting it would shift every figure to its left.
 const blankWhen = (hasToday: boolean) => (hasToday ? "" : null);
+
+// Announced from Trainer, whose live region is in the page before this appears.
+const renderUnsavedNotice = ({ isUnsaved }: DiscardTallySummary) =>
+  isUnsaved === true ? (
+    <p className={classes.unsaved}>{HISTORY_UNSAVED_NOTICE}</p>
+  ) : null;
+
+// Alone when no figures exist yet, rather than over an empty table.
+const renderNoticeAlone = (summary: DiscardTallySummary) =>
+  summary.isUnsaved === true ? (
+    <div className={classes.tally}>{renderUnsavedNotice(summary)}</div>
+  ) : null;
 
 interface DiscardTallyViewProps {
   readonly onStartAutoDrill?: StartAutoDrillHandler;
@@ -213,7 +228,7 @@ export function DiscardTallyView({
    * would keep it from the one person it has something to say to.
    */
   if (!isVisible) {
-    return null;
+    return renderNoticeAlone(summary);
   }
   const faced = summary.decisions + summary.skippedHands;
   const facedToday = summary.todayDecisions + summary.todaySkippedHands;
@@ -225,6 +240,7 @@ export function DiscardTallyView({
 
   return (
     <div className={`${classes.tally} ${columns}`}>
+      {renderUnsavedNotice(summary)}
       <details className={classes.historyHelp}>
         <summary>Discards</summary>
         <p>{TALLY_HISTORY_HELP}</p>

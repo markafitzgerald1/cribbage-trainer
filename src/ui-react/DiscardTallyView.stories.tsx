@@ -9,6 +9,7 @@ import {
 import { expect, fn, userEvent, waitFor } from "storybook/test";
 import type { DiscardTallySummary } from "../ui/discardTally";
 import { DiscardTallyView } from "./DiscardTallyView";
+import { HISTORY_UNSAVED_NOTICE } from "../ui/recordedHistory";
 import { createSampleMistakeTally } from "./MistakeQueueDialog.test.common";
 import { discardTallySummary } from "./discardTally.test.common";
 import { playPracticeFromDecisionMarker } from "./stories.common";
@@ -271,3 +272,19 @@ export const MeasuredDecisionTime: StoryObj<typeof meta> = {
     await expect(canvas.getByText("8.4 s")).toBeVisible();
   },
 };
+
+export const HistoryNotSaved = showing(
+  discardTallySummary({ isUnsaved: true }),
+  HISTORY_UNSAVED_NOTICE,
+);
+
+// Nothing was scored, so the notice stands alone rather than over an empty table.
+export const HistoryNotSavedWithNothingScored = showing(
+  discardTallySummary({
+    decisions: 0,
+    isUnsaved: true,
+    meanExpectedPointsLoss: null,
+    optimalDecisions: 0,
+  }),
+  HISTORY_UNSAVED_NOTICE,
+);

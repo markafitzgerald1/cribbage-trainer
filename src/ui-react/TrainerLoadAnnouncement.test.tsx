@@ -4,6 +4,7 @@ import * as cribLoader from "../game/expectedCribPointsTableLoader";
 import { act, screen, waitFor } from "@testing-library/react";
 import {
   clickIndices,
+  recordTexts,
   setAnalysisTables,
   startTrainerWithEmptyTally,
 } from "./Trainer.test.common";
@@ -73,14 +74,6 @@ const untilAnnounced = (region: HTMLElement, text: RegExp | string) =>
   waitFor(() => {
     expect(region).toHaveTextContent(text);
   }, waitUnderLoad);
-
-const recordTexts = (region: HTMLElement) => {
-  const texts: string[] = [];
-  new MutationObserver(() => {
-    texts.push(region.textContent);
-  }).observe(region, { characterData: true, childList: true, subtree: true });
-  return texts;
-};
 
 describe("announcing the analysis load to a screen reader", () => {
   it("says the analysis is loading, after the card toggle has had its turn", async () => {

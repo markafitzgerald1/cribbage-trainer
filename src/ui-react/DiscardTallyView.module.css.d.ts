@@ -9,3 +9,4 @@ export const trendButton: string;
 export const withToday: string;
 
 export const historyHelp: string;
+export const unsaved: string;
