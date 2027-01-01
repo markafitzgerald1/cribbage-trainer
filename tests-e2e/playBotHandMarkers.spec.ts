@@ -18,6 +18,7 @@ const TYPICAL_COST = 63;
 const FOCUS_REACH = 3;
 // A pixel inside each side of a 24px target, as Firefox snaps to whole pixels.
 const PROBE = 22;
+const WIDE_PROBE = 28;
 const ROUNDING = 2;
 const SCREEN_SIZES = [
   { height: 800, rootFont: 16, width: 412 },
@@ -50,7 +51,7 @@ const everyCardLevel = () => costedRows(() => 0);
 // Lists what each marker touches, and whether it can be seen and tapped.
 const measureMarkers = (page: Page) =>
   page.getByRole("list", { name: "Pegging history" }).evaluate(
-    (list, [reach, edge, rounding]) => {
+    (list, [reach, edge, wide, rounding]) => {
       const markers = [
         ...list.querySelectorAll<HTMLElement>(
           'button[aria-label$="show in analysis"]',
@@ -84,8 +85,10 @@ const measureMarkers = (page: Page) =>
             list.scrollHeight <= list.clientHeight,
           // The corners of the smallest tap target, which may pass the marker's edge.
           // A pixel of rounding either side.
-          narrow: box.width <= cardBox.width + rounding,
-          onTarget: [-edge * middle, edge * middle].every((across) =>
+          narrow:
+            box.left >= cardBox.left - rounding * middle &&
+            box.right <= cardBox.right + rounding * middle,
+          onTarget: [-wide * middle, wide * middle].every((across) =>
             [1, edge].every(
               (down) =>
                 document.elementFromPoint(center + across, box.top + down) ===
@@ -102,7 +105,7 @@ const measureMarkers = (page: Page) =>
         };
       });
     },
-    [FOCUS_REACH, PROBE, ROUNDING] as const,
+    [FOCUS_REACH, PROBE, WIDE_PROBE, ROUNDING] as const,
   );
 
 const expectMarkersClear = async (page: Page) => {

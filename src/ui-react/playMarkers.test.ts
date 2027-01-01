@@ -45,16 +45,23 @@ describe("a marker naming several ranks", () => {
       text: "best 4",
     },
     {
+      best: ["10"],
+      nodes: ["best ", "10"],
+      size: "mock-best mock-long",
+      spoken: "10",
+      text: "best 10",
+    },
+    {
       best: ["4", "J"],
       nodes: ["best ", "4,J"],
-      size: "mock-long",
+      size: "mock-best mock-long",
       spoken: "4 or J",
       text: "best 4,J",
     },
     {
       best: ["10", "K"],
       nodes: ["best", "BR", "10,K"],
-      size: "mock-long",
+      size: "mock-best mock-long",
       spoken: "10 or K",
       text: "best10,K",
     },
@@ -68,7 +75,7 @@ describe("a marker naming several ranks", () => {
       const line = marker.querySelector("small")!;
 
       expect(describeNodes(line)).toStrictEqual(nodes);
-      expect(line).toHaveClass(size);
+      expect(line).toHaveAttribute("class", size);
       expect(marker).toHaveAccessibleName(
         `Lost 0.53 points playing K of hearts, the best was ${spoken}: show in analysis`,
       );
