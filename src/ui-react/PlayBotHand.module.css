@@ -839,6 +839,11 @@ summary .line + .line {
   .play-table {
     font-size: min(0.9em, 3.05cqw);
   }
+
+  /* The rest of the room the loss markers take, so a long hand still fits. */
+  .screen:has(.marked) {
+    row-gap: 6px;
+  }
 }
 
 @media (aspect-ratio >= 6 / 5) {
