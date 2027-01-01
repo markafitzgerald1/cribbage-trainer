@@ -1,0 +1,128 @@
+import { type Page, expect, test } from "@playwright/test";
+import {
+  type ShardRowSpec,
+  discardTwo,
+  encodeShard,
+  expectBadgesClearOfIndexes,
+  openSeededPlayHand,
+  playCards,
+} from "./playBotHandSetup";
+import { PONE } from "../src/game/pegging";
+import { eightCardGoRows } from "./playBotHandGoRows";
+
+// The measured policy's largest cost, 20.60 points, makes the widest marker.
+const LARGEST_COST = 2060;
+const MIN_TARGET = 24;
+const SCREEN_SIZES = [
+  { height: 800, width: 412 },
+  { height: 667, width: 375 },
+  { height: 412, width: 800 },
+];
+
+const everyPlayCosts = (): ShardRowSpec[] =>
+  eightCardGoRows().map((row) => ({
+    ...row,
+    costs: row.ranks.map((_, index) => (index === 0 ? 0 : LARGEST_COST)),
+  }));
+
+// Lists what each marker touches, and whether it can be seen and tapped.
+const measureMarkers = (page: Page) =>
+  page.getByRole("list", { name: "Pegging history" }).evaluate((list) => {
+    const markers = [
+      ...list.querySelectorAll<HTMLElement>(
+        'button[aria-label$="show in analysis"]',
+      ),
+    ];
+    const others = [
+      ...list.querySelectorAll<HTMLElement>("li button, li button > span"),
+      ...list.querySelectorAll<HTMLElement>("li > span"),
+      list.parentElement?.nextElementSibling as HTMLElement,
+    ];
+    const overlaps = (one: DOMRect, other: DOMRect) =>
+      one.left < other.right &&
+      other.left < one.right &&
+      one.top < other.bottom &&
+      other.top < one.bottom;
+    const middle = 0.5;
+    return markers.map((marker) => {
+      marker.scrollIntoView({ block: "center" });
+      const box = marker.getBoundingClientRect();
+      const card = marker.previousElementSibling as HTMLElement;
+      const cardBox = card.getBoundingClientRect();
+      const bounds = list.getBoundingClientRect();
+      return {
+        below: box.top >= cardBox.bottom,
+        height: box.height,
+        inside:
+          box.bottom <= bounds.bottom &&
+          box.left >= bounds.left &&
+          box.right <= bounds.right,
+        onTop:
+          document.elementFromPoint(
+            box.left + box.width * middle,
+            box.top + box.height * middle,
+          ) === marker,
+        touches: others
+          .filter((other) => other !== marker)
+          .filter((other) => overlaps(box, other.getBoundingClientRect()))
+          .map((other) => other.textContent),
+        width: box.width,
+      };
+    });
+  });
+
+const expectMarkersClear = async (page: Page) => {
+  const measured = await measureMarkers(page);
+  for (const { below, height, inside, onTop, touches, width } of measured) {
+    expect({ below, inside, onTop, touches }).toStrictEqual({
+      below: true,
+      inside: true,
+      onTop: true,
+      touches: [],
+    });
+    expect(Math.min(height, width)).toBeGreaterThanOrEqual(MIN_TARGET);
+  }
+};
+
+for (const viewport of SCREEN_SIZES) {
+  test(`loss markers overlap nothing at ${viewport.width}x${viewport.height} and open their play`, async ({
+    page,
+  }) => {
+    await openSeededPlayHand(page, {
+      botSpec: "8C,9C,QC,KC,AH,2H",
+      playerSeat: PONE,
+      playerSpec: "2C,3C,4C,10C,AD,2D",
+      shard: encodeShard(everyPlayCosts()),
+      starterSpec: "JD",
+      viewport,
+    });
+    await discardTwo(page, ["A of diamonds", "2 of diamonds"]);
+    await playCards(page, ["10 of clubs", "4 of clubs", "3 of clubs"]);
+
+    const markers = page.getByRole("button", { name: /show in analysis$/u });
+    await expect(page.locator("progress + span")).toHaveText("27");
+    await expect(markers).toHaveCount(0);
+
+    await playCards(page, ["2 of clubs"]);
+    await expect(markers.first()).toBeVisible();
+    // Landscape scrolls this long history sideways, where hit testing cannot see.
+    if (viewport.height > viewport.width) {
+      // The badges need to be on screen, and focus moved to Deal below them.
+      await page
+        .getByRole("list", { name: "Pegging history" })
+        .evaluate((list) => list.scrollIntoView({ block: "center" }));
+      await expectBadgesClearOfIndexes(page);
+    }
+    await expectMarkersClear(page);
+
+    const analysis = page.locator("details", { hasText: "Analysis: " }).first();
+    await expect(analysis).not.toHaveAttribute("open");
+    await markers.last().click();
+
+    const opened = page.locator("details[data-play][open] > summary");
+    await expect(opened).toHaveCount(1);
+    await expect(opened).toBeFocused();
+    await expect(opened).toBeInViewport();
+    await expect(opened).toContainText("lost 20.60");
+  });
+}

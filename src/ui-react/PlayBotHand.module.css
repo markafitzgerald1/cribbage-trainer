@@ -311,6 +311,57 @@ summary .mini {
   flex-shrink: 0;
 }
 
+/* The loss marker hangs below its card without widening the row. */
+.card-item {
+  position: relative;
+}
+
+/*
+ * Room for the markers, and their focus rings, inside the scrolling list. The
+ * seat labels take the same, so each stays level with its row of cards.
+ */
+.timeline.marked,
+.seat-labels:has(+ .marked) {
+  padding-block-end: 26px;
+}
+
+/* Gives most of that room back, so a long hand still fits a phone. */
+.side:has(.marked) {
+  gap: 0.2em;
+  padding-block: 0.25em;
+}
+
+/*
+ * Square, amber and below the card, with a minus sign, so that it is not read
+ * as one of the round green scores on a card.
+ */
+.loss-marker {
+  background: #4a270f;
+  border: 1px solid #ffb74d;
+  border-radius: 3px;
+  color: #fff;
+  cursor: pointer;
+  font-family: inherit;
+  font-size: 0.9em;
+  font-weight: 700;
+  inset-block-start: calc(100% + 1px);
+  inset-inline-start: 50%;
+  line-height: 1;
+  margin: 0;
+  min-block-size: 24px;
+  min-inline-size: 24px;
+  padding: 0 1px;
+  position: absolute;
+  text-decoration: underline;
+  translate: -50%;
+  white-space: nowrap;
+}
+
+.loss-marker:focus-visible {
+  outline: var(--focus-ring);
+  outline-offset: 1px;
+}
+
 .card-item + .card-item {
   margin-inline-start: -0.4em;
 }

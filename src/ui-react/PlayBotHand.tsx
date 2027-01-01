@@ -49,6 +49,7 @@ import { renderFooter } from "./playBotHandFooter";
 import { renderRetry } from "./playBotHandRetry";
 import { storedLosses } from "./recentLosses";
 import { usePickedCard } from "./usePickedCard";
+import { usePlayLosses } from "./playLossMarkers";
 import { usePlayOpenedReport } from "./usePlayOpenedReport";
 import { useSortOrder } from "./useSortOrder";
 
@@ -252,6 +253,7 @@ export function PlayBotHand({
   const [averages, setAverages] = useState(storedLosses);
   const [discards, setDiscards] = useState<readonly Card[]>([]);
   const { picked, screenRef, setPicked } = usePickedCard();
+  const { costsFor, handleReviewed } = usePlayLosses();
   const loadShardsForHand = useMemo(() => createPolicyShardLoader(), []);
   const { changeSortOrder, sortOrder } = useSortOrder(
     initialSortOrder,
@@ -429,7 +431,11 @@ export function PlayBotHand({
         })}
       {"hand" in screen && (
         <div className={`${classes.panel} ${classes.side}`}>
-          {renderHistory(screen.hand, picked, (next) => pickCard(screen, next))}
+          {renderHistory(screen.hand, {
+            marks: costsFor(screen.tryId),
+            onPick: (next) => pickCard(screen, next),
+            picked,
+          })}
           <p
             className={trainerClasses.visuallyHidden}
             role="status"
@@ -459,6 +465,7 @@ export function PlayBotHand({
             lookup={screen.lookup}
             onLosses={setAverages}
             onOpenTrainer={onOpenTrainer}
+            onReviewed={handleReviewed}
             reportEvent={reportEvent}
             sortOrder={sortOrder}
             tryId={screen.tryId}
