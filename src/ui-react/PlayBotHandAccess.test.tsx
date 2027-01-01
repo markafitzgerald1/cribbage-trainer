@@ -15,11 +15,11 @@ import {
   mountPlayBotHand,
   openDeal,
   openDealerPegging,
+  slowBot,
 } from "./PlayBotHand.test.common";
 import { describe, expect, it, jest } from "@jest/globals";
 import { fireEvent, screen, waitFor } from "@testing-library/react";
 import type { BotShardLookup } from "../game/botHand";
-import type { PolicyShard } from "../game/pegPolicyShard";
 import { clearStoredSortOrder } from "../ui/sortOrderPreference";
 import { parseHand } from "../game/Card";
 import userEvent from "@testing-library/user-event";
@@ -47,18 +47,6 @@ const selectDiscards = async (lookup: BotShardLookup) => {
 const cutFromKeyboard = async (lookup: BotShardLookup) => {
   await selectDiscards(lookup);
   click("Discard and cut");
-};
-
-// A bot whose policy arrives only when the test sends it.
-const slowBot = () => {
-  let send: (shard: PolicyShard | null) => void = () => null;
-  return {
-    answer: (shard: PolicyShard | null) => send(shard),
-    lookup: () =>
-      new Promise<PolicyShard | null>((resolve) => {
-        send = resolve;
-      }),
-  };
 };
 
 const cutWithSlowBot = async () => {
@@ -189,16 +177,6 @@ describe("play a hand by keyboard and screen reader", () => {
     },
   );
 
-  it("says pegging is resolving while the bot leads", async () => {
-    using random = cutAtQueen();
-    await cutWithSlowBot();
-
-    expect(screen.getByRole("status").textContent).toBe(
-      "Resolving pegging. Count 0. Pegging: you 0, bot 0.",
-    );
-    expect(random).toHaveBeenCalledTimes(1);
-  });
-
   it("says the player's card, then the bot's card and each go after it", async () => {
     using random = cutAtQueen();
     mountPlayBotHand(() => botShard);
@@ -237,7 +215,7 @@ describe("play a hand by keyboard and screen reader", () => {
     using random = cutAtQueen();
     await playToTheLastAce();
     click("Play A of clubs");
-    await screen.findByRole("region", { name: "Hand complete" });
+    await screen.findByText(/Hand complete\. Totals/u);
 
     expect({
       draws: random.mock.calls.length,

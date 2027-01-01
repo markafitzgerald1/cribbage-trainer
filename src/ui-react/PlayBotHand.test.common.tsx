@@ -1,14 +1,18 @@
 /* jscpd:ignore-start */
 import { type BotHandDeal, dealBotHand } from "../game/botHandDeal";
 import { DEALER, GO, PONE, RESET, historyKey } from "../game/pegging";
-import { POLICY_DENOMINATOR, type PolicyRow } from "../game/pegPolicyShard";
+import {
+  POLICY_DENOMINATOR,
+  type PolicyRow,
+  type PolicyShard,
+} from "../game/pegPolicyShard";
 import { Rank, parseHand } from "../game/Card";
+import { act, fireEvent, render, screen, within } from "@testing-library/react";
 import {
   botHandDeal,
   emptyBotShard,
   policyShardFromRows,
 } from "../game/botHand.test.common";
-import { fireEvent, render, screen, within } from "@testing-library/react";
 import { type BotShardLookup } from "../game/botHand";
 import { PlayBotHand } from "./PlayBotHand";
 import type { PlayEvent } from "../ui/trackEvent";
@@ -85,6 +89,32 @@ export const singlePickRow = (
   ranks,
   supported: true,
 });
+
+// A bot whose policy arrives only when the test sends it.
+export const slowBot = () => {
+  let send: (shard: PolicyShard | null) => void = () => null;
+  return {
+    answer: (shard: PolicyShard | null) => send(shard),
+    lookup: () =>
+      new Promise<PolicyShard | null>((resolve) => {
+        send = resolve;
+      }),
+  };
+};
+
+// Takes over the clock until the caller's block ends.
+export const fakeClock = () => {
+  jest.useFakeTimers();
+  return {
+    elapse: (milliseconds: number) =>
+      act(async () => {
+        await jest.advanceTimersByTimeAsync(milliseconds);
+      }),
+    [Symbol.dispose]: () => {
+      jest.useRealTimers();
+    },
+  };
+};
 
 export const mountPlayBotHand = (
   lookupShard: BotShardLookup,

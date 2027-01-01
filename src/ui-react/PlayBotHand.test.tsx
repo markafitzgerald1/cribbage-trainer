@@ -118,6 +118,7 @@ describe("play a hand against the bot", () => {
 
     const announcer = screen.getByRole("status");
     const result = await finishDealerPegging();
+    await screen.findByText(/Hand complete\. Totals/u);
 
     expect({
       sameRegion: screen.getByRole("status") === announcer,
@@ -250,6 +251,7 @@ describe("play a hand against the bot", () => {
     const reportEvent = mountPoneHandWithRejectedLookup();
 
     const status = await playToPoneResetFailure();
+    await screen.findByText(/^You played 2 of clubs\./u);
     const resetStatus = status.textContent;
 
     expect([
@@ -268,7 +270,9 @@ describe("play a hand against the bot", () => {
 
     expect(status.textContent).toBe(resetStatus);
 
-    await screen.findByRole("alert");
+    await screen.findByText(
+      /Bot played Q of clubs\. You said go\. Count 10\./u,
+    );
 
     expect(status.textContent).toBe(
       "You played 2 of clubs. Bot said go. You said go. Bot played Q of clubs. You said go. Count 10. Pegging: you 4, bot 0.",
@@ -381,22 +385,15 @@ describe("play a hand against the bot", () => {
 
     click("Play K of clubs");
 
-    expect({
-      disabled: button("Play Q of hearts").disabled,
-      status: screen.getByRole("status").textContent,
-    }).toStrictEqual({
-      disabled: true,
-      status: "You played K of clubs. Count 10. Pegging: you 0, bot 0.",
-    });
+    expect(button("Play Q of hearts").disabled).toBe(true);
     expect(lookup).toHaveBeenCalledWith(DEALER, "5_5_9_Q");
 
     delivery.resolve!(emptyBotShard);
     const alert = await screen.findByRole("alert");
 
-    expect([
-      alert.textContent,
-      screen.getByRole("status").textContent,
-    ]).toStrictEqual([
+    const status = await screen.findByText(/^You played K of clubs\./u);
+
+    expect([alert.textContent, status.textContent]).toStrictEqual([
       "Bot pegging policy is unavailable.",
       "You played K of clubs. Count 10. Pegging: you 0, bot 0.",
     ]);

@@ -78,7 +78,7 @@ const describeLatestTurns = ({
 
 // One live region lasts from the first lead to the result, so the last score is heard.
 export function announceHand(
-  screen: { readonly kind: string; readonly busy?: boolean },
+  screen: { readonly kind: string },
   hand: PlayingBotHand | BotHandResult,
 ): string {
   if (hand.kind === "complete") {
@@ -90,17 +90,10 @@ export function announceHand(
     const ending = `${describeLatestTurns(hand)} ${describeLatestScore(hand)}.`;
     return `${ending.trimStart()} Hand complete. Totals: you ${mine}, bot ${theirs}.`;
   }
-  const turns = describeLatestTurns(hand);
   const summary = `Count ${hand.pegging.count}. Pegging: you ${peggingPointsFor(hand, false)}, bot ${peggingPointsFor(hand, true)}.`;
+  const state = screen.kind === "pegging" ? `Your play. ${summary}` : summary;
   // What happened is said before the state it led to.
-  const announce = (state: string) => `${turns} ${state}`.trimStart();
-  // Keep completed turns unchanged while the same lookup is retried.
-  if (screen.kind !== "pegging" || (screen.busy && turns)) {
-    return announce(summary);
-  }
-  return announce(
-    `${screen.busy ? "Resolving pegging" : "Your play"}. ${summary}`,
-  );
+  return `${describeLatestTurns(hand)} ${state}`.trimStart();
 }
 
 const renderStarterRow = ({

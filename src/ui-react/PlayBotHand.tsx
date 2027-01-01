@@ -52,6 +52,7 @@ import { storedLosses } from "./recentLosses";
 import { usePickedCard } from "./usePickedCard";
 import { usePlayOpenedReport } from "./usePlayOpenedReport";
 import { usePlayScreenReports } from "./usePlayScreenReports";
+import { useSettledStatus } from "./useSettledStatus";
 import { useSortOrder } from "./useSortOrder";
 
 interface PlayBotHandProps {
@@ -240,14 +241,24 @@ function renderDiscards(
   );
 }
 
+// Null while the bot is moving, so that a turn's news is written once and whole.
+const newsOf = (screen: Screen): string | null => {
+  if (!("hand" in screen)) {
+    return "";
+  }
+  return screen.kind === "pegging" && screen.busy
+    ? null
+    : announceHand(screen, screen.hand);
+};
+
 // Mounted empty before the cut, as a screen reader can miss the first text of a region added with it.
-const renderAnnouncer = (screen: Screen) =>
+const renderAnnouncer = (screen: Screen, status: string) =>
   (screen.kind === "discard" || "hand" in screen) && (
     <p
       className={trainerClasses.visuallyHidden}
       role="status"
     >
-      {"hand" in screen ? announceHand(screen, screen.hand) : ""}
+      {status}
     </p>
   );
 
@@ -269,6 +280,7 @@ export function PlayBotHand({
   const [averages, setAverages] = useState(storedLosses);
   const [discards, setDiscards] = useState<readonly Card[]>([]);
   const { picked, screenRef, setPicked } = usePickedCard();
+  const status = useSettledStatus(newsOf(screen));
   const loadShardsForHand = useMemo(() => createPolicyShardLoader(), []);
   const { changeSortOrder, sortOrder } = useSortOrder(
     initialSortOrder,
@@ -392,12 +404,10 @@ export function PlayBotHand({
     }
   };
 
-  const sideHand = "hand" in screen ? screen.hand : null;
-
   return (
     <section
       aria-label="Play a hand"
-      className={`${classes.screen}${sideHand === null ? "" : ` ${classes.split}`}`}
+      className={`${classes.screen}${"hand" in screen ? ` ${classes.split}` : ""}`}
       hidden={isHidden}
       ref={screenRef}
     >
@@ -438,7 +448,7 @@ export function PlayBotHand({
           {renderHistory(screen.hand, picked, (next) => pickCard(screen, next))}
         </div>
       )}
-      {renderAnnouncer(screen)}
+      {renderAnnouncer(screen, status)}
       {screen.kind === "retry-policy" &&
         renderRetry(
           errorId,

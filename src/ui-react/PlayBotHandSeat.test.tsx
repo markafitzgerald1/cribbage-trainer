@@ -1,7 +1,7 @@
 /* jscpd:ignore-start */
 import { click, openDeal } from "./PlayBotHand.test.common";
 import { describe, expect, it, jest } from "@jest/globals";
-import { fireEvent, render, screen } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import type { BotHandDeal } from "../game/botHandDeal";
 import { PlayBotHand } from "./PlayBotHand";
 import type { PlayEvent } from "../ui/trackEvent";
@@ -30,12 +30,23 @@ const mountForcedBot = (events: PlayEvent[]) =>
     />,
   );
 
+// The cards, not the status, say whose turn it is: the status is written later.
+const playableCard = () =>
+  screen
+    .queryAllByRole<HTMLButtonElement>("button", { name: /^Play /u })
+    .find((card) => !card.disabled);
+
 const playToEnd = async (): Promise<void> => {
-  const status = await screen.findByText(/(?:Your play|Hand complete)\./u);
-  if (status.textContent.includes("Your play.")) {
-    const playable = screen
-      .getAllByRole<HTMLButtonElement>("button", { name: /^Play /u })
-      .find((card) => !card.disabled)!;
+  const playable = await waitFor(() => {
+    const card = playableCard();
+
+    expect(
+      card ?? screen.queryByRole("region", { name: "Hand complete" }),
+    ).not.toBeNull();
+
+    return card;
+  });
+  if (playable) {
     fireEvent.click(playable);
     await playToEnd();
   }
