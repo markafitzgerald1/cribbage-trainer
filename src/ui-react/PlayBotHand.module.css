@@ -322,7 +322,7 @@ summary .mini {
  */
 .timeline.marked,
 .seat-labels:has(+ .marked) {
-  padding-block-end: max(28px, calc(1.75em + 6px));
+  padding-block-end: max(28px, calc(2.3em + 6px));
 }
 
 /* Room for the focus ring of a marker as wide as the first or last card. */
@@ -347,13 +347,13 @@ summary .mini {
   color: #fff;
   cursor: pointer;
   font-family: inherit;
-  font-size: 0.85em;
+  font-size: 1.1em;
   font-weight: 700;
   inset-block-start: calc(100% + 1px);
   inset-inline-start: 50%;
   line-height: 1;
   margin: 0;
-  padding: 0.1em 0.2em;
+  padding: 0.1em 0.15em;
   position: absolute;
   translate: -50%;
   white-space: nowrap;
@@ -374,14 +374,20 @@ summary .mini {
   font-weight: 400;
 }
 
+.best.long {
+  font-size: 0.75em;
+}
+
 /* A list of best cards too long for one line makes a third. */
 .timeline.marked:has(.tall),
 .seat-labels:has(+ .marked .tall) {
-  padding-block-end: max(36px, calc(2.5em + 6px));
+  padding-block-end: max(36px, calc(3.25em + 6px));
 }
 
+/* Six characters or more would be wider than the card at full size. */
 .play-marker.long {
-  font-size: 0.78em;
+  font-size: 0.85em;
+  letter-spacing: -0.05em;
 }
 
 /* An unseen tap target of at least 24px, growing away from the card. */
@@ -882,11 +888,11 @@ summary .line + .line {
 
   /* The rest of the room the loss markers take, so a long hand still fits. */
   .screen:has(.marked) {
-    row-gap: 6px;
+    row-gap: 5px;
   }
 
   .screen:has(.tall) {
-    row-gap: 4px;
+    row-gap: 3px;
   }
 }
 

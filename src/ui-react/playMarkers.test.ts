@@ -27,12 +27,14 @@ describe("a marker naming several ranks", () => {
 
   // A list too long for the card goes under its heading, with no space.
   it.each([
-    { best: ["4", "J"], spoken: "4 or J", text: "best 4,J" },
-    { best: ["10", "K"], spoken: "10 or K", text: "best10,K" },
-  ])("shows the best of a loss as $text", ({ best, spoken, text }) => {
+    { best: ["4", "J"], breaks: 0, spoken: "4 or J", text: "best 4,J" },
+    { best: ["10", "K"], breaks: 1, spoken: "10 or K", text: "best10,K" },
+  ])("shows the best of a loss as $text", ({ best, breaks, spoken, text }) => {
     const marker = markKing(new Map([["KH", { best, cost: 53 }]]));
 
     expect(marker).toHaveTextContent(`−0.53${text}`);
+    // The only element inside the line is its break.
+    expect(marker.querySelector("small")!.childElementCount).toBe(breaks);
     expect(marker).toHaveAccessibleName(
       `Lost 0.53 points playing K of hearts, the best was ${spoken}: show in analysis`,
     );

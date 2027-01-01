@@ -21,9 +21,10 @@ const openReviewedPlay = ({ currentTarget }: MouseEvent<HTMLElement>) => {
   summary.scrollIntoView?.({ block: "start" });
 };
 
-// Three ranks need smaller type to stay within their card.
-const LONG_LIST = 3;
-// "best 4,J" is the longest line that fits under a card.
+// The most characters that fit under a card at each size of type.
+const FIRST_LINE_FIT = 5;
+const BEST_LINE_FIT = 7;
+// A best list longer than this goes under its heading.
 const LINE_LENGTH = 8;
 const disjunction = new Intl.ListFormat("en", { type: "disjunction" });
 const conjunction = new Intl.ListFormat("en", { type: "conjunction" });
@@ -87,13 +88,20 @@ const describeMark = (mark: Mark, name: string) => {
   return `${conjunction.format(mark.level)} ${verb} level with your play of ${name}`;
 };
 
-const isTall = (best: readonly string[]) =>
-  `best ${best.join()}`.length > LINE_LENGTH;
+const bestLine = (best: readonly string[]) => `best ${best.join()}`;
+
+const isTall = (best: readonly string[]) => bestLine(best).length > LINE_LENGTH;
 
 const renderLoss = ({ best, cost }: Extract<Mark, { cost: number }>) => (
   <>
     −{formatCost(cost)}
-    <small className={classes.best}>
+    <small
+      className={
+        bestLine(best).length > BEST_LINE_FIT
+          ? `${classes.best} ${classes.long}`
+          : classes.best
+      }
+    >
       {isTall(best) ? (
         <>
           best
@@ -107,12 +115,16 @@ const renderLoss = ({ best, cost }: Extract<Mark, { cost: number }>) => (
   </>
 );
 
+const firstLine = (mark: Mark) =>
+  "cost" in mark ? `−${formatCost(mark.cost)}` : `=${mark.level.join()}`;
+
 const classNames = (mark: Mark) => {
+  const long = firstLine(mark).length > FIRST_LINE_FIT;
+  const size = long ? ` ${classes.long}` : "";
   if ("cost" in mark) {
     const height = isTall(mark.best) ? ` ${classes.tall}` : "";
-    return `${classes.playMarker}${height}`;
+    return `${classes.playMarker}${size}${height}`;
   }
-  const size = mark.level.length < LONG_LIST ? "" : ` ${classes.long}`;
   return `${classes.playMarker} ${classes.level}${size}`;
 };
 
@@ -132,7 +144,7 @@ export const renderPlayMarker = (
       onClick={openReviewedPlay}
       type="button"
     >
-      {"cost" in mark ? renderLoss(mark) : `=${mark.level.join()}`}
+      {"cost" in mark ? renderLoss(mark) : firstLine(mark)}
     </button>
   );
 };
