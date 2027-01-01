@@ -63,10 +63,11 @@ relying on either side, then correct the bullet.
   ```
 
   The committed `Dockerfile` is correct as written and must stay
-  byte-identical: those three lines name a CA path that exists only in this
-  sandbox, so committing them breaks the build for CI and every other
-  machine. With them applied out of tree the image builds in about three
-  minutes with every lint, unit, and Storybook step green.
+  byte-identical: the two added lines copy a CA bundle from the `certs` build
+  context, which only the command above supplies, so committing them breaks
+  the build for CI and every other machine. With them applied out of tree the
+  image builds in about three minutes with every lint, unit, and Storybook
+  step green.
 
 - Docker Hub was blocked by egress policy on 2026-08-25 (`hello-world` failed
   on `production.cloudfront.docker.com`), but `mcr.microsoft.com` was allowed,
@@ -86,7 +87,7 @@ relying on either side, then correct the bullet.
   `node-version-file: .nvmrc` run their host steps on the pinned version. The
   Docker gate and the `e2e` shards instead use the Node inside the Playwright
   image on `Dockerfile`'s `FROM` line, which is whatever that third-party tag
-  ships, and `AGENTS.md` records it being a patch behind the pinned one. The
+  ships and can differ from what `.nvmrc`'s major version resolves to. The
   shards run in that base image, not in the built one. Treat both as
   validating the app, not the exact runtime.
 - Because `cdn.playwright.dev` is blocked and the preinstalled browsers in
@@ -104,15 +105,17 @@ relying on either side, then correct the bullet.
   so and that a threshold set from the local number then fails the build
   during `storybook:test:coverage` — a build step, before any test runs.
   Treat a host/Docker match as a useful sanity check, not a license to skip
-  Docker: re-pin thresholds from Docker's own reported totals only.
+  Docker: re-pin thresholds from Docker's reported totals only, a margin
+  under them as `AGENTS.md` describes.
 
 - Raw Actions job logs are unreachable: `gh api` on a job's `logs` endpoint
   redirects to an Azure `*.blob.core.windows.net` host that egress policy
   refuses, so the fetch 403s rather than returning the log. The
   GitHub MCP `get_job_logs` tool serves the same content through the API and
   works, so read a CI failure that way instead of concluding the run is
-  opaque. Its `tail_lines` default of 500 lands inside the post-job cleanup
-  on this workflow; ask for more to reach the Playwright summary.
+  opaque. Playwright runs in the `e2e` shard jobs, so read the failing
+  shard's log, and raise `tail_lines` above its default of 500 if the summary
+  is cut off.
 - `gh` was not installed on 2026-08-25; its release tarball downloaded and ran
   fine. The [docs][docs] now say it is pre-installed, so run `gh --version`
   before downloading anything. `gh auth status` reported "The token in
