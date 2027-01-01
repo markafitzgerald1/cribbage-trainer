@@ -322,7 +322,7 @@ summary .mini {
  */
 .timeline.marked,
 .seat-labels:has(+ .marked) {
-  padding-block-end: 26px;
+  padding-block-end: 28px;
 }
 
 /* Gives most of that room back, so a long hand still fits a phone. */

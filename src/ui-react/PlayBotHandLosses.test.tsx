@@ -17,6 +17,7 @@ import type { PolicyShard } from "../game/pegPolicyShard";
 jest.mock("../game/botHandDeal");
 
 const KING_LOST = "Lost 0.75 points playing K of hearts: show in analysis";
+const CLUBS_LOST = "Lost 0.01 points playing K of clubs: show in analysis";
 const markerNames = /^Lost .*: show in analysis$/u;
 const kingCostsMost = lossShard([0, 0, 75], [0, 0]);
 
@@ -37,13 +38,21 @@ const playReviewedBy = async (
 
 const markers = () => screen.queryAllByRole("button", { name: markerNames });
 
+const kingMarker = () => screen.findByRole("button", { name: KING_LOST });
+
+const reviewedMarker = async (shard: PolicyShard = kingCostsMost) => {
+  await playReviewedBy(() => shard);
+  return kingMarker();
+};
+
 const history = () => screen.getByRole("list", { name: "Pegging history" });
+
+const playedCard = (name: RegExp) =>
+  within(history()).getByRole("button", { name });
 
 describe("pegging losses under the played cards", () => {
   it("marks only the player's own play that lost points, below that card", async () => {
-    await playReviewedBy(() => kingCostsMost);
-
-    const marker = await screen.findByRole("button", { name: KING_LOST });
+    const marker = await reviewedMarker();
     const item = marker.closest("li") as HTMLElement;
 
     expect(marker).toHaveTextContent(/^−0\.75$/u);
@@ -79,14 +88,11 @@ describe("pegging losses under the played cards", () => {
       screen.getByRole("button", { hidden: true, name: "Try again" }),
     );
 
-    await expect(
-      screen.findByRole("button", { name: KING_LOST }),
-    ).resolves.toBeInTheDocument();
+    await expect(kingMarker()).resolves.toBeInTheDocument();
   });
 
   it("opens that decision in the closed analysis and focuses it", async () => {
-    await playReviewedBy(() => lossShard([0, 0, 75], [0, 40]));
-    const marker = await screen.findByRole("button", { name: KING_LOST });
+    const marker = await reviewedMarker(lossShard([0, 0, 75], [0, 40]));
     const analysis = screen.getByText(/^Analysis: /u).closest("details");
     const rows = [...(analysis as Element).querySelectorAll("li > details")];
     const scroll = jest.fn();
@@ -105,9 +111,31 @@ describe("pegging losses under the played cards", () => {
     expect(scroll).toHaveBeenCalledWith({ block: "start" });
   });
 
+  it("opens each play from its own marker, down to a loss of 0.01", async () => {
+    await playReviewedBy(() => lossShard([0, 0, 75], [0, 1]));
+    fireEvent.click(await screen.findByRole("button", { name: CLUBS_LOST }));
+
+    expect(
+      [...document.querySelectorAll("details[data-play][open]")].map((row) =>
+        row.getAttribute("data-play"),
+      ),
+    ).toStrictEqual(["KC"]);
+  });
+
+  it("lets go of a selected card's score", async () => {
+    const marker = await reviewedMarker();
+    const six = playedCard(/^6 of hearts: /u);
+    fireEvent.click(six);
+
+    expect(six).toHaveAttribute("aria-pressed", "true");
+
+    fireEvent.click(marker);
+
+    expect(six).toHaveAttribute("aria-pressed", "false");
+  });
+
   it("drops the markers when the next hand is dealt", async () => {
-    await playReviewedBy(() => kingCostsMost);
-    await screen.findByRole("button", { name: KING_LOST });
+    await reviewedMarker();
 
     click("Deal");
     await screen.findByRole("group", { name: "Your deal" });

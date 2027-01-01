@@ -13,6 +13,7 @@ import { eightCardGoRows } from "./playBotHandGoRows";
 // The measured policy's largest cost, 20.60 points, makes the widest marker.
 const LARGEST_COST = 2060;
 const MIN_TARGET = 24;
+const FOCUS_REACH = 3;
 const SCREEN_SIZES = [
   { height: 800, width: 412 },
   { height: 667, width: 375 },
@@ -27,49 +28,51 @@ const everyPlayCosts = (): ShardRowSpec[] =>
 
 // Lists what each marker touches, and whether it can be seen and tapped.
 const measureMarkers = (page: Page) =>
-  page.getByRole("list", { name: "Pegging history" }).evaluate((list) => {
-    const markers = [
-      ...list.querySelectorAll<HTMLElement>(
-        'button[aria-label$="show in analysis"]',
-      ),
-    ];
-    const others = [
-      ...list.querySelectorAll<HTMLElement>("li button, li button > span"),
-      ...list.querySelectorAll<HTMLElement>("li > span"),
-      list.parentElement?.nextElementSibling as HTMLElement,
-    ];
-    const overlaps = (one: DOMRect, other: DOMRect) =>
-      one.left < other.right &&
-      other.left < one.right &&
-      one.top < other.bottom &&
-      other.top < one.bottom;
-    const middle = 0.5;
-    return markers.map((marker) => {
-      marker.scrollIntoView({ block: "center" });
-      const box = marker.getBoundingClientRect();
-      const card = marker.previousElementSibling as HTMLElement;
-      const cardBox = card.getBoundingClientRect();
-      const bounds = list.getBoundingClientRect();
-      return {
-        below: box.top >= cardBox.bottom,
-        height: box.height,
-        inside:
-          box.bottom <= bounds.bottom &&
-          box.left >= bounds.left &&
-          box.right <= bounds.right,
-        onTop:
-          document.elementFromPoint(
-            box.left + box.width * middle,
-            box.top + box.height * middle,
-          ) === marker,
-        touches: others
-          .filter((other) => other !== marker)
-          .filter((other) => overlaps(box, other.getBoundingClientRect()))
-          .map((other) => other.textContent),
-        width: box.width,
-      };
-    });
-  });
+  page
+    .getByRole("list", { name: "Pegging history" })
+    .evaluate((list, reach) => {
+      const markers = [
+        ...list.querySelectorAll<HTMLElement>(
+          'button[aria-label$="show in analysis"]',
+        ),
+      ];
+      const others = [
+        ...list.querySelectorAll<HTMLElement>("li button, li button > span"),
+        ...list.querySelectorAll<HTMLElement>("li > span"),
+        list.parentElement?.nextElementSibling as HTMLElement,
+      ];
+      const overlaps = (one: DOMRect, other: DOMRect) =>
+        one.left < other.right &&
+        other.left < one.right &&
+        one.top < other.bottom &&
+        other.top < one.bottom;
+      const middle = 0.5;
+      return markers.map((marker) => {
+        marker.scrollIntoView({ block: "center" });
+        const box = marker.getBoundingClientRect();
+        const card = marker.previousElementSibling as HTMLElement;
+        const cardBox = card.getBoundingClientRect();
+        const bounds = list.getBoundingClientRect();
+        return {
+          below: box.top >= cardBox.bottom,
+          height: box.height,
+          inside:
+            box.bottom + reach <= bounds.bottom &&
+            box.left >= bounds.left &&
+            box.right <= bounds.right,
+          onTop:
+            document.elementFromPoint(
+              box.left + box.width * middle,
+              box.top + box.height * middle,
+            ) === marker,
+          touches: others
+            .filter((other) => other !== marker)
+            .filter((other) => overlaps(box, other.getBoundingClientRect()))
+            .map((other) => other.textContent),
+          width: box.width,
+        };
+      });
+    }, FOCUS_REACH);
 
 const expectMarkersClear = async (page: Page) => {
   const measured = await measureMarkers(page);
@@ -82,6 +85,28 @@ const expectMarkersClear = async (page: Page) => {
     });
     expect(Math.min(height, width)).toBeGreaterThanOrEqual(MIN_TARGET);
   }
+};
+
+// The three figures are the same, so each play is told apart by its card.
+const expectEachMarkerToOpenItsPlay = async (page: Page) => {
+  const cards = await page
+    .locator("button[data-marks]")
+    .evaluateAll((all) =>
+      all.map((each) => each.getAttribute("data-marks") as string),
+    );
+  expect(cards).toStrictEqual(["10C", "4C", "3C"]);
+  await cards.reduce(
+    (chain, card) =>
+      chain.then(async () => {
+        await page.locator(`button[data-marks="${card}"]`).click();
+        const opened = page.locator(`details[data-play="${card}"] > summary`);
+        await expect(opened).toBeFocused();
+        await expect(opened).toBeInViewport();
+        await expect(opened).toContainText("lost 20.60");
+        await expect(opened.locator("..")).toHaveAttribute("open", "");
+      }),
+    Promise.resolve(),
+  );
 };
 
 for (const viewport of SCREEN_SIZES) {
@@ -117,12 +142,6 @@ for (const viewport of SCREEN_SIZES) {
 
     const analysis = page.locator("details", { hasText: "Analysis: " }).first();
     await expect(analysis).not.toHaveAttribute("open");
-    await markers.last().click();
-
-    const opened = page.locator("details[data-play][open] > summary");
-    await expect(opened).toHaveCount(1);
-    await expect(opened).toBeFocused();
-    await expect(opened).toBeInViewport();
-    await expect(opened).toContainText("lost 20.60");
+    await expectEachMarkerToOpenItsPlay(page);
   });
 }
