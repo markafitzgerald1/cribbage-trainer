@@ -1,7 +1,15 @@
+import {
+  copyFileSync,
+  mkdirSync,
+  mkdtempSync,
+  rmSync,
+  symlinkSync,
+  writeFileSync,
+} from "node:fs";
 import { deepStrictEqual, strictEqual } from "node:assert/strict";
 import { dirname, join } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
-import { mkdtempSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
+import { createRequire } from "node:module";
 import { findStaleLocks } from "./lockRanges.mjs";
 import { spawnSync } from "node:child_process";
 import { test } from "node:test";
@@ -112,21 +120,31 @@ for (const field of [
 
 test("allows another major beside a range arm that nothing satisfies", () => {
   deepStrictEqual(
-    staleVersions(lockOf("^11.0.28 <11.0.27 || ^12.0.0", "10.0.0")),
+    staleVersions(lockOf("^11.0.28 <11.0.27 || ^12.0.0", "11.0.25")),
     [],
   );
 });
 
 const scriptDirectory = dirname(fileURLToPath(import.meta.url));
 
-const runCommand = (packages) => {
+const installedModules = dirname(
+  dirname(createRequire(import.meta.url).resolve("semver/package.json")),
+);
+
+// A copy of the script, so that its default lockfile is one the test wrote.
+const runCommand = (packages, lockName = "elsewhere.json") => {
   const directory = mkdtempSync(join(tmpdir(), "lock-ranges-"));
   try {
-    const lockPath = join(directory, "package-lock.json");
+    const lockPath = join(directory, lockName);
     writeFileSync(lockPath, JSON.stringify({ packages }));
+    mkdirSync(join(directory, "scripts"));
+    const script = join(directory, "scripts", "lockRanges.mjs");
+    copyFileSync(join(scriptDirectory, "lockRanges.mjs"), script);
+    symlinkSync(installedModules, join(directory, "node_modules"));
     const link = join(directory, "linked.mjs");
-    symlinkSync(join(scriptDirectory, "lockRanges.mjs"), link);
-    const { status, stderr } = spawnSync(process.execPath, [link, lockPath], {
+    symlinkSync(script, link);
+    const args = lockName === "package-lock.json" ? [] : [lockPath];
+    const { status, stderr } = spawnSync(process.execPath, [link, ...args], {
       encoding: "utf8",
     });
     return { status, stderr };
@@ -147,6 +165,10 @@ test("the command names each stale lock and exits 1", () => {
       "node_modules/dependency is 11.0.25, but <root> declares dependency@^11.0.28\n" +
       "See skills/dependency-maintenance/SKILL.md to move the lock.\n",
   });
+});
+
+test("the command checks the lockfile beside it by default", () => {
+  strictEqual(runCommand(rootLock("11.0.25"), "package-lock.json").status, 1);
 });
 
 test("the command is silent and exits 0 for a current lock", () => {
@@ -192,12 +214,20 @@ test("skips a link entry, which records no version", () => {
   );
 });
 
-test("can be imported by a process that has no script path", () => {
-  const moduleUrl = pathToFileURL(join(scriptDirectory, "lockRanges.mjs")).href;
-  const { status } = spawnSync(process.execPath, [
-    "--input-type=module",
-    "--eval",
-    `await import(${JSON.stringify(moduleUrl)});`,
-  ]);
-  strictEqual(status, 0);
-});
+for (const [source, args, input] of [
+  ["--eval", ["--eval"], null],
+  ["stdin", [], "-"],
+]) {
+  test(`can be imported by a script given through ${source}`, () => {
+    const moduleUrl = pathToFileURL(
+      join(scriptDirectory, "lockRanges.mjs"),
+    ).href;
+    const code = `await import(${JSON.stringify(moduleUrl)});`;
+    const { status } = spawnSync(
+      process.execPath,
+      ["--input-type=module", ...args, ...(input === null ? [code] : [input])],
+      { input: input === null ? "" : code },
+    );
+    strictEqual(status, 0);
+  });
+}

@@ -1,5 +1,5 @@
 import { dirname, join } from "node:path";
-import { readFileSync, realpathSync } from "node:fs";
+import { existsSync, readFileSync, realpathSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import semver from "semver";
 
@@ -90,9 +90,9 @@ const main = () => {
 
 // Node reports this module by its real path, so a symlinked invocation that
 // compared spellings would skip the check and exit 0.
-// `node --eval` and `--input-type` leave no script path.
+// `--eval` leaves no script path, and stdin names it `-`.
 if (
-  typeof process.argv[1] === "string" &&
+  existsSync(process.argv[1] ?? "") &&
   realpathSync(process.argv[1]) === fileURLToPath(import.meta.url)
 ) {
   main();
