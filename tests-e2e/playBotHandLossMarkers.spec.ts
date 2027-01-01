@@ -15,9 +15,11 @@ const LARGEST_COST = 2060;
 const MIN_TARGET = 24;
 const FOCUS_REACH = 3;
 const SCREEN_SIZES = [
-  { height: 800, width: 412 },
-  { height: 667, width: 375 },
-  { height: 412, width: 800 },
+  { height: 800, rootFont: 16, width: 412 },
+  { height: 667, rootFont: 16, width: 375 },
+  { height: 412, rootFont: 16, width: 800 },
+  // A large device font on a large screen makes the marker taller than 24px.
+  { height: 1080, rootFont: 32, width: 1920 },
 ];
 
 const everyPlayCosts = (): ShardRowSpec[] =>
@@ -110,7 +112,7 @@ const expectEachMarkerToOpenItsPlay = async (page: Page) => {
 };
 
 for (const viewport of SCREEN_SIZES) {
-  test(`loss markers overlap nothing at ${viewport.width}x${viewport.height} and open their play`, async ({
+  test(`loss markers overlap nothing at ${viewport.width}x${viewport.height}, ${viewport.rootFont}px root, and open their play`, async ({
     page,
   }) => {
     await openSeededPlayHand(page, {
@@ -120,6 +122,9 @@ for (const viewport of SCREEN_SIZES) {
       shard: encodeShard(everyPlayCosts()),
       starterSpec: "JD",
       viewport,
+    });
+    await page.addStyleTag({
+      content: `html { font-size: ${viewport.rootFont}px; }`,
     });
     await discardTwo(page, ["A of diamonds", "2 of diamonds"]);
     await playCards(page, ["10 of clubs", "4 of clubs", "3 of clubs"]);

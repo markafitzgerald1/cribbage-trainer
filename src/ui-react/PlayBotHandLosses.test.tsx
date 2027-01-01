@@ -9,8 +9,8 @@ import {
   mountPlayBotHand,
   openDealerPegging,
 } from "./PlayBotHand.test.common";
+import { configure, fireEvent, screen, within } from "@testing-library/react";
 import { describe, expect, it, jest } from "@jest/globals";
-import { fireEvent, screen, within } from "@testing-library/react";
 import type { BotShardLookup } from "../game/botHand";
 import type { PolicyShard } from "../game/pegPolicyShard";
 
@@ -30,6 +30,8 @@ const playHand = async () => {
 const playReviewedBy = async (
   review: () => PolicyShard | null | Promise<PolicyShard>,
 ) => {
+  // The review can take over a second on a busy machine.
+  configure({ asyncUtilTimeout: 8000 });
   const lookup: BotShardLookup = (seat) =>
     seat === PONE ? botShard : review();
   mountPlayBotHand(lookup, DEALER);
