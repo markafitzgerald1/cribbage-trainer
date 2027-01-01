@@ -60,8 +60,11 @@ const measureMarkers = (page: Page) =>
           below: box.top >= cardBox.bottom,
           inside:
             box.bottom + reach <= bounds.bottom &&
-            box.left >= bounds.left &&
-            box.right <= bounds.right,
+            box.left - reach >= bounds.left &&
+            box.right + reach <= bounds.right &&
+            // A tap target past the list's edge makes it scroll down instead.
+            list.scrollHeight <= list.clientHeight,
+          // The corners of the smallest tap target, which may pass the marker's edge.
           onTarget: [-edge * middle, edge * middle].every((across) =>
             [1, edge].every(
               (down) =>
@@ -72,7 +75,6 @@ const measureMarkers = (page: Page) =>
           onTop:
             document.elementFromPoint(center, box.top + box.height * middle) ===
             marker,
-          // The corners of the smallest tap target, wider than the marker.
           touches: others
             .filter((other) => other !== marker)
             .filter((other) => overlaps(box, other.getBoundingClientRect()))

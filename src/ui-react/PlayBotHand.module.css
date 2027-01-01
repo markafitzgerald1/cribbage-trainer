@@ -325,6 +325,11 @@ summary .mini {
   padding-block-end: max(28px, calc(1.08em + 6px));
 }
 
+/* Room for the focus ring of a marker as wide as the first or last card. */
+.timeline.marked {
+  padding-inline: 4px;
+}
+
 /* Gives most of that room back, so a long hand still fits a phone. */
 .side:has(.marked) {
   gap: 0.2em;
