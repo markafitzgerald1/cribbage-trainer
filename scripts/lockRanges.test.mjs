@@ -158,17 +158,22 @@ const rootLock = (version) => ({
   "node_modules/dependency": { version },
 });
 
+const staleReport = {
+  status: 1,
+  stderr:
+    "node_modules/dependency is 11.0.25, but <root> declares dependency@^11.0.28\n" +
+    "See skills/dependency-maintenance/SKILL.md to move the lock.\n",
+};
+
 test("the command names each stale lock and exits 1", () => {
-  deepStrictEqual(runCommand(rootLock("11.0.25")), {
-    status: 1,
-    stderr:
-      "node_modules/dependency is 11.0.25, but <root> declares dependency@^11.0.28\n" +
-      "See skills/dependency-maintenance/SKILL.md to move the lock.\n",
-  });
+  deepStrictEqual(runCommand(rootLock("11.0.25")), staleReport);
 });
 
 test("the command checks the lockfile beside it by default", () => {
-  strictEqual(runCommand(rootLock("11.0.25"), "package-lock.json").status, 1);
+  deepStrictEqual(
+    runCommand(rootLock("11.0.25"), "package-lock.json"),
+    staleReport,
+  );
 });
 
 test("the command is silent and exits 0 for a current lock", () => {
