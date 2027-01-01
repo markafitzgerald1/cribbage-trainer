@@ -1,7 +1,7 @@
 import { deepStrictEqual, strictEqual } from "node:assert/strict";
 import { dirname, join } from "node:path";
-import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
-import { fileURLToPath } from "node:url";
+import { fileURLToPath, pathToFileURL } from "node:url";
+import { mkdtempSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { findStaleLocks } from "./lockRanges.mjs";
 import { spawnSync } from "node:child_process";
 import { test } from "node:test";
@@ -48,6 +48,8 @@ for (const spec of [
   "^12.0.0",
   "^11.0.0",
   "^10.0.0 || ^11.0.0",
+  "^11.0.0 || ^11.1.0",
+  "11.0.1",
   "github:owner/repository",
 ]) {
   test(`allows 11.0.25 for ${spec}`, () => {
@@ -59,6 +61,7 @@ for (const spec of [
   "~11.1.0",
   "^10.0.0 || ^11.0.28",
   "npm:dependency@^11.0.28",
+  "npm:@scope/dependency@^11.0.28",
 ]) {
   test(`flags 11.0.25 for ${spec}`, () => {
     deepStrictEqual(staleVersions(lockOf(spec, "11.0.25")), staleDependency);
@@ -107,19 +110,6 @@ for (const field of [
   });
 }
 
-test("ignores a peer range that a production range supersedes", () => {
-  deepStrictEqual(
-    staleVersions({
-      "node_modules/dependency": { version: "1.0.0" },
-      "node_modules/dependent": {
-        dependencies: { dependency: "^1.0.0" },
-        peerDependencies: { dependency: "^1.1.0" },
-      },
-    }),
-    [],
-  );
-});
-
 test("allows another major beside a range arm that nothing satisfies", () => {
   deepStrictEqual(
     staleVersions(lockOf("^11.0.28 <11.0.27 || ^12.0.0", "10.0.0")),
@@ -127,38 +117,87 @@ test("allows another major beside a range arm that nothing satisfies", () => {
   );
 });
 
-const exitStatusFor = (packages) => {
+const scriptDirectory = dirname(fileURLToPath(import.meta.url));
+
+const runCommand = (packages) => {
   const directory = mkdtempSync(join(tmpdir(), "lock-ranges-"));
   try {
     const lockPath = join(directory, "package-lock.json");
     writeFileSync(lockPath, JSON.stringify({ packages }));
-    return spawnSync(process.execPath, [
-      join(dirname(fileURLToPath(import.meta.url)), "lockRanges.mjs"),
-      lockPath,
-    ]).status;
+    const link = join(directory, "linked.mjs");
+    symlinkSync(join(scriptDirectory, "lockRanges.mjs"), link);
+    const { status, stderr } = spawnSync(process.execPath, [link, lockPath], {
+      encoding: "utf8",
+    });
+    return { status, stderr };
   } finally {
     rmSync(directory, { force: true, recursive: true });
   }
 };
 
-for (const [version, status] of [
-  ["11.0.25", 1],
-  ["11.0.28", 0],
+const rootLock = (version) => ({
+  "": { dependencies: { dependency: "^11.0.28" } },
+  "node_modules/dependency": { version },
+});
+
+test("the command names each stale lock and exits 1", () => {
+  deepStrictEqual(runCommand(rootLock("11.0.25")), {
+    status: 1,
+    stderr:
+      "node_modules/dependency is 11.0.25, but <root> declares dependency@^11.0.28\n" +
+      "See skills/dependency-maintenance/SKILL.md to move the lock.\n",
+  });
+});
+
+test("the command is silent and exits 0 for a current lock", () => {
+  deepStrictEqual(runCommand(rootLock("11.0.28")), { status: 0, stderr: "" });
+});
+
+// Each pair is in npm's order of precedence, lower field first.
+for (const [lower, higher] of [
+  ["peerDependencies", "dependencies"],
+  ["dependencies", "optionalDependencies"],
+  ["optionalDependencies", "devDependencies"],
 ]) {
-  test(`the command exits ${status} for ${version} under ^11.0.28`, () => {
-    strictEqual(exitStatusFor(lockOf("^11.0.28", version)), status);
+  const declaring = (lowerSpec, higherSpec) => ({
+    "": {
+      [higher]: { dependency: higherSpec },
+      [lower]: { dependency: lowerSpec },
+    },
+    "node_modules/dependency": { version: "11.0.25" },
+  });
+
+  test(`flags a stale ${higher} range over ${lower}`, () => {
+    deepStrictEqual(
+      staleVersions(declaring("^11.0.0", "^11.0.28")),
+      staleDependency,
+    );
+  });
+
+  test(`ignores a ${lower} range that ${higher} supersedes`, () => {
+    deepStrictEqual(staleVersions(declaring("^11.0.28", "^11.0.0")), []);
   });
 }
 
-test("takes a dev range over a production range for the same name", () => {
+test("skips a link entry, which records no version", () => {
   deepStrictEqual(
     staleVersions({
-      "": {
-        dependencies: { dependency: "^11.0.0" },
-        devDependencies: { dependency: "^11.0.28" },
+      "": { dependencies: { dependency: "^1.0.0" } },
+      "node_modules/dependency": {
+        link: true,
+        resolved: "packages/dependency",
       },
-      "node_modules/dependency": { version: "11.0.25" },
     }),
-    staleDependency,
+    [],
   );
+});
+
+test("can be imported by a process that has no script path", () => {
+  const moduleUrl = pathToFileURL(join(scriptDirectory, "lockRanges.mjs")).href;
+  const { status } = spawnSync(process.execPath, [
+    "--input-type=module",
+    "--eval",
+    `await import(${JSON.stringify(moduleUrl)});`,
+  ]);
+  strictEqual(status, 0);
 });

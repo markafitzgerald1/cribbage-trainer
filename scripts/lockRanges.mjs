@@ -28,6 +28,8 @@ const rangeOf = (spec) =>
  * override still allows after its dependent starts asking for a newer one.
  */
 const isStale = (version, range) =>
+  // A `link: true` entry records no version.
+  semver.valid(version) !== null &&
   semver.validRange(range) !== null &&
   !semver.satisfies(version, range) &&
   new semver.Range(range).set.some((comparators) => {
@@ -88,6 +90,10 @@ const main = () => {
 
 // Node reports this module by its real path, so a symlinked invocation that
 // compared spellings would skip the check and exit 0.
-if (realpathSync(process.argv[1]) === fileURLToPath(import.meta.url)) {
+// `node --eval` and `--input-type` leave no script path.
+if (
+  typeof process.argv[1] === "string" &&
+  realpathSync(process.argv[1]) === fileURLToPath(import.meta.url)
+) {
   main();
 }
