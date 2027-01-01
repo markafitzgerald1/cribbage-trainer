@@ -53,6 +53,15 @@ const settledBoardBoxes = async (page: Page) => {
 
 const visibleNotice = (page: Page) => page.locator("p", { hasText: NOTICE });
 
+// A screenshot is only saved here, so the warning's look needs its own assertion.
+const expectWarningBox = async (page: Page) => {
+  const notice = visibleNotice(page);
+  await expect(notice).toHaveCSS("border-top-style", "solid");
+  await expect(notice).toHaveCSS("border-top-color", "rgb(255, 183, 77)");
+  await expect(notice).toHaveCSS("background-color", "rgb(74, 39, 15)");
+  await expect(notice.locator("[aria-hidden]")).toBeVisible();
+};
+
 for (const { name, ...viewport } of LAYOUTS) {
   test(`says when history is not saved in ${name}, without moving the board`, async ({
     page,
@@ -67,6 +76,7 @@ for (const { name, ...viewport } of LAYOUTS) {
     await deal(page).click();
 
     await expect(visibleNotice(page)).toBeInViewport({ ratio: 1 });
+    await expectWarningBox(page);
     await expect(page.locator("[data-history-saving]")).toHaveText(NOTICE);
     await expect(deal(page)).toBeInViewport({ ratio: 1 });
     await expect.poll(() => settledBoardBoxes(page)).toStrictEqual(before);
