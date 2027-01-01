@@ -322,7 +322,7 @@ summary .mini {
  */
 .timeline.marked,
 .seat-labels:has(+ .marked) {
-  padding-block-end: max(28px, calc(1.17em + 6px));
+  padding-block-end: max(28px, calc(1.08em + 6px));
 }
 
 /* Gives most of that room back, so a long hand still fits a phone. */
@@ -342,13 +342,13 @@ summary .mini {
   color: #fff;
   cursor: pointer;
   font-family: inherit;
-  font-size: 0.9em;
+  font-size: 0.85em;
   font-weight: 700;
   inset-block-start: calc(100% + 1px);
   inset-inline-start: 50%;
   line-height: 1;
   margin: 0;
-  padding: 0.15em 0.3em;
+  padding: 0.1em 0.2em;
   position: absolute;
   translate: -50%;
   white-space: nowrap;
