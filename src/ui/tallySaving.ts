@@ -18,11 +18,15 @@ export const subscribeToTallySaving = (listener: SavingListener) => {
 
 export const isTallyUnsaved = (): boolean => isSavingRefused;
 
-// Null for a refused hand; a recovery hands on what it wrote, as reading it back may fail.
-export const noteSaving = (written: DiscardTallySummary | null) => {
-  const isRefused = written === null;
+/*
+ * Null for a refused hand. A recovery hands on what it wrote, as reading it
+ * back may fail, and summarizes it only then, as most writes recover nothing.
+ */
+export const noteSaving = (summarized: (() => DiscardTallySummary) | null) => {
+  const isRefused = summarized === null;
   if (isRefused !== isSavingRefused) {
     isSavingRefused = isRefused;
+    const written = summarized === null ? null : summarized();
     savingListeners.forEach((listener) => {
       listener(written);
     });

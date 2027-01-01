@@ -14,12 +14,23 @@ const renderWithNoHistory = () => {
   return renderHook(useDiscardTallySummary).result;
 };
 
+const refuseRecording = (record: () => void) => {
+  act(() => {
+    withFailingWrite(record);
+  });
+};
+
 const renderWithRefusedHand = () => {
   const result = renderWithNoHistory();
-  act(() => {
-    withFailingWrite(() => recordSkippedHand(AT));
-  });
+  refuseRecording(() => recordSkippedHand(AT));
   return result;
+};
+
+// An event from long ago, written once writes work again.
+const recordOldSkip = () => {
+  act(() => {
+    recordSkippedHand(AT);
+  });
 };
 
 describe("the tally summary on screen", () => {
@@ -42,9 +53,7 @@ describe("the tally summary on screen", () => {
       );
     });
 
-    act(() => {
-      recordSkippedHand(AT);
-    });
+    recordOldSkip();
 
     expect(result.current[0].skippedHands).toBe(1);
   });
@@ -63,5 +72,18 @@ describe("the tally summary on screen", () => {
     });
 
     expect(result.current[0].skippedHands).toBe(2);
+  });
+
+  // The write that recovers may be a practice retry dated an earlier day.
+  it("counts today's hands when an older event recovers saving", () => {
+    const result = renderWithNoHistory();
+    refuseRecording(() => {
+      recordSkippedHand(Date.now());
+      recordSkippedHand(Date.now());
+    });
+
+    recordOldSkip();
+
+    expect(result.current[0].todaySkippedHands).toBe(2);
   });
 });

@@ -410,7 +410,8 @@ const extendStoredTally = (
         JSON.stringify(encodeTableIdentities(next)),
       );
       forgetUnsaved();
-      noteSaving(summarize(next, at));
+      // Dated now rather than `at`, which for a late write can be an earlier day.
+      noteSaving(() => summarize(next, Date.now()));
     } catch {
       /*
        * A quota or a storage-disabled browser must not break the deal. The
@@ -504,7 +505,7 @@ export const clearDiscardTally = () => {
   forgetPendingRetries();
   forgetUnsaved();
   localStorage.removeItem(discardTallyKey);
-  noteSaving(summarize(emptyTally, Date.now()));
+  noteSaving(() => summarize(emptyTally, Date.now()));
 };
 
 // Every write drops these too, so an unsaved copy cannot bring them back after withdrawal.
