@@ -273,10 +273,10 @@ export const MarksALostPlay: Story = {
   play: async ({ canvas, canvasElement }) => {
     await finishPegging(await cutAfterDiscards(canvasElement));
     const marker = await canvas.findByRole("button", {
-      name: "Lost 0.75 points playing K of hearts: show in analysis",
+      name: "Lost 0.75 points playing K of hearts, the best was 6 or J: show in analysis",
     });
 
-    await expect(marker).toHaveTextContent("−0.75");
+    await expect(marker).toHaveTextContent("−0.75best 6,J");
     await expect(
       canvas.getAllByRole("button", { name: /^Lost .*show in analysis$/u }),
     ).toStrictEqual([marker]);

@@ -4,6 +4,8 @@ import {
   discardTwo,
   encodeShard,
   expectBadgesClearOfIndexes,
+  expectNoScrollAtPortrait,
+  measureNoScroll,
   openSeededPlayHand,
   playCards,
 } from "./playBotHandSetup";
@@ -18,6 +20,7 @@ const PROBE = 22;
 const SCREEN_SIZES = [
   { height: 800, rootFont: 16, width: 412 },
   { height: 667, rootFont: 16, width: 375 },
+  { height: 640, rootFont: 16, width: 320 },
   { height: 412, rootFont: 16, width: 800 },
   // A large device font on a large screen makes the marker taller than 24px.
   { height: 1080, rootFont: 32, width: 1920 },
@@ -31,6 +34,13 @@ const costedRows = (costOf: (index: number) => number): ShardRowSpec[] =>
 
 const everyPlayCosts = () =>
   costedRows((index) => (index === 0 ? 0 : LARGEST_COST));
+
+const TEN_AMONG_LEADS = 3;
+const PHONE_WIDTH = 412;
+
+// Only the card played loses, so three are best.
+const leadLosesToThree = () =>
+  costedRows((index) => (index === TEN_AMONG_LEADS ? LARGEST_COST : 0));
 
 // Every card level gives the longest lists of ranks.
 const everyCardLevel = () => costedRows(() => 0);
@@ -82,7 +92,7 @@ const measureMarkers = (page: Page) =>
             document.elementFromPoint(center, box.top + box.height * middle) ===
             marker,
           touches: others
-            .filter((other) => other !== marker)
+            .filter((other) => !marker.contains(other))
             .filter((other) => overlaps(box, other.getBoundingClientRect()))
             .map((other) => other.textContent),
         };
@@ -186,6 +196,34 @@ for (const viewport of SCREEN_SIZES) {
     await markers.first().evaluate((marker) => {
       marker.textContent = "=10,Q,K";
     });
+    await expectMarkersClear(page);
+  });
+
+  test(`a loss naming three best cards fits at ${viewport.width}x${viewport.height}, ${viewport.rootFont}px root`, async ({
+    page,
+  }) => {
+    await playToLastCard(page, viewport, leadLosesToThree());
+    await playCards(page, ["2 of clubs"]);
+    const markers = page.getByRole("button", { name: /show in analysis$/u });
+
+    // A loss beside two level cards.
+    await expect(markers).toHaveText(["\u221220.60best2,3,4", "=2,3", "=2"]);
+    await expectMarkersClear(page);
+    // Only the larger phone promises no scrolling; none may scroll sideways.
+    if (viewport.width === PHONE_WIDTH) {
+      await expectNoScrollAtPortrait(page);
+    }
+    await expect(measureNoScroll(page)).resolves.toHaveProperty(
+      "regionOverflowX",
+      0,
+    );
+    // The widest list of ranks there is, which this hand cannot deal.
+    await markers
+      .first()
+      .locator("small")
+      .evaluate((best) => {
+        (best.lastChild as Node).textContent = "10,Q,K";
+      });
     await expectMarkersClear(page);
   });
 }

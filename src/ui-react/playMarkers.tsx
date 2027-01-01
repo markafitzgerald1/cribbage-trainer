@@ -1,7 +1,7 @@
 import * as classes from "./PlayBotHand.module.css";
 import { CARD_LABELS, type Card, serializeCard } from "../game/Card";
 import { type MouseEvent, useCallback, useState } from "react";
-import { formatCost, hasSharedBest } from "./playCostText";
+import { type RatedPlay, formatCost, hasSharedBest } from "./playCostText";
 import type { ReviewedPlay } from "../game/policyReview";
 
 // Reads its card from the marker, so that no handler is made during a render.
@@ -23,16 +23,24 @@ const openReviewedPlay = ({ currentTarget }: MouseEvent<HTMLElement>) => {
 
 // Three ranks need smaller type to stay within their card.
 const LONG_LIST = 3;
+// "best 4,J" is the longest line that fits under a card.
+const LINE_LENGTH = 8;
+const disjunction = new Intl.ListFormat("en", { type: "disjunction" });
 const conjunction = new Intl.ListFormat("en", { type: "conjunction" });
 
 type Mark =
-  // In COSTS_PER_POINT.
-  | { readonly cost: number }
+  // The cost is in COSTS_PER_POINT.
+  | { readonly best: readonly string[]; readonly cost: number }
   // The other ranks that cost nothing either.
   | { readonly level: readonly string[] };
 
 // Keyed by serialized card.
 export type PlayMarks = ReadonlyMap<string, Mark>;
+
+const freeRanks = ({ card, options }: RatedPlay) =>
+  options
+    .filter(({ cost, rank }) => cost === 0 && rank !== card.rank)
+    .map(({ rank }) => String(CARD_LABELS.at(rank)));
 
 // A play with no cost, or that was the one best card, has nothing to mark.
 const markOf = (play: ReviewedPlay): Mark | null => {
@@ -40,15 +48,9 @@ const markOf = (play: ReviewedPlay): Mark | null => {
     return null;
   }
   if (play.cost > 0) {
-    return { cost: play.cost };
+    return { best: freeRanks(play), cost: play.cost };
   }
-  return hasSharedBest(play.options)
-    ? {
-        level: play.options
-          .filter(({ cost, rank }) => cost === 0 && rank !== play.card.rank)
-          .map(({ rank }) => String(CARD_LABELS.at(rank))),
-      }
-    : null;
+  return hasSharedBest(play.options) ? { level: freeRanks(play) } : null;
 };
 
 const marksOf = (plays: readonly ReviewedPlay[]): PlayMarks =>
@@ -78,15 +80,37 @@ export const usePlayMarks = () => {
 
 const describeMark = (mark: Mark, name: string) => {
   if ("cost" in mark) {
-    return `Lost ${formatCost(mark.cost)} points playing ${name}`;
+    const best = disjunction.format(mark.best);
+    return `Lost ${formatCost(mark.cost)} points playing ${name}, the best was ${best}`;
   }
   const verb = mark.level.length === 1 ? "was" : "were";
   return `${conjunction.format(mark.level)} ${verb} level with your play of ${name}`;
 };
 
+const isTall = (best: readonly string[]) =>
+  `best ${best.join()}`.length > LINE_LENGTH;
+
+const renderLoss = ({ best, cost }: Extract<Mark, { cost: number }>) => (
+  <>
+    −{formatCost(cost)}
+    <small className={classes.best}>
+      {isTall(best) ? (
+        <>
+          best
+          <br />
+        </>
+      ) : (
+        "best "
+      )}
+      {best.join()}
+    </small>
+  </>
+);
+
 const classNames = (mark: Mark) => {
   if ("cost" in mark) {
-    return classes.playMarker;
+    const height = isTall(mark.best) ? ` ${classes.tall}` : "";
+    return `${classes.playMarker}${height}`;
   }
   const size = mark.level.length < LONG_LIST ? "" : ` ${classes.long}`;
   return `${classes.playMarker} ${classes.level}${size}`;
@@ -108,7 +132,7 @@ export const renderPlayMarker = (
       onClick={openReviewedPlay}
       type="button"
     >
-      {"cost" in mark ? `−${formatCost(mark.cost)}` : `=${mark.level.join()}`}
+      {"cost" in mark ? renderLoss(mark) : `=${mark.level.join()}`}
     </button>
   );
 };

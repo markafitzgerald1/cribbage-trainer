@@ -16,8 +16,10 @@ import type { PolicyShard } from "../game/pegPolicyShard";
 
 jest.mock("../game/botHandDeal");
 
-const KING_LOST = "Lost 0.75 points playing K of hearts: show in analysis";
-const CLUBS_LOST = "Lost 0.01 points playing K of clubs: show in analysis";
+const KING_LOST =
+  "Lost 0.75 points playing K of hearts, the best was 6 or J: show in analysis";
+const CLUBS_LOST =
+  "Lost 0.01 points playing K of clubs, the best was J: show in analysis";
 const markerNames = /^Lost .*: show in analysis$/u;
 const JACK_LEVEL = "J was level with your play of K of clubs: show in analysis";
 const BOTH_LEVEL =
@@ -62,7 +64,7 @@ describe("pegging losses under the played cards", () => {
     const marker = await reviewedMarker();
     const item = marker.closest("li") as HTMLElement;
 
-    expect(marker).toHaveTextContent(/^−0\.75$/u);
+    expect(marker).toHaveTextContent(/^−0\.75best 6,J$/u);
     expect(within(item).getByRole("button", { name: /^K of hearts: /u })).toBe(
       marker.previousElementSibling,
     );

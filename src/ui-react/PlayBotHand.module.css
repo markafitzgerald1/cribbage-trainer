@@ -322,7 +322,7 @@ summary .mini {
  */
 .timeline.marked,
 .seat-labels:has(+ .marked) {
-  padding-block-end: max(28px, calc(1.08em + 6px));
+  padding-block-end: max(28px, calc(1.75em + 6px));
 }
 
 /* Room for the focus ring of a marker as wide as the first or last card. */
@@ -365,6 +365,19 @@ summary .mini {
   border-color: #8a9a90;
   color: #d5ddd8;
   font-weight: 400;
+}
+
+/* The best card, under the loss and smaller, so the pill is no wider. */
+.best {
+  display: block;
+  font-size: 0.85em;
+  font-weight: 400;
+}
+
+/* A list of best cards too long for one line makes a third. */
+.timeline.marked:has(.tall),
+.seat-labels:has(+ .marked .tall) {
+  padding-block-end: max(36px, calc(2.5em + 6px));
 }
 
 .play-marker.long {
@@ -870,6 +883,10 @@ summary .line + .line {
   /* The rest of the room the loss markers take, so a long hand still fits. */
   .screen:has(.marked) {
     row-gap: 6px;
+  }
+
+  .screen:has(.tall) {
+    row-gap: 4px;
   }
 }
 
