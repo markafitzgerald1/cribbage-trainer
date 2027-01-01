@@ -24,6 +24,7 @@ const BOTH_LEVEL =
   "6 and J were level with your play of K of hearts: show in analysis";
 const levelNames = /level with your play/u;
 const kingCostsMost = lossShard([0, 0, 75], [0, 0]);
+const clubsIsOnlyBest = lossShard([0, 0, 75], [40, 0]);
 
 const playHand = async () => {
   await openDealerPegging();
@@ -70,11 +71,11 @@ describe("pegging losses under the played cards", () => {
 
   it("marks nothing on a play that was the only best one", async () => {
     // The loss on the other play shows that the marks have arrived.
-    await reviewedMarker(lossShard([0, 0, 75], [40, 0]));
+    const marker = await reviewedMarker(clubsIsOnlyBest);
 
     expect(
       screen.getAllByRole("button", { name: /show in analysis$/u }),
-    ).toStrictEqual(markers());
+    ).toStrictEqual([marker]);
   });
 
   it("names the other rank level with a best play, and not with a loss", async () => {

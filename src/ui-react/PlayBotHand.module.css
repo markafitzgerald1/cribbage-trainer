@@ -365,9 +365,10 @@ summary .mini {
   border-color: #8a9a90;
   color: #d5ddd8;
   font-weight: 400;
-  max-inline-size: 4em;
-  white-space: normal;
-  width: max-content;
+}
+
+.play-marker.long {
+  font-size: 0.78em;
 }
 
 /* An unseen tap target of at least 24px, growing away from the card. */

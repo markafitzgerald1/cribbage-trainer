@@ -180,7 +180,12 @@ for (const viewport of SCREEN_SIZES) {
     await playCards(page, ["2 of clubs"]);
     const markers = page.getByRole("button", { name: /level with your play/u });
 
-    await expect(markers.first()).toHaveText(/^=/u);
+    await expect(markers).toHaveText(["=2,3,4", "=2,3", "=2"]);
+    await expectMarkersClear(page);
+    // The widest list of ranks there is, which this hand cannot deal.
+    await markers.first().evaluate((marker) => {
+      marker.textContent = "=10,Q,K";
+    });
     await expectMarkersClear(page);
   });
 }

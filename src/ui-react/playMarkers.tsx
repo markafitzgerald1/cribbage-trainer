@@ -1,6 +1,6 @@
 import * as classes from "./PlayBotHand.module.css";
 import { CARD_LABELS, type Card, serializeCard } from "../game/Card";
-import { Fragment, type MouseEvent, useCallback, useState } from "react";
+import { type MouseEvent, useCallback, useState } from "react";
 import { formatCost, hasSharedBest } from "./playCostText";
 import type { ReviewedPlay } from "../game/policyReview";
 
@@ -21,6 +21,8 @@ const openReviewedPlay = ({ currentTarget }: MouseEvent<HTMLElement>) => {
   summary.scrollIntoView?.({ block: "start" });
 };
 
+// Three ranks need smaller type to stay within their card.
+const LONG_LIST = 3;
 const conjunction = new Intl.ListFormat("en", { type: "conjunction" });
 
 type Mark =
@@ -74,27 +76,20 @@ export const usePlayMarks = () => {
   return { handleReviewed, marksFor };
 };
 
-// Each rank may start a new line, as three of them are wider than a card.
-const renderRanks = (ranks: readonly string[]) =>
-  ranks.map((rank, index) => (
-    <Fragment key={rank}>
-      {index === 0 ? (
-        "="
-      ) : (
-        <>
-          ,<wbr />
-        </>
-      )}
-      {rank}
-    </Fragment>
-  ));
-
 const describeMark = (mark: Mark, name: string) => {
   if ("cost" in mark) {
     return `Lost ${formatCost(mark.cost)} points playing ${name}`;
   }
   const verb = mark.level.length === 1 ? "was" : "were";
   return `${conjunction.format(mark.level)} ${verb} level with your play of ${name}`;
+};
+
+const classNames = (mark: Mark) => {
+  if ("cost" in mark) {
+    return classes.playMarker;
+  }
+  const size = mark.level.length < LONG_LIST ? "" : ` ${classes.long}`;
+  return `${classes.playMarker} ${classes.level}${size}`;
 };
 
 export const renderPlayMarker = (
@@ -108,12 +103,12 @@ export const renderPlayMarker = (
   return (
     <button
       aria-label={`${describeMark(mark, name)}: show in analysis`}
-      className={`${classes.playMarker}${"level" in mark ? ` ${classes.level}` : ""}`}
+      className={classNames(mark)}
       data-marks={serializeCard(card)}
       onClick={openReviewedPlay}
       type="button"
     >
-      {"cost" in mark ? `−${formatCost(mark.cost)}` : renderRanks(mark.level)}
+      {"cost" in mark ? `−${formatCost(mark.cost)}` : `=${mark.level.join()}`}
     </button>
   );
 };

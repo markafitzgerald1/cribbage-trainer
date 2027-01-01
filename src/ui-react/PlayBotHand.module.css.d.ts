@@ -64,5 +64,6 @@ export const costly: string;
 export const earlier: string;
 export const trainerLink: string;
 export const level: string;
+export const long: string;
 export const marked: string;
 export const playMarker: string;
