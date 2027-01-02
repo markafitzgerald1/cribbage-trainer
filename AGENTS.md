@@ -171,6 +171,10 @@
 ## Setup
 
 - Node: use version specified in `.nvmrc` (install via `nvm install` if available).
+- Build on the newest release of that major: run `nvm install` again before
+  building, since `nvm use` picks only from what is already installed. An old
+  patch can keep a Node bug that is already fixed: 24.18.0 crashed in V8's
+  garbage collector during Jest runs, fixed in 24.22.0.
 - Install deps: `npm install`.
 - Run that install on the pinned Node. An older npm rewrites
   `package-lock.json` as a side effect of installing — npm 10 strips the
@@ -636,14 +640,13 @@ an agent breaks them without knowing it has entered this domain.
   Only a sub-cent value diverges, so every other fixture passes and the
   leak reaches review unnoticed; pin a formatter pair with a sub-cent case
   rather than trusting a green suite.
-- CSS modules scope only class selectors: a bare element selector in any
-  `*.module.css` (e.g. `button + button`) compiles to a global rule that
-  leaks into every other component. One such rule indented all but the
-  first card-grid button, making the Ace of Spades look wider than its
-  peers. When one element of a repeated set renders offset or sized unlike
-  its siblings, diff `getComputedStyle` margins between siblings first,
-  then hunt for element-only rules in unrelated module files and qualify
-  them with a component class.
+- Vite scopes local classes and IDs in `*.module.css`. A bare element
+  selector stays global. Stylelint checks each selector in a list for a
+  literal dot, exempting `:root`, `from`, `to` and integer percentages.
+  This heuristic rejects even a local `#panel` but misses global matches
+  such as `button:not(.on)` and `a[href$=".pdf"]`. When one element of a
+  repeated set renders offset, diff sibling `getComputedStyle` margins,
+  then look for global rules.
 
 ## Responsive layout invariants
 

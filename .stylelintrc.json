@@ -7,5 +7,18 @@
         "ignorePseudoClasses": ["global"]
       }
     ]
-  }
+  },
+  "overrides": [
+    {
+      "files": ["**/*.module.css"],
+      "rules": {
+        "selector-disallowed-list": [
+          ["/^(?!(:root|from|to|\\d+%)$)[^.]*$/"],
+          {
+            "splitList": true
+          }
+        ]
+      }
+    }
+  ]
 }
