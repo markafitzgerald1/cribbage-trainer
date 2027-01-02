@@ -41,12 +41,12 @@ describe("post-hand pegging review", () => {
       reviewRows(policyRow(firstMenu, [0, 100, 200, 700])),
     ).resolves.toMatchObject([
       {
+        before: parseHand("QC"),
         card: { rank: Rank.JACK },
         cost: null,
         count: 10,
         isNever: false,
         kind: "rated",
-        laid: [{ rank: Rank.QUEEN }],
         options: [
           { cost: null, frequency: 0, rank: Rank.ACE },
           { frequency: 100, rank: Rank.EIGHT },
@@ -55,11 +55,11 @@ describe("post-hand pegging review", () => {
         ],
       },
       {
+        before: parseHand("QC,JC,QH,AC,5C"),
         card: { rank: Rank.EIGHT },
         count: 5,
         isNever: false,
         kind: "rated",
-        laid: [{ rank: Rank.FIVE }],
         options: [
           { frequency: 250, rank: Rank.EIGHT },
           { frequency: 750, rank: Rank.NINE },
@@ -154,13 +154,13 @@ describe("post-hand pegging review", () => {
     await expect(
       reviewLeading([afterGo, policyRow([Rank.TWO, Rank.THREE], [400, 600])]),
     ).resolves.toMatchObject([
-      { count: 0, kind: "missing", laid: [] },
-      { count: 20, kind: "missing", laid: [ten, king] },
+      { before: [], count: 0, kind: "missing" },
+      { before: [ten, king], count: 20, kind: "missing" },
       {
+        before: [ten, king, four],
         card: { rank: Rank.THREE },
         count: 24,
         kind: "rated",
-        laid: [ten, king, four],
       },
     ]);
   });
@@ -204,9 +204,9 @@ describe("post-hand pegging review", () => {
         plays: "10D,10C,2C,8C,3C,9C,4C,JC",
       },
       plays: [
-        { laid: [] },
-        { count: 20, laid: parseHand("10D,10C") },
-        { laid: [] },
+        { before: [] },
+        { before: parseHand("10D,10C"), count: 20 },
+        { before: parseHand("10D,10C,2C,8C") },
       ],
       what: "names on the table",
     },

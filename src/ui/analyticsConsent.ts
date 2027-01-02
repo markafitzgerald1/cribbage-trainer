@@ -1,4 +1,8 @@
-import { ANALYTICS_RELEASE_DATE } from "./analyticsRelease";
+import {
+  ANALYTICS_RELEASE_DATE,
+  PLAY_RELEASE_DATE,
+  consentCopy,
+} from "./analyticsRelease";
 import { PRIVACY_POLICY_VERSION } from "./privacyPolicyVersion";
 
 export { PRIVACY_POLICY_VERSION };
@@ -28,7 +32,7 @@ export const gatedMeasurements = [
   { introducedIn: ANALYTICS_RELEASE_DATE, name: ANALYSIS_SORT_MEASUREMENT },
   { introducedIn: ANALYTICS_RELEASE_DATE, name: TRAINING_MEASUREMENT },
   { introducedIn: "9999-12-31", name: DECISION_TIME_MEASUREMENT },
-  { introducedIn: "9999-12-31", name: PLAY_EVENTS_MEASUREMENT },
+  { introducedIn: PLAY_RELEASE_DATE, name: PLAY_EVENTS_MEASUREMENT },
   { introducedIn: "9999-12-31", name: DISCARD_CARDS_MEASUREMENT },
 ] as const;
 
@@ -68,6 +72,7 @@ export interface AnalyticsChoice {
    * an Accept here would silently turn analytics itself back on.
    */
   readonly needsPolicyUpdateChoice: boolean;
+  readonly playEventsConsented: boolean;
   // The version this tab's prompt was raised against. Present only while the prompt is owed.
   readonly answeredPolicyVersion?: string;
   readonly trainingConsented: boolean;
@@ -192,6 +197,7 @@ export const readAnalyticsChoice = (): AnalyticsChoice => {
       DISCARD_SORT_ORDER_MEASUREMENT,
     ),
     needsPolicyUpdateChoice,
+    playEventsConsented: accepted.includes(PLAY_EVENTS_MEASUREMENT),
     trainingConsented: accepted.includes(TRAINING_MEASUREMENT),
   };
 };
@@ -342,12 +348,20 @@ export const storeAdditionsAccepted = (): AnalyticsChoice => {
   const choice = readAnalyticsChoice();
   if (choice.consented === true && !choice.needsPolicyUpdateChoice) {
     const additions = disclosedMeasurements
-      .filter(({ introducedIn }) => introducedIn === ANALYTICS_RELEASE_DATE)
+      .filter(({ introducedIn }) =>
+        [ANALYTICS_RELEASE_DATE, PLAY_RELEASE_DATE].includes(introducedIn),
+      )
       .map(({ name }) => name);
     recordMeasurementChoices(additions, []);
   }
   return readAnalyticsChoice();
 };
+
+// A browser asked before the December release has not been told of that release either.
+export const policyUpdateCopy = ({ answeredPolicyVersion }: AnalyticsChoice) =>
+  (answeredPolicyVersion ?? "") >= ANALYTICS_RELEASE_DATE
+    ? consentCopy.playUpdate
+    : consentCopy.update;
 
 // Accepting one measurement from Analytics Settings grants that measurement and no other.
 export const storeMeasurementAccepted = (name: string): AnalyticsChoice => {

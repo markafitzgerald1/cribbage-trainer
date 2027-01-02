@@ -26,12 +26,15 @@ export const countedRowText = (result: HTMLElement) =>
     (row) => (row.querySelector("summary") ?? row).textContent,
   );
 
+export const scoreSummaryText = (result: HTMLElement) =>
+  [...result.querySelector("div")!.children].map((card) => card.textContent);
+
 export const historyText = () =>
   listItemText(screen.getByRole("list", { name: "Pegging history" }));
 
 // Null when any of the row's text is hidden from screen readers.
 export const starterRowText = () => {
-  const row = screen.getByText("Starter").parentElement;
+  const row = screen.getByText("Starter (cut)").parentElement?.parentElement;
   const hidden =
     row?.closest("[aria-hidden]") ??
     row?.querySelector("[aria-hidden]:not(svg)");

@@ -45,7 +45,7 @@ export const expectTallyAbovePrompt = async (page: Page, expanded: boolean) => {
     .getByRole("heading", { name: "Analytics Consent Update" })
     .locator("..");
   if (expanded) {
-    await tally.getByText("As recorded", exactTextMatch).click();
+    await tally.getByText("Discards", exactTextMatch).click();
     await expect(tally.locator("details[open]")).toBeVisible();
     await tally.evaluate((element) => {
       element.scrollTop = element.scrollHeight;

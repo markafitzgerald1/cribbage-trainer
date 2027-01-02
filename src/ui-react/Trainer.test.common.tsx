@@ -178,13 +178,18 @@ export const renderTrainerWithInitialProps = ({
     />,
   );
 
+export const clickBackToTrainer = () =>
+  fireEvent.click(
+    screen.getByRole("button", { name: "Back to discard trainer" }),
+  );
+
 export const returnFromPlayAfter = (
   waitForReady: () => Promise<void>,
 ): Promise<HTMLElement> =>
   withPlayFlag(async () => {
     renderTrainerWithInitialProps({ isSeededSession: true });
     await waitForReady();
-    fireEvent.click(screen.getByRole("button", { name: "Back to trainer" }));
+    clickBackToTrainer();
     return screen.getByRole("heading", { name: "Cribbage Trainer" });
   }, "?play=1");
 

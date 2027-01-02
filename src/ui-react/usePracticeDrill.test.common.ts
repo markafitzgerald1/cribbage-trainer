@@ -2,6 +2,7 @@
 import {
   type DeadlineJudgment,
   type RecordedAdmission,
+  type SettledAdmission,
   exactAdmission,
 } from "../ui/recordedAdmission";
 import {
@@ -30,6 +31,7 @@ import type { DealtCard } from "../game/DealtCard";
 import type { DisplayedHandRelabeling } from "./useDiscardTally";
 import type { MistakeQueueItem } from "../ui/mistakeQueue";
 import type { RenderedAnalysis } from "./useDiscardTelemetry";
+import { SIDECAR_SETTLE_TIMEOUT_MS } from "./useUncertainty";
 import type { TableIdentity } from "../game/tableIdentity";
 import { parseHand } from "../game/Card";
 import { toDealtCards } from "../game/toDealtCards";
@@ -332,6 +334,51 @@ export const elapse = (milliseconds: number) =>
     jest.advanceTimersByTime(milliseconds);
   });
 
+export const DEADLINE_MS = SIDECAR_SETTLE_TIMEOUT_MS + 1000;
+export const elapseDeadline = () => elapse(DEADLINE_MS);
+
+export const PENDING_LOSS = 1.5;
+export const WITHIN_NOISE: SettledAdmission = {
+  basis: "sampling-noise-v1",
+  eligible: false,
+};
+export const WORSE: SettledAdmission = {
+  basis: "sampling-noise-v1",
+  eligible: true,
+};
+
+export const pendingRetry = (judge: () => SettledAdmission): Harness => {
+  const harness = committedHarness();
+  harness.renderPending(analysisOf(false, PENDING_LOSS), judge);
+  return harness;
+};
+
+// Basis and outcome of every logged retry, in the order logged.
+export const storedGrades = (): (readonly [string, string])[] =>
+  (readTallyForDisplay().attemptLog ?? []).map(
+    ({ basis, outcome }) => [basis, outcome] as const,
+  );
+
+export const renderVerdict = (
+  harness: Harness,
+  admission: RecordedAdmission,
+) => {
+  harness.render(analysisOf(false, PENDING_LOSS), null, admission);
+};
+
+// A page that closes takes its timers with it. Clearing them also rewinds the fake clock, which closing does not.
+export const dropTimers = () => {
+  const now = Date.now();
+  jest.clearAllTimers();
+  jest.setSystemTime(now);
+};
+
+// The document is gone with its timers; only storage reaches the next one.
+export const reload = (): Harness => {
+  dropTimers();
+  return setupHarness({ followLoadedHand: true });
+};
+
 // Grades a committed losing choice late, as when the uncertainty files arrive after `between`.
 export const gradeLosingRetryAfter = (between: () => void) => {
   const quality = analysisOf(false, 1.5);
@@ -341,4 +388,22 @@ export const gradeLosingRetryAfter = (between: () => void) => {
     between();
     drill.render(quality);
   });
+};
+
+// Storage that will not take one key, and takes everything else.
+export const withRefusedKey = (key: string, run: () => void) => {
+  const write = localStorage.setItem.bind(localStorage);
+  const setItem = jest
+    .spyOn(Storage.prototype, "setItem")
+    .mockImplementation((name, value) => {
+      if (name === key) {
+        throw new Error("quota");
+      }
+      write(name, value);
+    });
+  try {
+    run();
+  } finally {
+    setItem.mockRestore();
+  }
 };
