@@ -13,7 +13,7 @@ export function usePickedCard() {
   useEffect(() => {
     const screen = screenRef.current as HTMLElement;
     const clearFromElsewhere = ({ target }: Event) => {
-      if ((target as Element).closest("li button") === null) {
+      if ((target as Element).closest("li button[aria-pressed]") === null) {
         setPicked(null);
       }
     };

@@ -13,7 +13,7 @@ export default meta;
 export const ReturnAfterLoadFailure: StoryObj<typeof meta> = {
   play: async ({ args, canvasElement }) => {
     const back = within(canvasElement).getByRole("button", {
-      name: "Back to trainer",
+      name: "Back to discard trainer",
     });
 
     await expect(back).toHaveFocus();

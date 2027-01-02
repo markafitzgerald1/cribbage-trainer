@@ -307,6 +307,11 @@
   write can never differ from the first read, so the retry never runs in a
   browser. It was closed unmerged; #903 has the experiment. Check a
   concurrency fix in real engines before trusting a jsdom test of it.
+- **A `localStorage` read that throws is not an empty store.** No writer may
+  write after it (#1188), while absent or malformed data may be replaced.
+  Keep the read outside the parse's `try`, as `readStoredArray` does. Do not
+  queue writes to replay later without weighing it: the attempt for #1188
+  kept finding new ways to count, restore or delete data wrongly.
 - Never judge a validation run by piping through `| tail` or `| grep`: the
   pipe masks the command's exit code and a "61 passed" line can sit directly
   below a failed-tests list. Redirect to a log file, echo `$?`, and read the
@@ -357,7 +362,12 @@
   the hand still shows the case it was chosen for, then update the number or
   replace the hand.
 - Add a row to the README's table history with each new table, and refresh its
-  Evidence section from the table's own release notes.
+  Evidence section from the table's own release notes. The "points a hand"
+  closeness figure is not in those notes: it is `exposure` in the simulator
+  solve's last `certificate-*.json`, for the policy the table was measured
+  with.
+- `vendoredLines.test.mjs` mutates the lines file's first pone and dealer
+  rows as literal text, so a play table refresh has to update those literals.
 - Shared expected-points table loaders use `null` to represent absence. Do not
   use truthiness checks for cached or injected tables, because generic loader
   callers may validly load falsy values such as `0`, `""`, or `false`.

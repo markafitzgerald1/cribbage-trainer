@@ -11,6 +11,7 @@ import {
 } from "../ui/analyticsConsent";
 import {
   SIX_HEARTS_HAND,
+  clickBackToTrainer,
   eventCalls,
   renderTrainerWithInitialProps,
   setAnalysisTables,
@@ -71,6 +72,8 @@ const capturePlayFunnel = async (allowPlay: boolean) => {
   const shard = jest
     .fn<BotShardLookup>(() => botShard)
     .mockReturnValueOnce(null);
+  // The mocked deal loads no tables, and the discard rating needs them.
+  setAnalysisTables();
   try {
     await withPlayFlag(async () => {
       const { play } = await openPlayEntry(
@@ -115,6 +118,23 @@ const pegWithUnreadableConsent = async (
   }
 };
 
+const eventsAroundBotFailure = async (afterDeal: () => unknown) => {
+  const trackEvent = jest.fn<TrackEvent>();
+  try {
+    await withPlayFlag(async () => {
+      const missingShard = jest.fn<BotShardLookup>(() => null);
+      const { play } = await openPlayEntry({ trackEvent }, missingShard);
+      afterDeal();
+
+      await cutPlay(playClicker(play));
+      await play.findByRole("alert");
+    });
+  } finally {
+    clearAnalyticsChoice();
+  }
+  return trackEvent.mock.calls.map(([, name]) => name);
+};
+
 describe("trainer play entry", () => {
   it("defers recovery of an expired trainer decision until the trainer opens", async () => {
     const tally = createSampleMistakeTally();
@@ -141,9 +161,7 @@ describe("trainer play entry", () => {
 
         expect(pendingCount()).toBe(pendingTally.records.length);
 
-        fireEvent.click(
-          screen.getByRole("button", { name: "Back to trainer" }),
-        );
+        clickBackToTrainer();
         return pendingCount();
       } finally {
         localStorage.removeItem(discardTallyKey);
@@ -210,9 +228,7 @@ describe("trainer play entry", () => {
           );
           expect(loadGoogleAnalytics).not.toHaveBeenCalled();
 
-          fireEvent.click(
-            screen.getByRole("button", { name: "Back to trainer" }),
-          );
+          clickBackToTrainer();
 
           expect(loadGoogleAnalytics).toHaveBeenCalledWith(true);
           expect(eventCalls(trackEvent, "hand_started")).toHaveLength(1);
@@ -257,8 +273,21 @@ describe("trainer play entry", () => {
         "play_hand_completed",
         {
           botPeggingPoints: 1,
+          botTotalPoints: expect.any(Number) as unknown as number,
           playerPeggingPoints: 3,
+          playerTotalPoints: expect.any(Number) as unknown as number,
           seat: "dealer",
+          tryId,
+        },
+      ],
+      [
+        choice,
+        "play_discard_rated",
+        {
+          expectedPointsLoss: expect.closeTo(3.96, 2) as unknown as number,
+          schemaVersion: 1,
+          seat: "dealer",
+          tableId: expect.any(String) as unknown as string,
           tryId,
         },
       ],
@@ -282,23 +311,18 @@ describe("trainer play entry", () => {
 
   it("checks consent again after the attempt starts", async () => {
     storePlayConsent(true);
-    const trackEvent = jest.fn<TrackEvent>();
-    try {
-      await withPlayFlag(async () => {
-        const missingShard = jest.fn<BotShardLookup>(() => null);
-        const { play } = await openPlayEntry({ trackEvent }, missingShard);
-        storeAnalyticsChoice(false);
 
-        await cutPlay(playClicker(play));
-        await play.findByRole("alert");
-      });
-    } finally {
-      clearAnalyticsChoice();
-    }
+    await expect(
+      eventsAroundBotFailure(() => storeAnalyticsChoice(false)),
+    ).resolves.toStrictEqual(["play_opened", "play_hand_started"]);
+  });
 
-    const eventNames = trackEvent.mock.calls.map(([, name]) => name);
+  it("reports a later bot failure for a hand dealt before the grant", async () => {
+    clearAnalyticsChoice();
 
-    expect(eventNames).toStrictEqual(["play_opened", "play_hand_started"]);
+    await expect(
+      eventsAroundBotFailure(() => storePlayConsent(true)),
+    ).resolves.toContain("play_error");
   });
 
   it("loads the bot lookup for the cut hand and returns to the normalized trainer URL", async () => {
@@ -313,7 +337,9 @@ describe("trainer play entry", () => {
       expect(forHand).toHaveBeenCalledWith("5_5_9_Q", "6_J_K_K");
       expect(getShard).toHaveBeenCalledWith(PONE, "5_5_9_Q");
 
-      fireEvent.click(play.getByRole("button", { name: "Back to trainer" }));
+      fireEvent.click(
+        play.getByRole("button", { name: "Back to discard trainer" }),
+      );
 
       expect(
         screen.getByRole("heading", { name: "Cribbage Trainer" }),

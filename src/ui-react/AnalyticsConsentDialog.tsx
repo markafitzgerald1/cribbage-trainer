@@ -14,6 +14,9 @@ import { consentCopy } from "../ui/analyticsRelease";
 const unsavedChoiceNotice =
   "Trainer analytics is off in this tab. We couldn't save your choice.";
 
+const unsavedPolicyUpdateNotice =
+  "We couldn't save your choice. Your earlier analytics consent still applies.";
+
 const FADE_DELAY_MS = 5000;
 
 type AnalyticsConsentDialogProps = {
@@ -23,12 +26,15 @@ type AnalyticsConsentDialogProps = {
   readonly decisionQualityConsented?: boolean;
   // eslint-disable-next-line react/require-default-props
   readonly isPolicyUpdate?: boolean;
+  // eslint-disable-next-line react/require-default-props
+  readonly updateText?: string;
   readonly onChange: (value: boolean) => void;
   // Required rather than defaulted: a no-op default would swallow an answer to the update and ask again on the next load.
   readonly onPolicyUpdateChoice: (accepted: boolean) => void;
   // Separate from onChange, so accepting one named measurement cannot grant another the user has not been asked about.
   readonly onAllowAdditions: (() => void) | null;
   readonly onAllowDecisionQuality: () => void;
+  readonly policyUpdateUnsaved?: boolean;
   // eslint-disable-next-line react/require-default-props
   readonly wasInitiallyConsented?: boolean;
   readonly withdrawalUnsaved?: boolean;
@@ -115,15 +121,21 @@ const getDialogClassName = (
 
 const renderPolicyUpdate = (
   privacyPolicyLink: ReactNode,
+  updateText: string,
   actions: {
     readonly handlePolicyAccept: () => void;
     readonly handlePolicyDecline: () => void;
+    // Null until an answer fails to save.
+    readonly handleUnsavedDisable: (() => void) | null;
   },
 ) => (
   <>
     <h2>Analytics Consent Update</h2>
+    {actions.handleUnsavedDisable ? (
+      <p role="alert">{unsavedPolicyUpdateNotice}</p>
+    ) : null}
     <p>
-      {consentCopy.update} {privacyPolicyLink}
+      {updateText} {privacyPolicyLink}
     </p>
     <button
       onClick={actions.handlePolicyAccept}
@@ -137,6 +149,14 @@ const renderPolicyUpdate = (
     >
       Decline
     </button>
+    {actions.handleUnsavedDisable ? (
+      <button
+        onClick={actions.handleUnsavedDisable}
+        type="button"
+      >
+        Disable analytics
+      </button>
+    ) : null}
   </>
 );
 
@@ -144,10 +164,12 @@ export function AnalyticsConsentDialog({
   consent = null,
   decisionQualityConsented = false,
   isPolicyUpdate = false,
+  updateText = consentCopy.update,
   onAllowAdditions,
   onAllowDecisionQuality,
   onChange,
   onPolicyUpdateChoice,
+  policyUpdateUnsaved,
   wasInitiallyConsented = false,
   withdrawalUnsaved,
 }: AnalyticsConsentDialogProps) {
@@ -322,7 +344,10 @@ export function AnalyticsConsentDialog({
     }
 
     if (isPolicyUpdate) {
-      return renderPolicyUpdate(PrivacyPolicyLink, actions);
+      return renderPolicyUpdate(PrivacyPolicyLink, updateText, {
+        ...actions,
+        handleUnsavedDisable: policyUpdateUnsaved ? handleDecline : null,
+      });
     }
 
     switch (consent) {
@@ -389,4 +414,7 @@ export function AnalyticsConsentDialog({
   );
 }
 
-AnalyticsConsentDialog.defaultProps = { withdrawalUnsaved: false };
+AnalyticsConsentDialog.defaultProps = {
+  policyUpdateUnsaved: false,
+  withdrawalUnsaved: false,
+};

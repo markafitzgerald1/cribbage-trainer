@@ -88,7 +88,7 @@ describe("sort order under the updated policy", () => {
         expect(lastScore()).toBeUndefined();
         expect(window.history.state).toStrictEqual(entry);
 
-        clickTrainerButton("Back to trainer");
+        clickTrainerButton("Back to discard trainer");
         return scoreAfterTableLoads();
       }, search);
 

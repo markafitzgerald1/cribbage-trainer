@@ -28,6 +28,7 @@ import { dealHand } from "../game/dealHand";
 import { discardIsComplete } from "../game/discardIsComplete";
 import { hasTallyToShow } from "../ui/discardTally";
 import { isStableDiscardState } from "../game/isStableDiscardState";
+import { policyUpdateCopy } from "../ui/analyticsConsent";
 import { readOwnHandId } from "../ui/ownHandKey";
 import { toDealtCards } from "../game/toDealtCards";
 import { toHandKey } from "../ui/handKey";
@@ -45,6 +46,12 @@ export interface TrainerProps {
   readonly loadGoogleAnalytics: (consented: boolean | null) => void;
   readonly trackEvent: TrackEvent;
   readonly headingRef?: ((heading: HTMLHeadingElement | null) => void) | null;
+  readonly onPlayHand?: (() => void) | null;
+  // Set while play covers this board, with the order last chosen there.
+  readonly playVisit?: {
+    readonly isAway: boolean;
+    readonly sortOrder: SortOrder | null;
+  };
   readonly initialAnalysisOrder?: AnalysisOrder | null;
   readonly initialCards?: Card[] | null;
   readonly initialCribRole?: CribRole | null;
@@ -88,6 +95,24 @@ const drillBoardProps = (
       }
     : null;
 
+// Disabled in a drill rather than removed, as removing it would move the board.
+const NO_PLAY_VISIT = { isAway: false, sortOrder: null };
+
+const renderPlayEntry = (
+  onPlayHand: (() => void) | null,
+  isDrilling: boolean,
+) =>
+  onPlayHand === null ? null : (
+    <button
+      className={classes.playEntry}
+      disabled={isDrilling}
+      onClick={onPlayHand}
+      type="button"
+    >
+      Play a hand
+    </button>
+  );
+
 const consentLayoutClass = (
   choice: ReturnType<typeof useAnalyticsConsent>["choice"],
   isAnalysisVisible: boolean,
@@ -102,6 +127,8 @@ export function Trainer({
   loadGoogleAnalytics,
   trackEvent,
   headingRef = null,
+  onPlayHand = null,
+  playVisit = NO_PLAY_VISIT,
   initialAnalysisOrder = null,
   initialCards = null,
   initialCribRole = null,
@@ -134,6 +161,7 @@ export function Trainer({
     allowDecisionQuality,
     choice,
     choosePolicyUpdate,
+    policyUpdateUnsaved,
     setConsented,
     wasAnsweredOnFirstRender,
     withdrawalUnsaved,
@@ -146,6 +174,7 @@ export function Trainer({
   const { changeSortOrder, setSortOrder, sortOrder } = useSortOrder(
     initialSortOrder,
     markHistoryUpdate,
+    playVisit,
   );
   const initialHistoryTelemetry = useMemo(() => {
     const entry = getRestoredHistoryEntry();
@@ -166,6 +195,7 @@ export function Trainer({
     currentCompletionConsent,
     currentHandScope,
     decisionActiveMs,
+    heldChoiceScorers,
     reportAnalysisRendered,
     reportAnalysisSorted,
     reportCardToggled,
@@ -177,6 +207,7 @@ export function Trainer({
     choice,
     cribRole,
     dealtCards,
+    isAway: playVisit.isAway,
     isResumedOwnHand,
     isSeededSession,
     resetResumedOwnHand: setIsResumedOwnHand,
@@ -339,7 +370,10 @@ export function Trainer({
   );
 
   return (
-    <div className={classes.app}>
+    <div
+      className={classes.app}
+      hidden={playVisit.isAway}
+    >
       <header className={classes.appHeader}>
         <h1
           className={classes.appTitle}
@@ -351,6 +385,7 @@ export function Trainer({
         <p className={classes.tagline}>
           Sharpen your cribbage discards with expected-score analysis.
         </p>
+        {renderPlayEntry(onPlayHand, drill.isActive)}
       </header>
       <LiveRegions
         alertText={live.liveRegionAlert}
@@ -415,9 +450,12 @@ export function Trainer({
           onAllowDecisionQuality={allowDecisionQuality}
           onChange={setConsented}
           onPolicyUpdateChoice={choosePolicyUpdate}
+          policyUpdateUnsaved={policyUpdateUnsaved}
+          updateText={policyUpdateCopy(choice)}
           wasInitiallyConsented={wasAnsweredOnFirstRender}
           withdrawalUnsaved={withdrawalUnsaved}
         />
+        {heldChoiceScorers}
       </div>
     </div>
   );
@@ -433,4 +471,6 @@ Trainer.defaultProps = {
   initialScoreSortKey: null,
   initialSortOrder: null,
   isSeededSession: false,
+  onPlayHand: null,
+  playVisit: NO_PLAY_VISIT,
 };
