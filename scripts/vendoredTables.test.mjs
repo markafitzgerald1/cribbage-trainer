@@ -227,7 +227,7 @@ const PLAY_REJECTIONS = [
  * is an upstream improvement rather than a malformation: refusing it would
  * deny every pegging figure over a better simulation. The displayed copy
  * makes no convergence claim, so only the type is checked - but prose in
- * AGENTS.md and playDeltaStandardError.ts does describe the policy as
+ * skills/vendored-tables and playDeltaStandardError.ts does describe the policy as
  * non-converged, and that is what would need revisiting if `true` ships.
  */
 test("the updater accepts a play sidecar whose policy has converged", () => {

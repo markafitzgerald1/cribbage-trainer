@@ -48,7 +48,7 @@ agreed, the pull request says what actually happened.
   reviews run in parallel.** `.husky/pre-commit` runs the fast
   `npm run verify:fast` filter, not the merge gate, so a landed commit is not
   validated work. Adversarial review by Codex CLI sessions (a strong model at
-  high effort, for example `gpt-6.1-sol` or `gpt-6-astra`) and by other agents
+  high effort or above) and by other agents
   is the real review: start it on local commits as soon as they exist, in
   parallel with CI, give each reviewer a read-only brief with the findings
   already fixed, and have it prove findings with a failing test it ran. Before
@@ -102,7 +102,7 @@ agreed, the pull request says what actually happened.
   required CI is green on that head, or overlapping CI when
   `npm run verify:fast` and the Docker gate have passed locally on that exact
   head. On a quota stub, wait for the quota to recover rather than
-  re-requesting into the same reply. `AGENTS.md` under GitHub PR Reviews owns
+  re-requesting into the same reply. `skills/reviewing-a-pr/SKILL.md` owns
   the policy for when each is worth spending; when requesting both on the
   final head, request them on that same head rather than one after the other.
   Request Copilot with this, since `gh pr edit --add-reviewer copilot` cannot
@@ -135,19 +135,20 @@ agreed, the pull request says what actually happened.
   GitHub round shows as a comment containing "Didn't find any major issues"
   plus a thumbs-up reaction and may leave nothing in the reviews API).
 - The adversarial review loop and the review-thread mechanics that bind every
-  PR — run local CLI and agent reviews in parallel with CI, record every
-  review in the PR description table, post the attributed in-thread sign-off,
-  and reply to and resolve every GitHub thread — are in `AGENTS.md` under
-  GitHub PR Reviews, because they apply to any PR and not only to issue work.
+  PR — run local CLI and agent reviews in parallel with CI, record every review
+  in the PR description table, post the attributed in-thread sign-off, and
+  reply to and resolve every GitHub thread — are in `AGENTS.md` under GitHub PR
+  Reviews and in `skills/reviewing-a-pr/SKILL.md`, because they apply to any PR
+  and not only to issue work.
 - **Review tiers, cheapest first, stopping when a round is clean.** (1) Local
   gates: `npm run verify:fast` and the Docker gate on the head, which catch
   lint, spelling and layout for free. (2) First adversarial round: two
-  independent reviewers (for example a Claude Opus agent and a Codex CLI
+  independent reviewers (for example a Claude agent and a Codex CLI
   session) on a pull request over about 250 gated lines, one on a smaller
   one, each given a read-only brief that asks for mutation-proven test gaps,
   provenance and wording claims checked against the code, accessible-name
   collisions, and focus behavior. Prefer the reviewer whose plan has the most
-  budget left; Opus agents cost roughly 150-200k tokens and five to seven
+  budget left; Claude agents cost roughly 150-200k tokens and five to seven
   minutes per round. (3) Later rounds review only the delta since the last
   round, in a brief that lists what is already fixed, and are skipped when the
   delta is wording or test assertions the gates already cover. (4) At most one
@@ -179,8 +180,8 @@ agreed, the pull request says what actually happened.
   while everything on the board is ultimately work on this product. Until
   that happens the mismatch is a known intermediate state, not a filing
   error. Read the Status field and its option
-  ids with `gh project field-list 1 --owner <owner> --format json` (Paused,
-  Discovery & Design, Todo, In Progress, Done), find the item id with
+  ids with `gh project field-list 1 --owner <owner> --format json` (Backlog,
+  Paused, Discovery & Design, Todo, In Progress, Done), find the item id with
   `gh project item-list 1 --owner <owner> --limit 1000 --format json` — the
   board passed 400 items in October 2026, so the default limit hides most of
   them and any fixed limit eventually does too: check that the returned
@@ -212,9 +213,8 @@ agreed, the pull request says what actually happened.
   `gh api repos/<owner>/<repo>/issues/<n>`. An open issue violates it when
   `total > 0` and `completed == total`. A Markdown checklist of issue references
   is not a sub-issue relationship and reports `total: 0`, so reading the issue
-  body cannot verify this invariant. #756 is currently the only umbrella in
-  either repository; guarding one card with this rule is clearer than adding a
-  `Tracking` Status option solely for it.
+  body cannot verify this invariant. Umbrella issues are few, so guarding
+  them with this rule is clearer than adding a `Tracking` Status option.
 - The board has no Priority field, yet the work is still ranked: priority is
   the milestone, then the Status column, then the manual top-to-bottom order
   of cards within a column. The top of Todo is the default next issue to
@@ -272,8 +272,8 @@ agreed, the pull request says what actually happened.
   for Status, then the reorder, then `item-list` again to confirm both the
   Status and the position. The mutation answers with a count, not a
   position, so a success response does not show the card landed where you
-  meant. The Status field currently has six options, **Backlog** among them,
-  which the five-name list above omits; read the live ones with `field-list`.
+  meant. The Status field currently has six options, **Backlog** among them;
+  read the live ones with `field-list`.
 - The reorder is GraphQL, so it fails in Claude Code on the web sessions,
   where GraphQL is blocked (`CLAUDE.md`, cloud sessions); hand the ranking to
   a local session instead of concluding the card cannot be moved.

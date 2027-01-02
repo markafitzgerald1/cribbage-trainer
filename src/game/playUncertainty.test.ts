@@ -141,7 +141,7 @@ describe("the play uncertainty contract", () => {
    * The two halves of play's policy qualification sit at different levels,
    * and the reader consumes neither, so nothing else in the build would
    * notice a document that moved one. Pinning the paths makes the claim in
-   * playDeltaStandardError.ts and AGENTS.md falsifiable rather than
+   * playDeltaStandardError.ts and the vendored-tables skill falsifiable rather than
    * remembered - a reader reaching for provenance.policy_uncertainty gets
    * undefined and loses the qualification silently.
    */
