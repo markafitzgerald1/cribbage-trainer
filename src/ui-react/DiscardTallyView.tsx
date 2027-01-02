@@ -73,23 +73,25 @@ const handleDismiss = (event: MouseEvent<HTMLButtonElement>) => {
 const renderUnsavedNotice = (summary: DiscardTallySummary) =>
   hasUnsavedNotice(summary) ? (
     <p className={classes.unsaved}>
-      {/* The selector keeps phones from drawing the sign as an emoji. */}
-      <span
-        aria-hidden="true"
-        className={classes.unsavedSign}
-      >
-        {"\u26A0\uFE0E"}
-      </span>
-      <span>
-        <span>{HISTORY_UNSAVED_NOTICE}</span>
+      {/* The button shares the sign's column, so it adds no line to the box. */}
+      <span className={classes.unsavedControls}>
+        {/* The selector keeps phones from drawing the sign as an emoji. */}
+        <span
+          aria-hidden="true"
+          className={classes.unsavedSign}
+        >
+          {"\u26A0\uFE0E"}
+        </span>
         <button
+          aria-label="Dismiss"
           className={classes.dismiss}
           onClick={handleDismiss}
           type="button"
         >
-          Dismiss
+          {"\u2715"}
         </button>
       </span>
+      <span>{HISTORY_UNSAVED_NOTICE}</span>
     </p>
   ) : null;
 

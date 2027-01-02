@@ -62,21 +62,18 @@ const expectWarningBox = async (page: Page) => {
   await expect(notice.locator("[aria-hidden]")).toBeVisible();
 };
 
-// The button sits after the text, so it must not add a line to the box.
+// The sign and button sit beside the text, so they must not make the box taller than it.
 const expectDismissal = async (page: Page) => {
   const notice = visibleNotice(page);
   const button = page.getByRole("button", {
     ...exactTextMatch,
     name: "Dismiss",
   });
-  const withButton = await requireBoundingBox(notice);
-  await notice.locator("button").evaluate((element) => {
-    element.style.display = "none";
-  });
-  expect((await requireBoundingBox(notice)).height).toBe(withButton.height);
-  await notice.locator("button").evaluate((element) => {
-    element.style.display = "";
-  });
+  const controls = await requireBoundingBox(notice.locator("> span").first());
+  const text = await requireBoundingBox(notice.locator("> span").last());
+  expect(Math.round(controls.height)).toBeLessThanOrEqual(
+    Math.round(text.height),
+  );
 
   await button.focus();
   await page.keyboard.press("Enter");

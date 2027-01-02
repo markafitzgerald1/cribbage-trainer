@@ -66,24 +66,39 @@
   position: absolute;
 }
 
+/* The dark amber fill and amber border that the pegging loss markers use. */
 .unsaved {
+  /* Each column keeps its own height, which the layout spec compares. */
+  align-items: flex-start;
   background: #4a270f;
   border: 2px solid #ffb74d;
   border-radius: 4px;
   color: #fff;
   display: flex;
   font-weight: bold;
-  gap: 0.5em;
+  gap: 0.35em;
   grid-column: 1 / -1;
   margin: 0 0 0.25em;
-  padding: 0.25em 0.5em;
+  padding: 0.25em 0.5em 0.25em 0.25em;
+}
+
+/*
+ * The sign and the button together stay no taller than two lines of the
+ * notice, in any font, and no wider than the sign's column plus the padding
+ * given up for it.
+ */
+.unsaved-controls {
+  align-items: center;
+  display: flex;
+  flex-direction: column;
+  flex-shrink: 0;
 }
 
 .unsaved-sign {
   color: #ffb74d;
+  line-height: 1.1;
 }
 
-/* Inline after the text, so that the box grows no line; negative margins keep the touch target out of the line height. */
 .dismiss {
   background: transparent;
   border: 1px solid #ffb74d;
@@ -91,10 +106,12 @@
   color: #fff;
   cursor: pointer;
   font-family: inherit;
-  font-size: 0.85em;
+  font-size: 1em;
+  height: 1.4em;
   line-height: 1;
-  margin: -0.35em 0 -0.35em 0.5em;
-  padding: 0.35em 0.5em;
+  margin-bottom: -0.25em;
+  padding: 0;
+  width: 1.4em;
 }
 
 .dismiss:focus-visible {
