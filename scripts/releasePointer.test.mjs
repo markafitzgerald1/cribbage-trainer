@@ -140,7 +140,10 @@ const MALFORMED = {
     tag: `${tag}/../../expected-play-points`,
   })),
   "a twice-named tag": JSON.stringify({
-    body: `{"tag":"a","tag":"b","assets":{}}`,
+    body: JSON.stringify(snapshotRelease().pointer).replace(
+      '"tag":',
+      '"tag":"first","tag":',
+    ),
   }),
   "an empty response": "",
 };
@@ -176,24 +179,33 @@ test("overriding every play URL leaves the pointer unread", async (context) => {
   deepStrictEqual(requested, LEGACY_URLS);
 });
 
-test("a partial override takes the other files from the snapshot", async (context) => {
-  const snapshot = snapshotRelease();
-  const requested = stubFetch(context, [
-    ...legacyRelease(),
-    ...playPointer(snapshot),
-    ...snapshot.routes,
-  ]);
+for (const key of ["meansUrl", "uncertaintyUrl", "linesUrl"]) {
+  test(`overriding only ${key} is refused once a pointer exists`, async (context) => {
+    const snapshot = snapshotRelease();
+    const requested = stubFetch(context, [
+      ...legacyRelease(),
+      ...playPointer(snapshot),
+      ...snapshot.routes,
+    ]);
+
+    await rejects(
+      downloadMeansAndUncertainty(PLAY_ASSETS, {
+        [key]: PLAY_ASSETS[key],
+      }),
+      /Override all three play URLs or none/u,
+    );
+    deepStrictEqual(requested, [PLAY_POINTER_URL]);
+  });
+}
+
+test("a partial override with no pointer reads the legacy release", async (context) => {
+  const requested = stubFetch(context, legacyRelease());
 
   await downloadMeansAndUncertainty(PLAY_ASSETS, {
     linesUrl: PLAY_ASSETS.linesUrl,
   });
 
-  deepStrictEqual(requested, [
-    PLAY_POINTER_URL,
-    snapshot.urls.means,
-    snapshot.urls.uncertainty,
-    PLAY_ASSETS.linesUrl,
-  ]);
+  deepStrictEqual(requested, [PLAY_POINTER_URL, ...LEGACY_URLS]);
 });
 
 test("the crib refresh reads no pointer", async (context) => {

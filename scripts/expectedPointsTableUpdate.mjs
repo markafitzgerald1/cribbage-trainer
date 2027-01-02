@@ -285,25 +285,30 @@ const assetName = (assetUrl) =>
   assetUrl.substring(assetUrl.lastIndexOf("/") + 1);
 
 /*
- * Where each play file comes from: an override, else the snapshot the current
- * pointer names, with its digest, else the legacy release. Overriding all
- * three leaves nothing to ask the pointer about.
+ * Where each play file comes from: the snapshot the current pointer names,
+ * with its digest, else an override or the legacy release. Overriding all
+ * three leaves nothing to ask the pointer about. Overriding fewer while a
+ * pointer exists is refused: a file outside the snapshot has no digest, and
+ * one exported against the same means would pass every pairing check.
  */
 const playSources = async (defaultUrls, overrides) => {
   const snapshot = overrides.every(Boolean)
     ? null
     : await resolvePlaySnapshot(defaultUrls.map(assetName));
-  return defaultUrls.map((defaultUrl, index) => {
-    const override = overrides.at(index);
-    if (override || snapshot === null) {
-      return { digest: null, url: override ?? defaultUrl };
-    }
-    const name = assetName(defaultUrl);
-    return {
-      digest: snapshot.digests.get(name),
-      url: `${RELEASE_DOWNLOAD}/${snapshot.tag}/${name}`,
-    };
-  });
+  if (snapshot === null) {
+    return defaultUrls.map((url, index) => ({
+      url: overrides.at(index) ?? url,
+    }));
+  }
+  if (overrides.some(Boolean)) {
+    throw new Error(
+      `Override all three play URLs or none while ${snapshot.tag} is current`,
+    );
+  }
+  return defaultUrls.map(assetName).map((name) => ({
+    digest: snapshot.digests.get(name),
+    url: `${RELEASE_DOWNLOAD}/${snapshot.tag}/${name}`,
+  }));
 };
 
 /*
