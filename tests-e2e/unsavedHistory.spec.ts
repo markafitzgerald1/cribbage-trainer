@@ -65,6 +65,21 @@ const expectWarningBox = async (page: Page) => {
   await expect(notice.locator("[aria-hidden]")).toBeVisible();
 };
 
+// How many lines of the words the button is drawn over.
+const linesUnderButton = (button: Locator) =>
+  button.evaluate((node) => {
+    const under = node.getBoundingClientRect();
+    const range = document.createRange();
+    range.selectNodeContents(node.nextSibling as Node);
+    return Array.from(range.getClientRects()).filter(
+      (line) =>
+        line.left < under.right &&
+        line.right > under.left &&
+        line.top < under.bottom &&
+        line.bottom > under.top,
+    ).length;
+  });
+
 /*
  * In the corner, with the text flowing around it. The first line is shorter for
  * it, so some fonts wrap one line more: never more than that.
@@ -77,10 +92,14 @@ const expectDismissal = async (page: Page) => {
   });
   const box = await requireBoundingBox(notice);
   const corner = await requireBoundingBox(button);
-  expect(box.x + box.width - corner.x - corner.width).toBeLessThanOrEqual(
-    CORNER_INSET,
-  );
-  expect(corner.y - box.y).toBeLessThanOrEqual(CORNER_INSET);
+  for (const inset of [
+    box.x + box.width - corner.x - corner.width,
+    corner.y - box.y,
+  ]) {
+    expect(inset).toBeGreaterThanOrEqual(0);
+    expect(inset).toBeLessThanOrEqual(CORNER_INSET);
+  }
+  expect(await linesUnderButton(button)).toBe(0);
 
   // A hidden button has no role, so it is found by element here.
   const element = notice.locator("button");
