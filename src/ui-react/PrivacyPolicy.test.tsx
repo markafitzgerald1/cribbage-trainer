@@ -62,6 +62,7 @@ describe("privacy policy component", () => {
     "opening or reloading it sends that hand, and any discard in the address, to GitHub too",
     "logs of these requests",
     "Play a hand also keeps your plays and discards that cost points, with the cards involved, up to the newest 500 of each",
+    "Play a hand also keeps the points each finished hand lost, and when it was recorded, up to the newest 1,000.",
     "Every measurement, in detail",
     "What the trainer saves in your browser",
     "Earlier updates",

@@ -4,6 +4,7 @@ import {
   readHandLosses,
   recordDiscardLoss,
   recordPeggingLoss,
+  withHand,
 } from "./playLosses";
 
 const hand = (id: string, discard = 0, pegging: number | null = 0) => ({
@@ -24,6 +25,8 @@ const LIMIT = 1000;
 describe("losses kept for recent hands", () => {
   it("keeps the two losses and an id for each hand, oldest first", () => {
     localStorage.clear();
+    using clock = jest.spyOn(Date, "now");
+    clock.mockReturnValueOnce(1000).mockReturnValueOnce(2000);
 
     expect(readHandLosses()).toStrictEqual([]);
 
@@ -32,8 +35,23 @@ describe("losses kept for recent hands", () => {
     recordPeggingLoss("a", 0.5);
 
     expect(readStored()).toBe(
-      '{"items":[{"discard":0.12,"id":"a","pegging":0.5},{"discard":0,"id":"b","pegging":null}],"version":2}',
+      '{"items":[{"at":1000,"discard":0.12,"id":"a","pegging":0.5},{"at":2000,"discard":0,"id":"b","pegging":null}],"version":2}',
     );
+  });
+
+  it.each([
+    { name: "a dated hand its first date", stored: { at: 1000 } },
+    { name: "an undated hand undated", stored: {} },
+  ])("leaves $name when it is rated or stored later", ({ stored }) => {
+    storeHands([{ ...hand("a", 1, null), ...stored }]);
+    recordDiscardLoss("a", 1);
+    recordPeggingLoss("a", 2);
+    recordDiscardLoss("b", 0);
+
+    expect(readHandLosses()?.[0]).toStrictEqual({
+      ...hand("a", 1, 2),
+      ...stored,
+    });
   });
 
   it("keeps a rating when the same hand is stored again", () => {
@@ -41,6 +59,12 @@ describe("losses kept for recent hands", () => {
     recordDiscardLoss("a", 1);
 
     expect(readHandLosses()).toStrictEqual([hand("a", 1, 2), hand("b")]);
+  });
+
+  it("keeps the date when a review's own figures replace a stored hand", () => {
+    expect(
+      withHand([{ ...hand("a", 1, null), at: 1000 }], hand("a", 1, 2)),
+    ).toStrictEqual([{ ...hand("a", 1, 2), at: 1000 }]);
   });
 
   it("does not bring back a hand that newer ones pushed out", () => {
@@ -94,7 +118,9 @@ describe("losses kept for recent hands", () => {
     store(value);
     recordDiscardLoss("a", 0);
 
-    expect(readHandLosses()).toStrictEqual([hand("a", 0, null)]);
+    expect(readHandLosses()).toStrictEqual([
+      { ...hand("a", 0, null), at: expect.any(Number) },
+    ]);
   });
 
   it("leaves a newer build's figures untouched", () => {

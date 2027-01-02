@@ -59,7 +59,12 @@ const expectStored = (
 ) =>
   waitFor(
     () => {
-      expect(storedLatest()).toStrictEqual({ discard, id: "latest", pegging });
+      expect(storedLatest()).toStrictEqual({
+        at: expect.any(Number),
+        discard,
+        id: "latest",
+        pegging,
+      });
     },
     { timeout: 10_000 },
   );
