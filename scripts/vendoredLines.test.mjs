@@ -16,6 +16,7 @@ import {
   strictEqual,
   throws,
 } from "node:assert/strict";
+import { PLAY_POINTER_URL } from "./releasePointer.mjs";
 import { readFileSync } from "node:fs";
 import { sha256 } from "./uncertaintySidecar.mjs";
 import { test } from "node:test";
@@ -94,7 +95,11 @@ const stubRelease = (context, replacements = []) => {
     ...replacements,
   ]);
   context.mock.method(globalThis, "fetch", (url) =>
-    Promise.resolve(new globalThis.Response(bodies.get(url))),
+    Promise.resolve(
+      url === PLAY_POINTER_URL
+        ? new globalThis.Response(null, { status: 404 })
+        : new globalThis.Response(bodies.get(url)),
+    ),
   );
 };
 
