@@ -50,9 +50,9 @@ const dealtDescending = [
 
 // The bot's hand as pone, the dealer's and the crib, without their scores.
 const countedCards = () =>
-  countedRowText(screen.getByRole("region", { name: "Hand complete" }))
-    .filter((row) => !row?.startsWith("Pegging"))
-    .map((row) => row?.replace(/^[^:]*: /u, "").replace(/ for .*$/u, ""));
+  countedRowText(screen.getByRole("region", { name: "Hand complete" })).map(
+    (row) => row?.replace(/^[^:]*: /u, ""),
+  );
 
 const countedAscending = [
   "5♣ 5♦ 9♣ Q♣ Q♥ starter",
@@ -179,7 +179,7 @@ describe("play a hand sort order", () => {
 
     sortRadio("Ascending").click();
     const addressInPlay = window.location.search;
-    click("Back to trainer");
+    click("Back to discard trainer");
 
     expect({
       addressInPlay,

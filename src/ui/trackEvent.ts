@@ -107,14 +107,32 @@ interface TrainerEventParamsByName extends TrainingEventParams {
     readonly isInstalled?: boolean;
     readonly source: HandStartSource;
   };
-  readonly play_opened: PlayTryParams & { readonly source: "url" };
+  readonly play_opened: PlayTryParams & {
+    readonly source: "button" | "url";
+  };
   readonly play_hand_started: PlaySeatParams;
   readonly play_discarded: PlaySeatParams;
   readonly play_count_tapped: PlaySeatParams;
   readonly play_hand_completed: PlaySeatParams & {
     readonly playerPeggingPoints: number;
     readonly botPeggingPoints: number;
+    // Pegging, heels, hand and, for the dealer, crib.
+    readonly playerTotalPoints: number;
+    readonly botTotalPoints: number;
   };
+  // Sent once worked out, which for pegging can be after the next deal.
+  readonly play_discard_rated: PlaySeatParams & {
+    readonly expectedPointsLoss: number;
+    readonly schemaVersion: number;
+    readonly tableId: string;
+  };
+  readonly play_pegging_rated: PlaySeatParams & {
+    readonly peggingPointsLoss: number;
+    readonly policyId: string;
+    readonly schemaVersion: number;
+  };
+  readonly play_review_opened: PlaySeatParams;
+  readonly play_trainer_opened: PlaySeatParams;
   readonly play_error: PlayTryParams & {
     readonly stage: "deal" | "bot_policy";
   };
@@ -131,6 +149,8 @@ export type CardToggleEventName = "card_selected" | "card_unselected";
 
 // Raised whenever the decision-quality payload's meaning changes, never for an unrelated event.
 export const DISCARD_SCORED_SCHEMA_VERSION = 2;
+
+export const PLAY_RATING_SCHEMA_VERSION = 1;
 
 type TrainerEventParamKey = {
   [Name in TrainerEventName]: keyof TrainerEventParamsByName[Name];
@@ -243,8 +263,25 @@ const eventParamKeys = [
   ["play_count_tapped", ["seat", "tryId"]],
   [
     "play_hand_completed",
-    ["botPeggingPoints", "playerPeggingPoints", "seat", "tryId"],
+    [
+      "botPeggingPoints",
+      "botTotalPoints",
+      "playerPeggingPoints",
+      "playerTotalPoints",
+      "seat",
+      "tryId",
+    ],
   ],
+  [
+    "play_discard_rated",
+    ["expectedPointsLoss", "schemaVersion", "seat", "tableId", "tryId"],
+  ],
+  [
+    "play_pegging_rated",
+    ["peggingPointsLoss", "policyId", "schemaVersion", "seat", "tryId"],
+  ],
+  ["play_review_opened", ["seat", "tryId"]],
+  ["play_trainer_opened", ["seat", "tryId"]],
   ["play_error", ["stage", "tryId"]],
   ...trainingParamKeys,
 ] as const satisfies readonly EventParamKeyEntry[];
@@ -276,6 +313,7 @@ const gatedParams = [
 
 const gatedEvents = [
   ["analysis_sorted", hasCurrentAnalysisSortConsent],
+  ["play_discard_rated", isQualityGranted],
 ] as const satisfies readonly (readonly [
   TrainerEventName,
   (choice: AnalyticsChoice) => boolean,

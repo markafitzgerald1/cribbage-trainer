@@ -2,7 +2,6 @@ import { DEALER, RESET, historyKey } from "../src/game/pegging";
 import {
   DECISION_QUALITY_MEASUREMENT,
   PLAY_EVENTS_MEASUREMENT,
-  PRIVACY_POLICY_VERSION,
   acceptedMeasurementsKey,
   analyticsConsentKey,
   answeredPolicyVersionKey,
@@ -32,6 +31,7 @@ import {
   expectStarterInCountedRows,
   expectStarterSetApart,
 } from "./playBotHandStarter";
+import { ANALYTICS_RELEASE_DATE } from "../src/ui/analyticsRelease";
 import { Rank } from "../src/game/Card";
 
 const trainerPath = "/cribbage-trainer/";
@@ -46,7 +46,7 @@ const trainerHeading = (page: Page) =>
 const playedCard = (page: Page, name: string) =>
   page.getByRole("button", { exact: true, name });
 const backToTrainer = (page: Page) =>
-  page.getByRole("button", { name: "Back to trainer" });
+  page.getByRole("button", { name: "Back to discard trainer" });
 const selectDiscards = async (page: Page) => {
   const cards = page
     .getByRole("group", { name: "Your deal" })
@@ -63,6 +63,7 @@ const ALL_PLAYS = 8;
 const MIN_TAP_WIDTH = 24;
 const SHARD_REQUESTS_WITH_RETRY = SHARD_FAILURES_BEFORE_SUCCESS + 1;
 const DESKTOP_VIEWPORT = { height: 720, width: 1280 };
+const NEAR_SQUARE_LANDSCAPE_VIEWPORT = { height: 900, width: 1000 };
 const NARROW_PORTRAIT_VIEWPORT = { height: 740, width: 360 };
 const SHORT_LANDSCAPE_VIEWPORT = { height: 320, width: 640 };
 
@@ -83,7 +84,7 @@ const watchPlayRequests = (page: Page) => {
   return requests;
 };
 
-test("the default trainer has no play entry, chunk or shard requests", async ({
+test("the default trainer offers play but loads none of it until asked", async ({
   page,
 }) => {
   const requests = watchPlayRequests(page);
@@ -94,7 +95,7 @@ test("the default trainer has no play entry, chunk or shard requests", async ({
   await expect(trainerHeading(page)).toBeVisible();
   await expect(page).toHaveURL(/[?&]analysis-sort=play(?:&|$)/u);
   await expect(playScreen(page)).toHaveCount(0);
-  await expect(page.getByText("Play a hand", { exact: true })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Play a hand" })).toBeEnabled();
   expect(requests).toStrictEqual([]);
 });
 
@@ -186,7 +187,7 @@ const reloadPlayScreen = async (page: Page) => {
   await expect(page).toHaveURL(/[?&]play=1(?:&|$)/u);
 };
 
-const seedDormantPlayConsent = async (page: Page) => {
+const seedUnaskedPlayConsent = async (page: Page) => {
   const googleRequests = await blockGoogleAnalytics(page);
   await page.addInitScript(
     (choice) => {
@@ -200,13 +201,14 @@ const seedDormantPlayConsent = async (page: Page) => {
         PLAY_EVENTS_MEASUREMENT,
       ].join(","),
       [analyticsConsentKey]: "true",
-      [answeredPolicyVersionKey]: PRIVACY_POLICY_VERSION,
+      // A browser that last answered before the policy naming Play a hand.
+      [answeredPolicyVersionKey]: ANALYTICS_RELEASE_DATE,
     },
   );
   return googleRequests;
 };
 
-const expectDormantPlayAnalytics = async (
+const expectNoPlayAnalytics = async (
   page: Page,
   googleRequests: readonly string[],
 ) => {
@@ -238,10 +240,10 @@ const failFirstShardRequests = async (page: Page) => {
   });
 };
 
-test("a failed shard can be retried after reloading play while its analytics remain dormant", async ({
+test("a failed shard can be retried after reloading play without sending analytics it was never granted", async ({
   page,
 }) => {
-  const googleRequests = await seedDormantPlayConsent(page);
+  const googleRequests = await seedUnaskedPlayConsent(page);
   const requests = watchPlayRequests(page);
   await failFirstShardRequests(page);
   await page.goto(playPath);
@@ -268,7 +270,7 @@ test("a failed shard can be retried after reloading play while its analytics rem
     Array.from({ length: SHARD_REQUESTS_WITH_RETRY }, () => firstShard),
   );
 
-  await expectDormantPlayAnalytics(page, googleRequests);
+  await expectNoPlayAnalytics(page, googleRequests);
 });
 
 const trainerDeal = (page: Page) => {
@@ -293,7 +295,7 @@ test("reloading and playing before returning to a seeded trainer preserves its f
   await dealButton(page).click();
   await expect(page.getByRole("group", { name: "Your deal" })).toBeVisible();
   await selectDiscards(page);
-  await expect(page.getByText("Starter", { exact: true })).toBeVisible();
+  await expect(page.getByText("Starter (cut)", { exact: true })).toBeVisible();
   await backToTrainer(page).press("Enter");
   await expect(trainerHeading(page)).toBeFocused();
   expect(trainerDeal(page)).toEqual(first);
@@ -503,7 +505,7 @@ test("a played card shows its count, stays easy to tap and leaves the next play 
   expect(Math.min(...widths)).toBeGreaterThanOrEqual(MIN_TAP_WIDTH);
 });
 
-test("the starter is set apart from the cards played on narrow phones", async ({
+test("the starter sits at the top right beside a deck across phone and square screens", async ({
   page,
 }) => {
   await openLandscapeScoringHand(page);
@@ -512,5 +514,7 @@ test("the starter is set apart from the cards played on narrow phones", async ({
   await applyViewportSize(page, NARROW_PORTRAIT_VIEWPORT);
   await expectStarterSetApart(page, "6♦");
   await applyViewportSize(page, SHORT_LANDSCAPE_VIEWPORT);
+  await expectStarterSetApart(page, "6♦");
+  await applyViewportSize(page, NEAR_SQUARE_LANDSCAPE_VIEWPORT);
   await expectStarterSetApart(page, "6♦");
 });

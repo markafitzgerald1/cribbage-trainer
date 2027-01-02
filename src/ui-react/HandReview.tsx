@@ -1,47 +1,74 @@
 import * as classes from "./PlayBotHand.module.css";
 import * as practiceClasses from "./PracticeDrillPanel.module.css";
-import * as trainerClasses from "./Trainer.module.css";
 import * as verdictClasses from "./ScoredPossibleKeepDiscards.module.css";
 import type { BotHandResult, BotShardLookup } from "../game/botHand";
-import { CARD_LABELS, serializeCard } from "../game/Card";
+import { CARD_LABELS, serializeCard, serializeHand } from "../game/Card";
+import {
+  type Dealt,
+  renderFrequency,
+  renderPlaySummary,
+} from "./reviewedPlaySummary";
+import {
+  type MouseEvent,
+  type SyntheticEvent,
+  useCallback,
+  useEffect,
+  useMemo,
+} from "react";
 import {
   type PeggingReview,
   useDiscardReview,
   usePeggingReview,
 } from "./useHandReview";
-import type {
-  PolicyOption,
-  ReviewedPlay,
-  UnratedReason,
+import {
+  type PolicyOption,
+  type ReviewedPlay,
+  type UnratedReason,
+  playerKeep,
 } from "../game/policyReview";
 import {
   type RatedPlay,
-  describeCost,
+  describeDoubt,
   describeNever,
   formatCost,
   summarizeCosts,
+  totalPeggingLoss,
 } from "./playCostText";
 import {
-  formatAccessibleNetLoss,
-  formatNetLoss,
-} from "../analysis/classifyMistake";
-import { formatShare, formatSpokenShare } from "./openingPlaysText";
+  type RecordedLosses,
+  renderLoss,
+  useRecentLosses,
+} from "./recentLosses";
+import { ignorePlayEvent, seatLabel } from "./playBotHandScreen";
 import {
-  inOrder,
-  renderBreakdown,
-  renderMarkedCard,
-  renderMiniCards,
-} from "./playBotHandCounting";
+  removePlayFlag,
+  serializeUrlAnalysisState,
+} from "../ui/urlAnalysisState";
+import { renderMiniCards, renderToggledBreakdown } from "./playBotHandCounting";
 import type { DealtCard } from "../game/DealtCard";
 import { POLICY_DENOMINATOR } from "../game/pegPolicyShard";
+import type { PlayEvent } from "../ui/trackEvent";
+import { ScoredKeepDiscardSortKey } from "../analysis/compareByExpectedScoreDescending";
 import type { SortOrder } from "../ui/SortOrder";
+import { renderCostliestLists } from "./costliestLists";
 import { renderDiscardVerdict } from "./discardVerdict";
 import { sortCards } from "../ui/sortCards";
+import { usePlayRatingReports } from "./usePlayRatingReports";
+import { useRecordDiscardLosses } from "./useRecordCostlyDiscard";
+
+// Takes the link itself, so that focus can come back to it.
+export type OpenTrainer = (link: HTMLAnchorElement) => void;
 
 interface HandReviewProps {
   readonly hand: BotHandResult;
   readonly lookup: BotShardLookup;
+  readonly onLosses?: ((losses: RecordedLosses) => void) | null;
+  readonly onOpenTrainer?: OpenTrainer | null;
+  readonly onReviewed?:
+    ((plays: readonly ReviewedPlay[], tryId: string) => void) | null;
+  readonly reportEvent?: (...event: PlayEvent) => void;
   readonly sortOrder: SortOrder;
+  readonly tryId: string;
 }
 
 const UNRATED_REASONS: Record<UnratedReason, string> = {
@@ -69,14 +96,7 @@ const renderDiscardSummary = ({
     return "discard within noise";
   }
   const { netLoss } = chosenClassification;
-  return (
-    <>
-      discard lost <span aria-hidden="true">{formatNetLoss(netLoss)}</span>
-      <span className={trainerClasses.visuallyHidden}>
-        {formatAccessibleNetLoss(netLoss)} points
-      </span>
-    </>
-  );
+  return <>discard lost {renderLoss(netLoss)}</>;
 };
 
 const isNeverPlay = (play: ReviewedPlay) =>
@@ -100,21 +120,6 @@ const summarizePegging = (review: PeggingReview): string => {
   return review.every(({ kind }) => kind === "rated")
     ? "pegged as the bot might"
     : "some plays not rated";
-};
-
-// Screen readers may skip a bare "<" or ">", so those two are spelled out.
-const renderFrequency = (share: number) => {
-  const shown = share === 0 ? "0%" : formatShare(share);
-  return /^\d/u.test(shown) ? (
-    shown
-  ) : (
-    <>
-      <span aria-hidden="true">{shown}</span>
-      <span className={trainerClasses.visuallyHidden}>
-        {formatSpokenShare(share)}
-      </span>
-    </>
-  );
 };
 
 const renderOption = ({ cost, frequency }: PolicyOption) => (
@@ -141,6 +146,15 @@ const optionsLabel = ({ cost, frequency }: PolicyOption) => {
     : "Points each costs, then how often the bot plays it";
 };
 
+const renderDoubt = (cost: number) => {
+  const doubt = describeDoubt(cost);
+  return doubt === null ? null : (
+    <p>
+      <strong>{doubt}</strong>
+    </p>
+  );
+};
+
 const renderPlayRating = (play: ReviewedPlay) => {
   if (play.kind !== "rated") {
     return <p>Not rated: {UNRATED_REASONS[play.kind]}.</p>;
@@ -156,11 +170,7 @@ const renderPlayRating = (play: ReviewedPlay) => {
   ));
   return (
     <>
-      {play.cost === null ? null : (
-        <p>
-          <strong>{describeCost(play.cost, options)}</strong>
-        </p>
-      )}
+      {play.cost === null ? null : renderDoubt(play.cost)}
       {play.isNever ? (
         <p>
           <strong>{describeNever(play)}</strong>
@@ -179,35 +189,26 @@ const renderPlayRating = (play: ReviewedPlay) => {
   );
 };
 
-const OVER_31 = { className: classes.blocked, spoken: "(would pass 31)" };
-
-const renderPlay = (play: ReviewedPlay, sortOrder: SortOrder) => (
-  <li key={serializeCard(play.card)}>
-    <div>
-      {play.count === 0 ? null : (
-        <>
-          At {renderMiniCards(play.laid)}{" "}
-          <span className={classes.pair}>(count {play.count}),</span> <br />
-        </>
-      )}
-      <span className={classes.pair}>
-        {play.count === 0 ? "You led" : "you played"}{" "}
-        {renderMiniCards([play.card])}
-      </span>{" "}
-      <span className={classes.together}>
-        from
-        {inOrder(play.held, sortOrder).map((card) =>
-          renderMarkedCard(
-            card,
-            play.legal.includes(card.rank) ? null : OVER_31,
-          ),
-        )}
-      </span>
-    </div>
+const renderPlayDetail = (play: ReviewedPlay) => (
+  <div className={classes.parts}>
     {play.held.every(({ rank }) => play.legal.includes(rank)) ? null : (
       <p aria-hidden="true">Crossed out: would pass 31.</p>
     )}
     {renderPlayRating(play)}
+  </div>
+);
+
+// It has no name, so opening one play leaves the others as they were.
+const renderPlay = (play: ReviewedPlay, dealt: Dealt, sortOrder: SortOrder) => (
+  <li key={serializeCard(play.card)}>
+    {/* A played card's loss marker finds its row by this. */}
+    <details
+      className={classes.breakdown}
+      data-play={serializeCard(play.card)}
+    >
+      {renderPlaySummary(play, dealt, sortOrder)}
+      {renderPlayDetail(play)}
+    </details>
   </li>
 );
 
@@ -223,10 +224,11 @@ const renderLegend = (rated: readonly RatedPlay[], hasCosts: boolean) => (
 );
 
 // It has no name, as sharing the rows' own would close the review around it.
-const renderExplanation = (hasCosts: boolean) => (
+const renderExplanation = (rated: readonly RatedPlay[], hasCosts: boolean) => (
   <details className={classes.breakdown}>
     <summary>How these figures are worked out</summary>
     <div className={classes.parts}>
+      {renderLegend(rated, hasCosts)}
       {hasCosts ? (
         <p>
           A cost is the pegging margin (your points minus the bot&rsquo;s) that
@@ -248,26 +250,78 @@ const renderExplanation = (hasCosts: boolean) => (
   </details>
 );
 
-const renderPlays = (plays: readonly ReviewedPlay[], sortOrder: SortOrder) => {
+const renderPlays = (
+  plays: readonly ReviewedPlay[],
+  dealt: Dealt,
+  sortOrder: SortOrder,
+) => {
   const rated = plays.filter((play) => play.kind === "rated");
   const hasCosts = summarizeCosts(plays) !== null;
   return (
     <>
-      {rated.length === 0 ? null : renderLegend(rated, hasCosts)}
       <ol className={classes.parts}>
-        {plays.map((play) => renderPlay(play, sortOrder))}
+        {plays.map((play) => renderPlay(play, dealt, sortOrder))}
       </ol>
-      {rated.length === 0 ? null : renderExplanation(hasCosts)}
+      {rated.length === 0 ? null : renderExplanation(rated, hasCosts)}
     </>
   );
 };
 
-export function HandReview({ hand, lookup, sortOrder }: HandReviewProps) {
+const MIDDLE_BUTTON = 1;
+
+const opensElsewhere = (event: MouseEvent) =>
+  event.altKey || event.ctrlKey || event.metaKey || event.shiftKey;
+
+export function HandReview({
+  hand,
+  lookup,
+  onLosses = null,
+  onOpenTrainer = null,
+  onReviewed = null,
+  reportEvent = ignorePlayEvent,
+  sortOrder,
+  tryId,
+}: HandReviewProps) {
   const discardReview = useDiscardReview(hand);
+  const { reportDiscardLoss, reportPeggingLoss } = usePlayRatingReports(
+    hand,
+    tryId,
+    reportEvent,
+  );
   const { analysisRef, failureId, handleRetry, retryButtonRef, review } =
-    usePeggingReview(hand, lookup);
-  const { best, diagnostics, kept, thrown } = discardReview;
+    usePeggingReview(hand, lookup, { handId: tryId, reportPeggingLoss });
+  useEffect(() => {
+    if (typeof review === "object") {
+      onReviewed?.(review, tryId);
+    }
+  }, [onReviewed, review, tryId]);
+  const { best, cribRole, dealtCards, diagnostics, kept, thrown } =
+    discardReview;
   const { captionAriaLabel, chosenClassification } = diagnostics;
+  const isVerdictPending =
+    chosenClassification !== null && captionAriaLabel === null;
+
+  const discardLoss = useRecordDiscardLosses(hand, discardReview, {
+    handId: tryId,
+    reportDiscardLoss,
+  });
+  const losses = useMemo(
+    () =>
+      discardLoss === null || review === "loading"
+        ? null
+        : {
+            discard: discardLoss,
+            id: tryId,
+            pegging: review === "unavailable" ? null : totalPeggingLoss(review),
+          },
+    [discardLoss, review, tryId],
+  );
+  const recentHands = useRecentLosses(losses);
+  useEffect(() => {
+    if (losses !== null) {
+      onLosses?.(recentHands);
+    }
+  }, [losses, onLosses, recentHands]);
 
   const renderSplit = (
     [keepVerb, keep]: readonly [string, readonly DealtCard[]],
@@ -281,6 +335,55 @@ export function HandReview({ hand, lookup, sortOrder }: HandReviewProps) {
         {throwVerb} {renderMiniCards(sortCards(away, sortOrder))}
       </span>
     </>
+  );
+  const reportUse = useCallback(
+    (name: "play_review_opened" | "play_trainer_opened") =>
+      reportEvent(name, { seat: seatLabel(hand.playerSeat), tryId }),
+    [hand, reportEvent, tryId],
+  );
+  const handleToggle = ({
+    currentTarget,
+    target,
+  }: SyntheticEvent<HTMLDetailsElement>) => {
+    // The plays and the explanation inside send their own toggles here too.
+    if (target === currentTarget && currentTarget.open) {
+      reportUse("play_review_opened");
+    }
+  };
+  // Another tab opens its own copy of the page, so only a plain click is taken over.
+  const handleOpenTrainer = useCallback(
+    (event: MouseEvent<HTMLAnchorElement>) => {
+      reportUse("play_trainer_opened");
+      if (onOpenTrainer !== null && !opensElsewhere(event)) {
+        event.preventDefault();
+        onOpenTrainer(event.currentTarget);
+      }
+    },
+    [onOpenTrainer, reportUse],
+  );
+  // A middle click never reaches onClick, and a right click arrives here too.
+  const handleAuxClick = useCallback(
+    (event: MouseEvent) => {
+      if (event.button === MIDDLE_BUTTON) {
+        reportUse("play_trainer_opened");
+      }
+    },
+    [reportUse],
+  );
+  const renderTrainerLink = () => (
+    <a
+      className={classes.trainerLink}
+      href={serializeUrlAnalysisState(removePlayFlag(window.location.search), {
+        cribRole,
+        dealtCards,
+        scoreSortKey: ScoredKeepDiscardSortKey.ExpectedNetPoints,
+        sortOrder,
+      })}
+      onAuxClick={handleAuxClick}
+      onClick={handleOpenTrainer}
+    >
+      Compare every discard in the discard trainer
+    </a>
   );
   const renderDiscard = () => (
     <>
@@ -301,6 +404,7 @@ export function HandReview({ hand, lookup, sortOrder }: HandReviewProps) {
           {renderDiscardVerdict(diagnostics)}
         </div>
       )}
+      {renderTrainerLink()}
     </>
   );
 
@@ -327,13 +431,21 @@ export function HandReview({ hand, lookup, sortOrder }: HandReviewProps) {
     return review.length === 0 ? (
       <p>Each of your plays was forced.</p>
     ) : (
-      renderPlays(review, sortOrder)
+      renderPlays(
+        review,
+        {
+          keep: serializeHand(playerKeep(hand)),
+          seat: seatLabel(hand.playerSeat),
+        },
+        sortOrder,
+      )
     );
   };
 
-  return renderBreakdown(
+  return renderToggledBreakdown(
     <>
-      Review: {renderDiscardSummary(discardReview)}, {summarizePegging(review)}
+      Analysis: {renderDiscardSummary(discardReview)},{" "}
+      {summarizePegging(review)}
     </>,
     <>
       <section aria-label="Discard">{renderDiscard()}</section>
@@ -344,7 +456,18 @@ export function HandReview({ hand, lookup, sortOrder }: HandReviewProps) {
         <h4>Pegging</h4>
         {renderPegging()}
       </section>
+      {/* Shown once this hand is rated or cannot be, so an open list is not left without it. */}
+      {review === "loading" || isVerdictPending
+        ? null
+        : renderCostliestLists(sortOrder)}
     </>,
-    classes.review,
+    { extraClass: classes.review, onToggle: handleToggle },
   );
 }
+
+HandReview.defaultProps = {
+  onLosses: null,
+  onOpenTrainer: null,
+  onReviewed: null,
+  reportEvent: ignorePlayEvent,
+};

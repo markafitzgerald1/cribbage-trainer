@@ -152,6 +152,18 @@ const answerAfterReload = (answer: "Accept" | "Decline") => {
   return { onReturn, saved };
 };
 
+// Forgets the stored answers and the loaded tag, so the next test starts unanswered.
+const resetBrowser = () => {
+  clearAnalyticsChoice();
+  window.history.replaceState(null, "", "/");
+  // The tag's listener reloads on this, which jsdom can only report as an error.
+  using reloads = jest.spyOn(console, "error");
+  reloads.mockReturnValue();
+  window.dispatchEvent(new StorageEvent("storage"));
+  document.querySelector(tagSelector)?.remove();
+  delete window.dataLayer;
+};
+
 const exerciseWithdrawal = (
   blockRemoval: BlockRemoval,
   resume: () => unknown,
@@ -170,11 +182,7 @@ const exerciseWithdrawal = (
       resumed: resume(),
     };
   } finally {
-    clearAnalyticsChoice();
-    window.history.replaceState(null, "", "/");
-    window.dispatchEvent(new StorageEvent("storage"));
-    document.querySelector(tagSelector)?.remove();
-    delete window.dataLayer;
+    resetBrowser();
   }
 };
 
@@ -259,4 +267,118 @@ describe("analytics withdrawal with full storage", () => {
 
     expect(historyAfterRead).toHaveProperty("analyticsWithdrawalUnsaved", true);
   });
+});
+
+const updateNotice =
+  "We couldn't save your choice. Your earlier analytics consent still applies.";
+
+type View = ReturnType<typeof renderWithAnalytics>;
+
+const queryUpdateNotice = (view: View) => view.queryByText(updateNotice);
+
+const queryDisable = (view: View) =>
+  view.queryByRole("button", { name: "Disable analytics" });
+
+const fillStorage = () =>
+  jest.spyOn(Storage.prototype, "setItem").mockImplementation(refuseWrite);
+
+// A browser that accepted analytics under an earlier policy, so the update prompt is owed.
+function withUpdatePrompt<Outcome>(check: (view: View) => Outcome) {
+  localStorage.setItem(analyticsConsentKey, "true");
+  const view = renderWithAnalytics();
+  try {
+    return check(view);
+  } finally {
+    view.unmount();
+    resetBrowser();
+  }
+}
+
+const answerWithFullStorage = (answer: string) => {
+  using writes = fillStorage();
+  clickTrainerButton(answer);
+  return writes.mock.calls.length > 0;
+};
+
+describe("policy update with full storage", () => {
+  it.each(["Accept", "Decline"])(
+    "keeps the prompt and offers withdrawal when %s cannot be saved",
+    (answer) => {
+      const outcome = withUpdatePrompt((view) => {
+        const offeredBefore = queryDisable(view);
+        const attempted = answerWithFullStorage(answer);
+
+        return {
+          attempted,
+          decisionQuality: readAnalyticsChoice().decisionQualityConsented,
+          notice: queryUpdateNotice(view)?.getAttribute("role"),
+          offeredAfter: queryDisable(view) !== null,
+          offeredBefore,
+          stillAsked: readAnalyticsChoice().needsPolicyUpdateChoice,
+        };
+      });
+
+      expect(outcome).toStrictEqual({
+        attempted: true,
+        decisionQuality: false,
+        notice: "alert",
+        offeredAfter: true,
+        offeredBefore: null,
+        stillAsked: true,
+      });
+    },
+  );
+
+  it("withdraws consent from the prompt while storage stays full", () => {
+    const outcome = withUpdatePrompt(() => {
+      using navigation = jest.spyOn(console, "error").mockReturnValue();
+      using writes = fillStorage();
+      clickTrainerButton("Decline");
+      clickTrainerButton("Disable analytics");
+
+      return {
+        attempted: writes.mock.calls.some(([, value]) => value === "false"),
+        reloads: navigation.mock.calls.length,
+        stored: localStorage.getItem(analyticsConsentKey),
+      };
+    });
+
+    expect(outcome).toStrictEqual({
+      attempted: true,
+      reloads: 1,
+      stored: null,
+    });
+  });
+
+  it.each([
+    { first: "Accept", granted: false, retry: "Decline" },
+    { first: "Decline", granted: true, retry: "Accept" },
+  ])(
+    "records $retry, and clears the notice, after $first failed",
+    ({ first, granted, retry }) => {
+      const outcome = withUpdatePrompt((view) => {
+        const attempted = answerWithFullStorage(first);
+        clickTrainerButton(retry);
+        const choice = readAnalyticsChoice();
+
+        return {
+          attempted,
+          consented: choice.consented,
+          decisionQuality: choice.decisionQualityConsented,
+          notice: queryUpdateNotice(view),
+          stillAsked: choice.needsPolicyUpdateChoice,
+          training: choice.trainingConsented,
+        };
+      });
+
+      expect(outcome).toStrictEqual({
+        attempted: true,
+        consented: true,
+        decisionQuality: granted,
+        notice: null,
+        stillAsked: false,
+        training: granted,
+      });
+    },
+  );
 });

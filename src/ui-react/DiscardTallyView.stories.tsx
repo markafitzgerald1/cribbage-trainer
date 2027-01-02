@@ -156,7 +156,7 @@ export const RecordedSmallLoss: StoryObj<typeof meta> = {
       }),
     ).toHaveTextContent("< 0.01");
 
-    await userEvent.click(canvas.getByText("As recorded"));
+    await userEvent.click(canvas.getByText("Discards"));
 
     await expect(
       canvas.getByText(

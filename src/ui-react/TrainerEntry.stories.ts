@@ -25,7 +25,9 @@ export const ReturnFromPlay: StoryObj<typeof meta> = {
     return () => window.history.replaceState(previousState, "", previousUrl);
   },
   play: async ({ canvas, userEvent }) => {
-    const back = await canvas.findByRole("button", { name: "Back to trainer" });
+    const back = await canvas.findByRole("button", {
+      name: "Back to discard trainer",
+    });
     await userEvent.click(back);
 
     await expect(

@@ -46,7 +46,7 @@ export const Pone: StoryObj<typeof meta> = {
   play: async ({ canvasElement }) => {
     await openAndExpect(
       canvasElement,
-      "You lead 3 in 58% of hands and 2 in 42% of hands.",
+      "You lead 3 in 57% of hands, 2 in 42% of hands, and another rank in less than 1% of hands.",
     );
 
     await expect(
@@ -60,7 +60,7 @@ export const Dealer: StoryObj<typeof meta> = {
   play: async ({ canvasElement }) => {
     await openAndExpect(
       canvasElement,
-      "They lead J in 10% of hands, and you reply 3 in 95% of those",
+      "They lead J in 10% of hands, and you reply 3 in 96% of those",
     );
   },
 };

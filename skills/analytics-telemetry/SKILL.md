@@ -560,6 +560,11 @@ be inferred from repository changes.
 - A play event for a feature carries only the seat and that try ID, never a
   card or a count. `play_count_tapped` is sent each time a tap shows a
   played card's count, not when a second tap puts it away.
+- The hand review sends `play_review_opened` each time it opens, and
+  `play_trainer_opened` for each click on its trainer link, including one
+  that opens another tab, such as a middle click, but not a right click.
+  Both carry only the seat and the try ID, never a card. The trainer the
+  link opens then reports its own events as a linked hand.
 - Assert the exact completion payload for both player seats, with unequal
   pegging scores and nonzero heels in at least one fixture. A dealer-only
   assertion lets hardcoded seat indexes pass, and zero heels hides leakage
@@ -662,6 +667,10 @@ be inferred from repository changes.
   this removal, which leaves the next document unanswered. If removal also
   fails, keep the current document and its in-memory withdrawal. Reloading
   would let the surviving grant activate the tag again.
+- A policy update answer can fail to save too (#1186), and answering is the
+  only way past that prompt to Analytics Settings. The failed prompt keeps
+  asking and offers Disable analytics itself. Earlier consent is unchanged
+  until the player chooses that.
 - Discard fluency (#735) measures visible time from a fresh hand's committed
   render to its first completed selection. It uses the monotonic clock and
   visibility changes, so table loading after selection adds no time. Raw
