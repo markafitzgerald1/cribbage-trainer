@@ -8,6 +8,7 @@ import {
 } from "./pendingRetries";
 import { clearDiscardTally, dropPracticeTiming } from "./discardTally";
 import { describe, expect, it } from "@jest/globals";
+import { failingReads, whileReadsFail } from "./blockedStorage.test.common";
 import { storeAnalyticsChoice } from "./analyticsConsent";
 import { withFailingWrite } from "./discardTally.test.common";
 
@@ -22,6 +23,12 @@ const retryAt = (at: number): PendingRetry => ({
   previousDiscardLoss: 2,
   qualityConsented: false,
   tableIdentity: null,
+});
+
+const grantedRetry = (): PendingRetry => ({
+  ...retryAt(1),
+  consented: true,
+  qualityConsented: true,
 });
 
 const storedTimes = () => readPendingRetries().map(({ at }) => at);
@@ -57,11 +64,7 @@ describe("retries not yet in the tally", () => {
 
   it("drops a waiting retry's permissions when analytics is turned off", () => {
     clearDiscardTally();
-    savePendingRetry({
-      ...retryAt(1),
-      consented: true,
-      qualityConsented: true,
-    });
+    savePendingRetry(grantedRetry());
     storeAnalyticsChoice(false);
     dropPracticeTiming();
 
@@ -104,5 +107,48 @@ describe("retries not yet in the tally", () => {
     clearDiscardTally();
 
     expect(storedTimes()).toStrictEqual([]);
+  });
+});
+
+describe("retries that cannot be read", () => {
+  it.each([
+    { act: savePendingRetry, name: "saving", result: false },
+    { act: claimPendingRetry, name: "claiming", result: false },
+    {
+      act: updatePendingRetry,
+      name: "updating",
+      result: globalThis.undefined,
+    },
+  ])("are left alone when $name", ({ act, result }) => {
+    clearDiscardTally();
+    savePendingRetry(retryAt(1));
+    const stored = localStorage.getItem(pendingRetriesKey);
+
+    expect([
+      whileReadsFail(
+        (key) => key === pendingRetriesKey,
+        () => act(retryAt(2)),
+      ),
+      localStorage.getItem(pendingRetriesKey),
+    ]).toStrictEqual([result, stored]);
+  });
+});
+
+describe("retries read only once", () => {
+  it("keep a withdrawal when the second read fails", () => {
+    clearDiscardTally();
+    savePendingRetry(retryAt(1));
+    whileReadsFail(
+      failingReads(pendingRetriesKey, (place) => place > 1),
+      () => updatePendingRetry({ ...grantedRetry(), admission: null }),
+    );
+
+    expect(
+      readPendingRetries().flatMap((stored) => [
+        stored.admission,
+        stored.consented,
+        stored.qualityConsented,
+      ]),
+    ).toStrictEqual([null, false, false]);
   });
 });

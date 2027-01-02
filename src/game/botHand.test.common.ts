@@ -183,3 +183,21 @@ export const smallCostsShard = costedShard([0, 3, 200, 797], [2060, 31, 0, 4]);
 export const sharedBestShard = costedShard([0, 300, 200, 500], [9, 9, 0, 0]);
 // The bot always plays the nine, though the jack played is the cheapest.
 export const cheapestNeverShard = costedShard([0, 0, 1000, 0], [31, 9, 4, 0]);
+
+const toThirtyOne = [Rank.QUEEN, Rank.KING, Rank.FIVE, Rank.SIX];
+
+// The two choices a dealer has when botHandDeal is played out, king of hearts first.
+export const lossShard = (
+  firstCosts: readonly number[],
+  secondCosts: readonly number[],
+) =>
+  policyShardAt([
+    [
+      [Rank.QUEEN],
+      costedRow([Rank.SIX, Rank.JACK, Rank.KING], [400, 300, 300], firstCosts),
+    ],
+    [
+      [...toThirtyOne, RESET, Rank.NINE],
+      costedRow([Rank.JACK, Rank.KING], [500, 500], secondCosts),
+    ],
+  ]);

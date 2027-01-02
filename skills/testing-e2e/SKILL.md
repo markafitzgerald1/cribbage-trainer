@@ -137,19 +137,18 @@ baselines so CI agrees with what was generated locally.
 - When Playwright snapshot diffs are acceptable:
   - Regenerate screenshots in Docker:
     `npm run docker:build-and-test-all -- -- --update-snapshots`.
-  - For a focused update, supply the snapshot mode before a spec filename.
-    Playwright's `--update-snapshots` takes an optional mode; without one it
-    consumes the filename as that mode and rejects the command:
+  - For the screenshot baselines alone, run the command below. It runs only
+    `index.screenshots`, in well under a minute once the image is built:
 
     ```bash
-    npm run docker:update-screenshots -- all \
-      tests-e2e/index.screenshots.spec.ts
+    npm run docker:update-screenshots
     ```
 
   - In PRs, explicitly note the screenshot updates and ensure expected images
     are updated to match the current actuals (these will be human reviewed).
   - `npm run docker:update-screenshots` expands to
-    `docker build ... && docker run ... --update-snapshots`. If the build's
+    `docker build ... && docker run ... index.screenshots --update-snapshots`.
+    If the build's
     lint/Storybook-coverage step fails, the `&&` short-circuits and the
     baselines are silently NOT rewritten. Confirm the build passed (or that
     `git status` actually shows changed `tests-e2e` images) before assuming the

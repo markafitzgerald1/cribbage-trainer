@@ -19,6 +19,8 @@ interface CostlyPlayPosition {
   // What happened in counts that had already ended.
   readonly earlier: readonly TableRun[];
   readonly held: readonly Card[];
+  // The four cards the player kept, which tells their cards from the bot's.
+  readonly kept: readonly Card[];
   readonly laid: readonly TableRun[];
   readonly played: Card;
 }
@@ -85,6 +87,7 @@ export const positionOf = ({
     held: kept.filter(
       (mine) => !past.some((other) => isSamePhysicalCard(other, mine)),
     ),
+    kept,
     laid,
     played: card,
   };
