@@ -11,23 +11,6 @@ every pull request stayed in `AGENTS.md`.
 
 ## Pull request size gate
 
-- **Do not say review cost grows faster than size; our data does not show
-  it.** Measured 2026-12-09 on 81 trainer pull requests merged since the gate,
-  those over 400 lines averaged 5.3 review threads against 1.1 for 251-400,
-  and stayed open a median 64 hours against 28. Across 25 pull requests in
-  this repository and the simulator with logged human review time, median
-  minutes rose from 10 (251-400) to 30 (over 400), but minutes per 100 lines
-  were 3.0 and 4.6, below the 11.6 of pull requests up to 250 lines. The
-  samples are small, the minutes mostly agents' estimates, and local review rounds
-  leave no threads.
-- **The number is a property of a head, not of a pull request, and it moves
-  in both directions.** Validating the gate against #814 measured 373 at its
-  merge head and exactly the issue's 458 at `0aa6dea`, its eighth review
-  round's head — the final commit cut 96 lines of comment blocks after the
-  review loop had finished. A branch can therefore spend its whole review
-  budget over the cap and merge under it. When quoting a size figure, quote
-  the head it was measured at, the way a coverage number is quoted with the
-  run that produced it.
 - Parsing `git diff --numstat` has three traps and the script's tests pin
   all three: a binary row carries `-` for both counts and turns a total into
   `NaN` if parsed as a number; the default (non-`-z`) output quotes and
@@ -65,14 +48,13 @@ every pull request stayed in `AGENTS.md`.
 ## CI workflow notes
 
 - Workflow: .github/workflows/npm-build-test-upload-artifact-and-deploy.yml.
-- **A trigger type belongs in whichever workflow can afford it.** The size
-  gate needs `labeled` and `unlabeled` so its label escape hatch works
-  without a push, and it lives in
-  `.github/workflows/pull-request-size.yml` for exactly that reason: adding
-  those two types to the workflow below would rebuild the Docker image and
-  republish the Pages preview every time anyone touched a label. Before
-  extending the `types:` list here, price what the whole workflow costs on
-  that event.
+- **A trigger type belongs in whichever workflow can afford it.** The size gate
+  needs `labeled` and `unlabeled` so its label escape hatch works without a
+  push, and it lives in `.github/workflows/pull-request-size.yml` for exactly
+  that reason: adding those two types to the main build-and-deploy workflow
+  would rebuild the Docker image and republish the Pages preview every time
+  anyone touched a label. Before extending the `types:` list here, price what
+  the whole workflow costs on that event.
 - **`build-and-test` is only an aggregator, and the required check.** It
   `needs` the gate jobs and fails unless each reports `success`. It runs on
   `always()`, never `!cancelled()`: a required check that is skipped counts

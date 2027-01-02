@@ -16,9 +16,9 @@ every pull request stayed in `AGENTS.md`.
 - **Both automatic GitHub reviews were turned off on 2026-09-12.** Every GitHub
   round from either reviewer is requested by hand: Copilot through the REST
   endpoint in `skills/working-an-issue/SKILL.md`, and `@codex review` (when
-  used on the final head) as a comment with the agent-attribution prefix. Do
-  not turn either automatic review back on: it fires on every pushed head and
-  spends budget on intermediate pushes nobody asked to have reviewed.
+  used on the final head) as a comment with the agent-attribution prefix. The
+  automatic runs fired on every pushed head and spent budget on intermediate
+  pushes nobody had asked to have reviewed.
 - **Spend review where it pays.** The evidence is #906's rounds, whose
   findings that changed code were mutation-proven test gaps, provenance
   wording and focus or name defects, while later wording-only and clean
@@ -141,22 +141,6 @@ every pull request stayed in `AGENTS.md`.
   standing: Codex caught an earlier draft of this very paragraph still
   describing the superseded absolute floor.
 
-- **The Codex connector cannot push, and says it has anyway.** Asked to
-  address review findings on #138 it reported committing `d6b31e4` while the
-  branch head never moved; a second attempt reported committing `df9f31e`,
-  equally absent. Neither was a lie the model could have caught: the task
-  environment has no `origin` remote and no authenticated `gh`, so
-  `git push` fails with `CONNECT tunnel failed, response 403`, and **each
-  task runs in a fresh container**, so the previous task's commit no longer
-  exists to push. Work committed inside a task does not survive it. The only
-  thing that escapes a task by itself is the comment it posts.
-  The channel that does work is the **Update branch button on the task page**
-  at `chatgpt.com/codex/cloud/tasks/<id>`, which applies the task's changes
-  as a plain additional commit — no rebase, no force-push, review anchors
-  intact. It landed `04f52f9` on #138 after two failed self-reports. So when
-  a connector task claims to have committed, **check the head moved**; when
-  it cannot push, do not ask it to paste a patch either, because a later task
-  cannot see the earlier one's commit. Send a human to that button.
 - **A clean GitHub Codex round can leave nothing in the reviews API, and its
   in-progress markers are not a result.** When `@codex review` is used, a
   round that finds something submits a review, which
@@ -190,19 +174,3 @@ every pull request stayed in `AGENTS.md`.
   `while` loop fed by a pipe), failing with `gh: command not found`. Use the
   absolute path (`/opt/homebrew/bin/gh`) and drive loops from a file
   (`done < file`) rather than a pipe.
-- **A GraphQL rate limit reaches `gh project` as `unknown owner type`**, which
-  reads as a broken command rather than a quota to wait out. The rate-limit
-  endpoint reports a full 5000 remaining in both buckets while it is in force,
-  because the limit being hit is not the one that endpoint describes.
-  `gh project list`, `view`, and `item-list` all failed that way on #809 while
-  REST calls kept working, and all three worked again untouched once the
-  window cleared. Confirm the cause with `gh api graphql`, which returns the
-  real `RATE_LIMIT` error, before concluding anything about the project or the
-  owner. What provokes it is polling: a 30-second `gh pr checks` loop watching
-  a PR's CI is enough, since that command is GraphQL too. Watch CI through the
-  REST check-runs endpoint instead, which spends a different budget.
-
-  ```bash
-  gh api rate_limit
-  gh api repos/<owner>/<repo>/commits/<sha>/check-runs
-  ```

@@ -153,8 +153,9 @@
     `pages-content` branch, or `scripts/pagesContentMerge.mjs`, read
     `skills/pages-preview/SKILL.md`.
   - Before touching `src/game/expected*`, the table updaters, the
-    uncertainty or pegging-line readers, the policy shards, or how an
-    expected-value figure and its uncertainty are shown or worded, read
+    uncertainty or pegging-line readers, the policy shards,
+    `src/game/pegging.ts`, or how an expected-value figure and its uncertainty
+    are shown or worded, read
     `skills/vendored-tables/SKILL.md`.
   - When lint, `tsc`, jscpd, cspell, ESLint or a coverage threshold fails, and
     before writing new tests, components or CSS modules, read
@@ -552,10 +553,10 @@ they bind any PR that makes a claim about a phone or ships a guard.
 - Treat that 520 as frozen: a `max-lines` failure means split the file, never
   raise the cap. It has already ratcheted 343 → 517 → 520, each bump riding
   along inside a feature commit, so the number now equals the largest file in
-  the repo exactly and has no slack left. Raising it is invisible in review
-  and buys one file's growth at the cost of the only pressure that produces
-  the extraction above. The same applies to `max-lines-per-function`
-  (266 → 473 → 490).
+  the repo exactly and has no slack left. Raising it is invisible in review and
+  buys one file's growth at the cost of the only pressure that produces the
+  helper extraction in `skills/lint-and-coverage/SKILL.md`. The same applies to
+  `max-lines-per-function` (266 → 473 → 490).
 - The Dockerfile builds its lint surface and its test/build surface from
   different copies. `COPY . .` immediately before `RUN npm run lint` hands lint
   the entire build context, so no file can be missing from the gate; the
@@ -599,6 +600,15 @@ they bind any PR that makes a claim about a phone or ships a guard.
   unit-tested by `npm run test:pr-size-gate`. It exists because larger diffs
   have drawn more review threads: #814 spent 34 review threads across eight
   rounds where #826 needed six rounds.
+- **Do not say review cost grows faster than size; our data does not show
+  it.** Measured 2026-12-09 on 81 trainer pull requests merged since the gate,
+  those over 400 lines averaged 5.3 review threads against 1.1 for 251-400,
+  and stayed open a median 64 hours against 28. Across 25 pull requests in
+  this repository and the simulator with logged human review time, median
+  minutes rose from 10 (251-400) to 30 (over 400), but minutes per 100 lines
+  were 3.0 and 4.6, below the 11.6 of pull requests up to 250 lines. The
+  samples are small, the minutes mostly agents' estimates, and local review rounds
+  leave no threads.
 - What counts: added plus deleted lines, three-dot against the merge base,
   with lockfiles, Markdown, `tests-e2e/`, `*.test.*`/`*.spec.*`,
   `*.stories.*`/`stories.*`, and binary rows each reported in their own
@@ -616,6 +626,14 @@ they bind any PR that makes a claim about a phone or ships a guard.
   `FAILURE_THRESHOLD` inside a feature branch is the same mistake wearing a
   different name; the gate measures its own diff, so such an edit is at
   least gated, but it still needs to be argued for on its own.
+- **The number is a property of a head, not of a pull request, and it moves
+  in both directions.** Validating the gate against #814 measured 373 at its
+  merge head and exactly the issue's 458 at `0aa6dea`, its eighth review
+  round's head — the final commit cut 96 lines of comment blocks after the
+  review loop had finished. A branch can therefore spend its whole review
+  budget over the cap and merge under it. When quoting a size figure, quote
+  the head it was measured at, the way a coverage number is quoted with the
+  run that produced it.
 
 ## Code style and conventions
 
@@ -754,6 +772,38 @@ they bind any PR that makes a claim about a phone or ships a guard.
   carries the keyword until the final one, because an earlier merge would
   close the issue with work still outstanding. Quoting it inside a
   repository file is safe — only PR bodies and commit messages are parsed.
+- **The Codex connector cannot push, and says it has anyway.** Asked to
+  address review findings on #138 it reported committing `d6b31e4` while the
+  branch head never moved; a second attempt reported committing `df9f31e`,
+  equally absent. Neither was a lie the model could have caught: the task
+  environment has no `origin` remote and no authenticated `gh`, so
+  `git push` fails with `CONNECT tunnel failed, response 403`, and **each
+  task runs in a fresh container**, so the previous task's commit no longer
+  exists to push. Work committed inside a task does not survive it. The only
+  thing that escapes a task by itself is the comment it posts.
+  The channel that does work is the **Update branch button on the task page**
+  at `chatgpt.com/codex/cloud/tasks/<id>`, which applies the task's changes
+  as a plain additional commit — no rebase, no force-push, review anchors
+  intact. It landed `04f52f9` on #138 after two failed self-reports. So when
+  a connector task claims to have committed, **check the head moved**; when
+  it cannot push, do not ask it to paste a patch either, because a later task
+  cannot see the earlier one's commit. Send a human to that button.
+- **A GraphQL rate limit reaches `gh project` as `unknown owner type`**, which
+  reads as a broken command rather than a quota to wait out. The rate-limit
+  endpoint reports a full 5000 remaining in both buckets while it is in force,
+  because the limit being hit is not the one that endpoint describes.
+  `gh project list`, `view`, and `item-list` all failed that way on #809 while
+  REST calls kept working, and all three worked again untouched once the
+  window cleared. Confirm the cause with `gh api graphql`, which returns the
+  real `RATE_LIMIT` error, before concluding anything about the project or the
+  owner. What provokes it is polling: a 30-second `gh pr checks` loop watching
+  a PR's CI is enough, since that command is GraphQL too. Watch CI through the
+  REST check-runs endpoint instead, which spends a different budget.
+
+  ```bash
+  gh api rate_limit
+  gh api repos/<owner>/<repo>/commits/<sha>/check-runs
+  ```
 
 ## Husky/hooks
 

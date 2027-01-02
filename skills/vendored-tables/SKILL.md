@@ -1,6 +1,6 @@
 ---
 name: vendored-tables
-description: Use before touching `src/game/expected*`, the table updaters, the uncertainty or pegging-line readers, the policy shards, or how an expected-value figure and its uncertainty are shown or worded.
+description: Use before touching `src/game/expected*`, the table updaters, the uncertainty or pegging-line readers, the policy shards, `src/game/pegging.ts`, or how an expected-value figure and its uncertainty are shown or worded.
 ---
 
 # Vendored tables, uncertainty sidecars and pegging data

@@ -53,8 +53,9 @@ once you are already editing layout or interaction code.
   all five browser projects before the fix and passes after it.
   A proposed exception — that text inside a scroll container (`.dynamic-ui`,
   the analysis figure) can carry an uncapped floor, because the height it
-  gains stays reachable — is recorded in #802 and in `AGENTS.md`'s
-  two-reviewers bullet. It is **not** in force: it rests on a desktop
+  gains stays reachable — is recorded in #802 and in the two-reviewers bullet
+  of `skills/reviewing-a-pr/SKILL.md`. It is **not** in force: it rests on a
+  desktop
   measurement, PR #797 was withdrawn before it reached a phone, and this
   rule was earned on hardware. Cap the floor until #802 settles it.
 - Anything new added below the controls and cards in the side-by-side
