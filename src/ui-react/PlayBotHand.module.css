@@ -311,6 +311,104 @@ summary .mini {
   flex-shrink: 0;
 }
 
+/* The marker hangs below its card without widening the row. */
+.card-item {
+  position: relative;
+}
+
+/*
+ * Room for the markers, and their focus rings, inside the scrolling list. The
+ * seat labels take the same, so each stays level with its row of cards.
+ */
+.timeline.marked,
+.seat-labels:has(+ .marked) {
+  padding-block-end: max(28px, calc(2.3em + 6px));
+}
+
+/* Room for the focus ring of a marker as wide as the first or last card. */
+.timeline.marked {
+  padding-inline: 4px;
+}
+
+/* Gives most of that room back, so a long hand still fits a phone. */
+.side:has(.marked) {
+  gap: 0.2em;
+  padding-block: 0.25em;
+}
+
+/*
+ * A loss is square, amber and below the card, with a minus sign, so that it is
+ * not read as one of the round green scores on a card.
+ */
+.play-marker {
+  background: #4a270f;
+  border: 1px solid #ffb74d;
+  border-radius: 3px;
+  color: #fff;
+  cursor: pointer;
+  font-family: inherit;
+  font-size: 1.05em;
+  font-weight: 700;
+  inset-block-start: calc(100% + 1px);
+  inset-inline-start: 50%;
+  line-height: 1;
+  margin: 0;
+  letter-spacing: -0.03em;
+  padding: 0.1em;
+  position: absolute;
+  translate: -50%;
+  white-space: nowrap;
+}
+
+/* A card level with the one played: quieter, as nothing was lost. */
+.play-marker.level {
+  background: transparent;
+  border-color: #8a9a90;
+  color: #d5ddd8;
+  font-weight: 400;
+}
+
+/* The best card, under the loss and smaller, so the pill is no wider. */
+.best {
+  display: block;
+  font-size: 0.85em;
+  font-weight: 400;
+}
+
+.best.long {
+  font-size: 0.75em;
+}
+
+/* A list of best cards too long for one line makes a third. */
+.timeline.marked:has(.tall),
+.seat-labels:has(+ .marked .tall) {
+  padding-block-end: max(36px, calc(3.25em + 6px));
+}
+
+/* Six characters or more would be wider than the card at full size. */
+.play-marker.long {
+  font-size: 0.85em;
+  letter-spacing: -0.05em;
+}
+
+/* An unseen tap target of at least 24px, growing away from the card. */
+.play-marker::after {
+  block-size: calc(100% + 2px);
+  content: "";
+  inline-size: calc(100% + 2px);
+  inset-block-start: -1px;
+  inset-inline-start: 50%;
+  min-block-size: 24px;
+  min-inline-size: 30px;
+  position: absolute;
+  translate: -50%;
+}
+
+.play-marker:focus-visible {
+  outline: var(--focus-ring);
+  outline-offset: 1px;
+}
+
 .card-item + .card-item {
   margin-inline-start: -0.4em;
 }
@@ -768,7 +866,7 @@ summary .line + .line {
 
 .score-line {
   align-self: flex-start;
-  font-size: 1.1em;
+  font-size: 1.05em;
   font-weight: 700;
   margin: 0;
 }
@@ -787,6 +885,15 @@ summary .line + .line {
 
   .play-table {
     font-size: min(0.9em, 3.05cqw);
+  }
+
+  /* The rest of the room the loss markers take, so a long hand still fits. */
+  .screen:has(.marked) {
+    row-gap: 5px;
+  }
+
+  .screen:has(.tall) {
+    row-gap: 3px;
   }
 }
 
