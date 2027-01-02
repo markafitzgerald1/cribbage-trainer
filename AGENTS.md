@@ -371,6 +371,15 @@
 - Shared expected-points table loaders use `null` to represent absence. Do not
   use truthiness checks for cached or injected tables, because generic loader
   callers may validly load falsy values such as `0`, `""`, or `false`.
+- **A play refresh asks for the simulator's snapshot pointer first.**
+  `scripts/releasePointer.mjs` reads the body of the
+  `expected-play-points-current` release, then downloads the means, sidecar
+  and lines from the one snapshot it names and checks each against its
+  digest. Only a 404 means there is no pointer and selects the legacy
+  `expected-play-points` downloads. Every other failure stops the update,
+  because the snapshot publisher leaves the legacy files in place and they
+  would not look old. Crib still reads its legacy release: nothing writes a
+  crib pointer yet.
 
 ## Expected-points uncertainty sidecars (vendored)
 

@@ -15,6 +15,7 @@ import {
 import { mkdtemp, rename, rm, writeFile } from "node:fs/promises";
 import { fileURLToPath } from "node:url";
 import path from "node:path";
+import { resolvePlaySnapshot } from "./releasePointer.mjs";
 import { runnerImport } from "vite";
 import { tmpdir } from "node:os";
 
@@ -251,8 +252,21 @@ const downloadAsset = async (assetUrl) => {
   return artifactText(await response.arrayBuffer());
 };
 
-export const downloadTable = async (assetUrl, validate) => {
+/*
+ * The text was decoded strictly with any BOM kept, so hashing it hashes the
+ * published bytes.
+ */
+const assertPublishedDigest = (assetUrl, raw, digest) => {
+  if (digest !== null && sha256(raw) !== digest) {
+    throw new Error(
+      `${assetUrl} does not match the digest the pointer names for it`,
+    );
+  }
+};
+
+export const downloadTable = async (assetUrl, validate, digest = null) => {
   const raw = await downloadAsset(assetUrl);
+  assertPublishedDigest(assetUrl, raw, digest);
   const parsed = parseArtifactJson(raw);
   await validate(parsed, raw);
   return { body: raw.endsWith("\n") ? raw : `${raw}\n`, parsed, raw };
@@ -267,28 +281,65 @@ export const downloadTable = async (assetUrl, validate) => {
  */
 const toMinifiedBody = (value) => `${stringifyArtifactJson(value)}\n`;
 
+const assetName = (assetUrl) =>
+  assetUrl.substring(assetUrl.lastIndexOf("/") + 1);
+
+/*
+ * Where each play file comes from: an override, else the snapshot the current
+ * pointer names, with its digest, else the legacy release. Overriding all
+ * three leaves nothing to ask the pointer about.
+ */
+const playSources = async (defaultUrls, overrides) => {
+  const snapshot = overrides.every(Boolean)
+    ? null
+    : await resolvePlaySnapshot(defaultUrls.map(assetName));
+  return defaultUrls.map((defaultUrl, index) => {
+    const override = overrides.at(index);
+    if (override || snapshot === null) {
+      return { digest: null, url: override ?? defaultUrl };
+    }
+    const name = assetName(defaultUrl);
+    return {
+      digest: snapshot.digests.get(name),
+      url: `${RELEASE_DOWNLOAD}/${snapshot.tag}/${name}`,
+    };
+  });
+};
+
 /*
  * Every play refresh pairs the lines, whatever the caller passes: an
  * override replaces a URL, a null one falls back, and a play descriptor
  * that names no lines to pair is refused rather than written unpaired.
  */
 export const downloadMeansAndUncertainty = async (assets, urls = {}) => {
-  const meansUrl = urls.meansUrl ?? assets.meansUrl;
-  const uncertaintyUrl = urls.uncertaintyUrl ?? assets.uncertaintyUrl;
   const pairsLines = assets.contract?.table === PLAY_UNCERTAINTY_CONTRACT.table;
-  const linesUrl = pairsLines ? (urls.linesUrl ?? assets.linesUrl) : null;
   if (
     pairsLines &&
-    (typeof linesUrl !== "string" || typeof assets.linesOutputPath !== "string")
+    (typeof (urls.linesUrl ?? assets.linesUrl) !== "string" ||
+      typeof assets.linesOutputPath !== "string")
   ) {
     throw new Error("A play refresh must pair the lines file with the means");
   }
+  const sources = pairsLines
+    ? await playSources(
+        [assets.meansUrl, assets.uncertaintyUrl, assets.linesUrl],
+        [urls.meansUrl, urls.uncertaintyUrl, urls.linesUrl],
+      )
+    : [
+        { url: urls.meansUrl ?? assets.meansUrl },
+        { url: urls.uncertaintyUrl ?? assets.uncertaintyUrl },
+      ];
+  const [meansSource, uncertaintySource, linesSource = null] = sources;
   const [means, uncertainty, lines] = await Promise.all([
-    downloadTable(meansUrl, assets.validateMeans),
-    downloadTable(uncertaintyUrl, (sidecar) =>
-      validateUncertainty(sidecar, assets.contract),
+    downloadTable(meansSource.url, assets.validateMeans, meansSource.digest),
+    downloadTable(
+      uncertaintySource.url,
+      (sidecar) => validateUncertainty(sidecar, assets.contract),
+      uncertaintySource.digest,
     ),
-    linesUrl === null ? null : downloadTable(linesUrl, validatePlayLines),
+    linesSource === null
+      ? null
+      : downloadTable(linesSource.url, validatePlayLines, linesSource.digest),
   ]);
   /*
    * The exact published bytes rather than the newline-normalized `body`: the
