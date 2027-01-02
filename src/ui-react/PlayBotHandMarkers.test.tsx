@@ -2,6 +2,13 @@
 import "@testing-library/jest-dom";
 import "@testing-library/jest-dom/jest-globals";
 import { DEALER, PONE } from "../game/pegging";
+import {
+  act,
+  configure,
+  fireEvent,
+  screen,
+  within,
+} from "@testing-library/react";
 import { botShard, lossShard } from "../game/botHand.test.common";
 import {
   click,
@@ -11,7 +18,6 @@ import {
   openDealerPegging,
   settleStatus,
 } from "./PlayBotHand.test.common";
-import { configure, fireEvent, screen, within } from "@testing-library/react";
 import { describe, expect, it, jest } from "@jest/globals";
 import type { BotShardLookup } from "../game/botHand";
 import type { PolicyShard } from "../game/pegPolicyShard";
@@ -153,20 +159,25 @@ describe("pegging losses under the played cards", () => {
     expect(scroll).toHaveBeenCalledWith({ block: "start" });
   });
 
-  it("keeps the one announcement while an opened decision has focus", async () => {
-    const marker = await reviewedMarker();
-    await settleStatus();
-    const announced = screen.getByText(/Hand complete\. Totals/u);
-    const news = announced.textContent;
+  it("keeps the one announcer when a decision is opened before the news is written", async () => {
+    const reviews: ((shard: PolicyShard) => void)[] = [];
+    await playReviewedBy(
+      () =>
+        new Promise<PolicyShard>((resolve) => {
+          reviews.push(resolve);
+        }),
+    );
+    // Taken before the marks arrive, so that a remount would show.
+    const announcer = document.querySelector('section > p[role="status"]');
+    act(() => {
+      reviews.forEach((resolve) => resolve(kingCostsMost));
+    });
 
-    fireEvent.click(marker);
+    fireEvent.click(await kingMarker());
+    await settleStatus();
 
     expect(document.activeElement?.tagName).toBe("SUMMARY");
-    expect(screen.getAllByText(/Hand complete\. Totals/u)).toStrictEqual([
-      announced,
-    ]);
-    expect(announced).toHaveAttribute("role", "status");
-    expect(announced).toHaveTextContent(news);
+    expect(screen.getByText(/Hand complete\. Totals/u)).toBe(announcer);
   });
 
   it("opens each play from its own marker, down to a loss of 0.01", async () => {
