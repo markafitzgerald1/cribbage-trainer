@@ -69,8 +69,12 @@ const expectDismissal = async (page: Page) => {
     ...exactTextMatch,
     name: "Dismiss",
   });
+  const words = notice.locator("> span").last();
+  // Without both, the comparison below cannot tell: a button among the words, or columns stretched to match.
+  await expect(words).toHaveText(NOTICE);
+  await expect(notice).toHaveCSS("align-items", "flex-start");
   const controls = await requireBoundingBox(notice.locator("> span").first());
-  const text = await requireBoundingBox(notice.locator("> span").last());
+  const text = await requireBoundingBox(words);
   expect(Math.round(controls.height)).toBeLessThanOrEqual(
     Math.round(text.height),
   );
