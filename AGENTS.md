@@ -276,6 +276,14 @@
 - If `npm run docker:build-and-test-all` is interrupted after build, lint, and
   Storybook coverage have passed, rerun `npm run docker:run-e2e-only` against
   the built image to verify the Playwright tail before reporting final status.
+- **Suspect CPU contention when a Jest test times out on a busy Mac, and
+  measure before raising `testTimeout`.** The hook runs Jest beside lint,
+  `tsc` and a Storybook build, and other agent sessions add their own jobs.
+  `verify:fast` gives Jest half the cores to lessen this, a mitigation that
+  has not been shown to prevent a timeout. In two paired runs on 8 CPUs,
+  under load that changed between runs, the capped run's slowest test was 1.5
+  and 1.0 s shorter and its summed test time 19% and 45% lower, with no clear
+  change in wall time. The uncapped slowest test reached 14.2 s of 15 s.
 - **A negative assertion needs the state it denies to have been reachable at
   that exact moment, or it passes against code that does nothing.**
   `TrainerPracticeDrill`'s "withholds the analysis until the drill choice is
