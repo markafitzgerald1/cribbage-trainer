@@ -667,6 +667,10 @@ be inferred from repository changes.
   this removal, which leaves the next document unanswered. If removal also
   fails, keep the current document and its in-memory withdrawal. Reloading
   would let the surviving grant activate the tag again.
+- A policy update answer can fail to save too (#1186), and answering is the
+  only way past that prompt to Analytics Settings. The failed prompt keeps
+  asking and offers Disable analytics itself. Earlier consent is unchanged
+  until the player chooses that.
 - Discard fluency (#735) measures visible time from a fresh hand's committed
   render to its first completed selection. It uses the monotonic clock and
   visibility changes, so table loading after selection adds no time. Raw

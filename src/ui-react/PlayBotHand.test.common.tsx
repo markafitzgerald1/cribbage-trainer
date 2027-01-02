@@ -26,6 +26,9 @@ export const countedRowText = (result: HTMLElement) =>
     (row) => (row.querySelector("summary") ?? row).textContent,
   );
 
+export const scoreSummaryText = (result: HTMLElement) =>
+  [...result.querySelector("div")!.children].map((card) => card.textContent);
+
 export const historyText = () =>
   listItemText(screen.getByRole("list", { name: "Pegging history" }));
 
