@@ -10,7 +10,7 @@ export interface HandLosses {
 }
 
 // Older hands are kept for averages over a longer span, which cannot be rebuilt.
-const STORED_HANDS = 1000;
+export const STORED_HANDS = 1000;
 const RECENT_HANDS = 20;
 
 // Scoped to its deployment, so a PR preview cannot write into the real figures.

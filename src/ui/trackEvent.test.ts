@@ -52,6 +52,7 @@ const consentingChoice = {
   discardCardsConsented: false,
   discardSortOrderConsented: true,
   needsPolicyUpdateChoice: false,
+  playEventsConsented: false,
   trainingConsented: true,
 };
 
@@ -242,6 +243,7 @@ describe("trackEvent", () => {
       analysisSort: "show",
       attemptsToMastery: 2,
       botPeggingPoints: 1,
+      botTotalPoints: 8,
       cards: "AH,2H",
       consecutiveSuccesses: 2,
       cribRole: "Pone",
@@ -264,7 +266,10 @@ describe("trackEvent", () => {
       keptCards: "3H,4H,5H,6H",
       masteredCount: 1,
       oppositeRoleExpectedPointsLoss: 0,
+      peggingPointsLoss: 0.5,
       playerPeggingPoints: 3,
+      playerTotalPoints: 14,
+      policyId: "c",
       practiceNonce: "n",
       queueSize: 3,
       retryOutcome: "failure",
@@ -275,6 +280,7 @@ describe("trackEvent", () => {
       sortOrder: "descending",
       source: "deal",
       stage: "bot_policy",
+      tableId: "a-b",
       totalWrongLoss: 0,
       tryId: "t",
       url: "?hand=AH,2H",
@@ -361,6 +367,28 @@ describe("trackEvent", () => {
       );
 
       expect(dataLayer).toHaveLength(0);
+    },
+  );
+
+  it.each([
+    { decisionQualityConsented: false, sentCount: 0 },
+    { decisionQualityConsented: true, sentCount: 1 },
+  ])(
+    "sends a play discard loss only with discard quality ($decisionQualityConsented)",
+    ({ decisionQualityConsented, sentCount }) => {
+      const dataLayer = setupDataLayer();
+      trackEvent(
+        {
+          ...acceptEverything(),
+          decisionQualityConsented,
+          playEventsConsented: true,
+        },
+        ...(FULL_PAYLOADS.find(
+          ([name]) => name === "play_discard_rated",
+        ) as unknown as TrainerEvent),
+      );
+
+      expect(dataLayer).toHaveLength(sentCount);
     },
   );
 

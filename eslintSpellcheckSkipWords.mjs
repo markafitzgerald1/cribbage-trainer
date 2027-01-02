@@ -1,5 +1,7 @@
 export const spellcheckSkipWords = [
   "focusin",
+  "noopener",
+  "noreferrer",
   "rng",
   "stryker",
   "subtree",
@@ -95,6 +97,7 @@ export const spellcheckSkipWords = [
   "Rect",
   "rects",
   "redrilled",
+  "referer",
   "relabelings",
   "rerender",
   "rerenders",

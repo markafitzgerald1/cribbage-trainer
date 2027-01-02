@@ -55,7 +55,7 @@ const finishHandAndOpenReview = async (
   const click = playClicker(play);
   await cutPlay(click);
   await finishPegging(play, click);
-  fireEvent.click(await play.findByText(/^Review: /u));
+  fireEvent.click(await play.findByText(/^Analysis: /u));
 };
 
 const stepHistory = async (step: "back" | "forward") => {
@@ -253,9 +253,16 @@ describe("trainer link from a finished hand", () => {
     );
 
     expect(visit).toStrictEqual([
+      "play_opened url",
+      "play_hand_started undefined",
+      "play_discarded undefined",
+      "play_hand_completed undefined",
+      "play_discard_rated undefined",
+      "play_trainer_opened undefined",
       "hand_started deeplink",
       "analysis_shown deeplink",
       "discard_scored deeplink",
+      "play_review_opened undefined",
     ]);
     expect(afterBack).toStrictEqual(visit);
   });

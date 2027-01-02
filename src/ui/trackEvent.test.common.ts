@@ -113,7 +113,29 @@ export const FULL_PAYLOADS = [
     "play_hand_completed",
     {
       botPeggingPoints: 1,
+      botTotalPoints: 8,
       playerPeggingPoints: 3,
+      playerTotalPoints: 14,
+      seat: "dealer",
+      tryId: "t",
+    },
+  ],
+  [
+    "play_discard_rated",
+    {
+      expectedPointsLoss: 0,
+      schemaVersion: 1,
+      seat: "dealer",
+      tableId: "a-b",
+      tryId: "t",
+    },
+  ],
+  [
+    "play_pegging_rated",
+    {
+      peggingPointsLoss: 0,
+      policyId: "c",
+      schemaVersion: 1,
       seat: "dealer",
       tryId: "t",
     },

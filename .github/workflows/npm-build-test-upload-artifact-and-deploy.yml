@@ -58,6 +58,9 @@ jobs:
       - name: Run pull request size gate tests
         run: npm run test:pr-size-gate
 
+      - name: Run mutation guard tests
+        run: npm run test:mutation-guard
+
       # Guards the PWA manifest JSON schema, icon presence, and HTML linkage.
       # Runs here rather than in the Docker gate, whose COPY allowlist
       # excludes scripts/ before the test layer.

@@ -187,6 +187,18 @@ const createPolicyUpdateStory = (
   },
 });
 
+const disablingStory = createPolicyUpdateStory(
+  "Disable analytics",
+  async ({ onChange }) => {
+    await expect(onChange).toHaveBeenCalledWith(false);
+  },
+);
+
+export const PolicyUpdateUnsaved: Story = {
+  ...disablingStory,
+  args: { ...disablingStory.args, policyUpdateUnsaved: true },
+};
+
 export const PolicyUpdateAccepted: Story = createPolicyUpdateStory(
   "Accept",
   async ({ onPolicyUpdateChoice }) => {

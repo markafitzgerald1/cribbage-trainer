@@ -313,6 +313,11 @@
   Only specs matched by `jest.config.testMatch` there can kill a mutant, so
   check that list when adding a file to `mutate`, and only raise
   `thresholds.break`. The HTML and JSON reports are in `reports/mutation/`.
+- **A `localStorage` read that throws is not an empty store.** No writer may
+  write after it (#1188), while absent or malformed data may be replaced.
+  Keep the read outside the parse's `try`, as `readStoredArray` does. Do not
+  queue writes to replay later without weighing it: the attempt for #1188
+  kept finding new ways to count, restore or delete data wrongly.
 - Never judge a validation run by piping through `| tail` or `| grep`: the
   pipe masks the command's exit code and a "61 passed" line can sit directly
   below a failed-tests list. Redirect to a log file, echo `$?`, and read the

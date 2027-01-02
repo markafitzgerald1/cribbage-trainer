@@ -8,9 +8,13 @@ import {
 } from "./analyticsConsent";
 import { describe, expect, it, jest } from "@jest/globals";
 
-jest.mock<{ ANALYTICS_RELEASE_DATE: string }>("./analyticsRelease", () => ({
-  ANALYTICS_RELEASE_DATE: "2026-12-11",
-}));
+jest.mock<{ ANALYTICS_RELEASE_DATE: string; PLAY_RELEASE_DATE: string }>(
+  "./analyticsRelease",
+  () => ({
+    ANALYTICS_RELEASE_DATE: "2026-12-11",
+    PLAY_RELEASE_DATE: "2026-12-11",
+  }),
+);
 
 const withoutAdditions = {
   analysisSortConsented: false,
