@@ -2,6 +2,8 @@ import { createStoredList } from "./storedList";
 import { isFiniteNonNegative } from "./isFiniteNonNegative";
 
 export interface HandLosses {
+  // Epoch milliseconds. Absent on hands stored before dates were kept.
+  readonly at?: number;
   readonly discard: number;
   // Lets a later rating find its own hand rather than count it twice.
   readonly id: string;
@@ -47,7 +49,9 @@ export const withHand = (
 // Stored when the hand ends, as its pegging may be rated much later or never.
 export const recordDiscardLoss = (id: string, discard: number): void => {
   store.update((hands) =>
-    hasHand(hands, id) ? hands : [...hands, { discard, id, pegging: null }],
+    hasHand(hands, id)
+      ? hands
+      : [...hands, { at: Date.now(), discard, id, pegging: null }],
   );
 };
 
