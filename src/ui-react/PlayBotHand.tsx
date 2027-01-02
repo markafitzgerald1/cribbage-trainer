@@ -50,6 +50,7 @@ import { renderFooter } from "./playBotHandFooter";
 import { renderRetry } from "./playBotHandRetry";
 import { storedLosses } from "./recentLosses";
 import { usePickedCard } from "./usePickedCard";
+import { usePlayMarks } from "./playMarkers";
 import { usePlayOpenedReport } from "./usePlayOpenedReport";
 import { usePlayScreenReports } from "./usePlayScreenReports";
 import { useSettledStatus } from "./useSettledStatus";
@@ -241,6 +242,11 @@ function renderDiscards(
   );
 }
 
+const toggled = (card: Card) => (selected: readonly Card[]) =>
+  selected.includes(card)
+    ? selected.filter((discard) => discard !== card)
+    : [...selected, card];
+
 // Null while the bot moves, so a turn is written whole, and while the screen is away, so it is heard.
 const newsOf = (screen: Screen, isAway: boolean): string | null => {
   if (isAway) {
@@ -284,6 +290,7 @@ export function PlayBotHand({
   const [discards, setDiscards] = useState<readonly Card[]>([]);
   const { picked, screenRef, setPicked } = usePickedCard();
   const status = useSettledStatus(newsOf(screen, Boolean(isHidden)));
+  const { handleReviewed, marksFor } = usePlayMarks();
   const loadShardsForHand = useMemo(() => createPolicyShardLoader(), []);
   const { changeSortOrder, sortOrder } = useSortOrder(
     initialSortOrder,
@@ -380,14 +387,6 @@ export function PlayBotHand({
     continuePegging(hand, lookup, tryId);
   };
 
-  const onToggle = (card: Card) => {
-    setDiscards((selected) =>
-      selected.includes(card)
-        ? selected.filter((discard) => discard !== card)
-        : [...selected, card],
-    );
-  };
-
   const handleSort = (next: SortOrder) => {
     setResorted(true);
     changeSortOrder(next);
@@ -444,11 +443,15 @@ export function PlayBotHand({
         renderDiscards(inOrder(screen.deal.playerCards, sortOrder), discards, {
           focusFirst: !resorted,
           handleCut: () => cut(screen.deal, screen.tryId),
-          onToggle,
+          onToggle: (card) => setDiscards(toggled(card)),
         })}
       {"hand" in screen && (
         <div className={`${classes.panel} ${classes.side}`}>
-          {renderHistory(screen.hand, picked, (next) => pickCard(screen, next))}
+          {renderHistory(screen.hand, {
+            marks: marksFor(screen.tryId),
+            onPick: (next) => pickCard(screen, next),
+            picked,
+          })}
         </div>
       )}
       {renderAnnouncer(screen, status)}
@@ -475,6 +478,7 @@ export function PlayBotHand({
             lookup={screen.lookup}
             onLosses={setAverages}
             onOpenTrainer={onOpenTrainer}
+            onReviewed={handleReviewed}
             reportEvent={reportEvent}
             sortOrder={sortOrder}
             tryId={screen.tryId}

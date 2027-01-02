@@ -23,6 +23,7 @@ import {
 import { type BotShardLookup } from "../game/botHand";
 import { PlayBotHand } from "./PlayBotHand";
 import type { PlayEvent } from "../ui/trackEvent";
+import { STATUS_DELAY_MS } from "./useSettledStatus";
 import { jest } from "@jest/globals";
 import { mine } from "./PlayBotHand.module.css";
 /* jscpd:ignore-end */
@@ -122,6 +123,15 @@ export const fakeClock = () => {
     },
   };
 };
+
+// Long enough for any announcement still waiting to be written.
+export const settleStatus = () =>
+  act(
+    () =>
+      new Promise<void>((resolve) => {
+        setTimeout(resolve, STATUS_DELAY_MS * 2);
+      }),
+  );
 
 export const mountPlayBotHand = (
   lookupShard: BotShardLookup,

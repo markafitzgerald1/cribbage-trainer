@@ -1,12 +1,13 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
+import { PONE, type Seat } from "../game/pegging";
 import {
   botHandDeal,
   botShard,
   botShardBytes,
+  lossShard,
 } from "../game/botHand.test.common";
 import { expect, fn, spyOn, userEvent, within } from "storybook/test";
 import { type BotHandDeal } from "../game/botHandDeal";
-import { PONE } from "../game/pegging";
 import { PlayBotHand } from "./PlayBotHand";
 import { createElement } from "react";
 import { loadTable as loadCribTable } from "../game/expectedCribPointsTableLoader";
@@ -260,6 +261,43 @@ export const AveragesBeforeAndAfterADeal: Story = {
     await userEvent.click(canvas.getByText(/^Analysis: /u));
 
     await expect(canvas.getAllByRole("table")).toHaveLength(1);
+  },
+};
+
+export const MarksALostPlay: Story = {
+  args: {
+    lookupShard: fn((seat: Seat) =>
+      seat === PONE ? botShard : lossShard([0, 0, 75], [0, 0]),
+    ),
+  },
+  play: async ({ canvas, canvasElement }) => {
+    await finishPegging(await cutAfterDiscards(canvasElement));
+    const marker = await canvas.findByRole("button", {
+      name: "Lost 0.75 points playing K of hearts, the best was 6 or J: show in analysis",
+    });
+
+    await expect(marker).toHaveTextContent("−0.75best 6,J");
+    await expect(
+      canvas.getAllByRole("button", { name: /^Lost .*show in analysis$/u }),
+    ).toStrictEqual([marker]);
+    // The club king was one of two equally good cards.
+    await expect(
+      canvas.getByRole("button", {
+        name: "J was level with your play of K of clubs: show in analysis",
+      }),
+    ).toHaveTextContent("=J");
+    await expect(marker.getBoundingClientRect().top).toBeGreaterThan(
+      (marker.previousElementSibling as Element).getBoundingClientRect().bottom,
+    );
+
+    await userEvent.click(marker);
+    const row = canvasElement.querySelector('details[data-play="KH"]');
+
+    await expect(row).toHaveAttribute("open");
+    await expect(row?.querySelector("summary")).toHaveFocus();
+    await expect(row?.querySelector("summary")).toHaveTextContent(
+      /lost 0\.75/iu,
+    );
   },
 };
 
