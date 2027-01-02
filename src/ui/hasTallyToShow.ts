@@ -8,6 +8,9 @@ import type { DiscardTallySummary } from "./discardTally";
 export const hasTallyToShow = (summary: DiscardTallySummary): boolean =>
   summary.decisions + summary.skippedHands > 0;
 
+export const hasUnsavedNotice = (summary: DiscardTallySummary): boolean =>
+  summary.isUnsaved === true && summary.isNoticeDismissed !== true;
+
 // Wider than the rule above, as the notice shows even when no figures do.
 export const hasTallyCell = (summary: DiscardTallySummary): boolean =>
-  summary.isUnsaved === true || hasTallyToShow(summary);
+  hasUnsavedNotice(summary) || hasTallyToShow(summary);

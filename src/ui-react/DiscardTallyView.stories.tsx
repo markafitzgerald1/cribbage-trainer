@@ -288,3 +288,8 @@ export const HistoryNotSavedWithNothingScored = showing(
   }),
   HISTORY_UNSAVED_NOTICE,
 );
+
+export const HistoryNoticeDismissed = showing(
+  discardTallySummary({ isNoticeDismissed: true, isUnsaved: true }),
+  "Discards",
+);

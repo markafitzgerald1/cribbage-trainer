@@ -11,3 +11,4 @@ export const withToday: string;
 export const historyHelp: string;
 export const unsaved: string;
 export const unsavedSign: string;
+export const dismiss: string;

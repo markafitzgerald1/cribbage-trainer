@@ -1,4 +1,8 @@
-import { isTallyUnsaved, subscribeToTallySaving } from "../ui/tallySaving";
+import {
+  isNoticeDismissed,
+  isTallyUnsaved,
+  subscribeToTallySaving,
+} from "../ui/tallySaving";
 import { useEffect, useMemo, useState, useSyncExternalStore } from "react";
 import { readDiscardTally } from "../ui/discardTally";
 
@@ -30,9 +34,13 @@ export const useDiscardTallySummary = () => {
     subscribeToTallySaving,
     isTallyUnsaved,
   );
+  const isDismissed = useSyncExternalStore(
+    subscribeToTallySaving,
+    isNoticeDismissed,
+  );
   const shown = useMemo(
-    () => ({ ...summary, isUnsaved }),
-    [isUnsaved, summary],
+    () => ({ ...summary, isNoticeDismissed: isDismissed, isUnsaved }),
+    [isDismissed, isUnsaved, summary],
   );
 
   return [shown, setSummary] as const;

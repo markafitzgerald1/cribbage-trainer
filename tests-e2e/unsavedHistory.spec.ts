@@ -62,6 +62,29 @@ const expectWarningBox = async (page: Page) => {
   await expect(notice.locator("[aria-hidden]")).toBeVisible();
 };
 
+// The button sits after the text, so it must not add a line to the box.
+const expectDismissal = async (page: Page) => {
+  const notice = visibleNotice(page);
+  const button = page.getByRole("button", {
+    ...exactTextMatch,
+    name: "Dismiss",
+  });
+  const withButton = await requireBoundingBox(notice);
+  await notice.locator("button").evaluate((element) => {
+    element.style.display = "none";
+  });
+  expect((await requireBoundingBox(notice)).height).toBe(withButton.height);
+  await notice.locator("button").evaluate((element) => {
+    element.style.display = "";
+  });
+
+  await button.focus();
+  await page.keyboard.press("Enter");
+
+  await expect(notice).toHaveCount(0);
+  await expect(page.locator("[tabindex='-1']:focus")).toBeVisible();
+};
+
 for (const { name, ...viewport } of LAYOUTS) {
   test(`says when history is not saved in ${name}, without moving the board`, async ({
     page,
@@ -83,6 +106,7 @@ for (const { name, ...viewport } of LAYOUTS) {
     await page.screenshot({
       path: `test-results/unsaved-history-${viewport.width}x${viewport.height}.png`,
     });
+    await expectDismissal(page);
 
     await page.evaluate(() => {
       document.documentElement.setAttribute("data-allow-saving", "");

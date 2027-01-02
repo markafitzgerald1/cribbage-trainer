@@ -43,6 +43,25 @@ const notices = (view: { readonly container: HTMLElement }) =>
     paragraph.textContent.includes(HISTORY_UNSAVED_NOTICE),
   ).length;
 
+// Saving works for one hand, then is refused again.
+const workThenFail = async (spy: { readonly mockRestore: () => void }) => {
+  spy.mockRestore();
+  await deal();
+  const again = refuseWrites();
+  await deal();
+  return again;
+};
+
+const finishReading = ({
+  region,
+  spy,
+  view,
+}: Awaited<ReturnType<typeof dealWithRefusedWrites>>) => {
+  const read = [notices(view), region.textContent];
+  finish(spy);
+  return read;
+};
+
 describe("history that is not being saved", () => {
   it("is said on screen", async () => {
     const { spy, view } = await dealWithRefusedWrites();
@@ -72,10 +91,7 @@ describe("history that is not being saved", () => {
     const { region, spy } = await dealWithRefusedWrites();
     await waitOutTheDelay();
     const texts = recordTexts(region);
-    spy.mockRestore();
-    await deal();
-    const again = refuseWrites();
-    await deal();
+    const again = await workThenFail(spy);
     await waitOutTheDelay();
     finish(again);
 
@@ -90,14 +106,65 @@ describe("history that is not being saved", () => {
   });
 
   it("stops being said once saving works again", async () => {
-    const { region, spy, view } = await dealWithRefusedWrites();
+    const started = await dealWithRefusedWrites();
     await waitOutTheDelay();
-    spy.mockRestore();
+    started.spy.mockRestore();
     await deal();
     await waitOutTheDelay();
-    const shown = notices(view);
+
+    expect(finishReading(started)).toStrictEqual([0, ""]);
+  });
+});
+
+const dismiss = () => {
+  fireEvent.click(screen.getByRole("button", { name: "Dismiss" }));
+};
+
+const dealAndDismiss = async () => {
+  const started = await dealWithRefusedWrites();
+  await waitOutTheDelay();
+  dismiss();
+  return started;
+};
+
+describe("a dismissed history notice", () => {
+  // Catches: the button hides nothing, or dismissing stores a flag in the storage that may be blocked.
+  it("is hidden, with nothing stored to remember it", async () => {
+    const { spy, view } = await dealWithRefusedWrites();
+    await waitOutTheDelay();
+    const writes = spy.mock.calls.length;
+    dismiss();
+    const read = [notices(view), spy.mock.calls.length - writes];
     finish(spy);
 
-    expect([shown, region.textContent]).toStrictEqual([0, ""]);
+    expect(read).toStrictEqual([0, 0]);
+  });
+
+  // Catches: focus is lost to the body when the button disappears.
+  it("leaves focus on the tally it was in", async () => {
+    const { spy } = await dealAndDismiss();
+    finish(spy);
+
+    expect(document.activeElement).toContainElement(
+      screen.getByText("Discards"),
+    );
+  });
+
+  // Catches: the next refused hand brings it back, or dismissing also silences the announcement.
+  it("stays hidden while saving still fails, and stays announced", async () => {
+    const started = await dealAndDismiss();
+    await deal();
+
+    expect(finishReading(started)).toStrictEqual([0, HISTORY_UNSAVED_NOTICE]);
+  });
+
+  // Catches: dismissal is never forgotten.
+  it("is shown again when saving fails after working", async () => {
+    const { spy, view } = await dealAndDismiss();
+    const again = await workThenFail(spy);
+    const shown = notices(view);
+    finish(again);
+
+    expect(shown).toBe(1);
   });
 });

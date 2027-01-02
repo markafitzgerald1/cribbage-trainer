@@ -77,6 +77,25 @@
   color: #ffb74d;
 }
 
+/* Inline after the text, so that the box grows no line; negative margins keep the touch target out of the line height. */
+.dismiss {
+  background: transparent;
+  border: 1px solid #ffb74d;
+  border-radius: 4px;
+  color: #fff;
+  cursor: pointer;
+  font-family: inherit;
+  font-size: 0.85em;
+  line-height: 1;
+  margin: -0.35em 0 -0.35em 0.5em;
+  padding: 0.35em 0.5em;
+}
+
+.dismiss:focus-visible {
+  outline: var(--focus-ring);
+  outline-offset: var(--focus-ring-offset);
+}
+
 .figure {
   font-variant-numeric: tabular-nums;
   font-weight: bold;

@@ -6,6 +6,7 @@ import {
   recordSkippedHand,
 } from "../ui/discardTally";
 import { describe, expect, it, jest } from "@jest/globals";
+import { dismissNotice } from "../ui/tallySaving";
 import { useDiscardTallySummary } from "./useDiscardTallySummary";
 import { whileReadsFail } from "../ui/blockedStorage.test.common";
 
@@ -34,6 +35,16 @@ const recordOldSkip = () => {
 };
 
 describe("the tally summary on screen", () => {
+  // Catches: the dismissal lives in a component, so a remounted trainer forgets it.
+  it("remembers a dismissed notice when it is mounted again", () => {
+    renderWithRefusedHand();
+    act(dismissNotice);
+
+    expect(
+      renderHook(useDiscardTallySummary).result.current[0].isNoticeDismissed,
+    ).toBe(true);
+  });
+
   // Practice attempts are written like this, handing no summary back to the screen.
   it("learns of a refused write that hands it nothing", () => {
     const result = renderWithRefusedHand();

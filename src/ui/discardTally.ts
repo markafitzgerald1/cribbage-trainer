@@ -65,6 +65,7 @@ export interface DiscardTallySummary {
   readonly decisions: number;
   // Something the player did is held for this session only.
   readonly isUnsaved?: boolean;
+  readonly isNoticeDismissed?: boolean;
   readonly meanDecisionActiveMs?: number;
   readonly hasTimedOptimalDecisions?: boolean;
   readonly todayMeanDecisionActiveMs?: number;

@@ -6,6 +6,8 @@ import type { DiscardTallySummary } from "./discardTally";
  * figures on screen still count the hands it dropped.
  */
 let isSavingRefused = false;
+// In memory only, as storage may be the thing that is blocked.
+let isNoticeHidden = false;
 type SavingListener = (written: DiscardTallySummary | null) => void;
 const savingListeners = new Set<SavingListener>();
 
@@ -18,6 +20,19 @@ export const subscribeToTallySaving = (listener: SavingListener) => {
 
 export const isTallyUnsaved = (): boolean => isSavingRefused;
 
+export const isNoticeDismissed = (): boolean => isNoticeHidden;
+
+const notify = (written: DiscardTallySummary | null) => {
+  savingListeners.forEach((listener) => {
+    listener(written);
+  });
+};
+
+export const dismissNotice = () => {
+  isNoticeHidden = true;
+  notify(null);
+};
+
 /*
  * Null for a refused hand. A recovery hands on what it wrote, as reading it
  * back may fail, and summarizes it only then, as most writes recover nothing.
@@ -26,9 +41,8 @@ export const noteSaving = (summarized: (() => DiscardTallySummary) | null) => {
   const isRefused = summarized === null;
   if (isRefused !== isSavingRefused) {
     isSavingRefused = isRefused;
-    const written = summarized === null ? null : summarized();
-    savingListeners.forEach((listener) => {
-      listener(written);
-    });
+    // Working again ends the dismissal, so the next failure is shown.
+    isNoticeHidden &&= isRefused;
+    notify(summarized === null ? null : summarized());
   }
 };

@@ -258,6 +258,17 @@ describe("a tally that is not being saved", () => {
     expect(view.getByText(HISTORY_UNSAVED_NOTICE)).toBeVisible();
   });
 
+  // Catches: a dismissed notice with no figures still draws.
+  it("draws nothing to read once dismissed with no figures", () => {
+    const view = renderTally({
+      ...NOTHING_SCORED,
+      isNoticeDismissed: true,
+      isUnsaved: true,
+    });
+
+    expect(view.container.textContent).toBe("");
+  });
+
   it("says so when there is nothing else to show, without the table", () => {
     const view = renderTally({ ...NOTHING_SCORED, isUnsaved: true });
 

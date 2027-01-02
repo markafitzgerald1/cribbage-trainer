@@ -10,6 +10,7 @@ import {
 } from "../ui/recordedHistory";
 import { type MistakeQueueItem, buildMistakeQueue } from "../ui/mistakeQueue";
 import {
+  type MouseEvent,
   type ReactNode,
   useCallback,
   useEffect,
@@ -25,12 +26,13 @@ import {
   formatAccessibleNetLoss,
   formatNetLoss,
 } from "../analysis/classifyMistake";
+import { hasTallyToShow, hasUnsavedNotice } from "../ui/hasTallyToShow";
 import { DecisionQualityTrendDialog } from "./DecisionQualityTrendDialog";
 import type { DrillSource } from "../ui/trackEvent";
 import { MistakeQueueDialog } from "./MistakeQueueDialog";
 import { SortOrder } from "../ui/SortOrder";
+import { dismissNotice } from "../ui/tallySaving";
 import { formatDecisionTime } from "../ui/decisionTime";
-import { hasTallyToShow } from "../ui/hasTallyToShow";
 import { reportTraining } from "../ui/trainingTelemetry";
 
 const SHARE_FRACTION_DIGITS = 1;
@@ -60,9 +62,16 @@ const countAndShare = (part: number, whole: number): ReactNode => (
 // An empty cell holds the column open; omitting it would shift every figure to its left.
 const blankWhen = (hasToday: boolean) => (hasToday ? "" : null);
 
+// The button goes with the notice, so focus moves to the tally rather than the page body, and not to a control a second key press would act on.
+const handleDismiss = (event: MouseEvent<HTMLButtonElement>) => {
+  const tally = event.currentTarget.closest("[tabindex]") as HTMLElement;
+  dismissNotice();
+  tally.focus();
+};
+
 // Announced from Trainer, whose live region is in the page before this appears.
-const renderUnsavedNotice = ({ isUnsaved }: DiscardTallySummary) =>
-  isUnsaved === true ? (
+const renderUnsavedNotice = (summary: DiscardTallySummary) =>
+  hasUnsavedNotice(summary) ? (
     <p className={classes.unsaved}>
       {/* The selector keeps phones from drawing the sign as an emoji. */}
       <span
@@ -71,14 +80,28 @@ const renderUnsavedNotice = ({ isUnsaved }: DiscardTallySummary) =>
       >
         {"\u26A0\uFE0E"}
       </span>
-      <span>{HISTORY_UNSAVED_NOTICE}</span>
+      <span>
+        <span>{HISTORY_UNSAVED_NOTICE}</span>
+        <button
+          className={classes.dismiss}
+          onClick={handleDismiss}
+          type="button"
+        >
+          Dismiss
+        </button>
+      </span>
     </p>
   ) : null;
 
 // Alone when no figures exist yet, rather than over an empty table.
 const renderNoticeAlone = (summary: DiscardTallySummary) =>
   summary.isUnsaved === true ? (
-    <div className={classes.tally}>{renderUnsavedNotice(summary)}</div>
+    <div
+      className={classes.tally}
+      tabIndex={-1}
+    >
+      {renderUnsavedNotice(summary)}
+    </div>
   ) : null;
 
 interface DiscardTallyViewProps {
@@ -248,7 +271,10 @@ export function DiscardTallyView({
     summary.todayDecisions - summary.todayWithinNoiseDecisions;
 
   return (
-    <div className={`${classes.tally} ${columns}`}>
+    <div
+      className={`${classes.tally} ${columns}`}
+      tabIndex={-1}
+    >
       {renderUnsavedNotice(summary)}
       <details className={classes.historyHelp}>
         <summary>Discards</summary>
