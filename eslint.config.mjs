@@ -28,6 +28,8 @@ export default [
       "src/public/.pegging-policy-shards-*/",
       "src/.pegging-policy-shards-*/",
       "coverage/",
+      "reports/",
+      ".stryker-tmp/",
       "storybook-static/",
       ".claude/",
       "playwright-report/",

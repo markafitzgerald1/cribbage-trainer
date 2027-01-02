@@ -307,6 +307,12 @@
   write can never differ from the first read, so the retry never runs in a
   browser. It was closed unmerged; #903 has the experiment. Check a
   concurrency fix in real engines before trusting a jsdom test of it.
+- `npm run test:mutation` runs Stryker on a few files where a wrong answer
+  ships silently and fails below the score in `stryker.config.json`, or when
+  a listed file had no mutant killed. Neither the hook nor CI runs it yet.
+  Only specs matched by `jest.config.testMatch` there can kill a mutant, so
+  check that list when adding a file to `mutate`, and only raise
+  `thresholds.break`. The HTML and JSON reports are in `reports/mutation/`.
 - **A `localStorage` read that throws is not an empty store.** No writer may
   write after it (#1188), while absent or malformed data may be replaced.
   Keep the read outside the parse's `try`, as `readStoredArray` does. Do not

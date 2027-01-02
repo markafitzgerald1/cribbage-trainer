@@ -3,6 +3,7 @@ export const spellcheckSkipWords = [
   "noopener",
   "noreferrer",
   "rng",
+  "stryker",
   "subtree",
   "precut",
   "amd64",

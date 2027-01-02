@@ -19,3 +19,5 @@
 /src/public/.pegging-policy-shards-*/
 /src/.pegging-policy-shards-*/
 /.claude/
+/reports/
+/.stryker-tmp/
