@@ -88,7 +88,7 @@ green build status.
   the pre-commit hook, but do not treat a landed commit as proof it ran:
   `--no-verify`, `HUSKY=0`, and some worktree setups all skip it (see
   `CLAUDE.md` on worktree hooks). It catches most of the lint gauntlet;
-  see "Lint gauntlet interplay" in `AGENTS.md` for the fixes.
+  see `skills/lint-and-coverage/SKILL.md` for the fixes.
 - **A green fast pass is not a green build.** `npm run verify:fast` is a
   subset; `npm run verify:gap` prints what the Docker gate runs that it
   does not, computed from the `Dockerfile` so it stays correct as either
