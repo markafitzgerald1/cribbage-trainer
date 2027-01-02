@@ -212,14 +212,36 @@ test("an empty override is not replaced by a snapshot file", async (context) => 
   );
 });
 
-test("a partial override with no pointer reads the legacy release", async (context) => {
-  const requested = stubFetch(context, legacyRelease());
+test("a partial override with no pointer reads the file it names", async (context) => {
+  const linesUrl = "https://example.invalid/lines.json";
+  const legacy = legacyRelease();
+  const requested = stubFetch(context, [
+    ...legacy,
+    [linesUrl, legacy.get(PLAY_ASSETS.linesUrl)],
+  ]);
 
-  await downloadMeansAndUncertainty(PLAY_ASSETS, {
-    linesUrl: PLAY_ASSETS.linesUrl,
-  });
+  await downloadMeansAndUncertainty(PLAY_ASSETS, { linesUrl });
 
-  deepStrictEqual(requested, [PLAY_POINTER_URL, ...LEGACY_URLS]);
+  deepStrictEqual(requested, [
+    PLAY_POINTER_URL,
+    PLAY_ASSETS.meansUrl,
+    PLAY_ASSETS.uncertaintyUrl,
+    linesUrl,
+  ]);
+});
+
+test("an override given as a URL object counts as given", async (context) => {
+  const requested = stubFetch(context, []);
+
+  await rejects(
+    downloadMeansAndUncertainty(PLAY_ASSETS, {
+      linesUrl: PLAY_ASSETS.linesUrl,
+      meansUrl: new globalThis.URL(PLAY_ASSETS.meansUrl),
+      uncertaintyUrl: new globalThis.URL(PLAY_ASSETS.uncertaintyUrl),
+    }),
+    /404/u,
+  );
+  strictEqual(requested.includes(PLAY_POINTER_URL), false);
 });
 
 test("the crib refresh reads no pointer", async (context) => {

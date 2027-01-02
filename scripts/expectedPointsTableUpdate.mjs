@@ -291,7 +291,7 @@ const assetName = (assetUrl) =>
  * pointer exists is refused: a file outside the snapshot has no digest, and
  * one exported against the same means would pass every pairing check.
  */
-const isGiven = (url) => typeof url === "string";
+const isGiven = (url) => (url ?? null) !== null;
 
 const playSources = async (defaultUrls, overrides) => {
   const snapshot = overrides.every(isGiven)
