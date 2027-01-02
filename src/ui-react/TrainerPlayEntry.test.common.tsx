@@ -88,7 +88,7 @@ export async function finishPegging(
   click: ReturnType<typeof playClicker>,
 ) {
   const pegAt = async (count: number, card: string) => {
-    await play.findByText(new RegExp(`^Your play\\. Count ${count}\\.`, "u"));
+    await play.findByText(new RegExp(`Your play\\. Count ${count}\\.`, "u"));
     await click(`Play ${card}`);
   };
   await pegAt(10, "K of hearts");

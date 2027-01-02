@@ -108,7 +108,7 @@ const pegWithUnreadableConsent = async (
     return await withPlayFlag(async () => {
       const { play } = await openPlayEntry({ loadGoogleAnalytics: loadTag });
       await cutPlay(playClicker(play));
-      const prompt = await play.findByText(/^Your play\. Count 10\./u);
+      const prompt = await play.findByText(/Your play\. Count 10\./u);
       const loads = loadTag.mock.calls.filter(([consented]) => consented);
       return { loads: loads.length, shown: prompt.textContent };
     });
@@ -332,7 +332,7 @@ describe("trainer play entry", () => {
       expect(forHand).not.toHaveBeenCalled();
 
       await cutPlay(playClicker(play));
-      await play.findByText(/^Your play\. Count 10\./u);
+      await play.findByText(/Your play\. Count 10\./u);
 
       expect(forHand).toHaveBeenCalledWith("5_5_9_Q", "6_J_K_K");
       expect(getShard).toHaveBeenCalledWith(PONE, "5_5_9_Q");

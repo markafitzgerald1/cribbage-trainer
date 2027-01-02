@@ -3,6 +3,7 @@ import * as handCardClasses from "./HandCard.module.css";
 import * as handClasses from "./Hand.module.css";
 import * as practiceClasses from "./PracticeDrillPanel.module.css";
 import * as trainerClasses from "./Trainer.module.css";
+
 import { type BotHandDeal, dealBotHand } from "../game/botHandDeal";
 import {
   type BotHandResult,
@@ -35,15 +36,15 @@ import {
   seatAfter,
   seatLabel,
 } from "./playBotHandScreen";
+import { focusButtonIfFree, handleKeyDown } from "./PlayUnavailable";
 import { inOrder, renderCounting } from "./playBotHandCounting";
-import { useCallback, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useId, useLayoutEffect, useMemo, useState } from "react";
 import { CARDS_PER_DISCARD } from "../game/facts";
 import { CardLabel } from "./CardLabel";
 import type { PlayEvent } from "../ui/trackEvent";
 import { SortOrder } from "../ui/SortOrder";
 import { SortOrderInput } from "./SortOrderInput";
 import { createPolicyShardLoader } from "../game/pegPolicyShardLoader";
-import { focusButton } from "./PlayUnavailable";
 import { normalizePlayHandKey } from "../game/expectedPlayPoints";
 import { renderFooter } from "./playBotHandFooter";
 import { renderRetry } from "./playBotHandRetry";
@@ -51,6 +52,8 @@ import { storedLosses } from "./recentLosses";
 import { usePickedCard } from "./usePickedCard";
 import { usePlayMarks } from "./playMarkers";
 import { usePlayOpenedReport } from "./usePlayOpenedReport";
+import { usePlayScreenReports } from "./usePlayScreenReports";
+import { useSettledStatus } from "./useSettledStatus";
 import { useSortOrder } from "./useSortOrder";
 
 interface PlayBotHandProps {
@@ -68,6 +71,7 @@ interface PlayBotHandProps {
 }
 
 const ignoreSortOrder = () => null;
+const REMAINING_CARDS = "Your remaining cards";
 // Play writes no history entry, so a sort change has nothing to mark.
 const markNoHistory = () => null;
 
@@ -92,7 +96,8 @@ function renderCardButton(
       disabled={disabled}
       key={serializeCard(card)}
       onClick={handleChoose}
-      ref={focus ? focusButton : null}
+      onKeyDown={handleKeyDown}
+      ref={focus ? focusButtonIfFree : null}
       type="button"
     >
       <CardLabel
@@ -178,7 +183,7 @@ function renderPegging(
         </div>
       </div>
       <div
-        aria-label="Your remaining cards"
+        aria-label={REMAINING_CARDS}
         className={handClasses.hand}
         role="group"
       >
@@ -228,6 +233,7 @@ function renderDiscards(
         className={`${practiceClasses.primary} ${classes.action}`}
         disabled={!canCut}
         onClick={actions.handleCut}
+        onKeyDown={handleKeyDown}
         type="button"
       >
         Discard and cut
@@ -235,6 +241,35 @@ function renderDiscards(
     </>
   );
 }
+
+const toggled = (card: Card) => (selected: readonly Card[]) =>
+  selected.includes(card)
+    ? selected.filter((discard) => discard !== card)
+    : [...selected, card];
+
+// Null while the bot moves, so a turn is written whole, and while the screen is away, so it is heard.
+const newsOf = (screen: Screen, isAway: boolean): string | null => {
+  if (isAway) {
+    return null;
+  }
+  if (!("hand" in screen)) {
+    return "";
+  }
+  return screen.kind === "pegging" && screen.busy
+    ? null
+    : announceHand(screen, screen.hand);
+};
+
+// Mounted empty before the cut, as a screen reader can miss the first text of a region added with it.
+const renderAnnouncer = (screen: Screen, status: string) =>
+  (screen.kind === "discard" || "hand" in screen) && (
+    <p
+      className={trainerClasses.visuallyHidden}
+      role="status"
+    >
+      {status}
+    </p>
+  );
 
 export function PlayBotHand({
   deal = dealBotHand,
@@ -249,10 +284,12 @@ export function PlayBotHand({
   playerSeat = null,
   reportEvent = ignorePlayEvent,
 }: PlayBotHandProps) {
+  const errorId = useId();
   const [screen, setScreen] = useState<Screen>({ kind: "ready" });
   const [averages, setAverages] = useState(storedLosses);
   const [discards, setDiscards] = useState<readonly Card[]>([]);
   const { picked, screenRef, setPicked } = usePickedCard();
+  const status = useSettledStatus(newsOf(screen, Boolean(isHidden)));
   const { handleReviewed, marksFor } = usePlayMarks();
   const loadShardsForHand = useMemo(() => createPolicyShardLoader(), []);
   const { changeSortOrder, sortOrder } = useSortOrder(
@@ -262,38 +299,25 @@ export function PlayBotHand({
   );
   // Reordering must not pull focus from the sort control to the new first card.
   const [resorted, setResorted] = useState(false);
-  const reportedScreen = useRef<Screen | null>(null);
   usePlayOpenedReport(opening, Boolean(isHidden), reportEvent);
+  usePlayScreenReports(screen, reportEvent);
 
+  /*
+   * Playing a card removes its button, which drops keyboard focus to the page.
+   * A failure's button, or else the first playable card, takes it back.
+   */
   useLayoutEffect(() => {
-    if (reportedScreen.current === screen) {
-      return;
+    if (
+      document.activeElement === document.body &&
+      !(screen.kind === "pegging" && screen.busy)
+    ) {
+      screenRef.current
+        ?.querySelector<HTMLButtonElement>(
+          `[role="alert"] + button, [aria-label="${REMAINING_CARDS}"] button:enabled`,
+        )
+        ?.focus();
     }
-    reportedScreen.current = screen;
-    switch (screen.kind) {
-      case "deal-error":
-        reportEvent("play_error", { stage: "deal", tryId: screen.tryId });
-        break;
-      case "retry-policy":
-        reportEvent("play_error", { stage: "bot_policy", tryId: screen.tryId });
-        break;
-      case "complete": {
-        const { pegging, totals, playerSeat: completedSeat } = screen.hand;
-        const botSeat = otherSeat(completedSeat);
-        reportEvent("play_hand_completed", {
-          botPeggingPoints: seatValue(pegging.points, botSeat),
-          botTotalPoints: seatValue(totals, botSeat),
-          playerPeggingPoints: seatValue(pegging.points, completedSeat),
-          playerTotalPoints: seatValue(totals, completedSeat),
-          seat: seatLabel(completedSeat),
-          tryId: screen.tryId,
-        });
-        break;
-      }
-      default:
-        break;
-    }
-  }, [reportEvent, screen]);
+  }, [screen, screenRef]);
 
   const lastSeat = screenSeat(screen);
   const handleDeal = useCallback(() => {
@@ -363,14 +387,6 @@ export function PlayBotHand({
     continuePegging(hand, lookup, tryId);
   };
 
-  const onToggle = (card: Card) => {
-    setDiscards((selected) =>
-      selected.includes(card)
-        ? selected.filter((discard) => discard !== card)
-        : [...selected, card],
-    );
-  };
-
   const handleSort = (next: SortOrder) => {
     setResorted(true);
     changeSortOrder(next);
@@ -390,12 +406,10 @@ export function PlayBotHand({
     }
   };
 
-  const sideHand = "hand" in screen ? screen.hand : null;
-
   return (
     <section
       aria-label="Play a hand"
-      className={`${classes.screen}${sideHand === null ? "" : ` ${classes.split}`}`}
+      className={`${classes.screen}${"hand" in screen ? ` ${classes.split}` : ""}`}
       hidden={isHidden}
       ref={screenRef}
     >
@@ -420,14 +434,16 @@ export function PlayBotHand({
       {renderSeatRow(screen, sortOrder, handleSort)}
       {screen.kind === "dealing" && <p role="status">Dealing…</p>}
       {screen.kind === "deal-error" &&
-        renderRetry("Could not deal the hand.", "Reload page", () =>
-          window.location.reload(),
+        renderRetry(
+          errorId,
+          { label: "Reload page", message: "Could not deal the hand." },
+          () => window.location.reload(),
         )}
       {screen.kind === "discard" &&
         renderDiscards(inOrder(screen.deal.playerCards, sortOrder), discards, {
           focusFirst: !resorted,
           handleCut: () => cut(screen.deal, screen.tryId),
-          onToggle,
+          onToggle: (card) => setDiscards(toggled(card)),
         })}
       {"hand" in screen && (
         <div className={`${classes.panel} ${classes.side}`}>
@@ -436,17 +452,14 @@ export function PlayBotHand({
             onPick: (next) => pickCard(screen, next),
             picked,
           })}
-          <p
-            className={trainerClasses.visuallyHidden}
-            role="status"
-          >
-            {announceHand(screen, screen.hand)}
-          </p>
         </div>
       )}
+      {renderAnnouncer(screen, status)}
       {screen.kind === "retry-policy" &&
-        renderRetry("Bot pegging policy is unavailable.", "Try again", () =>
-          continuePegging(screen.hand, screen.lookup, screen.tryId),
+        renderRetry(
+          errorId,
+          { label: "Try again", message: "Bot pegging policy is unavailable." },
+          () => continuePegging(screen.hand, screen.lookup, screen.tryId),
         )}
       {screen.kind === "pegging" &&
         renderPegging(screen.hand, { busy: screen.busy, sortOrder }, (card) =>

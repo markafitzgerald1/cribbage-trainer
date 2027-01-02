@@ -1,8 +1,23 @@
 import * as classes from "./PlayBotHand.module.css";
 import * as practiceClasses from "./PracticeDrillPanel.module.css";
 
+import type { KeyboardEvent } from "react";
+
+export function handleKeyDown(event: KeyboardEvent) {
+  if (event.repeat && event.key === "Enter") {
+    event.preventDefault();
+  }
+}
+
 export const focusButton = (button: HTMLButtonElement | null) => {
   button?.focus();
+};
+
+// For controls that appear after a wait, when the player may have moved on.
+export const focusButtonIfFree = (button: HTMLButtonElement | null) => {
+  if (document.activeElement === document.body) {
+    focusButton(button);
+  }
 };
 
 export function renderPlayNotice({

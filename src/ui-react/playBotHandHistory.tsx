@@ -50,9 +50,36 @@ const peggingPointsFor = (
   other: boolean,
 ) => pegging.points[(playerSeat === PONE) === other ? DEALER : PONE];
 
+// The history also shows these, but nothing reads it out as it grows.
+const describeLatestTurns = ({
+  pegging,
+  plays,
+  playerSeat,
+}: PlayingBotHand | BotHandResult): string => {
+  let played = 0;
+  let own = "";
+  let after: string[] = [];
+  for (const { kind, seat } of pegging.steps) {
+    if (kind === "play") {
+      const { card } = plays.at(played) as (typeof plays)[number];
+      played += 1;
+      if (seat === playerSeat) {
+        // Everything before the player's own card has been said already.
+        own = ` You played ${cardName(card)}.`;
+        after = [];
+      } else {
+        after.push(` Bot played ${cardName(card)}.`);
+      }
+    } else if (kind === "go") {
+      after.push(` ${seatName(seat as Seat, playerSeat)} said go.`);
+    }
+  }
+  return `${own}${after.join("")}`;
+};
+
 // One live region lasts from the first lead to the result, so the last score is heard.
 export function announceHand(
-  screen: { readonly kind: string; readonly busy?: boolean },
+  screen: { readonly kind: string },
   hand: PlayingBotHand | BotHandResult,
 ): string {
   if (hand.kind === "complete") {
@@ -61,13 +88,13 @@ export function announceHand(
       hand.totals,
       hand.playerSeat === PONE ? DEALER : PONE,
     );
-    return `Hand complete. Totals: you ${mine}, bot ${theirs}. ${describeLatestScore(hand)}.`;
+    const ending = `${describeLatestTurns(hand)} ${describeLatestScore(hand)}.`;
+    return `${ending.trimStart()} Hand complete. Totals: you ${mine}, bot ${theirs}.`;
   }
-  if (screen.kind !== "pegging") {
-    return "";
-  }
-  const activity = screen.busy ? "Resolving pegging" : "Your play";
-  return `${activity}. Count ${hand.pegging.count}. Pegging: you ${peggingPointsFor(hand, false)}, bot ${peggingPointsFor(hand, true)}.`;
+  const summary = `Count ${hand.pegging.count}. Pegging: you ${peggingPointsFor(hand, false)}, bot ${peggingPointsFor(hand, true)}.`;
+  const state = screen.kind === "pegging" ? `Your play. ${summary}` : summary;
+  // What happened is said before the state it led to.
+  return `${describeLatestTurns(hand)} ${state}`.trimStart();
 }
 
 const renderStarterRow = ({

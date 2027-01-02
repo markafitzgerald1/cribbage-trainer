@@ -52,7 +52,7 @@ async function finishPegging(
   canvas: Awaited<ReturnType<typeof chooseDiscards>>,
 ) {
   const pegAt = async (count: number, card: string) => {
-    await canvas.findByText(new RegExp(`^Your play\\. Count ${count}\\.`, "u"));
+    await canvas.findByText(new RegExp(`Your play\\. Count ${count}\\.`, "u"));
     await userEvent.click(canvas.getByRole("button", { name: `Play ${card}` }));
   };
   await pegAt(10, "K of hearts");
@@ -229,7 +229,7 @@ export const RetryPolicy: Story = {
     await userEvent.click(canvas.getByRole("button", { name: "Try again" }));
 
     await expect(
-      await canvas.findByText(/^Your play\. Count 10\./u),
+      await canvas.findByText(/Your play\. Count 10\./u),
     ).toBeVisible();
   },
 };

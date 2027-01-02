@@ -1,6 +1,14 @@
+/* jscpd:ignore-start */
 import "@testing-library/jest-dom";
 import "@testing-library/jest-dom/jest-globals";
 import { DEALER, PONE } from "../game/pegging";
+import {
+  act,
+  configure,
+  fireEvent,
+  screen,
+  within,
+} from "@testing-library/react";
 import { botShard, lossShard } from "../game/botHand.test.common";
 import {
   click,
@@ -8,11 +16,12 @@ import {
   finishDealerPegging,
   mountPlayBotHand,
   openDealerPegging,
+  settleStatus,
 } from "./PlayBotHand.test.common";
-import { configure, fireEvent, screen, within } from "@testing-library/react";
 import { describe, expect, it, jest } from "@jest/globals";
 import type { BotShardLookup } from "../game/botHand";
 import type { PolicyShard } from "../game/pegPolicyShard";
+/* jscpd:ignore-end */
 
 jest.mock("../game/botHandDeal");
 
@@ -150,6 +159,27 @@ describe("pegging losses under the played cards", () => {
     expect(scroll).toHaveBeenCalledWith({ block: "start" });
   });
 
+  it("keeps the one announcer when a decision is opened before the news is written", async () => {
+    const reviews: ((shard: PolicyShard) => void)[] = [];
+    await playReviewedBy(
+      () =>
+        new Promise<PolicyShard>((resolve) => {
+          reviews.push(resolve);
+        }),
+    );
+    // Taken before the marks arrive, so that a remount would show.
+    const announcer = document.querySelector('section > p[role="status"]');
+    act(() => {
+      reviews.forEach((resolve) => resolve(kingCostsMost));
+    });
+
+    fireEvent.click(await kingMarker());
+    await settleStatus();
+
+    expect(document.activeElement?.tagName).toBe("SUMMARY");
+    expect(screen.getByText(/Hand complete\. Totals/u)).toBe(announcer);
+  });
+
   it("opens each play from its own marker, down to a loss of 0.01", async () => {
     await playReviewedBy(() => lossShard([0, 0, 75], [0, 1]));
     fireEvent.click(await screen.findByRole("button", { name: CLUBS_LOST }));
@@ -179,7 +209,7 @@ describe("pegging losses under the played cards", () => {
     click("Deal");
     await screen.findByRole("group", { name: "Your deal" });
     cut();
-    await screen.findByText(/^Your play\. Count 10\./u);
+    await screen.findByText(/Your play\. Count 10\./u);
     click("Play K of hearts");
 
     expect(history()).toHaveTextContent("You played K");

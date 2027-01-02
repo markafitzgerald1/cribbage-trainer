@@ -132,7 +132,7 @@ describe("play a hand sort order", () => {
     mountSorted();
     await openDeal();
     cut();
-    await screen.findByText(/^Your play\. Count 10\./u);
+    await screen.findByText(/Your play\. Count 10\./u);
 
     sortRadio("Ascending").click();
 
