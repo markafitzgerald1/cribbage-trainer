@@ -13,4 +13,4 @@ export const unsaved: string;
 export const unsavedSign: string;
 export const dismiss: string;
 export const emptied: string;
-export const unsavedControls: string;
+export const unsavedWords: string;

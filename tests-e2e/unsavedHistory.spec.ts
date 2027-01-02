@@ -9,6 +9,9 @@ import { blockGoogleAnalytics } from "./blockGoogleAnalytics";
 
 const NOTICE =
   "Your history isn't being saved. Reload, or check that your browser lets this site store data.";
+const CORNER_INSET = 8;
+// A line of the notice at the default font size, rounded up.
+const ONE_LINE = 24;
 const LAYOUTS = [
   { height: 800, name: "portrait", width: 412 },
   { height: 412, name: "landscape", width: 800 },
@@ -62,22 +65,33 @@ const expectWarningBox = async (page: Page) => {
   await expect(notice.locator("[aria-hidden]")).toBeVisible();
 };
 
-// The sign and button sit beside the text, so they must not make the box taller than it.
+/*
+ * In the corner, with the text flowing around it. The first line is shorter for
+ * it, so some fonts wrap one line more: never more than that.
+ */
 const expectDismissal = async (page: Page) => {
   const notice = visibleNotice(page);
   const button = page.getByRole("button", {
     ...exactTextMatch,
     name: "Dismiss",
   });
-  const words = notice.locator("> span").last();
-  // Without both, the comparison below cannot tell: a button among the words, or columns stretched to match.
-  await expect(words).toHaveText(NOTICE);
-  await expect(notice).toHaveCSS("align-items", "flex-start");
-  const controls = await requireBoundingBox(notice.locator("> span").first());
-  const text = await requireBoundingBox(words);
-  expect(Math.round(controls.height)).toBeLessThanOrEqual(
-    Math.round(text.height),
+  const box = await requireBoundingBox(notice);
+  const corner = await requireBoundingBox(button);
+  expect(box.x + box.width - corner.x - corner.width).toBeLessThanOrEqual(
+    CORNER_INSET,
   );
+  expect(corner.y - box.y).toBeLessThanOrEqual(CORNER_INSET);
+
+  // A hidden button has no role, so it is found by element here.
+  const element = notice.locator("button");
+  await element.evaluate((node) => {
+    node.style.display = "none";
+  });
+  const bare = await requireBoundingBox(notice);
+  expect(box.height - bare.height).toBeLessThanOrEqual(ONE_LINE);
+  await element.evaluate((node) => {
+    node.style.display = "";
+  });
 
   await button.focus();
   await page.keyboard.press("Enter");

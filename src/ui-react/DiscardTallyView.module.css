@@ -68,8 +68,6 @@
 
 /* The dark amber fill and amber border that the pegging loss markers use. */
 .unsaved {
-  /* Each column keeps its own height, which the layout spec compares. */
-  align-items: flex-start;
   background: #4a270f;
   border: 2px solid #ffb74d;
   border-radius: 4px;
@@ -79,37 +77,33 @@
   gap: 0.35em;
   grid-column: 1 / -1;
   margin: 0 0 0.25em;
-  padding: 0.25em 0.5em 0.25em 0.25em;
-}
-
-/*
- * The sign and the button together stay no taller than two lines of the
- * notice, in any font, and no wider than the sign's column plus the padding
- * given up for it.
- */
-.unsaved-controls {
-  align-items: center;
-  display: flex;
-  flex-direction: column;
-  flex-shrink: 0;
+  padding: 0.25em 0.25em 0.25em 0.5em;
 }
 
 .unsaved-sign {
   color: #ffb74d;
-  line-height: 1.1;
 }
 
+.unsaved-words {
+  flex: 1;
+}
+
+/*
+ * Floated, so only the line beside it is shortened. The negative margins keep
+ * it from reaching into the second line or adding height of its own.
+ */
 .dismiss {
   background: transparent;
   border: 1px solid #ffb74d;
   border-radius: 4px;
   color: #fff;
   cursor: pointer;
+  float: right;
   font-family: inherit;
   font-size: 1em;
   height: 1.4em;
   line-height: 1;
-  margin-bottom: -0.25em;
+  margin: -0.15em 0 -0.25em 0.25em;
   padding: 0;
   width: 1.4em;
 }
