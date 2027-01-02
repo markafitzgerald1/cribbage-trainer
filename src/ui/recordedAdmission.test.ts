@@ -1,6 +1,7 @@
 import {
   type RecordedAdmission,
   decisionAdmission,
+  exactAdmission,
   isAdmittedMistake,
   isRecordedWithinNoise,
   normalizeAdmission,
@@ -45,13 +46,43 @@ const storeLaterBasisRows = (): void => {
   );
 };
 
+const contradictoryRecord = (
+  expectedPointsLoss: number,
+  isOptimal: boolean,
+  recordedAdmission?: RecordedAdmission,
+) => ({
+  expected: false,
+  record: decisionOf({
+    expectedPointsLoss,
+    isOptimal,
+    ...(recordedAdmission ? { recordedAdmission } : {}),
+  }),
+});
+
 describe("recorded admission validation", () => {
-  it.each([null, 0, {}, { basis: "exact-v1", eligible: 1 }])(
-    "rejects unknown admission %j",
-    (value) => {
-      expect(normalizeAdmission(value)).toBeNull();
+  it.each([
+    { expected: { basis: "exact-v1", eligible: false }, isOptimal: true },
+    {
+      expected: { basis: "exact-fallback-v1", eligible: true },
+      isOptimal: false,
+    },
+  ])(
+    "builds exact admission for optimal = $isOptimal",
+    ({ expected, isOptimal }) => {
+      expect(exactAdmission(isOptimal)).toStrictEqual(expected);
     },
   );
+
+  it.each([
+    null,
+    0,
+    {},
+    { eligible: true },
+    { basis: 123, eligible: true },
+    { basis: "exact-v1", eligible: 1 },
+  ])("rejects unknown admission %j", (value) => {
+    expect(normalizeAdmission(value)).toBeNull();
+  });
 
   it.each([
     { expected: false, record: optimalRecord("pending") },
@@ -63,6 +94,17 @@ describe("recorded admission validation", () => {
       expected: false,
       record: optimalRecord({ basis: "exact-v1", eligible: true }),
     },
+    contradictoryRecord(0, false),
+    contradictoryRecord(0.15, true),
+    contradictoryRecord(0, false, "pending"),
+    contradictoryRecord(0, false, {
+      basis: "sampling-noise-v1",
+      eligible: true,
+    }),
+    contradictoryRecord(0.15, true, {
+      basis: "sampling-noise-v1",
+      eligible: true,
+    }),
     {
       expected: true,
       record: CONTRADICTED_FALLBACK,
@@ -78,6 +120,12 @@ describe("recorded admission validation", () => {
       expect(isAdmittedMistake(record)).toBe(expected);
     },
   );
+
+  it("does not admit a pending mistake", () => {
+    expect(
+      isAdmittedMistake(decisionOf({ recordedAdmission: "pending" })),
+    ).toBe(false);
+  });
 });
 
 describe("an admission basis from a later build", () => {

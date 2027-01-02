@@ -386,6 +386,28 @@ describe("decision-owned admission settlement", () => {
     });
   });
 
+  it("settles the matching hand when two pending decisions share a timestamp", () => {
+    expectWithClock(() => {
+      const hook = recordingHook();
+      const first = { ...pendingDecision(), at: Date.now(), handKey: "first" };
+      const second = {
+        ...pendingDecision(),
+        at: Date.now(),
+        handKey: "second",
+      };
+      recordPending(hook.result.current, first);
+      recordPending(hook.result.current, second, () => noiseAdmission);
+      waitOut();
+
+      expect(storedAdmissions()).toStrictEqual([
+        { basis: "exact-fallback-v1", eligible: true },
+        noiseAdmission,
+      ]);
+
+      hook.unmount();
+    });
+  });
+
   it("does not read storage again when it re-renders", () => {
     expectWithClock(() => {
       const reads = jest.spyOn(Storage.prototype, "getItem");

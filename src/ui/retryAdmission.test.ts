@@ -94,22 +94,34 @@ describe("frozen retry and admission evidence", () => {
     expect(buildMistakeQueue(readTallyForDisplay())).toStrictEqual([]);
   });
 
-  it("does not queue a pending admission and settles it only once under its original pair", () => {
+  const startPendingWithIdentity = (tableIdentity: typeof pairA | null) => {
     clearDiscardTally();
     const decision = decisionOf({
       handKey,
       recordedAdmission: "pending",
-      tableIdentity: pairA,
+      tableIdentity,
     });
     recordDiscardDecision(decision);
+    return decision;
+  };
 
-    expect(buildMistakeQueue(readTallyForDisplay())).toStrictEqual([]);
-
+  const settleAsNoise = (
+    decision: ReturnType<typeof startPendingWithIdentity>,
+    tableIdentity: typeof pairA | null = decision.tableIdentity ?? null,
+  ) =>
     recordDiscardDecision({
       ...decision,
       recordedAdmission: { basis: "sampling-noise-v1", eligible: false },
-      tableIdentity: pairB,
+      tableIdentity,
     });
+
+  it("does not queue a pending admission and settles it only once under its original pair", () => {
+    const decision = startPendingWithIdentity(pairA);
+
+    expect(buildMistakeQueue(readTallyForDisplay())).toStrictEqual([]);
+
+    settleAsNoise(decision, pairB);
+    settleAsNoise(decision, null);
 
     expect(readTallyForDisplay().records[0]?.recordedAdmission).toBe("pending");
 
@@ -117,16 +129,20 @@ describe("frozen retry and admission evidence", () => {
       ...decision,
       recordedAdmission: { basis: "exact-fallback-v1", eligible: true },
     });
-    recordDiscardDecision({
-      ...decision,
-      recordedAdmission: { basis: "sampling-noise-v1", eligible: false },
-    });
+    settleAsNoise(decision);
 
     expect(buildMistakeQueue(readTallyForDisplay())).toHaveLength(1);
     expect(readTallyForDisplay().records[0]?.recordedAdmission).toStrictEqual({
       basis: "exact-fallback-v1",
       eligible: true,
     });
+  });
+
+  it("does not settle an unknown-table pending decision with a known table identity", () => {
+    const decision = startPendingWithIdentity(null);
+    settleAsNoise(decision, pairA);
+
+    expect(readTallyForDisplay().records[0]?.recordedAdmission).toBe("pending");
   });
 });
 
@@ -146,6 +162,18 @@ describe("retry retention and quota", () => {
 
     expect(readTallyForDisplay().attemptLog?.[0]?.tableIdentity).toBeNull();
     expect(readTallyForDisplay().attemptLog).toHaveLength(1);
+  });
+
+  it("starts attempt order at 1 when stored attemptLog is empty", () => {
+    clearDiscardTally();
+    localStorage.setItem(
+      discardTallyKey,
+      JSON.stringify({ ...readTallyForDisplay(), attemptLog: [] }),
+    );
+    recordPracticeAttempt(retry());
+
+    expect(readTallyForDisplay().attemptLog).toHaveLength(1);
+    expect(readTallyForDisplay().attemptLog?.[0]?.order).toBe(1);
   });
 
   it("trims individual attempts while keeping streaks, counts and monotonic order across clock rollback", () => {

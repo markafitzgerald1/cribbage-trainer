@@ -4,15 +4,24 @@ import {
   firstStoredAdmission,
   noiseAdmission,
   noiseJudgedSuccess,
+  storedRecords,
 } from "./discardTally.test.common";
 import {
   clearDiscardTally,
   readTallyForDisplay,
   recordDiscardDecision,
+  recordDiscardDecisionOutcome,
   recordPracticeAttempt,
 } from "./discardTally";
 import { describe, expect, it } from "@jest/globals";
 import type { DiscardDecisionRecord } from "./discardDecisionRecord";
+
+const recordPendingDecision = () => {
+  clearDiscardTally();
+  const decision = decisionOf({ recordedAdmission: "pending" });
+  recordDiscardDecision(decision);
+  return decision;
+};
 
 describe("a settlement that does not describe the pending decision", () => {
   it.each<{
@@ -38,10 +47,18 @@ describe("a settlement that does not describe the pending decision", () => {
         recordedAdmission: { basis: "exact-v1", eligible: false },
       },
     },
+    {
+      name: "providing a null admission",
+      settlement: { recordedAdmission: null },
+    },
+    {
+      name: "naming an unrecognized admission basis",
+      settlement: {
+        recordedAdmission: { basis: "future-v2", eligible: false },
+      },
+    },
   ])("leaves the row pending when $name", ({ settlement }) => {
-    clearDiscardTally();
-    const decision = decisionOf({ recordedAdmission: "pending" });
-    recordDiscardDecision(decision);
+    const decision = recordPendingDecision();
     recordDiscardDecision({
       ...decision,
       recordedAdmission: noiseAdmission,
@@ -49,6 +66,32 @@ describe("a settlement that does not describe the pending decision", () => {
     });
 
     expect(firstStoredAdmission()).toBe("pending");
+  });
+
+  it("ignores a repeated pending report without rewriting storage", () => {
+    const decision = recordPendingDecision();
+    const revisionBefore = readTallyForDisplay().revision;
+    const outcome = recordDiscardDecisionOutcome(decision);
+
+    expect(outcome.recorded).toBe(false);
+    expect(readTallyForDisplay().revision).toBe(revisionBefore);
+  });
+
+  it("omits recordedAdmission when absent and normalizes invalid admissions to null", () => {
+    clearDiscardTally();
+    recordDiscardDecision(decisionOf({ handKey: "legacy" }));
+    recordDiscardDecision(
+      decisionOf({
+        handKey: "contradictory",
+        recordedAdmission: { basis: "future-v2", eligible: false },
+      }),
+    );
+    const [legacy, contradictory] = storedRecords() as readonly {
+      readonly recordedAdmission?: unknown;
+    }[];
+
+    expect(Object.hasOwn(legacy!, "recordedAdmission")).toBe(false);
+    expect(contradictory?.recordedAdmission).toBeNull();
   });
 });
 

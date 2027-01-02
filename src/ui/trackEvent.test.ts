@@ -439,9 +439,9 @@ describe("trackEvent", () => {
 });
 
 describe("independent training parameters", () => {
-  const choiceForOnlyMeasurement = (measurement: string) => {
+  const choiceForMeasurements = (...measurements: string[]) => {
     storeAnalyticsChoice(true);
-    localStorage.setItem(acceptedMeasurementsKey, measurement);
+    localStorage.setItem(acceptedMeasurementsKey, measurements.join(","));
     return readAnalyticsChoice();
   };
 
@@ -471,7 +471,7 @@ describe("independent training parameters", () => {
             source: "manual",
           },
         ],
-        choiceForOnlyMeasurement(accepted),
+        choiceForMeasurements(accepted),
       );
 
       expect(params).toStrictEqual({
@@ -484,11 +484,11 @@ describe("independent training parameters", () => {
   );
 
   it.each(independentTrainingGrants)(
-    "filters opposite-role loss when only $accepted is granted",
+    "filters opposite-role loss with quality and $accepted granted",
     ({ accepted, trainingGranted }) => {
       const params = sendAndCapture(
         ["discard_scored", { ...discardScore, handStartSource: "manual" }],
-        choiceForOnlyMeasurement(accepted),
+        choiceForMeasurements(DECISION_QUALITY_MEASUREMENT, accepted),
       );
 
       expect(params).toHaveProperty("hand_start_source", "manual");

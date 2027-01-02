@@ -80,4 +80,17 @@ describe("a release after accepting the preview policy", () => {
     });
     expect(storeAnalyticsChoice(true)).toMatchObject(withoutAdditions);
   });
+
+  it("keeps grants from a real policy version newer than this build", () => {
+    clearAnalyticsChoice();
+    storeAnalyticsChoice(true);
+    localStorage.setItem(answeredPolicyVersionKey, "2026-12-22");
+
+    expect(readAnalyticsChoice()).toMatchObject({
+      ...withoutAdditions,
+      analysisSortConsented: true,
+      discardSortOrderConsented: true,
+      trainingConsented: true,
+    });
+  });
 });

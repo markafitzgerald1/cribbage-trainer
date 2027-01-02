@@ -7,6 +7,7 @@ import {
   storeMeasurementAccepted,
 } from "./analyticsConsent";
 import { type TrainerEvent, trackEvent } from "./trackEvent";
+import { whileReadsFail } from "./blockedStorage.test.common";
 
 export const discardScore = {
   analysisIndex: 1,
@@ -171,3 +172,52 @@ export const FULL_PAYLOADS = [
   ["tally_shown", { decisions: 2, skippedHands: 1 }],
   ["trend_opened", { cribRoleFilter: "all", decisions: 2 }],
 ] as const satisfies readonly TrainerEvent[];
+
+// Each optional grant reads consent, policy version and accepted measurements.
+const cardKeys = ["kept_cards", "discarded_cards"];
+const optionalGroups = [
+  ["sort_order"],
+  ["decision_active_ms"],
+  cardKeys,
+  ["opposite_role_expected_points_loss"],
+];
+export const discardReadFailures = [
+  { nth: 1, withheld: [] },
+  ...optionalGroups.flatMap((keys, index) =>
+    [2, 3, 4].map((offset) => ({ nth: index * 3 + offset, withheld: [keys] })),
+  ),
+];
+
+export const withheldWhenReadFails = (
+  nth: number,
+  setUpLayer: () => unknown[],
+) => {
+  clearAnalyticsChoice();
+  const choice = acceptEverything();
+  const layer = setUpLayer();
+  let remaining = nth;
+  whileReadsFail(
+    () => {
+      remaining -= 1;
+      return remaining === 0;
+    },
+    () =>
+      trackEvent(choice, "discard_scored", {
+        ...discardScore,
+        ...cards,
+        decisionActiveMs: 0,
+      }),
+  );
+  // Fewer reads would let a later case pass without any fault.
+  if (remaining > 0) {
+    throw new Error(`Read ${nth} never happened`);
+  }
+  return layer.map((command) => {
+    const params = Array.from(command as IArguments)[2] as object;
+    return [
+      ...optionalGroups.flat(),
+      "expected_points_loss",
+      "is_optimal",
+    ].filter((key) => !Object.hasOwn(params, key));
+  });
+};

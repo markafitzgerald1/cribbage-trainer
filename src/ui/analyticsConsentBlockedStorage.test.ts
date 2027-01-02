@@ -1,10 +1,34 @@
 import {
   type AnalyticsChoice,
+  acceptedMeasurementsKey,
+  analyticsConsentKey,
   readAnalyticsChoice,
   storeAnalyticsChoice,
 } from "./analyticsConsent";
 import { describe, expect, it, jest } from "@jest/globals";
 import { withBlockedStorage } from "./blockedStorage.test.common";
+
+const withoutAcceptedReads = function withoutAcceptedReads<T>(run: () => T): T {
+  const failure = new DOMException("denied", "SecurityError");
+  const read = localStorage.getItem.bind(localStorage);
+  const spy = jest
+    .spyOn(Storage.prototype, "getItem")
+    .mockImplementation((key) => {
+      if (key === acceptedMeasurementsKey) {
+        throw failure;
+      }
+      return read(key);
+    });
+  try {
+    const result = run();
+
+    expect(spy.mock.results).toContainEqual({ type: "throw", value: failure });
+
+    return result;
+  } finally {
+    spy.mockRestore();
+  }
+};
 
 // Every field, so a grant or a pending question added later is covered too.
 const answersIn = (choice: AnalyticsChoice) => new Set(Object.values(choice));
@@ -46,11 +70,12 @@ describe("analytics choice with storage that is full", () => {
 
   it("saves a withdrawal when clearing the card opt-in fails", () => {
     storeAnalyticsChoice(true);
-    // The first read a withdrawal makes is the one that clears the card opt-in.
-    jest.spyOn(Storage.prototype, "getItem").mockImplementationOnce(() => {
-      throw new DOMException("denied", "SecurityError");
-    });
 
-    expect(storeAnalyticsChoice(false).consented).toBe(false);
+    expect(localStorage.getItem(analyticsConsentKey)).toBe("true");
+
+    expect(
+      withoutAcceptedReads(() => storeAnalyticsChoice(false).consented),
+    ).toBe(false);
+    expect(localStorage.getItem(analyticsConsentKey)).toBe("false");
   });
 });

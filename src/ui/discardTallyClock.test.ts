@@ -15,6 +15,7 @@ import {
   recordPracticeAttempt,
 } from "./discardTally";
 import { describe, expect, it } from "@jest/globals";
+import { extendDecisionTally } from "./tallyUpdates";
 /* jscpd:ignore-end */
 
 const recordFutureSkewedDecision = (handKey: string, at = AT + 5000) => {
@@ -85,5 +86,23 @@ describe("discard tally clock ordering", () => {
     expect(readTallyForDisplay().practice).toMatchObject([
       { lastAttemptAt: AT + 5003 },
     ]);
+  });
+
+  it("preserves monotonic recency after a future-skewed record ages out at the cap", () => {
+    clearDiscardTally();
+    const futureAt = AT + DAYS_EARLIER;
+    const withFuture = extendDecisionTally(
+      readTallyForDisplay(),
+      decisionOf({ at: futureAt, handKey: "first" }),
+      1,
+    );
+    const afterCap = extendDecisionTally(
+      withFuture,
+      decisionOf({ at: AT, handKey: "second" }),
+      1,
+    );
+    storeRaw(asJson(afterCap));
+
+    expect(getRecordedRecencyAt(0)).toBe(futureAt + 1);
   });
 });
