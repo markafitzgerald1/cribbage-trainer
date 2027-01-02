@@ -82,7 +82,7 @@ baselines so CI agrees with what was generated locally.
   `waitForAnalysis`, which nearly every spec calls. A second visible table
   anywhere therefore puts the whole suite into strict-mode violation rather
   than only the spec that added it. List the sites with
-  `grep --recursive 'ByRole("table")' tests-e2e src`; the Jest hits in
+  `git grep 'ByRole("table"' tests-e2e src`; the Jest hits in
   `src` have no strict mode, so they fail differently, but they drift the
   same way. Scope every site — to the analysis figure, or to an accessible
   name — as part of
