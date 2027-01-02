@@ -291,8 +291,10 @@ const assetName = (assetUrl) =>
  * pointer exists is refused: a file outside the snapshot has no digest, and
  * one exported against the same means would pass every pairing check.
  */
+const isGiven = (url) => typeof url === "string";
+
 const playSources = async (defaultUrls, overrides) => {
-  const snapshot = overrides.every(Boolean)
+  const snapshot = overrides.every(isGiven)
     ? null
     : await resolvePlaySnapshot(defaultUrls.map(assetName));
   if (snapshot === null) {
@@ -300,7 +302,7 @@ const playSources = async (defaultUrls, overrides) => {
       url: overrides.at(index) ?? url,
     }));
   }
-  if (overrides.some(Boolean)) {
+  if (overrides.some(isGiven)) {
     throw new Error(
       `Override all three play URLs or none while ${snapshot.tag} is current`,
     );

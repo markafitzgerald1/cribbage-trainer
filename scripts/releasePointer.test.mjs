@@ -162,8 +162,12 @@ test("a snapshot missing a file does not fall back", (context) => {
 
   return refusesWithoutFallback(
     context,
-    [...playPointer(snapshot), [snapshot.urls.lines, { status: 404 }]],
-    /404/u,
+    [
+      ...playPointer(snapshot),
+      ...snapshot.routes,
+      [snapshot.urls.lines, { status: 404 }],
+    ],
+    /expected_play_points\.lines\.json: 404/u,
   );
 });
 
@@ -197,6 +201,16 @@ for (const key of ["meansUrl", "uncertaintyUrl", "linesUrl"]) {
     deepStrictEqual(requested, [PLAY_POINTER_URL]);
   });
 }
+
+test("an empty override is not replaced by a snapshot file", async (context) => {
+  const snapshot = snapshotRelease();
+  stubFetch(context, [...playPointer(snapshot), ...snapshot.routes]);
+
+  await rejects(
+    downloadMeansAndUncertainty(PLAY_ASSETS, { linesUrl: "" }),
+    /Override all three play URLs or none/u,
+  );
+});
 
 test("a partial override with no pointer reads the legacy release", async (context) => {
   const requested = stubFetch(context, legacyRelease());
