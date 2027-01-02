@@ -364,7 +364,7 @@ describe("play a hand against the bot", () => {
         "You (pone): 16.",
         "Bot (dealer): 18.",
         "Your points: Pegging 4, Hand 12.",
-        "Bot points: Pegging 1, Hand 8, Crib 7, Heels 2.",
+        "Bot points: Heels 2, Pegging 1, Hand 8, Crib 7.",
       ],
     });
   });
