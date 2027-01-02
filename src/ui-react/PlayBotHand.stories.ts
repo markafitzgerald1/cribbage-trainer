@@ -99,7 +99,7 @@ async function expectFinishedPegging(
   await expect(canvas.getByText("Starter (cut)")).toBeVisible();
   await expect(canvas.getByText("You 31 for 2")).toBeVisible();
   await expect(result).toHaveTextContent(
-    /^Hand completeYou \(dealer\): \d+\.Bot \(pone\): \d+\.Your points: Pegging 3, Hand \d+, Crib \d+(?:, Heels 2)?\.Bot points: Pegging 1, Hand \d+\./u,
+    /^Hand completeYou \(dealer\): \d+\.Bot \(pone\): \d+\.Your points: (?:Heels 2, )?Pegging 3, Hand \d+, Crib \d+\.Bot points: Pegging 1, Hand \d+\./u,
   );
   await expect(result).toHaveTextContent(/Dealer crib: 2♥ 3♥ 4♥ 8♥/u);
 

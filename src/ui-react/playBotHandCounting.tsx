@@ -190,11 +190,12 @@ const playerScore = (hand: BotHandResult, seat: Seat): PlayerScore => ({
   total: seatValue(hand.totals, seat),
 });
 
+// In the order scored, and heels come before the first card is played.
 const scorePartsOf = ({ crib, hand, heels, pegging }: PlayerScore) => [
+  ...(heels === 0 ? [] : ([["Heels", heels]] as const)),
   ["Pegging", pegging] as const,
   ["Hand", hand] as const,
   ...(crib === null ? [] : ([["Crib", crib]] as const)),
-  ...(heels === 0 ? [] : ([["Heels", heels]] as const)),
 ];
 
 const hiddenText = (text: string) => (

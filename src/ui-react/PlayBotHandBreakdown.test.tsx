@@ -127,10 +127,10 @@ describe("play a hand score breakdown", () => {
       rows: ["Bot (pone)", "You (dealer)"],
       totals: ["You (dealer): 40.", "Bot (pone): 10."],
       values: ["40", "10"],
-      youParts: "Your points: Pegging 2, Hand 29, Crib 7, Heels 2.",
+      youParts: "Your points: Heels 2, Pegging 2, Hand 29, Crib 7.",
     },
     {
-      botParts: "Bot points: Pegging 2, Hand 29, Crib 7, Heels 2.",
+      botParts: "Bot points: Heels 2, Pegging 2, Hand 29, Crib 7.",
       heels: 2,
       playerSeat: PONE,
       rows: ["You (pone)", "Bot (dealer)"],
