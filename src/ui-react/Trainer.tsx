@@ -28,6 +28,7 @@ import { dealHand } from "../game/dealHand";
 import { discardIsComplete } from "../game/discardIsComplete";
 import { hasTallyToShow } from "../ui/discardTally";
 import { isStableDiscardState } from "../game/isStableDiscardState";
+import { policyUpdateCopy } from "../ui/analyticsConsent";
 import { readOwnHandId } from "../ui/ownHandKey";
 import { toDealtCards } from "../game/toDealtCards";
 import { toHandKey } from "../ui/handKey";
@@ -177,6 +178,7 @@ export function Trainer({
     allowDecisionQuality,
     choice,
     choosePolicyUpdate,
+    policyUpdateUnsaved,
     setConsented,
     wasAnsweredOnFirstRender,
     withdrawalUnsaved,
@@ -466,6 +468,8 @@ export function Trainer({
           onAllowDecisionQuality={allowDecisionQuality}
           onChange={setConsented}
           onPolicyUpdateChoice={choosePolicyUpdate}
+          policyUpdateUnsaved={policyUpdateUnsaved}
+          updateText={policyUpdateCopy(choice)}
           wasInitiallyConsented={wasAnsweredOnFirstRender}
           withdrawalUnsaved={withdrawalUnsaved}
         />

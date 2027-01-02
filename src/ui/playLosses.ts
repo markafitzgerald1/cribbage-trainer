@@ -9,7 +9,9 @@ export interface HandLosses {
   readonly pegging: number | null;
 }
 
-export const RECENT_HANDS = 20;
+// Older hands are kept for averages over a longer span, which cannot be rebuilt.
+export const STORED_HANDS = 1000;
+const RECENT_HANDS = 20;
 
 // Scoped to its deployment, so a PR preview cannot write into the real figures.
 export const playLossesKey = `playLosses${import.meta.env.BASE_URL}`;
@@ -20,10 +22,15 @@ const store = createStoredList<HandLosses>({
     isFiniteNonNegative(discard) &&
     (pegging === null || isFiniteNonNegative(pegging)),
   key: playLossesKey,
-  limit: RECENT_HANDS,
+  limit: STORED_HANDS,
+  // An older build would cut the list back to the 20 it kept.
+  version: 2,
 });
 
 export const readHandLosses = store.read;
+
+export const recentOf = (hands: readonly HandLosses[]) =>
+  hands.slice(-RECENT_HANDS);
 
 const hasHand = (hands: readonly HandLosses[], id: string) =>
   hands.some((hand) => hand.id === id);

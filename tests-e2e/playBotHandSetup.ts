@@ -250,11 +250,12 @@ const findLayoutFaults = (
       }),
     );
   };
+  const splitRows = ":scope > ul > li, :scope > div > div";
   const splitAt = (zoom: number) =>
-    [...panel.querySelectorAll(":scope > ul > li")].flatMap((row) => {
+    [...panel.querySelectorAll(splitRows)].flatMap((row) => {
       const glyphs = glyphsOf(row);
       const text = glyphs.map(({ letter }) => letter).join("");
-      return [...text.matchAll(/(?:heels for|for|You|Bot) \d+/gu)]
+      return [...text.matchAll(/(?:for|Pegging|Hand|Crib|Heels) \d+/gu)]
         .filter((match) => {
           const tops = glyphs
             .slice(match.index, match.index + match[0].length)
@@ -329,7 +330,7 @@ const findKeyFaults = (
 };
 
 export const reviewRow = (page: Page) =>
-  page.locator("details", { hasText: "Review: " });
+  page.locator("details", { hasText: "Analysis: " });
 
 export interface ReviewText {
   readonly closed: RegExp;

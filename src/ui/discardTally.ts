@@ -175,8 +175,7 @@ const readableTally = (parsed: unknown): MaybeTally | null => {
  * Returning empty for both is what let the next completed discard erase a
  * richer history; returning null for both would brick the tally instead.
  */
-const readStoredTally = (): StoredTally | null => {
-  const stored = localStorage.getItem(discardTallyKey);
+const parseStoredTally = (stored: string | null): StoredTally | null => {
   if (stored === null) {
     return emptyTally;
   }
@@ -287,7 +286,7 @@ const summarize = (
 };
 
 /*
- * In-memory fallback held only when a write fails, so a browser refusing writes
+ * In-memory fallback for what could not be saved, so a browser refusing storage
  * accumulates on top of pending session hands rather than resetting to stale storage.
  * If storage moves on independently, the stale branch is dropped to protect other tabs.
  */
@@ -302,8 +301,14 @@ const forgetUnsaved = () => {
   unsavedBase = null;
 };
 
-// The unsaved copy only while storage still holds what it grew from; dropping this tab's pending hands beats costing another tab its whole history.
-const basisFor = (persisted: StoredTally): StoredTally => {
+// A failed read says nothing about what is stored, so unlike absent or malformed data it must not be written over.
+const unreadable = "unreadable";
+
+// When storage can be read, the unsaved copy only while it still holds what the copy grew from; dropping this tab's pending hands beats costing another tab its whole history.
+const basisFor = (persisted: StoredTally | typeof unreadable): StoredTally => {
+  if (persisted === unreadable) {
+    return unsavedTally ?? emptyTally;
+  }
   if (
     unsavedTally !== null &&
     unsavedBase !== null &&
@@ -315,16 +320,24 @@ const basisFor = (persisted: StoredTally): StoredTally => {
   return persisted;
 };
 
-const readTallyOrNull = (): StoredTally | null => {
+const parseOrEmpty = (stored: string | null): StoredTally | null => {
   try {
-    return readStoredTally();
+    return parseStoredTally(stored);
   } catch {
     return emptyTally;
   }
 };
 
+const readPersisted = (): StoredTally | typeof unreadable | null => {
+  try {
+    return parseOrEmpty(localStorage.getItem(discardTallyKey));
+  } catch {
+    return unreadable;
+  }
+};
+
 export const readTallyForDisplay = (): StoredTally => {
-  const persisted = readTallyOrNull();
+  const persisted = readPersisted();
   return persisted === null ? emptyTally : basisFor(persisted);
 };
 
@@ -364,7 +377,7 @@ const extendStoredTally = (
    * schema since. Trusting the in-memory copy alone would let this build
    * flush its own history over that one the moment writing worked again.
    */
-  const persisted = readTallyOrNull();
+  const persisted = readPersisted();
   const stored = persisted === null ? null : basisFor(persisted);
   /*
    * A tally this build cannot read is left exactly as it is. Recording over
@@ -383,22 +396,27 @@ const extendStoredTally = (
     ...withAllowedTiming(extended),
     revision: extended.revision + 1,
   };
-  try {
-    localStorage.setItem(
-      discardTallyKey,
-      JSON.stringify(encodeTableIdentities(next)),
-    );
-    forgetUnsaved();
-  } catch {
-    /*
-     * A quota or a storage-disabled browser must not break the deal. The
-     * summary still reflects this hand, and the tally it could not persist is
-     * kept so the rest of the session accumulates onto it rather than onto
-     * the unchanged stored value.
-     */
+  if (persisted === unreadable) {
+    // Held for this session only; with no basis, the next successful read drops it in favor of the stored history.
     unsavedTally = next;
-    // The first failure's basis is kept through a run of them, so a later success still compares against what storage held before any of this.
-    unsavedBase ??= persisted;
+  } else {
+    try {
+      localStorage.setItem(
+        discardTallyKey,
+        JSON.stringify(encodeTableIdentities(next)),
+      );
+      forgetUnsaved();
+    } catch {
+      /*
+       * A quota or a storage-disabled browser must not break the deal. The
+       * summary still reflects this hand, and the tally it could not persist is
+       * kept so the rest of the session accumulates onto it rather than onto
+       * the unchanged stored value.
+       */
+      unsavedTally = next;
+      // The first failure's basis is kept through a run of them, so a later success still compares against what storage held before any of this.
+      unsavedBase ??= persisted;
+    }
   }
   onRecorded?.(stored, next, unsavedTally === null);
   return { recorded: true, summary: summarize(next, at) };

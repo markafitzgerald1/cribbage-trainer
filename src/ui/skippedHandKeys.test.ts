@@ -1,6 +1,7 @@
 import { EMPTY, withFailingWrite } from "./discardTally.test.common";
 import { claimSkip, skippedHandKeysKey } from "./skippedHandKeys";
 import { describe, expect, it } from "@jest/globals";
+import { whileReadsFail } from "./blockedStorage.test.common";
 
 describe("claimSkip", () => {
   it("lets only the first claim on a hand charge it", () => {
@@ -40,5 +41,19 @@ describe("claimSkip", () => {
     });
 
     expect(claimed).toBe(true);
+  });
+
+  it("charges a skip without replacing hands it cannot read", () => {
+    localStorage.clear();
+    claimSkip("earlier");
+    const stored = localStorage.getItem(skippedHandKeysKey);
+
+    expect([
+      whileReadsFail(
+        (key) => key === skippedHandKeysKey,
+        () => claimSkip("one"),
+      ),
+      localStorage.getItem(skippedHandKeysKey),
+    ]).toStrictEqual([true, stored]);
   });
 });
