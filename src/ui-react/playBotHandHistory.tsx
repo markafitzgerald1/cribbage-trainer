@@ -3,6 +3,7 @@ import * as trainerClasses from "./Trainer.module.css";
 import type { BotHandResult, PlayingBotHand } from "../game/botHand";
 import { type Card, Suit, serializeCard } from "../game/Card";
 import { DEALER, PONE, type PeggingStep, type Seat } from "../game/pegging";
+import { type PlayMarks, renderPlayMarker } from "./playMarkers";
 import { describeScore, statesCount, tallyPlays } from "../game/pegScoreMarks";
 import { CardBack } from "./CardBack";
 import { CardLabel } from "./CardLabel";
@@ -97,8 +98,15 @@ const renderStarterRow = ({
 
 export function renderHistory(
   hand: PlayingBotHand | BotHandResult,
-  picked: PickedCard | null,
-  onPick: (next: PickedCard | null) => void,
+  {
+    marks,
+    onPick,
+    picked,
+  }: {
+    readonly marks: PlayMarks | null;
+    readonly onPick: (next: PickedCard | null) => void;
+    readonly picked: PickedCard | null;
+  },
 ) {
   const { pegging, plays, playerSeat } = hand;
   let played = 0;
@@ -200,6 +208,9 @@ export function renderHistory(
         ) : (
           renderCard(card, play)
         )}
+        {card === null
+          ? null
+          : renderPlayMarker({ card, name: cardName(card) }, marks)}
       </li>
     );
   };
@@ -217,7 +228,7 @@ export function renderHistory(
         </div>
         <ol
           aria-label="Pegging history"
-          className={classes.timeline}
+          className={`${classes.timeline}${marks?.size ? ` ${classes.marked}` : ""}`}
         >
           {pegging.steps.map(renderStep)}
         </ol>

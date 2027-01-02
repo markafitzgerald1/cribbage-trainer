@@ -4,6 +4,7 @@ import {
 } from "./recordedAdmission";
 import type { TableIdentity } from "../game/tableIdentity";
 import { isObject } from "./isObject";
+import { readStoredArray } from "./readStoredArray";
 
 // A checked drill choice that is not in the tally yet, kept so that a reload cannot lose it.
 export interface PendingRetry {
@@ -48,16 +49,11 @@ const toPendingRetry = (value: unknown): PendingRetry[] => {
     : [];
 };
 
-export const readPendingRetries = (): PendingRetry[] => {
-  try {
-    const parsed: unknown = JSON.parse(
-      localStorage.getItem(pendingRetriesKey) ?? "[]",
-    );
-    return Array.isArray(parsed) ? parsed.flatMap(toPendingRetry) : [];
-  } catch {
-    return [];
-  }
-};
+const readWritableRetries = (): PendingRetry[] | null =>
+  readStoredArray(pendingRetriesKey)?.flatMap(toPendingRetry) ?? null;
+
+export const readPendingRetries = (): PendingRetry[] =>
+  readWritableRetries() ?? [];
 
 const writePendingRetries = (retries: readonly PendingRetry[]): boolean => {
   try {
@@ -71,11 +67,13 @@ const writePendingRetries = (retries: readonly PendingRetry[]): boolean => {
   }
 };
 
-export const savePendingRetry = (retry: PendingRetry): boolean =>
-  writePendingRetries([
-    ...readPendingRetries(),
-    { ...retry, queuedAt: Date.now() },
-  ]);
+export const savePendingRetry = (retry: PendingRetry): boolean => {
+  const stored = readWritableRetries();
+  return (
+    stored !== null &&
+    writePendingRetries([...stored, { ...retry, queuedAt: Date.now() }])
+  );
+};
 
 // Withdrawal has to reach retries still waiting, or a later grant would report them.
 export const revokePendingConsent = (): void => {
@@ -96,27 +94,36 @@ export const latestPendingRetry = (retry: PendingRetry): PendingRetry =>
   readPendingRetries().find((stored) => isSameRetry(stored, retry)) ?? retry;
 
 // The owning page holds the flags from the choice, so a withdrawal stored since has to win.
-export const withStoredPermissions = (retry: PendingRetry): PendingRetry => {
-  const stored = latestPendingRetry(retry);
-  return {
-    ...retry,
-    consented: retry.consented && stored.consented,
-    qualityConsented: retry.qualityConsented && stored.qualityConsented,
-  };
-};
+const permittedBy = (
+  retry: PendingRetry,
+  stored: PendingRetry,
+): PendingRetry => ({
+  ...retry,
+  consented: retry.consented && stored.consented,
+  qualityConsented: retry.qualityConsented && stored.qualityConsented,
+});
+
+export const withStoredPermissions = (retry: PendingRetry): PendingRetry =>
+  permittedBy(retry, latestPendingRetry(retry));
 
 // Does nothing once the retry has been claimed, so a recorded one cannot come back.
 export const updatePendingRetry = (retry: PendingRetry): void => {
-  writePendingRetries(
-    readPendingRetries().map((stored) =>
-      isSameRetry(stored, retry) ? withStoredPermissions(retry) : stored,
-    ),
-  );
+  const retries = readWritableRetries();
+  if (retries !== null) {
+    writePendingRetries(
+      retries.map((stored) =>
+        isSameRetry(stored, retry) ? permittedBy(retry, stored) : stored,
+      ),
+    );
+  }
 };
 
 // Whether the caller is the one to record it: another tab may have done so already.
 export const claimPendingRetry = (retry: PendingRetry): boolean => {
-  const stored = readPendingRetries();
+  const stored = readWritableRetries();
+  if (stored === null) {
+    return false;
+  }
   const others = stored.filter((other) => !isSameRetry(other, retry));
   writePendingRetries(others);
   return others.length < stored.length;

@@ -64,6 +64,8 @@ interface HandReviewProps {
   readonly lookup: BotShardLookup;
   readonly onLosses?: ((losses: RecordedLosses) => void) | null;
   readonly onOpenTrainer?: OpenTrainer | null;
+  readonly onReviewed?:
+    ((plays: readonly ReviewedPlay[], tryId: string) => void) | null;
   readonly reportEvent?: (...event: PlayEvent) => void;
   readonly sortOrder: SortOrder;
   readonly tryId: string;
@@ -199,7 +201,11 @@ const renderPlayDetail = (play: ReviewedPlay) => (
 // It has no name, so opening one play leaves the others as they were.
 const renderPlay = (play: ReviewedPlay, dealt: Dealt, sortOrder: SortOrder) => (
   <li key={serializeCard(play.card)}>
-    <details className={classes.breakdown}>
+    {/* A played card's loss marker finds its row by this. */}
+    <details
+      className={classes.breakdown}
+      data-play={serializeCard(play.card)}
+    >
       {renderPlaySummary(play, dealt, sortOrder)}
       {renderPlayDetail(play)}
     </details>
@@ -271,6 +277,7 @@ export function HandReview({
   lookup,
   onLosses = null,
   onOpenTrainer = null,
+  onReviewed = null,
   reportEvent = ignorePlayEvent,
   sortOrder,
   tryId,
@@ -283,6 +290,11 @@ export function HandReview({
   );
   const { analysisRef, failureId, handleRetry, retryButtonRef, review } =
     usePeggingReview(hand, lookup, { handId: tryId, reportPeggingLoss });
+  useEffect(() => {
+    if (typeof review === "object") {
+      onReviewed?.(review, tryId);
+    }
+  }, [onReviewed, review, tryId]);
   const { best, cribRole, dealtCards, diagnostics, kept, thrown } =
     discardReview;
   const { captionAriaLabel, chosenClassification } = diagnostics;
@@ -456,5 +468,6 @@ export function HandReview({
 HandReview.defaultProps = {
   onLosses: null,
   onOpenTrainer: null,
+  onReviewed: null,
   reportEvent: ignorePlayEvent,
 };
