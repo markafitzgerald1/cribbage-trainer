@@ -95,6 +95,24 @@ const drillBoardProps = (
       }
     : null;
 
+const revealedPreviousDiscard = (drill: ReturnType<typeof usePracticeDrill>) =>
+  drill.isActive && drill.phase === "revealed"
+    ? (drill.verdict?.previousDiscard ?? null)
+    : null;
+
+const isAskingConsent = (
+  choice: ReturnType<typeof useAnalyticsConsent>["choice"],
+) => choice.consented === null || choice.needsPolicyUpdateChoice;
+
+const boardDecisionTime = (
+  choice: ReturnType<typeof useAnalyticsConsent>["choice"],
+  isDrill: boolean | null,
+  decisionActiveMs: number | null,
+) =>
+  // The open consent prompt needs this room on a landscape phone.
+  // A drill hand stays a drill after Exit then Back or a reload, when its panel is gone.
+  isAskingConsent(choice) || isDrill !== false ? null : decisionActiveMs;
+
 // Disabled in a drill rather than removed, as removing it would move the board.
 const NO_PLAY_VISIT = { isAway: false, sortOrder: null };
 
@@ -117,8 +135,7 @@ const consentLayoutClass = (
   choice: ReturnType<typeof useAnalyticsConsent>["choice"],
   isAnalysisVisible: boolean,
 ) =>
-  !isAnalysisVisible &&
-  (choice.consented === null || choice.needsPolicyUpdateChoice)
+  !isAnalysisVisible && isAskingConsent(choice)
     ? classes.withConsentPrompt
     : "";
 
@@ -397,6 +414,11 @@ export function Trainer({
         <InteractiveHand
           cribRole={cribRole}
           dealtCards={dealtCards}
+          decisionActiveMs={boardDecisionTime(
+            choice,
+            currentHandScope().isDrill ?? null,
+            decisionActiveMs,
+          )}
           handId={currentHandScope().handId}
           onCardChange={toggleKept}
           onDeal={dealNewHand}
@@ -422,11 +444,7 @@ export function Trainer({
             analysisOrder={analysisOrder}
             cribRole={cribRole}
             dealtCards={dealtCards}
-            drillPreviousDiscard={
-              drill.isActive && drill.phase === "revealed"
-                ? (drill.verdict?.previousDiscard ?? null)
-                : null
-            }
+            drillPreviousDiscard={revealedPreviousDiscard(drill)}
             isPracticeDrill={drill.isActive}
             onAnalysisRendered={drill.handleAnalysisRendered}
             onFailureChange={live.handleFailureChange}

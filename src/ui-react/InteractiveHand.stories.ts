@@ -1,4 +1,5 @@
 /* jscpd:ignore-start */
+import { CARDS, Rank, Suit, createCard } from "../game/Card";
 import {
   type Meta,
   SORT_ORDER_NAMES,
@@ -10,7 +11,6 @@ import {
 /* jscpd:ignore-end */
 import { basePanelArgs, sampleVerdict } from "./PracticeDrillPanel.test.common";
 import { expect, within } from "storybook/test";
-import { CARDS } from "../game/Card";
 import { CribRole } from "../game/expectedCribPoints";
 import { InteractiveHand } from "./InteractiveHand";
 import type { UncountedReason } from "./uncountedReason";
@@ -28,18 +28,20 @@ const meta = {
 export default meta;
 type Story = StoryObj<typeof meta>;
 
+const SAMPLE_HAND = [
+  CARDS.JACK,
+  CARDS.FIVE,
+  createCard(Rank.JACK, Suit.DIAMONDS),
+  CARDS.ACE,
+  CARDS.FOUR,
+  CARDS.QUEEN,
+];
+
 function createStory(sortOrder: SortOrder): Story {
   return {
     args: {
       cribRole: CribRole.Dealer,
-      dealtCards: toDealtCards([
-        CARDS.JACK,
-        CARDS.FIVE,
-        CARDS.JACK,
-        CARDS.ACE,
-        CARDS.FOUR,
-        CARDS.QUEEN,
-      ]),
+      dealtCards: toDealtCards(SAMPLE_HAND),
       onCardChange: () => null,
       onDeal: () => null,
       onEnterCards: () => null,
@@ -95,3 +97,19 @@ export const NotCountedRestoredHand = uncountedStory("restored");
 export const NotCountedRevisedHand = uncountedStory("revised");
 export const NotCountedDecidedHand = uncountedStory("decided");
 export const NotCountedDrillHand = uncountedStory("drill");
+
+export const WithDecisionTime: Story = {
+  args: {
+    ...createStory(SortOrder.DealOrder).args,
+    dealtCards: toDealtCards(SAMPLE_HAND, [0, 1]),
+    decisionActiveMs: 4200,
+  },
+  play: async ({ canvasElement }) => {
+    await expect(
+      within(canvasElement).getAllByRole("checkbox", { checked: true }),
+    ).toHaveLength(4);
+    await expect(
+      within(canvasElement).getByText("Decided in 4.2 s"),
+    ).toBeVisible();
+  },
+};
