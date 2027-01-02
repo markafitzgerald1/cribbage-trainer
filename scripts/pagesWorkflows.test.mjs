@@ -1,3 +1,10 @@
+import {
+  AssertionError,
+  deepStrictEqual,
+  match,
+  notStrictEqual,
+  throws,
+} from "node:assert/strict";
 import { URL, fileURLToPath } from "node:url";
 import {
   chmodSync,
@@ -7,82 +14,160 @@ import {
   rmSync,
   writeFileSync,
 } from "node:fs";
-import { deepStrictEqual, match, notStrictEqual } from "node:assert/strict";
+import { parse } from "yaml";
 import path from "node:path";
 import { spawnSync } from "node:child_process";
 import { test } from "node:test";
 import { tmpdir } from "node:os";
 
-const workflowsDirectory = fileURLToPath(
-  new URL("../.github/workflows", import.meta.url),
-);
+const githubDirectory = fileURLToPath(new URL("../.github", import.meta.url));
+const workflowsDirectory = path.join(githubDirectory, "workflows");
 
-const readWorkflow = (fileName) =>
-  readFileSync(path.join(workflowsDirectory, fileName), "utf8").replace(
-    /^\s*#.*\n/gmu,
-    "",
-  );
+const parseGithubFile = (fileName) =>
+  parse(readFileSync(path.join(githubDirectory, fileName), "utf8"));
 
-function readJobs(fileName) {
-  const [, jobs = ""] = readWorkflow(fileName).split(/^jobs:$/mu);
-  return jobs.split(/^(?= {2}[\w-]+:)/mu).map((body) => ({
-    body,
-    name: `${fileName} ${body.split(":")[0].trim()}`,
+const workflows = readdirSync(workflowsDirectory)
+  .filter((fileName) => /\.ya?ml$/u.test(fileName))
+  .map((fileName) => ({
+    fileName,
+    workflow: parseGithubFile(path.join("workflows", fileName)),
   }));
-}
 
 // A concurrency group keeps only one pending job unless every member asks for
 // more, so a newer publish silently cancels an older one still waiting.
-const queuedPublish = `
-    concurrency:
-      group: pages-deploy
-      cancel-in-progress: false
-      queue: max
-`;
+const queuedPublish = {
+  "cancel-in-progress": false,
+  group: "pages-deploy",
+  queue: "max",
+};
 
-test("every job that publishes Pages waits its turn instead of being replaced", () => {
-  const publishers = readdirSync(workflowsDirectory)
-    .flatMap(readJobs)
-    .filter(({ body }) =>
-      /pages-deploy|publish-pages-content|actions\/deploy-pages/u.test(body),
+// A workflow name can supply github.workflow, and a matrix or input can
+// have a field named "name". Only skip labels at their display paths.
+const settingStrings = (value, location = "") => {
+  if (typeof value === "string") {
+    if (
+      location === "run-name" ||
+      /^jobs\/[^/]+\/name$/u.test(location) ||
+      /^jobs\/[^/]+\/steps\/\d+\/name$/u.test(location) ||
+      /^on\/workflow_(?:call|dispatch)\/(?:inputs|outputs|secrets)\/[^/]+\/description$/u.test(
+        location,
+      )
+    ) {
+      return [];
+    }
+    return [
+      /^jobs\/[^/]+\/steps\/\d+\/run$/u.test(location)
+        ? value.replace(/^[ \t]*#.*$/gmu, "")
+        : value,
+    ];
+  }
+  return Object.entries(value ?? {}).flatMap(([key, child]) =>
+    settingStrings(child, location ? `${location}/${key}` : key),
+  );
+};
+
+function assertQueue(files) {
+  const publishers = files
+    .toSorted((left, right) => left.fileName.localeCompare(right.fileName))
+    .flatMap(({ fileName, workflow }) =>
+      Object.entries(workflow.jobs ?? {}).map(([id, job]) => ({
+        job,
+        name: `${fileName} ${id}`,
+      })),
+    )
+    .filter(({ job }) =>
+      (job.steps ?? []).some(({ uses }) =>
+        /publish-pages-content|actions\/deploy-pages/iu.test(uses ?? ""),
+      ),
     );
 
   deepStrictEqual(
-    publishers.map(({ name }) => name),
+    publishers.map(({ job, name }) => [name, job.concurrency]),
     [
       "npm-build-test-upload-artifact-and-deploy.yml build-upload-and-deploy",
       "npm-build-test-upload-artifact-and-deploy.yml deploy-preview",
       "pages-preview-cleanup.yml remove-preview",
-    ],
-  );
-  deepStrictEqual(
-    publishers
-      .filter(({ body }) => !body.includes(queuedPublish))
-      .map(({ name }) => name),
-    [],
+    ].map((name) => [name, queuedPublish]),
   );
   // A member outside a job, or spelled in another case, joins the same group.
-  const mentions = readdirSync(workflowsDirectory)
-    .map(readWorkflow)
-    .join("")
-    .match(/pages-deploy/giu);
-  deepStrictEqual(mentions.length, publishers.length);
+  // A group can also arrive through an input's default, so all settings count.
+  const members = files
+    .flatMap(({ workflow }) => settingStrings(workflow))
+    .filter((text) => /pages-deploy/iu.test(text));
+  deepStrictEqual(members.length, publishers.length);
+}
+
+test("every job that publishes Pages waits its turn instead of being replaced", () => {
+  assertQueue(workflows);
 });
 
-function stepScript(file, stepName) {
-  const [, step] = readFileSync(
-    fileURLToPath(new URL(`../.github/${file}`, import.meta.url)),
-    "utf8",
-  ).split(`name: ${stepName}\n`);
-  const lines = step.split("\n");
-  const run = lines.findIndex((line) => line.trim() === "run: |");
-  const margin = " ".repeat(lines[run].indexOf("run:") + 2);
-  const rest = lines.slice(run + 1);
-  const end = rest.findIndex((line) => line && !line.startsWith(margin));
-  return rest
-    .slice(0, end)
-    .map((line) => line.slice(margin.length))
-    .join("\n");
+test("publisher order is independent of directory order", () => {
+  assertQueue(workflows.toReversed());
+});
+
+const checkExtraWorkflow = (workflow) =>
+  assertQueue([...workflows, { fileName: "extra.yml", workflow }]);
+
+test("display labels and shell comments do not join the queue", () => {
+  const name = "pages-deploy";
+  checkExtraWorkflow({
+    jobs: {
+      check: {
+        name,
+        steps: [{ name, run: "# Separate from pages-deploy\necho done" }],
+      },
+    },
+    "run-name": name,
+  });
+});
+
+for (const [source, workflow] of Object.entries({
+  action: {
+    jobs: { deploy: { steps: [{ uses: "Actions/Deploy-Pages@v5" }] } },
+  },
+  input: {
+    jobs: {
+      call: {
+        uses: "./.github/workflows/action.yml",
+        with: { name: "pages-deploy" },
+      },
+    },
+  },
+  matrix: {
+    jobs: {
+      check: {
+        concurrency: `\${{ matrix.name }}`,
+        strategy: { matrix: { include: [{ name: "pages-deploy" }] } },
+      },
+    },
+  },
+  workflow: { concurrency: `\${{ github.workflow }}`, name: "pages-deploy" },
+})) {
+  test(`the queue guard detects a publisher or group supplied by ${source}`, () => {
+    throws(() => checkExtraWorkflow(workflow), AssertionError);
+  });
+}
+
+function namedScript(steps, stepName) {
+  const script = steps.find(({ name }) => name === stepName)?.run;
+  match(script, /\S/u, `Expected a run script for ${stepName}`);
+  return script;
+}
+
+test("a named action cannot stand in for a shell script", () => {
+  throws(
+    () =>
+      namedScript([{ name: "Check", uses: "actions/checkout@v6" }], "Check"),
+    AssertionError,
+  );
+});
+
+function stepScript(fileName, stepName) {
+  const { jobs = {}, runs } = parseGithubFile(fileName);
+  const steps = runs
+    ? runs.steps
+    : Object.values(jobs).flatMap((job) => job.steps ?? []);
+  return namedScript(steps, stepName);
 }
 
 // Runs a workflow step's real script with one command replaced by a stub.
