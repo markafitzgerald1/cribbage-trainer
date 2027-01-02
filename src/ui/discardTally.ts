@@ -26,6 +26,7 @@ import { forgetSkippedHandKeys } from "./skippedHandKeys";
 import { hasStoredTrainingConsent } from "./analyticsConsent";
 import { isObject } from "./isObject";
 import { isRecordedWithinNoise } from "./recordedAdmission";
+import { noteSaving } from "./tallySaving";
 import { summarizeDecisionTime } from "./decisionTime";
 import { withoutStrayDrillRecords } from "./strayDrillRecords";
 export type { DiscardDecisionRecord } from "./discardDecisionRecord";
@@ -62,6 +63,9 @@ const CURRENT_VERSION = 9;
 export const MAX_RECORDS = 10_000;
 export interface DiscardTallySummary {
   readonly decisions: number;
+  // Something the player did is held for this session only.
+  readonly isUnsaved?: boolean;
+  readonly isNoticeDismissed?: boolean;
   readonly meanDecisionActiveMs?: number;
   readonly hasTimedOptimalDecisions?: boolean;
   readonly todayMeanDecisionActiveMs?: number;
@@ -399,6 +403,7 @@ const extendStoredTally = (
   if (persisted === unreadable) {
     // Held for this session only; with no basis, the next successful read drops it in favor of the stored history.
     unsavedTally = next;
+    noteSaving(null);
   } else {
     try {
       localStorage.setItem(
@@ -406,6 +411,8 @@ const extendStoredTally = (
         JSON.stringify(encodeTableIdentities(next)),
       );
       forgetUnsaved();
+      // Dated now rather than `at`, which for a late write can be an earlier day.
+      noteSaving(() => summarize(next, Date.now()));
     } catch {
       /*
        * A quota or a storage-disabled browser must not break the deal. The
@@ -414,6 +421,7 @@ const extendStoredTally = (
        * the unchanged stored value.
        */
       unsavedTally = next;
+      noteSaving(null);
       // The first failure's basis is kept through a run of them, so a later success still compares against what storage held before any of this.
       unsavedBase ??= persisted;
     }
@@ -492,20 +500,13 @@ export const recordSkippedHand = (at: number): DiscardTallySummary =>
     skipped: [...tally.skipped, { at }].slice(-MAX_RECORDS),
   })).summary;
 
-/*
- * Whether there is anything to show. Exported so the view and the layout that
- * places it read one rule: they diverged once, and the tally rendered into a
- * grid cell sized for something else.
- */
-export const hasTallyToShow = (summary: DiscardTallySummary): boolean =>
-  summary.decisions + summary.skippedHands > 0;
-
 // Exported for the specs and stories that need a browser with no history.
 export const clearDiscardTally = () => {
   forgetSkippedHandKeys();
   forgetPendingRetries();
   forgetUnsaved();
   localStorage.removeItem(discardTallyKey);
+  noteSaving(() => summarize(emptyTally, Date.now()));
 };
 
 // Every write drops these too, so an unsaved copy cannot bring them back after withdrawal.

@@ -89,14 +89,15 @@ export const withToday = (
 export const EMPTY = summaryOf(0, null, 0);
 
 // The spy is restored by this wrapper rather than by the test, so the test can still end on its assertion.
+export const refuseWrites = () =>
+  jest.spyOn(Storage.prototype, "setItem").mockImplementation(() => {
+    throw new Error("quota");
+  });
+
 export const withFailingWrite = function withFailingWrite<Result>(
   run: () => Result,
 ): Result {
-  const setItem = jest
-    .spyOn(Storage.prototype, "setItem")
-    .mockImplementation(() => {
-      throw new Error("quota");
-    });
+  const setItem = refuseWrites();
   try {
     return run();
   } finally {

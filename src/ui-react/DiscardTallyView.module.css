@@ -59,6 +59,60 @@
   white-space: normal;
 }
 
+/* The dark amber fill and amber border that the pegging loss markers use. */
+
+/* Still there to hold the focus a dismissal leaves, but out of the grid, where it would add a row. */
+.emptied {
+  position: absolute;
+}
+
+/* The dark amber fill and amber border that the pegging loss markers use. */
+.unsaved {
+  background: #4a270f;
+  border: 2px solid #ffb74d;
+  border-radius: 4px;
+  color: #fff;
+  display: flex;
+  font-weight: bold;
+  gap: 0.35em;
+  grid-column: 1 / -1;
+  margin: 0 0 0.25em;
+  padding: 0.25em 0.25em 0.25em 0.5em;
+}
+
+.unsaved-sign {
+  color: #ffb74d;
+}
+
+.unsaved-words {
+  flex: 1;
+}
+
+/*
+ * Floated, so only the line beside it is shortened. The negative margins keep
+ * it from reaching into the second line or adding height of its own.
+ */
+.dismiss {
+  background: transparent;
+  border: 1px solid #ffb74d;
+  border-radius: 4px;
+  color: #fff;
+  cursor: pointer;
+  float: right;
+  font-family: inherit;
+  font-size: 1em;
+  height: 1.4em;
+  line-height: 1;
+  margin: -0.15em 0 -0.25em 0.25em;
+  padding: 0;
+  width: 1.4em;
+}
+
+.dismiss:focus-visible {
+  outline: var(--focus-ring);
+  outline-offset: var(--focus-ring-offset);
+}
+
 .figure {
   font-variant-numeric: tabular-nums;
   font-weight: bold;

@@ -9,6 +9,7 @@ import {
 import { expect, fn, userEvent, waitFor } from "storybook/test";
 import type { DiscardTallySummary } from "../ui/discardTally";
 import { DiscardTallyView } from "./DiscardTallyView";
+import { HISTORY_UNSAVED_NOTICE } from "../ui/recordedHistory";
 import { createSampleMistakeTally } from "./MistakeQueueDialog.test.common";
 import { discardTallySummary } from "./discardTally.test.common";
 import { playPracticeFromDecisionMarker } from "./stories.common";
@@ -271,3 +272,52 @@ export const MeasuredDecisionTime: StoryObj<typeof meta> = {
     await expect(canvas.getByText("8.4 s")).toBeVisible();
   },
 };
+
+export const HistoryNotSaved = showing(
+  discardTallySummary({ isUnsaved: true }),
+  HISTORY_UNSAVED_NOTICE,
+);
+
+const NOTHING_SCORED = {
+  decisions: 0,
+  meanExpectedPointsLoss: null,
+  optimalDecisions: 0,
+} as const;
+
+// Nothing was scored, so the notice stands alone rather than over an empty table.
+export const HistoryNotSavedWithNothingScored = showing(
+  discardTallySummary({ ...NOTHING_SCORED, isUnsaved: true }),
+  HISTORY_UNSAVED_NOTICE,
+);
+
+const dismissed = (
+  overrides: Partial<DiscardTallySummary>,
+  check: (root: HTMLElement) => Promise<void>,
+): StoryObj<typeof meta> => ({
+  args: {
+    summary: discardTallySummary({
+      ...overrides,
+      isNoticeDismissed: true,
+      isUnsaved: true,
+    }),
+  },
+  play: async ({ canvas, canvasElement }) => {
+    await check(canvasElement);
+
+    await expect(canvas.queryByText(HISTORY_UNSAVED_NOTICE)).toBeNull();
+  },
+});
+
+export const HistoryNoticeDismissed = dismissed({}, async (root) => {
+  await expect(root).toHaveTextContent("Discards");
+});
+
+// What holds focus must add no row to the grid around it.
+export const HistoryNoticeDismissedWithNothingScored = dismissed(
+  NOTHING_SCORED,
+  async (root) => {
+    const held = root.querySelector("[tabindex]") as HTMLElement;
+
+    await expect(getComputedStyle(held).position).toBe("absolute");
+  },
+);

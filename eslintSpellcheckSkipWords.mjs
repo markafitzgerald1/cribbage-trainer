@@ -134,4 +134,5 @@ export const spellcheckSkipWords = [
   "vw",
   "webkit",
   "webmanifest",
+  "networkidle",
 ];

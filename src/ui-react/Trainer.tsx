@@ -26,7 +26,7 @@ import { SortOrder } from "../ui/SortOrder";
 import type { TrackEvent } from "../ui/trackEvent";
 import { dealHand } from "../game/dealHand";
 import { discardIsComplete } from "../game/discardIsComplete";
-import { hasTallyToShow } from "../ui/discardTally";
+import { hasTallyCell } from "../ui/hasTallyToShow";
 import { isStableDiscardState } from "../game/isStableDiscardState";
 import { policyUpdateCopy } from "../ui/analyticsConsent";
 import { readOwnHandId } from "../ui/ownHandKey";
@@ -389,10 +389,11 @@ export function Trainer({
       </header>
       <LiveRegions
         alertText={live.liveRegionAlert}
+        isHistoryUnsaved={Boolean(tallySummary.isUnsaved)}
         statusText={live.liveRegionStatus}
       />
       <div
-        className={`${classes.dynamicUi} ${hasTallyToShow(tallySummary) ? classes.withTally : ""} ${consentLayoutClass(choice, live.isAnalysisVisible)}`}
+        className={`${classes.dynamicUi} ${hasTallyCell(tallySummary) ? classes.withTally : ""} ${consentLayoutClass(choice, live.isAnalysisVisible)}`}
       >
         <InteractiveHand
           cribRole={cribRole}

@@ -9,3 +9,8 @@ export const trendButton: string;
 export const withToday: string;
 
 export const historyHelp: string;
+export const unsaved: string;
+export const unsavedSign: string;
+export const dismiss: string;
+export const emptied: string;
+export const unsavedWords: string;

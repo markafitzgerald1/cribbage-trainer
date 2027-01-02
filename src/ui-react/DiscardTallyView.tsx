@@ -2,11 +2,15 @@ import * as classes from "./DiscardTallyView.module.css";
 import {
   type DiscardTallySummary,
   type StoredTally,
-  hasTallyToShow,
   readTallyForDisplay,
 } from "../ui/discardTally";
+import {
+  HISTORY_UNSAVED_NOTICE,
+  TALLY_HISTORY_HELP,
+} from "../ui/recordedHistory";
 import { type MistakeQueueItem, buildMistakeQueue } from "../ui/mistakeQueue";
 import {
+  type MouseEvent,
   type ReactNode,
   useCallback,
   useEffect,
@@ -22,11 +26,12 @@ import {
   formatAccessibleNetLoss,
   formatNetLoss,
 } from "../analysis/classifyMistake";
+import { hasTallyToShow, hasUnsavedNotice } from "../ui/hasTallyToShow";
 import { DecisionQualityTrendDialog } from "./DecisionQualityTrendDialog";
 import type { DrillSource } from "../ui/trackEvent";
 import { MistakeQueueDialog } from "./MistakeQueueDialog";
 import { SortOrder } from "../ui/SortOrder";
-import { TALLY_HISTORY_HELP } from "../ui/recordedHistory";
+import { dismissNotice } from "../ui/tallySaving";
 import { formatDecisionTime } from "../ui/decisionTime";
 import { reportTraining } from "../ui/trainingTelemetry";
 
@@ -56,6 +61,50 @@ const countAndShare = (part: number, whole: number): ReactNode => (
 
 // An empty cell holds the column open; omitting it would shift every figure to its left.
 const blankWhen = (hasToday: boolean) => (hasToday ? "" : null);
+
+// The button goes with the notice, so focus moves to the tally rather than the page body, and not to a control a second key press would act on.
+const handleDismiss = (event: MouseEvent<HTMLButtonElement>) => {
+  const tally = event.currentTarget.closest("[tabindex]") as HTMLElement;
+  dismissNotice();
+  tally.focus();
+};
+
+// Announced from Trainer, whose live region is in the page before this appears.
+const renderUnsavedNotice = (summary: DiscardTallySummary) =>
+  hasUnsavedNotice(summary) ? (
+    <p className={classes.unsaved}>
+      {/* The selector keeps phones from drawing the sign as an emoji. */}
+      <span
+        aria-hidden="true"
+        className={classes.unsavedSign}
+      >
+        {"\u26A0\uFE0E"}
+      </span>
+      <span className={classes.unsavedWords}>
+        {/* Ahead of the words, so that they flow around it in the corner. */}
+        <button
+          aria-label="Dismiss"
+          className={classes.dismiss}
+          onClick={handleDismiss}
+          type="button"
+        >
+          {"\u2715"}
+        </button>
+        {HISTORY_UNSAVED_NOTICE}
+      </span>
+    </p>
+  ) : null;
+
+// Alone when no figures exist yet, rather than over an empty table.
+const renderNoticeAlone = (summary: DiscardTallySummary) =>
+  summary.isUnsaved === true ? (
+    <div
+      className={hasUnsavedNotice(summary) ? classes.tally : classes.emptied}
+      tabIndex={-1}
+    >
+      {renderUnsavedNotice(summary)}
+    </div>
+  ) : null;
 
 interface DiscardTallyViewProps {
   readonly onStartAutoDrill?: StartAutoDrillHandler;
@@ -213,7 +262,7 @@ export function DiscardTallyView({
    * would keep it from the one person it has something to say to.
    */
   if (!isVisible) {
-    return null;
+    return renderNoticeAlone(summary);
   }
   const faced = summary.decisions + summary.skippedHands;
   const facedToday = summary.todayDecisions + summary.todaySkippedHands;
@@ -224,7 +273,11 @@ export function DiscardTallyView({
     summary.todayDecisions - summary.todayWithinNoiseDecisions;
 
   return (
-    <div className={`${classes.tally} ${columns}`}>
+    <div
+      className={`${classes.tally} ${columns}`}
+      tabIndex={-1}
+    >
+      {renderUnsavedNotice(summary)}
       <details className={classes.historyHelp}>
         <summary>Discards</summary>
         <p>{TALLY_HISTORY_HELP}</p>

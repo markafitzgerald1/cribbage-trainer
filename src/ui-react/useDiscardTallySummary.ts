@@ -1,4 +1,9 @@
-import { useEffect, useState } from "react";
+import {
+  isNoticeDismissed,
+  isTallyUnsaved,
+  subscribeToTallySaving,
+} from "../ui/tallySaving";
+import { useEffect, useMemo, useState, useSyncExternalStore } from "react";
 import { readDiscardTally } from "../ui/discardTally";
 
 export const useDiscardTallySummary = () => {
@@ -12,10 +17,31 @@ export const useDiscardTallySummary = () => {
       }
     };
     document.addEventListener("visibilitychange", refreshWhenVisible);
+    // A write that works again drops hands the figures still count.
+    const unsubscribe = subscribeToTallySaving((written) => {
+      if (written !== null) {
+        setSummary(written);
+      }
+    });
     return () => {
+      unsubscribe();
       document.removeEventListener("visibilitychange", refreshWhenVisible);
     };
   }, []);
 
-  return [summary, setSummary] as const;
+  // Subscribed, as practice attempts are written without handing back a summary.
+  const isUnsaved = useSyncExternalStore(
+    subscribeToTallySaving,
+    isTallyUnsaved,
+  );
+  const isDismissed = useSyncExternalStore(
+    subscribeToTallySaving,
+    isNoticeDismissed,
+  );
+  const shown = useMemo(
+    () => ({ ...summary, isNoticeDismissed: isDismissed, isUnsaved }),
+    [isDismissed, isUnsaved, summary],
+  );
+
+  return [shown, setSummary] as const;
 };
