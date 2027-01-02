@@ -4,6 +4,7 @@ import {
   readHandLosses,
   recordDiscardLoss,
   recordPeggingLoss,
+  withHand,
 } from "./playLosses";
 
 const hand = (id: string, discard = 0, pegging: number | null = 0) => ({
@@ -58,6 +59,12 @@ describe("losses kept for recent hands", () => {
     recordDiscardLoss("a", 1);
 
     expect(readHandLosses()).toStrictEqual([hand("a", 1, 2), hand("b")]);
+  });
+
+  it("keeps the date when a review's own figures replace a stored hand", () => {
+    expect(
+      withHand([{ ...hand("a", 1, null), at: 1000 }], hand("a", 1, 2)),
+    ).toStrictEqual([{ ...hand("a", 1, 2), at: 1000 }]);
   });
 
   it("does not bring back a hand that newer ones pushed out", () => {

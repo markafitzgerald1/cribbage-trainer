@@ -43,7 +43,9 @@ export const withHand = (
   latest: HandLosses,
 ): readonly HandLosses[] =>
   hasHand(hands, latest.id)
-    ? hands.map((hand) => (hand.id === latest.id ? latest : hand))
+    ? hands.map((hand) =>
+        hand.id === latest.id ? { ...hand, ...latest } : hand,
+      )
     : store.newest([...hands, latest]);
 
 // Stored when the hand ends, as its pegging may be rated much later or never.
