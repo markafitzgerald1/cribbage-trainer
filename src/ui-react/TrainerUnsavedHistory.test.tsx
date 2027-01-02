@@ -145,9 +145,7 @@ describe("a dismissed history notice", () => {
     const { spy } = await dealAndDismiss();
     finish(spy);
 
-    expect(document.activeElement).toContainElement(
-      screen.getByText("Discards"),
-    );
+    expect(screen.getByText("Discards").closest("[tabindex]")).toHaveFocus();
   });
 
   // Catches: the next refused hand brings it back, or dismissing also silences the announcement.

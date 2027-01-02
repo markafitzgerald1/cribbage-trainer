@@ -278,18 +278,46 @@ export const HistoryNotSaved = showing(
   HISTORY_UNSAVED_NOTICE,
 );
 
+const NOTHING_SCORED = {
+  decisions: 0,
+  meanExpectedPointsLoss: null,
+  optimalDecisions: 0,
+} as const;
+
 // Nothing was scored, so the notice stands alone rather than over an empty table.
 export const HistoryNotSavedWithNothingScored = showing(
-  discardTallySummary({
-    decisions: 0,
-    isUnsaved: true,
-    meanExpectedPointsLoss: null,
-    optimalDecisions: 0,
-  }),
+  discardTallySummary({ ...NOTHING_SCORED, isUnsaved: true }),
   HISTORY_UNSAVED_NOTICE,
 );
 
-export const HistoryNoticeDismissed = showing(
-  discardTallySummary({ isNoticeDismissed: true, isUnsaved: true }),
-  "Discards",
+const dismissed = (
+  overrides: Partial<DiscardTallySummary>,
+  check: (root: HTMLElement) => Promise<void>,
+): StoryObj<typeof meta> => ({
+  args: {
+    summary: discardTallySummary({
+      ...overrides,
+      isNoticeDismissed: true,
+      isUnsaved: true,
+    }),
+  },
+  play: async ({ canvas, canvasElement }) => {
+    await check(canvasElement);
+
+    await expect(canvas.queryByText(HISTORY_UNSAVED_NOTICE)).toBeNull();
+  },
+});
+
+export const HistoryNoticeDismissed = dismissed({}, async (root) => {
+  await expect(root).toHaveTextContent("Discards");
+});
+
+// What holds focus must add no row to the grid around it.
+export const HistoryNoticeDismissedWithNothingScored = dismissed(
+  NOTHING_SCORED,
+  async (root) => {
+    const held = root.querySelector("[tabindex]") as HTMLElement;
+
+    await expect(getComputedStyle(held).position).toBe("absolute");
+  },
 );

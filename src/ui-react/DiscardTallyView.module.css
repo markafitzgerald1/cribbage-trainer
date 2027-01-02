@@ -60,6 +60,12 @@
 }
 
 /* The dark amber fill and amber border that the pegging loss markers use. */
+
+/* Still there to hold the focus a dismissal leaves, but out of the grid, where it would add a row. */
+.emptied {
+  position: absolute;
+}
+
 .unsaved {
   background: #4a270f;
   border: 2px solid #ffb74d;

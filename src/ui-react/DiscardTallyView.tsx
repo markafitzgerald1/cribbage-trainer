@@ -97,7 +97,7 @@ const renderUnsavedNotice = (summary: DiscardTallySummary) =>
 const renderNoticeAlone = (summary: DiscardTallySummary) =>
   summary.isUnsaved === true ? (
     <div
-      className={classes.tally}
+      className={hasUnsavedNotice(summary) ? classes.tally : classes.emptied}
       tabIndex={-1}
     >
       {renderUnsavedNotice(summary)}
