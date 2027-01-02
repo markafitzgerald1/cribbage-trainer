@@ -36,3 +36,18 @@ export function whileReadsFail<Result>(
     spy.mockRestore();
   }
 }
+
+// Fails the reads of one key whose place in the sequence of its reads is chosen.
+export const failingReads = (
+  key: string,
+  isFailing: (place: number) => boolean,
+): ((read: string) => boolean) => {
+  let place = 0;
+  return (read) => {
+    if (read !== key) {
+      return false;
+    }
+    place += 1;
+    return isFailing(place);
+  };
+};
